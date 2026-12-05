@@ -145,20 +145,20 @@ class CasesApplicationSubmittedV1:
     RULES_ACCEPTED: ClassVar[bool] = True
     def __post_init__(self) -> None:
         _expect_str(self.submissionId, 'submissionId')
-        if re.search('^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$', self.submissionId) is None:
+        if re.search('^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?![\\s\\S])', self.submissionId) is None:
             raise ValueError("submissionId does not match its pattern")
         _expect_str(self.discordId, 'discordId')
-        if re.search('^[0-9]{17,20}$', self.discordId) is None:
+        if re.search('^[0-9]{17,20}(?![\\s\\S])', self.discordId) is None:
             raise ValueError("discordId does not match its pattern")
         _expect_str(self.discordName, 'discordName')
         if len(self.discordName) < 1:
             raise ValueError("discordName is too short")
         _expect_instance(self.locale, 'locale', CasesApplicationSubmittedV1Locale)
         _expect_str(self.position, 'position')
-        if re.search('^[a-z][a-z0-9_-]{0,31}$', self.position) is None:
+        if re.search('^[a-z][a-z0-9_-]{0,31}(?![\\s\\S])', self.position) is None:
             raise ValueError("position does not match its pattern")
         _expect_str(self.birthMonth, 'birthMonth')
-        if re.search('^[0-9]{4}-(0[1-9]|1[0-2])$', self.birthMonth) is None:
+        if re.search('^[0-9]{4}-(0[1-9]|1[0-2])(?![\\s\\S])', self.birthMonth) is None:
             raise ValueError("birthMonth does not match its pattern")
         if not isinstance(self.languages, tuple):
             raise TypeError("languages must be a tuple")
@@ -173,6 +173,8 @@ class CasesApplicationSubmittedV1:
         _expect_str(self.timezone, 'timezone')
         if len(self.timezone) < 1:
             raise ValueError("timezone is too short")
+        if re.search('^[A-Za-z][A-Za-z0-9_+-]*(/[A-Za-z0-9_+-]+){0,2}(?![\\s\\S])', self.timezone) is None:
+            raise ValueError("timezone does not match its pattern")
         _expect_int(self.hoursPerWeek, 'hoursPerWeek')
         if self.hoursPerWeek < 1:
             raise ValueError("hoursPerWeek must be >= 1")

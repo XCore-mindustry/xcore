@@ -6,7 +6,7 @@
 - The applicant's Discord identity, `locale` (`en`/`ru`/`uk`), `position`, `birthMonth` (`YYYY-MM`, no day), languages, time zone, hours per week, answers and `submittedAt` travel as flat fields. `position` and the `scenarios` keys are open strings matching `^[a-z][a-z0-9_-]{0,31}$`, so new positions and questions need no protocol release. No player UUIDs or IPs.
 - `languages` may be empty only when `languagesOther` is set; `rulesAccepted` is always `true`; `playsOverMonth` is optional.
 - Generate TypeScript types for this event into `typescript/cases-applications.ts`. The TypeScript generator now emits event routes, arrays and string maps.
-- `submissionId` is a lowercase UUID.
+- `submissionId` is a lowercase UUID and `timezone` an IANA name such as `Europe/Kyiv`. Patterns end in `(?![\s\S])` rather than `$`, so a trailing newline does not pass in Python.
 - Generated Python models do not enforce `maxLength`, `maxItems`, `maxProperties`, `maximum`, the `date-time` format, array item patterns, map key patterns, map value `minLength` or the `languages`/`languagesOther` rule; generated Java models also skip every string pattern. Readers and writers check these themselves; every such rule has an invalid fixture under `fixtures/invalid/cases/`, and a test pins which of them the Python model accepts.
 - Generated Python models now require a real boolean for boolean constants: `1` no longer passes as `true`.
 - Deploy the bot reader before the website starts sending the event.

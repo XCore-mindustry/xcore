@@ -90,7 +90,7 @@ def test_application_model_skips_exactly_the_documented_rules() -> None:
     for path in (fixtures_root() / "invalid" / "cases").glob("cases.application.submitted.v1.*.json"):
         try:
             CasesApplicationSubmittedV1.from_payload(load_json(path))
-        except ValueError:
+        except (ValueError, TypeError):
             continue
         accepted.add(path.name.removeprefix("cases.application.submitted.v1.").removesuffix(".json"))
     assert accepted == APPLICATION_RULES_LEFT_TO_CONSUMERS
