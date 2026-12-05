@@ -54,6 +54,23 @@ public final class CasesRoutes {
             null
     );
 
+    public static final RouteDescriptor CASES_APPLICATION_SUBMITTED_V1 = new RouteDescriptor(
+            "cases",
+            "casesApplicationSubmittedV1Route",
+            "cases.application.submitted",
+            1,
+            CasesMessages.CasesApplicationSubmittedV1.class,
+            "event",
+            "xcore:evt:cases:application",
+            Map.of(),
+            "broadcast",
+            604800000,
+            true,
+            true,
+            "cases",
+            null
+    );
+
     public static final RouteDescriptor CASES_NOTICE_COMMAND_V1 = new RouteDescriptor(
             "cases",
             "casesNoticeCommandV1Route",
@@ -96,6 +113,7 @@ public final class CasesRoutes {
 
     public static final Map<MessageKey, RouteDescriptor> ROUTES_BY_MESSAGE = Map.ofEntries(
             entry(key("cases.report.submitted", 1), CASES_REPORT_SUBMITTED_V1),
+            entry(key("cases.application.submitted", 1), CASES_APPLICATION_SUBMITTED_V1),
             entry(key("cases.notice.command", 1), CASES_NOTICE_COMMAND_V1),
             entry(key("cases.evidence.request", 1), CASES_EVIDENCE_REQUEST_V1)
     );

@@ -20,7 +20,7 @@ class ProtocolRoutesTest {
 
     @Test
     void aggregateCatalogIncludesAllRoutes() {
-        assertEquals(53, ProtocolRoutes.ROUTES_BY_MESSAGE.size(), "expected 53 total routes");
+        assertEquals(54, ProtocolRoutes.ROUTES_BY_MESSAGE.size(), "expected 54 total routes");
         assertNotNull(ProtocolRoutes.ROUTES_BY_MESSAGE.get(new ProtocolRoutes.MessageKey("maps.render.request", 1)));
         assertNotNull(ProtocolRoutes.ROUTES_BY_MESSAGE.get(new ProtocolRoutes.MessageKey("maps.trash.list.request", 1)));
         assertNotNull(ProtocolRoutes.ROUTES_BY_MESSAGE.get(new ProtocolRoutes.MessageKey("maps.restore.request", 1)));
@@ -115,6 +115,14 @@ class ProtocolRoutesTest {
         assertTrue(report.idempotentConsumerRecommended());
         assertEquals("cases", report.owner());
         assertEquals(report.stream(), CasesRoutes.CASES_REPORT_SUBMITTED_V1.stream());
+
+        var application = ProtocolRoutes.CASES_APPLICATION_SUBMITTED_V1;
+        assertEquals(CasesApplicationSubmittedV1.class, application.payloadType());
+        assertEquals("event", application.kind());
+        assertEquals("xcore:evt:cases:application", application.stream());
+        assertEquals("broadcast", application.targetScope());
+        assertEquals(604800000, application.ttlMs());
+        assertTrue(application.replayable());
 
         var notice = new CasesNoticeCommandV1("mini-pvp", "42:uuid:report_received", "uuid", null);
         var noticeRoute = ProtocolRoutes.routeFor(notice);

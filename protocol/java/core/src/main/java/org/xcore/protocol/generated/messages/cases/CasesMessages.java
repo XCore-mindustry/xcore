@@ -14,6 +14,126 @@ public final class CasesMessages {
         throw new AssertionError("No org.xcore.protocol.generated.messages.cases.CasesMessages instances");
     }
 
+    public record CasesApplicationSubmittedV1(
+            String submissionId,
+            String discordId,
+            String discordName,
+            CasesApplicationSubmittedV1Locale locale,
+            String position,
+            String birthMonth,
+            List<String> languages,
+            String languagesOther,
+            String timezone,
+            int hoursPerWeek,
+            String motivation,
+            String experience,
+            String mindustry,
+            Map<String, Object> scenarios,
+            Boolean playsOverMonth,
+            String submittedAt
+    ) implements ProtocolPayload {
+    public static final String MESSAGE_TYPE = "cases.application.submitted";
+    public static final int MESSAGE_VERSION = 1;
+    public static final boolean RULES_ACCEPTED = true;
+
+        public CasesApplicationSubmittedV1 {
+            Objects.requireNonNull(submissionId, "submissionId must not be null");
+            if (submissionId.length() < 1) {
+                throw new IllegalArgumentException("submissionId must be at least 1 characters");
+            }
+            Objects.requireNonNull(discordId, "discordId must not be null");
+            Objects.requireNonNull(discordName, "discordName must not be null");
+            if (discordName.length() < 1) {
+                throw new IllegalArgumentException("discordName must be at least 1 characters");
+            }
+            Objects.requireNonNull(locale, "locale must not be null");
+            Objects.requireNonNull(position, "position must not be null");
+            Objects.requireNonNull(birthMonth, "birthMonth must not be null");
+            languages = Objects.requireNonNull(languages, "languages must not be null");
+            languages = List.copyOf(languages);
+            for (String item : languages) {
+                Objects.requireNonNull(item, "languages[] must not be null");
+            }
+            if (languages.stream().distinct().count() != languages.size()) {
+                throw new IllegalArgumentException("languages must not contain duplicate items");
+            }
+            if (languagesOther != null) {
+                Objects.requireNonNull(languagesOther, "languagesOther must not be null");
+                if (languagesOther.length() < 1) {
+                    throw new IllegalArgumentException("languagesOther must be at least 1 characters");
+                }
+            }
+            Objects.requireNonNull(timezone, "timezone must not be null");
+            if (timezone.length() < 1) {
+                throw new IllegalArgumentException("timezone must be at least 1 characters");
+            }
+            if (hoursPerWeek < 1) {
+                throw new IllegalArgumentException("hoursPerWeek must be >= 1");
+            }
+            Objects.requireNonNull(motivation, "motivation must not be null");
+            if (motivation.length() < 1) {
+                throw new IllegalArgumentException("motivation must be at least 1 characters");
+            }
+            if (experience != null) {
+                Objects.requireNonNull(experience, "experience must not be null");
+                if (experience.length() < 1) {
+                    throw new IllegalArgumentException("experience must be at least 1 characters");
+                }
+            }
+            if (mindustry != null) {
+                Objects.requireNonNull(mindustry, "mindustry must not be null");
+                if (mindustry.length() < 1) {
+                    throw new IllegalArgumentException("mindustry must be at least 1 characters");
+                }
+            }
+            scenarios = Objects.requireNonNull(scenarios, "scenarios must not be null");
+            for (Map.Entry<String, Object> entry : scenarios.entrySet()) {
+                Objects.requireNonNull(entry.getKey(), "scenarios keys must not be null");
+                Objects.requireNonNull(entry.getValue(), "scenarios values must not be null");
+                if (!(entry.getValue() instanceof String)) {
+                    throw new IllegalArgumentException("scenarios values must be one of: string");
+                }
+            }
+            scenarios = Map.copyOf(scenarios);
+            Objects.requireNonNull(submittedAt, "submittedAt must not be null");
+        }
+
+        @Override
+        public Map<String, Object> toPayload() {
+            Map<String, Object> payload = new LinkedHashMap<>();
+            payload.put("messageType", MESSAGE_TYPE);
+            payload.put("messageVersion", MESSAGE_VERSION);
+            payload.put("rulesAccepted", RULES_ACCEPTED);
+            payload.put("submissionId", submissionId);
+            payload.put("discordId", discordId);
+            payload.put("discordName", discordName);
+            if (locale != null) {
+                payload.put("locale", locale.toString());
+            }
+            payload.put("position", position);
+            payload.put("birthMonth", birthMonth);
+            payload.put("languages", List.copyOf(languages));
+            if (languagesOther != null) {
+                payload.put("languagesOther", languagesOther);
+            }
+            payload.put("timezone", timezone);
+            payload.put("hoursPerWeek", hoursPerWeek);
+            payload.put("motivation", motivation);
+            if (experience != null) {
+                payload.put("experience", experience);
+            }
+            if (mindustry != null) {
+                payload.put("mindustry", mindustry);
+            }
+            payload.put("scenarios", java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(scenarios)));
+            if (playsOverMonth != null) {
+                payload.put("playsOverMonth", playsOverMonth);
+            }
+            payload.put("submittedAt", submittedAt);
+            return payload;
+        }
+    }
+
     public record CasesEvidenceRequestV1(
             String server,
             String playerUuid,

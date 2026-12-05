@@ -125,9 +125,9 @@ def test_typescript_account_types_follow_the_discord_specs() -> None:
     from generators.typescript_writer import check_typescript_outputs, render_typescript_outputs
 
     plan = load_generation_plan(family="maps")
-    (output,) = render_typescript_outputs(plan)
+    outputs = {output.path.name: output for output in render_typescript_outputs(plan)}
+    output = outputs["discord-accounts.ts"]
 
-    assert output.path.name == "discord-accounts.ts"
     assert check_typescript_outputs(plan) == ()
     assert 'messageType: "discord.account.operation.request";' in output.content
     assert "  code?: string;\n  expectedLinkedAt?: number;\n}" in output.content
@@ -135,3 +135,17 @@ def test_typescript_account_types_follow_the_discord_specs() -> None:
     assert 'responseStream: "xcore:rpc:resp:{requester}",' in output.content
     assert "export interface PlayerRefV1 {" in output.content
     assert "ActorRefV1" not in output.content
+
+
+def test_typescript_application_types_cover_arrays_maps_and_event_routes() -> None:
+    from generators.typescript_writer import render_typescript_outputs
+
+    outputs = {output.path.name: output for output in render_typescript_outputs(load_generation_plan(family="cases"))}
+    content = outputs["cases-applications.ts"].content
+
+    assert "  languages: string[];\n" in content
+    assert "  scenarios: Record<string, string>;\n" in content
+    assert "  rulesAccepted: true;\n" in content
+    assert "  playsOverMonth?: boolean;\n" in content
+    assert 'stream: "xcore:evt:cases:application",' in content
+    assert "responseStream" not in content

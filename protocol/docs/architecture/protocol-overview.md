@@ -19,7 +19,7 @@ Define the official communication model used between XCore components.
 - telemetry snapshots
 - rating seasons (season events, season administration, prize administration and account-merge RPC)
 - security (permission changes, staff role sync and staff password reset RPC)
-- cases (durable reports, notice delivery wake-ups and live evidence RPC)
+- cases (durable reports, staff applications from the website, notice delivery wake-ups and live evidence RPC)
 
 ## Protocol 0.16.0
 

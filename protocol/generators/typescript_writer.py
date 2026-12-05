@@ -22,7 +22,8 @@ class TypeScriptModule:
     file_name: str
     family: str
     # The request message of each RPC route; its response message is emitted too.
-    rpc_requests: tuple[str, ...]
+    rpc_requests: tuple[str, ...] = ()
+    events: tuple[str, ...] = ()
 
 
 TYPESCRIPT_MODULES: tuple[TypeScriptModule, ...] = (
@@ -30,6 +31,11 @@ TYPESCRIPT_MODULES: tuple[TypeScriptModule, ...] = (
         file_name="discord-accounts.ts",
         family="discord",
         rpc_requests=("discord.account.operation.request",),
+    ),
+    TypeScriptModule(
+        file_name="cases-applications.ts",
+        family="cases",
+        events=("cases.application.submitted",),
     ),
 )
 
@@ -103,6 +109,24 @@ def _render_module(module: TypeScriptModule, plan: GenerationPlan) -> str:
             )
         )
 
+    for event_type in module.events:
+        route = routes_by_type[event_type]
+        if route.kind != "event":
+            raise ValueError(f"TypeScript module {module.file_name} expects an event route: {event_type}")
+        messages.append(schemas_by_type[event_type])
+        route_blocks.append(
+            "\n".join(
+                [
+                    f"export const {_constant_name(event_type, route.message_version)}_ROUTE = {{",
+                    f"  messageType: {json.dumps(route.message_type)},",
+                    f"  messageVersion: {route.message_version},",
+                    f"  stream: {json.dumps(route.stream)},",
+                    f"  ttlMs: {route.ttl_ms},",
+                    "} as const;",
+                ]
+            )
+        )
+
     shared: list[NormalizedSchema] = []
     pending = list(messages)
     while pending:
@@ -140,8 +164,17 @@ def _render_schema(schema: NormalizedSchema) -> str:
 
 
 def _field_type(field: NormalizedField) -> str:
-    if field.shape is not FieldShape.SCALAR:
-        raise ValueError(f"TypeScript generation supports scalar fields only: {field.name}")
+    if field.shape is FieldShape.ARRAY:
+        return f"{_value_type(field)}[]"
+    if field.shape is FieldShape.MAP:
+        value_types = [_SCALAR_TYPES[value_type] for value_type in field.map_value_types]
+        if field.map_allows_null:
+            value_types.append("null")
+        return f"Record<string, {' | '.join(dict.fromkeys(value_types))}>"
+    return _value_type(field)
+
+
+def _value_type(field: NormalizedField) -> str:
     if field.const is not None:
         return json.dumps(field.const)
     if field.enum_type_name is not None:

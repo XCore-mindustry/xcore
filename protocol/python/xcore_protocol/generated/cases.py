@@ -116,6 +116,144 @@ def _expect_instance(value: Any, field_name: str, expected_type: type[Any]) -> N
     if not isinstance(value, expected_type):
         raise TypeError(f"{field_name} must be a {expected_type.__name__}")
 
+class CasesApplicationSubmittedV1Locale(StrEnum):
+    EN = 'en'
+    RU = 'ru'
+    UK = 'uk'
+
+@dataclass(frozen=True, slots=True)
+class CasesApplicationSubmittedV1:
+    submissionId: str
+    discordId: str
+    discordName: str
+    locale: CasesApplicationSubmittedV1Locale
+    position: str
+    birthMonth: str
+    languages: tuple[str, ...]
+    timezone: str
+    hoursPerWeek: int
+    motivation: str
+    scenarios: dict[str, Any]
+    submittedAt: str
+    languagesOther: str | None = None
+    experience: str | None = None
+    mindustry: str | None = None
+    playsOverMonth: bool | None = None
+
+    MESSAGE_TYPE: ClassVar[str] = 'cases.application.submitted'
+    MESSAGE_VERSION: ClassVar[int] = 1
+    RULES_ACCEPTED: ClassVar[bool] = True
+    def __post_init__(self) -> None:
+        _expect_str(self.submissionId, 'submissionId')
+        if len(self.submissionId) < 1:
+            raise ValueError("submissionId is too short")
+        _expect_str(self.discordId, 'discordId')
+        if re.search('^[0-9]{17,20}$', self.discordId) is None:
+            raise ValueError("discordId does not match its pattern")
+        _expect_str(self.discordName, 'discordName')
+        if len(self.discordName) < 1:
+            raise ValueError("discordName is too short")
+        _expect_instance(self.locale, 'locale', CasesApplicationSubmittedV1Locale)
+        _expect_str(self.position, 'position')
+        if re.search('^[a-z][a-z0-9_-]{0,31}$', self.position) is None:
+            raise ValueError("position does not match its pattern")
+        _expect_str(self.birthMonth, 'birthMonth')
+        if re.search('^[0-9]{4}-(0[1-9]|1[0-2])$', self.birthMonth) is None:
+            raise ValueError("birthMonth does not match its pattern")
+        if not isinstance(self.languages, tuple):
+            raise TypeError("languages must be a tuple")
+        for item in self.languages:
+            _expect_str(item, 'languages[]')
+        if len(set(self.languages)) != len(self.languages):
+            raise ValueError("languages must not contain duplicate items")
+        if self.languagesOther is not None:
+            _expect_str(self.languagesOther, 'languagesOther')
+            if len(self.languagesOther) < 1:
+                raise ValueError("languagesOther is too short")
+        _expect_str(self.timezone, 'timezone')
+        if len(self.timezone) < 1:
+            raise ValueError("timezone is too short")
+        _expect_int(self.hoursPerWeek, 'hoursPerWeek')
+        if self.hoursPerWeek < 1:
+            raise ValueError("hoursPerWeek must be >= 1")
+        _expect_str(self.motivation, 'motivation')
+        if len(self.motivation) < 1:
+            raise ValueError("motivation is too short")
+        if self.experience is not None:
+            _expect_str(self.experience, 'experience')
+            if len(self.experience) < 1:
+                raise ValueError("experience is too short")
+        if self.mindustry is not None:
+            _expect_str(self.mindustry, 'mindustry')
+            if len(self.mindustry) < 1:
+                raise ValueError("mindustry is too short")
+        _expect_json_object(self.scenarios, 'scenarios', allowed_types=('string',), allow_null=False)
+        if self.playsOverMonth is not None:
+            _expect_bool(self.playsOverMonth, 'playsOverMonth')
+        _expect_str(self.submittedAt, 'submittedAt')
+
+    @classmethod
+    def from_payload(cls, payload: Mapping[str, Any]) -> "CasesApplicationSubmittedV1":
+        mapping = _expect_mapping(payload, "CasesApplicationSubmittedV1")
+        _expect_exact_keys(
+            mapping,
+            required=frozenset(('messageType', 'messageVersion', 'submissionId', 'discordId', 'discordName', 'locale', 'position', 'birthMonth', 'languages', 'timezone', 'hoursPerWeek', 'motivation', 'scenarios', 'rulesAccepted', 'submittedAt')),
+            allowed=frozenset(('messageType', 'messageVersion', 'submissionId', 'discordId', 'discordName', 'locale', 'position', 'birthMonth', 'languages', 'languagesOther', 'timezone', 'hoursPerWeek', 'motivation', 'experience', 'mindustry', 'scenarios', 'rulesAccepted', 'playsOverMonth', 'submittedAt')),
+            model_name="CasesApplicationSubmittedV1",
+        )
+        if mapping['messageType'] != cls.MESSAGE_TYPE:
+            raise ValueError('messageType' + " must equal " + repr(cls.MESSAGE_TYPE))
+        if mapping['messageVersion'] != cls.MESSAGE_VERSION:
+            raise ValueError('messageVersion' + " must equal " + repr(cls.MESSAGE_VERSION))
+        if mapping['rulesAccepted'] != cls.RULES_ACCEPTED:
+            raise ValueError('rulesAccepted' + " must equal " + repr(cls.RULES_ACCEPTED))
+        return cls(
+            submissionId=_expect_str(mapping['submissionId'], 'submissionId'),
+            discordId=_expect_str(mapping['discordId'], 'discordId'),
+            discordName=_expect_str(mapping['discordName'], 'discordName'),
+            locale=_expect_enum(mapping['locale'], 'locale', CasesApplicationSubmittedV1Locale),
+            position=_expect_str(mapping['position'], 'position'),
+            birthMonth=_expect_str(mapping['birthMonth'], 'birthMonth'),
+            languages=tuple(_expect_str(item, 'languages[]') for item in _expect_list(mapping['languages'], 'languages')),
+            languagesOther=(_expect_str(mapping['languagesOther'], 'languagesOther') if 'languagesOther' in mapping else None),
+            timezone=_expect_str(mapping['timezone'], 'timezone'),
+            hoursPerWeek=_expect_int(mapping['hoursPerWeek'], 'hoursPerWeek'),
+            motivation=_expect_str(mapping['motivation'], 'motivation'),
+            experience=(_expect_str(mapping['experience'], 'experience') if 'experience' in mapping else None),
+            mindustry=(_expect_str(mapping['mindustry'], 'mindustry') if 'mindustry' in mapping else None),
+            scenarios=_expect_json_object(mapping['scenarios'], 'scenarios', allowed_types=('string',), allow_null=False),
+            playsOverMonth=(_expect_bool(mapping['playsOverMonth'], 'playsOverMonth') if 'playsOverMonth' in mapping else None),
+            submittedAt=_expect_str(mapping['submittedAt'], 'submittedAt'),
+        )
+
+    def to_payload(self) -> dict[str, Any]:
+        payload: dict[str, Any] = {
+            'messageType': self.MESSAGE_TYPE,
+            'messageVersion': self.MESSAGE_VERSION,
+            'rulesAccepted': self.RULES_ACCEPTED,
+        }
+        payload['submissionId'] = self.submissionId
+        payload['discordId'] = self.discordId
+        payload['discordName'] = self.discordName
+        payload['locale'] = str(self.locale)
+        payload['position'] = self.position
+        payload['birthMonth'] = self.birthMonth
+        payload['languages'] = [item for item in self.languages]
+        if self.languagesOther is not None:
+            payload['languagesOther'] = self.languagesOther
+        payload['timezone'] = self.timezone
+        payload['hoursPerWeek'] = self.hoursPerWeek
+        payload['motivation'] = self.motivation
+        if self.experience is not None:
+            payload['experience'] = self.experience
+        if self.mindustry is not None:
+            payload['mindustry'] = self.mindustry
+        payload['scenarios'] = dict(self.scenarios)
+        if self.playsOverMonth is not None:
+            payload['playsOverMonth'] = self.playsOverMonth
+        payload['submittedAt'] = self.submittedAt
+        return payload
+
 @dataclass(frozen=True, slots=True)
 class CasesEvidenceRequestV1:
     server: str
@@ -411,8 +549,10 @@ class CasesReportSubmittedV1:
         return payload
 
 __all__ = [
+    "CasesApplicationSubmittedV1",
     "CasesEvidenceRequestV1",
     "CasesEvidenceResponseV1",
     "CasesNoticeCommandV1",
     "CasesReportSubmittedV1",
+    "CasesApplicationSubmittedV1Locale",
 ]

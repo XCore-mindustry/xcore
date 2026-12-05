@@ -4,10 +4,10 @@
 
 ## Overview
 
-- **Protocol Version:** 0.19.0
+- **Protocol Version:** 0.20.0
 - **Message Families:** 11
-- **Total Messages:** 74
-- **Total Routes:** 53
+- **Total Messages:** 75
+- **Total Routes:** 54
 - **Shared Types:** 25
 - **Envelope Schemas:** 6
 
@@ -80,6 +80,7 @@
 
 | Message | Schema File | Fields |
 |---------|-------------|--------|
+| `CasesApplicationSubmittedV1` | `urn:xcore:protocol:messages:cases:cases.application.submitted:v1` | required: messageType, messageVersion, submissionId, discordId, discordName, locale, position, birthMonth, languages, timezone, hoursPerWeek, motivation, scenarios, rulesAccepted, submittedAt; optional: languagesOther, experience, mindustry, playsOverMonth |
 | `CasesEvidenceRequestV1` | `urn:xcore:protocol:messages:cases:cases.evidence.request:v1` | required: messageType, messageVersion, server, playerUuid; optional: chatLines, windowSeconds |
 | `CasesEvidenceResponseV1` | `urn:xcore:protocol:messages:cases:cases.evidence.response:v1` | required: messageType, messageVersion, server, targetOnline, chat, capturedAt; optional: mapName, gameMode, blockSummary |
 | `CasesNoticeCommandV1` | `urn:xcore:protocol:messages:cases:cases.notice.command:v1` | required: messageType, messageVersion, server, noticeId, playerUuid; optional: requestedAt |
@@ -196,6 +197,7 @@
 | `MapsTrashListRequestV1` | rpc-request | xcore:rpc:req:{server} | 15000ms | False | `MapsTrashListResponseV1` |
 | `MapsRestoreRequestV1` | rpc-request | xcore:rpc:req:{server} | 15000ms | False | `MapsRestoreResponseV1` |
 | `CasesReportSubmittedV1` | event | xcore:evt:cases:report | 604800000ms | True | `—` |
+| `CasesApplicationSubmittedV1` | event | xcore:evt:cases:application | 604800000ms | True | `—` |
 | `CasesNoticeCommandV1` | command | xcore:cmd:cases-notice:{server} | 120000ms | False | `—` |
 | `CasesEvidenceRequestV1` | rpc-request | xcore:rpc:req:{server} | 15000ms | False | `CasesEvidenceResponseV1` |
 | `ChatMessageV1` | event | xcore:evt:chat:message | 60000ms | True | `—` |

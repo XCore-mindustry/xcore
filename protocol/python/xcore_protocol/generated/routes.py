@@ -29,6 +29,7 @@ from .maps import (
 
 from .cases import (
     CasesReportSubmittedV1,
+    CasesApplicationSubmittedV1,
     CasesNoticeCommandV1,
     CasesEvidenceRequestV1,
     CasesEvidenceResponseV1,
@@ -366,6 +367,23 @@ CASES_REPORT_SUBMITTED_V1 = RouteDescriptor(
     payloadType=CasesReportSubmittedV1,
     kind='event',
     stream='xcore:evt:cases:report',
+    bindings={},
+    targetScope='broadcast',
+    ttlMs=604800000,
+    replayable=True,
+    idempotentConsumerRecommended=True,
+    owner='cases',
+    response=None,
+)
+
+CASES_APPLICATION_SUBMITTED_V1 = RouteDescriptor(
+    family='cases',
+    methodName='casesApplicationSubmittedV1Route',
+    messageType='cases.application.submitted',
+    messageVersion=1,
+    payloadType=CasesApplicationSubmittedV1,
+    kind='event',
+    stream='xcore:evt:cases:application',
     bindings={},
     targetScope='broadcast',
     ttlMs=604800000,
@@ -1167,6 +1185,7 @@ ROUTES_BY_MESSAGE: dict[tuple[str, int], RouteDescriptor] = {
     ('maps.trash.list.request', 1): MAPS_TRASH_LIST_REQUEST_V1,
     ('maps.restore.request', 1): MAPS_RESTORE_REQUEST_V1,
     ('cases.report.submitted', 1): CASES_REPORT_SUBMITTED_V1,
+    ('cases.application.submitted', 1): CASES_APPLICATION_SUBMITTED_V1,
     ('cases.notice.command', 1): CASES_NOTICE_COMMAND_V1,
     ('cases.evidence.request', 1): CASES_EVIDENCE_REQUEST_V1,
     ('chat.message', 1): CHAT_MESSAGE_V1,
@@ -1227,6 +1246,7 @@ __all__ = [
     "MAPS_TRASH_LIST_REQUEST_V1",
     "MAPS_RESTORE_REQUEST_V1",
     "CASES_REPORT_SUBMITTED_V1",
+    "CASES_APPLICATION_SUBMITTED_V1",
     "CASES_NOTICE_COMMAND_V1",
     "CASES_EVIDENCE_REQUEST_V1",
     "CHAT_MESSAGE_V1",

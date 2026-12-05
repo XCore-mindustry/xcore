@@ -5,12 +5,15 @@ from pathlib import Path
 import pytest
 
 from xcore_protocol.generated import (
+    CASES_APPLICATION_SUBMITTED_V1,
     CASES_EVIDENCE_REQUEST_V1,
     CASES_NOTICE_COMMAND_V1,
     CASES_REPORT_SUBMITTED_V1,
     ROUTES_BY_MESSAGE,
     CaseChatLineV1,
     CaseChatLineV1Role,
+    CasesApplicationSubmittedV1,
+    CasesApplicationSubmittedV1Locale,
     CasesEvidenceRequestV1,
     CasesEvidenceResponseV1,
     CasesNoticeCommandV1,
@@ -23,6 +26,7 @@ from xcore_protocol.schema_validation import load_json, validate_instance
 MODELS = {
     model.MESSAGE_TYPE: model
     for model in (
+        CasesApplicationSubmittedV1,
         CasesReportSubmittedV1,
         CasesNoticeCommandV1,
         CasesEvidenceRequestV1,
@@ -57,6 +61,19 @@ def test_report_uses_typed_evidence_and_open_reason() -> None:
     assert report.target.ip is None
     payload["reason"] = "future-reason"
     assert CasesReportSubmittedV1.from_payload(payload).reason == "future-reason"
+
+
+def test_application_keeps_open_position_and_scenario_keys() -> None:
+    payload = load_json(fixtures_root() / "valid/cases/cases.application.submitted.v1.json")
+    application = CasesApplicationSubmittedV1.from_payload(payload)
+    assert application.locale is CasesApplicationSubmittedV1Locale.RU
+    assert application.scenarios["chat-abuse"].startswith("Предупреждение")
+    assert application.playsOverMonth is True
+    payload["position"] = "map-reviewer"
+    assert CasesApplicationSubmittedV1.from_payload(payload).position == "map-reviewer"
+    for field, value in (("locale", "de"), ("rulesAccepted", False), ("birthMonth", "2009-13")):
+        with pytest.raises(ValueError):
+            CasesApplicationSubmittedV1.from_payload({**payload, field: value})
 
 
 def test_generated_cases_models_remain_strict() -> None:
@@ -101,5 +118,14 @@ def test_cases_routes_resolve_spec_streams() -> None:
     assert evidence.response.messageVersion == 1
     assert evidence.response.stream.format(requester="discord") == "xcore:rpc:resp:discord"
     assert evidence.response.bindings == {"requester": "rpc.requester"}
-    for route in (report, notice, evidence):
+    application = CASES_APPLICATION_SUBMITTED_V1
+    assert application.payloadType is CasesApplicationSubmittedV1
+    assert application.kind == "event"
+    assert application.stream == "xcore:evt:cases:application"
+    assert application.targetScope == "broadcast"
+    assert application.ttlMs == 604800000
+    assert application.replayable and application.idempotentConsumerRecommended
+    assert application.bindings == {}
+
+    for route in (report, application, notice, evidence):
         assert ROUTES_BY_MESSAGE[(route.messageType, 1)] is route
