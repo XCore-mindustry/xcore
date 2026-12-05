@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.20.0
+
+- Add the `cases.application.submitted` v1 event on `xcore:evt:cases:application` (broadcast, seven-day TTL, replayable): a staff application sent from the website. Deduplicate on `submissionId`.
+- The applicant's Discord identity, `locale` (`en`/`ru`/`uk`), `position`, `birthMonth` (`YYYY-MM`, no day), languages, time zone, hours per week, answers and `submittedAt` travel as flat fields. `position` and the `scenarios` keys are open strings matching `^[a-z][a-z0-9_-]{0,31}(?![\s\S])`, so new positions and questions need no protocol release. No player UUIDs or IPs.
+- `languages` may be empty only when `languagesOther` is set; `rulesAccepted` is always `true`; `playsOverMonth` is optional.
+- Generate TypeScript types for this event into `typescript/cases-applications.ts`. The TypeScript generator now emits event routes, arrays and string maps.
+- `submissionId` is a lowercase UUID and `timezone` an IANA name such as `Europe/Kyiv`. Patterns end in `(?![\s\S])` rather than `$`, so a trailing newline does not pass in Python.
+- Generated Python models do not enforce `maxLength`, `maxItems`, `maxProperties`, `maximum`, the `date-time` format, array item patterns, map key patterns, map value `minLength` or the `languages`/`languagesOther` rule; generated Java models also skip every string pattern. Readers and writers check these themselves; every such rule has an invalid fixture under `fixtures/invalid/cases/`, and a test pins which of them the Python model accepts.
+- Generated Python models now require a real boolean for boolean constants: `1` no longer passes as `true`.
+- Deploy the bot reader before the website starts sending the event.
+
 ## 0.19.0
 
 - Conditional map writes. `MapFileSourceV1` gains optional `expectedContentHash` (install only over the file with that SHA-256) and `expectAbsent` (install only if no file has the name); `maps.remove.request` gains optional `expectedContentHash`. A write whose condition fails changes nothing and reports `conflict`.

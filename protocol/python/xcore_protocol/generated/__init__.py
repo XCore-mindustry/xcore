@@ -28,10 +28,12 @@ from .maps import (
     MapsRestoreResponseV1Status,
 )
 from .cases import (
+    CasesApplicationSubmittedV1,
     CasesEvidenceRequestV1,
     CasesEvidenceResponseV1,
     CasesNoticeCommandV1,
     CasesReportSubmittedV1,
+    CasesApplicationSubmittedV1Locale,
 )
 from .chat import (
     ChatDiscordIngressCommandV1,
@@ -132,6 +134,7 @@ from .routes import (
     MAPS_TRASH_LIST_REQUEST_V1,
     MAPS_RESTORE_REQUEST_V1,
     CASES_REPORT_SUBMITTED_V1,
+    CASES_APPLICATION_SUBMITTED_V1,
     CASES_NOTICE_COMMAND_V1,
     CASES_EVIDENCE_REQUEST_V1,
     CHAT_MESSAGE_V1,
@@ -276,6 +279,7 @@ __all__ = [
     "MapsTrashListResponseV1",
     "MapsUploadRequestV1",
     "MapsUploadResponseV1",
+    "CasesApplicationSubmittedV1",
     "CasesEvidenceRequestV1",
     "CasesEvidenceResponseV1",
     "CasesNoticeCommandV1",
@@ -337,6 +341,7 @@ __all__ = [
     "MapsRemoveResponseV1Status",
     "MapsRenderResponseV1Status",
     "MapsRestoreResponseV1Status",
+    "CasesApplicationSubmittedV1Locale",
     "DiscordAccountOperationRequestV1Action",
     "DiscordAccountOperationResponseV1Status",
     "DiscordLinkStatusChangedV1Action",
@@ -356,6 +361,7 @@ __all__ = [
     "MAPS_TRASH_LIST_REQUEST_V1",
     "MAPS_RESTORE_REQUEST_V1",
     "CASES_REPORT_SUBMITTED_V1",
+    "CASES_APPLICATION_SUBMITTED_V1",
     "CASES_NOTICE_COMMAND_V1",
     "CASES_EVIDENCE_REQUEST_V1",
     "CHAT_MESSAGE_V1",

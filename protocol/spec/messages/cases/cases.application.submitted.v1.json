@@ -1,0 +1,131 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:xcore:protocol:messages:cases:cases.application.submitted:v1",
+  "title": "CasesApplicationSubmittedV1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "messageType",
+    "messageVersion",
+    "submissionId",
+    "discordId",
+    "discordName",
+    "locale",
+    "position",
+    "birthMonth",
+    "languages",
+    "timezone",
+    "hoursPerWeek",
+    "motivation",
+    "scenarios",
+    "rulesAccepted",
+    "submittedAt"
+  ],
+  "properties": {
+    "messageType": {
+      "const": "cases.application.submitted"
+    },
+    "messageVersion": {
+      "const": 1
+    },
+    "submissionId": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?![\\s\\S])"
+    },
+    "discordId": {
+      "type": "string",
+      "pattern": "^[0-9]{17,20}(?![\\s\\S])"
+    },
+    "discordName": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "locale": {
+      "type": "string",
+      "enum": ["en", "ru", "uk"]
+    },
+    "position": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_-]{0,31}(?![\\s\\S])"
+    },
+    "birthMonth": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])(?![\\s\\S])"
+    },
+    "languages": {
+      "type": "array",
+      "maxItems": 16,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z]{2,3}(?![\\s\\S])"
+      }
+    },
+    "languagesOther": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100
+    },
+    "timezone": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^[A-Za-z][A-Za-z0-9_+-]*(/[A-Za-z0-9_+-]+){0,2}(?![\\s\\S])"
+    },
+    "hoursPerWeek": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 168
+    },
+    "motivation": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2000
+    },
+    "experience": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1500
+    },
+    "mindustry": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1500
+    },
+    "scenarios": {
+      "type": "object",
+      "maxProperties": 8,
+      "propertyNames": {
+        "pattern": "^[a-z][a-z0-9_-]{0,31}(?![\\s\\S])"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1000
+      }
+    },
+    "rulesAccepted": {
+      "const": true
+    },
+    "playsOverMonth": {
+      "type": "boolean"
+    },
+    "submittedAt": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "anyOf": [
+    {
+      "properties": {
+        "languages": {
+          "minItems": 1
+        }
+      }
+    },
+    {
+      "required": ["languagesOther"]
+    }
+  ]
+}

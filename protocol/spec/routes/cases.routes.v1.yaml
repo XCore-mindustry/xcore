@@ -10,6 +10,15 @@ messages:
     replayable: true
     idempotentConsumerRecommended: true
     owner: cases
+  - messageType: cases.application.submitted
+    messageVersion: 1
+    kind: event
+    stream: xcore:evt:cases:application
+    targetScope: broadcast
+    ttlMs: 604800000
+    replayable: true
+    idempotentConsumerRecommended: true
+    owner: cases
   - messageType: cases.notice.command
     messageVersion: 1
     kind: command

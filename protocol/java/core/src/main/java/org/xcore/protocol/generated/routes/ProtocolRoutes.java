@@ -288,6 +288,23 @@ public final class ProtocolRoutes {
             null
     );
 
+    public static final RouteDescriptor CASES_APPLICATION_SUBMITTED_V1 = new RouteDescriptor(
+            "cases",
+            "casesApplicationSubmittedV1Route",
+            "cases.application.submitted",
+            1,
+            CasesMessages.CasesApplicationSubmittedV1.class,
+            "event",
+            "xcore:evt:cases:application",
+            Map.of(),
+            "broadcast",
+            604800000,
+            true,
+            true,
+            "cases",
+            null
+    );
+
     public static final RouteDescriptor CASES_NOTICE_COMMAND_V1 = new RouteDescriptor(
             "cases",
             "casesNoticeCommandV1Route",
@@ -1080,6 +1097,7 @@ public final class ProtocolRoutes {
             entry(key("maps.trash.list.request", 1), MAPS_TRASH_LIST_REQUEST_V1),
             entry(key("maps.restore.request", 1), MAPS_RESTORE_REQUEST_V1),
             entry(key("cases.report.submitted", 1), CASES_REPORT_SUBMITTED_V1),
+            entry(key("cases.application.submitted", 1), CASES_APPLICATION_SUBMITTED_V1),
             entry(key("cases.notice.command", 1), CASES_NOTICE_COMMAND_V1),
             entry(key("cases.evidence.request", 1), CASES_EVIDENCE_REQUEST_V1),
             entry(key("chat.message", 1), CHAT_MESSAGE_V1),
@@ -1137,6 +1155,7 @@ public final class ProtocolRoutes {
             entry((Class<? extends ProtocolPayload>) MapsMessages.MapsTrashListRequestV1.class, MAPS_TRASH_LIST_REQUEST_V1),
             entry((Class<? extends ProtocolPayload>) MapsMessages.MapsRestoreRequestV1.class, MAPS_RESTORE_REQUEST_V1),
             entry((Class<? extends ProtocolPayload>) CasesMessages.CasesReportSubmittedV1.class, CASES_REPORT_SUBMITTED_V1),
+            entry((Class<? extends ProtocolPayload>) CasesMessages.CasesApplicationSubmittedV1.class, CASES_APPLICATION_SUBMITTED_V1),
             entry((Class<? extends ProtocolPayload>) CasesMessages.CasesNoticeCommandV1.class, CASES_NOTICE_COMMAND_V1),
             entry((Class<? extends ProtocolPayload>) CasesMessages.CasesEvidenceRequestV1.class, CASES_EVIDENCE_REQUEST_V1),
             entry((Class<? extends ProtocolPayload>) ChatMessages.ChatMessageV1.class, CHAT_MESSAGE_V1),
