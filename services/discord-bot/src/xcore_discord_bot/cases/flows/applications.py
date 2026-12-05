@@ -719,17 +719,18 @@ def approve_form(case: Case, locale: str) -> tuple[FormField, ...]:
 async def approve(context: ActionContext) -> Case:
     position = _position(context)
 
-    # Stored before the claim, read by ``on_closed``: the role is given only once the
-    # approval is stored, and a failed grant is retried with the rest of the closing.
     grant = context.values.get("trial_role") == "yes"
-    if context.case.payload.get("grant_trial", False) != grant:
-        await context.service.store.cas(
-            context.case, set_fields={"payload.grant_trial": grant}
-        )
 
     async def action(case: Case) -> Resolution:
         if position is not None:
             _quorum(context, case, position)
+        # Under this press's claim, so a concurrent Approve cannot swap in its own choice.
+        # ``on_closed`` gives the role once the approval is stored, and retries a failure.
+        await context.service.checkpoint(
+            case.number,
+            set_fields={"payload.grant_trial": grant},
+            action_token=(case.pending_action or {})["token"],
+        )
         return Resolution(
             "accepted",
             reason_text=(context.values.get("message") or "").strip() or None,

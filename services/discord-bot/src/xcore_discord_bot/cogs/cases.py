@@ -221,13 +221,13 @@ class CasesCog(commands.Cog):
     async def _set_open(self, interaction: Interaction, key: str, value: bool) -> None:
         await interaction.response.defer(ephemeral=True, thinking=True)
         locale = await self.service.store.remember_interaction(interaction)
-        spec = positions(self.service.settings).get(key)
-        if spec is None:
+        # Before reading the config: a flow left off by a broken file answers here.
+        if not self.service.registry.enabled(CaseKind.APPLICATION):
+            text = t(locale, "applications-flow-off")
+        elif (spec := positions(self.service.settings).get(key)) is None:
             text = t(locale, "applications-unknown-position")
         elif not has_any_role(interaction.user, spec.deciders):
             text = t(locale, "error-not-allowed")
-        elif not self.service.registry.enabled(CaseKind.APPLICATION):
-            text = t(locale, "applications-flow-off")
         elif not self.service.storage_available:
             text = t(locale, "error-try-again-later")
         else:
