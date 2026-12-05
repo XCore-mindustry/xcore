@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Awaitable, Callable
+from datetime import datetime
 from typing import Any
 
 from xcore_protocol.generated.cases import (
+    CasesApplicationSubmittedV1,
     CasesEvidenceResponseV1,
     CasesReportSubmittedV1,
 )
@@ -20,6 +23,21 @@ from .transport import RedisTransport
 CASE_REPORT_STREAM = "xcore:evt:cases:report"
 CASE_REPORT_GROUP_SUFFIX = "discord-case-report"
 CASE_EVIDENCE_TTL_MS = 15_000
+APPLICATION_STREAM = "xcore:evt:cases:application"
+APPLICATION_GROUP_SUFFIX = "discord-case-application"
+_KEY = re.compile(r"[a-z][a-z0-9_-]{0,31}")
+_LANGUAGE = re.compile(r"[a-z]{2,3}")
+_RFC3339 = re.compile(
+    r"[0-9]{4}-[0-9]{2}-[0-9]{2}[Tt][0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?([Zz]|[+-][0-9]{2}:[0-9]{2})"
+)
+_APPLICATION_LIMITS = (
+    ("discordName", 64),
+    ("languagesOther", 100),
+    ("timezone", 64),
+    ("motivation", 2000),
+    ("experience", 1500),
+    ("mindustry", 1500),
+)
 
 
 def _validate_case_evidence(event: Any) -> None:
@@ -48,6 +66,44 @@ def parse_case_report_payload(payload: dict[str, Any]) -> CasesReportSubmittedV1
     return event
 
 
+def parse_application_payload(payload: dict[str, Any]) -> CasesApplicationSubmittedV1:
+    """The generated model plus every schema rule it leaves out (the protocol's invalid
+    fixtures pin which ones)."""
+    event = CasesApplicationSubmittedV1.from_payload(payload)
+    for name, limit in _APPLICATION_LIMITS:
+        value = getattr(event, name)
+        if value is not None and len(value) > limit:
+            raise ValueError(f"{name} exceeds the protocol limit")
+    if len(event.languages) > 16 or not all(
+        _LANGUAGE.fullmatch(code) for code in event.languages
+    ):
+        raise ValueError("languages are invalid")
+    if not event.languages and event.languagesOther is None:
+        raise ValueError("languages or languagesOther is required")
+    if event.hoursPerWeek > 168:
+        raise ValueError("hoursPerWeek exceeds the protocol limit")
+    _check_scenarios(event.scenarios)
+    try:
+        valid_time = bool(_RFC3339.fullmatch(event.submittedAt)) and bool(
+            datetime.fromisoformat(event.submittedAt.upper())
+        )
+    except ValueError:
+        valid_time = False
+    if not valid_time:
+        raise ValueError("submittedAt is not an RFC 3339 date-time")
+    return event
+
+
+def _check_scenarios(scenarios: dict[str, Any]) -> None:
+    if len(scenarios) > 8:
+        raise ValueError("scenarios exceed the protocol limit")
+    for key, answer in scenarios.items():
+        if not _KEY.fullmatch(key):
+            raise ValueError("scenario key does not match its pattern")
+        if not isinstance(answer, str) or not 1 <= len(answer) <= 1000:
+            raise ValueError("scenario answer must contain 1-1000 characters")
+
+
 class CasesBus:
     def __init__(self, transport: RedisTransport) -> None:
         self._transport = transport
@@ -64,6 +120,21 @@ class CasesBus:
             parse_payload=parse_case_report_payload,
             callback=callback,
             is_active=is_active,
+        )
+
+    async def consume_applications(
+        self,
+        callback: Callable[[CasesApplicationSubmittedV1], Awaitable[None]],
+        *,
+        is_active: Callable[[], bool] | None = None,
+    ) -> None:
+        await self._transport.consume(
+            stream=APPLICATION_STREAM,
+            group_suffix=APPLICATION_GROUP_SUFFIX,
+            parse_payload=parse_application_payload,
+            callback=callback,
+            is_active=is_active,
+            private=True,
         )
 
     async def publish_case_notice(

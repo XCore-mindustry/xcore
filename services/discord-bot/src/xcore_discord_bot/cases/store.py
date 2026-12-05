@@ -90,6 +90,21 @@ class CaseStore:
         await self.database["case_report_limits"].create_index(
             "expires_at", expireAfterSeconds=0
         )
+        # Applications refused at intake; the website shows them by submission id.
+        await self.database["case_refusals"].create_index(
+            "expires_at", expireAfterSeconds=0
+        )
+        await self.database["case_refusals"].create_index(
+            [("discord_id", ASCENDING), ("created_at", DESCENDING)]
+        )
+        # The applicant's latest case, for the website's status page.
+        await cases.create_index(
+            [
+                ("kind", ASCENDING),
+                ("opener.discord_id", ASCENDING),
+                ("created_at", DESCENDING),
+            ]
+        )
         await self.database["moderation_audit"].create_index(
             "details.extra.case", sparse=True
         )

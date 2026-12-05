@@ -95,6 +95,10 @@ class Message:
         self.bot.failures.hit(label, after=True)
         return self
 
+    async def delete(self):
+        self.bot.calls.append(("message_delete", self.id))
+        self.channel.messages.remove(self)
+
 
 class TextChannel:
     type = discord.ChannelType.text

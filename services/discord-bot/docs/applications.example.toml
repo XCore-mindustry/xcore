@@ -1,0 +1,24 @@
+# APPLICATIONS_CONFIG_PATH. Role IDs below are placeholders.
+
+[positions.game_moderator]
+open = true
+deciders = [1000000000000000001, 1000000000000000002]  # Head of Staff, Overseer
+veto_roles = [1000000000000000003]                     # General Admin
+trial_role = 0
+min_age = 14
+min_hours = 12
+min_days = 7
+require_game_account = true
+cooldown_days = 30
+scenarios = ["grief", "chat-abuse", "friend"]
+
+[positions.discord_moderator]
+open = false
+deciders = [1000000000000000001, 1000000000000000002, 1000000000000000004]  # + Head of Discord
+veto_roles = [1000000000000000003]
+trial_role = 0
+min_age = 14
+min_guild_days = 30
+require_game_account = false
+cooldown_days = 30
+scenarios = ["discord-spam", "discord-conflict", "friend"]

@@ -53,6 +53,10 @@ class Settings(BaseSettings):
     cases_badges_enabled: bool = False
     cases_complaints_enabled: bool = False
     cases_maps_enabled: bool = False
+    cases_applications_enabled: bool = False
+    cases_applications_forum_id: int = 0
+    # Staff positions people apply for on the website (TOML); see cases/positions.py.
+    applications_config_path: str = ""
     cases_panel_channel_id: int = 0
     cases_staff_forum_id: int = 0
     cases_senior_forum_id: int = 0
@@ -113,6 +117,7 @@ class Settings(BaseSettings):
                 self.cases_badges_enabled,
                 self.cases_complaints_enabled,
                 self.cases_maps_enabled,
+                self.cases_applications_enabled,
             )
         )
 

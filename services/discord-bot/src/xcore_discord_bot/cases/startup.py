@@ -12,6 +12,7 @@ from ..permissions import (
 )
 from ._privacy import log_failure
 from .model import CaseKind
+from .positions import all_roles, positions, publish
 from .registry import FLAG_FIELDS
 from .threads import FORUM_TAGS
 
@@ -53,6 +54,13 @@ async def initialize_flows(service) -> None:
             if kind == CaseKind.MAP:
                 service.maps_enabled_at = service.now()
             service.registry.enable(kind)
+    if service.settings.applications_config_path and service.storage_available:
+        try:
+            await publish(service)
+        except Exception:  # noqa: BLE001 -- the website keeps the last snapshot
+            log_failure(
+                logger, CaseKind.APPLICATION, "Application settings sync failed"
+            )
 
 
 async def validate_flow(service, kind: CaseKind) -> list[str]:  # noqa: C901
@@ -63,6 +71,8 @@ async def validate_flow(service, kind: CaseKind) -> list[str]:  # noqa: C901
         if kind == CaseKind.MAP
         else "CASES_SENIOR_FORUM_ID"
         if kind == CaseKind.COMPLAINT
+        else "CASES_APPLICATIONS_FORUM_ID"
+        if kind == CaseKind.APPLICATION
         else "CASES_STAFF_FORUM_ID"
     )
     forum_id = threads.forum_id(kind)
@@ -74,10 +84,18 @@ async def validate_flow(service, kind: CaseKind) -> list[str]:  # noqa: C901
     parent_id = threads.user_parent_id(kind)
     if not forum_id:
         reasons.append(f"{forum_key} is not configured")
-    if kind != CaseKind.MAP and not settings.cases_panel_channel_id:
+    # Applications come from the website: no panel and no private threads.
+    member_facing = kind not in {CaseKind.MAP, CaseKind.APPLICATION}
+    if member_facing and not settings.cases_panel_channel_id:
         reasons.append("CASES_PANEL_CHANNEL_ID is not configured")
-    if kind != CaseKind.MAP and not parent_id:
+    if member_facing and not parent_id:
         reasons.append(f"{parent_key} is not configured")
+    if kind == CaseKind.APPLICATION:
+        try:
+            if not positions(settings):
+                reasons.append("APPLICATIONS_CONFIG_PATH has no positions")
+        except (OSError, ValueError) as error:
+            reasons.append(f"APPLICATIONS_CONFIG_PATH: {error}")
     if reasons:
         return reasons
     try:
@@ -129,6 +147,8 @@ async def validate_flow(service, kind: CaseKind) -> list[str]:  # noqa: C901
         expected = (
             senior_ids
             if kind == CaseKind.COMPLAINT
+            else set(all_roles(settings))
+            if kind == CaseKind.APPLICATION
             else set(admin_role_ids(settings) + general_admin_role_ids(settings))
         )
         for role_id in expected:
@@ -137,62 +157,68 @@ async def validate_flow(service, kind: CaseKind) -> list[str]:  # noqa: C901
                 reasons.append(
                     f"{forum_key}: configured staff role {role_id} cannot view the forum"
                 )
-        if kind == CaseKind.COMPLAINT:
+        # Complaints and applications (personal data, applicants may be minors) are hidden
+        # from every role that does not handle them.
+        if kind in {CaseKind.COMPLAINT, CaseKind.APPLICATION}:
             for role in guild.roles:
                 if (
-                    role.id not in senior_ids
+                    role.id not in expected
                     and role.id not in exempt_ids
                     and role != guild.default_role
                     and forum.permissions_for(role).view_channel
                 ):
                     reasons.append(
-                        f"{forum_key} is visible to non-senior role {role.id}"
+                        f"{forum_key} is visible to role {role.id}, which does not handle it"
                     )
-        try:
-            parent = await threads.channel(parent_id)
-        except (discord.NotFound, discord.Forbidden):
-            return reasons + [
-                f"{parent_key}: the channel does not exist or the bot cannot see it"
-            ]
-        if parent.type != discord.ChannelType.text:
-            reasons.append(f"{parent_key} must be a text channel")
-        elif parent.guild.id != guild.id:
-            reasons.append(f"{parent_key} must be in the same guild as {forum_key}")
-        else:
-            perms = parent.permissions_for(guild.me)
-            for name in (
-                "view_channel",
-                "send_messages",
-                "send_messages_in_threads",
-                "read_message_history",
-                "create_private_threads",
-                "manage_threads",
-            ):
-                if not getattr(perms, name):
-                    reasons.append(f"{parent_key}: bot needs {name}")
-            everyone = parent.permissions_for(guild.default_role)
-            if not everyone.view_channel or not everyone.send_messages_in_threads:
-                reasons.append(
-                    f"{parent_key}: members must be able to view and write in their threads"
-                )
-            if kind == CaseKind.COMPLAINT:
-                for role_id in senior_ids:
-                    role = guild.get_role(role_id)
-                    if role is None or not parent.permissions_for(role).view_channel:
-                        reasons.append(
-                            f"{parent_key}: senior role {role_id} cannot view the parent"
-                        )
-                # Seeing the parent is harmless: a private thread is readable only by
-                # its members and by roles with Manage Threads.
-                for role in guild.roles:
-                    if (
-                        role.id not in senior_ids
-                        and role.id not in exempt_ids
-                        and parent.permissions_for(role).manage_threads
-                    ):
-                        reasons.append(
-                            f"{parent_key}: non-senior role {role.id} has Manage Threads"
-                        )
+        if kind != CaseKind.APPLICATION:
+            try:
+                parent = await threads.channel(parent_id)
+            except (discord.NotFound, discord.Forbidden):
+                return reasons + [
+                    f"{parent_key}: the channel does not exist or the bot cannot see it"
+                ]
+            if parent.type != discord.ChannelType.text:
+                reasons.append(f"{parent_key} must be a text channel")
+            elif parent.guild.id != guild.id:
+                reasons.append(f"{parent_key} must be in the same guild as {forum_key}")
+            else:
+                perms = parent.permissions_for(guild.me)
+                for name in (
+                    "view_channel",
+                    "send_messages",
+                    "send_messages_in_threads",
+                    "read_message_history",
+                    "create_private_threads",
+                    "manage_threads",
+                ):
+                    if not getattr(perms, name):
+                        reasons.append(f"{parent_key}: bot needs {name}")
+                everyone = parent.permissions_for(guild.default_role)
+                if not everyone.view_channel or not everyone.send_messages_in_threads:
+                    reasons.append(
+                        f"{parent_key}: members must be able to view and write in their threads"
+                    )
+                if kind == CaseKind.COMPLAINT:
+                    for role_id in senior_ids:
+                        role = guild.get_role(role_id)
+                        if (
+                            role is None
+                            or not parent.permissions_for(role).view_channel
+                        ):
+                            reasons.append(
+                                f"{parent_key}: senior role {role_id} cannot view the parent"
+                            )
+                    # Seeing the parent is harmless: a private thread is readable only by
+                    # its members and by roles with Manage Threads.
+                    for role in guild.roles:
+                        if (
+                            role.id not in senior_ids
+                            and role.id not in exempt_ids
+                            and parent.permissions_for(role).manage_threads
+                        ):
+                            reasons.append(
+                                f"{parent_key}: non-senior role {role.id} has Manage Threads"
+                            )
         if not reasons:
             names = {tag.name for tag in forum.available_tags}
             missing = [name for name in FORUM_TAGS if name not in names]

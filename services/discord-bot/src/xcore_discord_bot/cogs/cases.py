@@ -10,6 +10,7 @@ from ..cases.access import staff_roles
 from ..cases.ids import parse_case_number
 from ..cases.modals import error_text
 from ..cases.model import CaseKind, Party
+from ..cases.positions import positions, publish
 from ..cases.views import LanguageView
 from ..i18n import t
 from ..permissions import has_any_role, head_admin_role_ids
@@ -37,6 +38,9 @@ class CasesCog(commands.Cog):
     cases_group = app_commands.Group(name="cases", description="Find and manage cases")
     panel_group = app_commands.Group(
         name="panel", description="Public cases panel", parent=cases_group
+    )
+    applications_group = app_commands.Group(
+        name="applications", description="Staff applications from the website"
     )
 
     def __init__(self, bot) -> None:
@@ -126,7 +130,8 @@ class CasesCog(commands.Cog):
     @app_commands.describe(number="Case number, for example #57")
     @case_command_boundary
     async def reopen(self, interaction: Interaction, number: str) -> None:
-        locale = await self._begin(interaction, senior=True)
+        # The service checks the reopen roles: head admins, or an application's deciders.
+        locale = await self._begin(interaction)
         if locale is None:
             return
         try:
@@ -183,3 +188,45 @@ class CasesCog(commands.Cog):
             ephemeral=True,
         )
         await self.service.store.remember_interaction(interaction)
+
+    @applications_group.command(
+        name="open", description="Accept applications for a staff position"
+    )
+    @app_commands.describe(position="Position key from the applications config")
+    async def applications_open(self, interaction: Interaction, position: str) -> None:
+        await self._set_open(interaction, position, True)
+
+    @applications_group.command(
+        name="close", description="Stop accepting applications for a staff position"
+    )
+    @app_commands.describe(position="Position key from the applications config")
+    async def applications_close(self, interaction: Interaction, position: str) -> None:
+        await self._set_open(interaction, position, False)
+
+    @applications_open.autocomplete("position")
+    @applications_close.autocomplete("position")
+    async def _position_choices(self, interaction: Interaction, current: str):
+        return [
+            app_commands.Choice(name=key, value=key)
+            for key in positions(self.service.settings)
+            if current.lower() in key
+        ][:25]
+
+    async def _set_open(self, interaction: Interaction, key: str, value: bool) -> None:
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        locale = await self.service.store.remember_interaction(interaction)
+        spec = positions(self.service.settings).get(key)
+        if spec is None:
+            text = t(locale, "applications-unknown-position")
+        elif not has_any_role(interaction.user, spec.deciders):
+            text = t(locale, "error-not-allowed")
+        elif not self.service.storage_available:
+            text = t(locale, "error-try-again-later")
+        else:
+            await publish(self.service, {key: value})
+            text = t(
+                locale,
+                "applications-now-open" if value else "applications-now-closed",
+                position=key,
+            )
+        await interaction.followup.send(text, ephemeral=True)

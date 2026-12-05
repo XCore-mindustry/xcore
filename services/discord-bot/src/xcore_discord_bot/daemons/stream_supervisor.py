@@ -20,7 +20,7 @@ class StreamSupervisor:
         if self._tasks:
             return
 
-        consumers = (
+        consumers: tuple[tuple[Any, str], ...] = (
             (runtime_consumers.consume_game_chat(self._bot), "redis-chat-consumer"),
             (
                 runtime_consumers.consume_global_chat(self._bot),
@@ -67,6 +67,13 @@ class StreamSupervisor:
                 (
                     runtime_consumers.consume_case_reports(self._bot),
                     "redis-case-report-consumer",
+                ),
+            )
+        if runtime_consumers.case_applications_configured(self._bot):
+            consumers += (
+                (
+                    runtime_consumers.consume_case_applications(self._bot),
+                    "redis-case-application-consumer",
                 ),
             )
 

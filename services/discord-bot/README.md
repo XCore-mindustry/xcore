@@ -240,7 +240,9 @@ off; the rest of the bot, and the other flows, keep running.
 Environment variables:
 
 - `CASES_REPORTS_ENABLED`, `CASES_APPEALS_ENABLED`, `CASES_BADGES_ENABLED`,
-  `CASES_COMPLAINTS_ENABLED`, `CASES_MAPS_ENABLED`: `false`. One switch per flow.
+  `CASES_COMPLAINTS_ENABLED`, `CASES_MAPS_ENABLED`, `CASES_APPLICATIONS_ENABLED`: `false`. One
+  switch per flow. Turn applications on only after the Redis ACL lets nothing but the website
+  write `xcore:evt:cases:application`: the bot trusts the Discord ID in that event.
 - `CASES_PANEL_CHANNEL_ID`: `0`. The public panel and the parent of private user threads.
 - `CASES_STAFF_FORUM_ID`: `0`. Private forum for reports, appeals and badge requests.
 - `CASES_SENIOR_FORUM_ID`: `0`. Senior-only forum for complaints.
@@ -261,6 +263,11 @@ Environment variables:
 - `CASES_REPORTER_COOLDOWN_SECONDS`: `60`. Cross-server reporter cooldown. Keep it at or below every
   server's `[cases.reports] cooldown_seconds`, or a report the server accepted is refused later.
 - `CASES_NOTICE_TTL_DAYS`: `30`. Lifetime of an undelivered in-game notice.
+- `CASES_APPLICATIONS_FORUM_ID`: `0`. Private forum for staff applications, visible only to
+  the roles of the positions.
+- `APPLICATIONS_CONFIG_PATH`: blank. TOML file with the positions people can apply for; the
+  format is in [`cases/positions.py`](src/xcore_discord_bot/cases/positions.py) and an example
+  in [`docs/applications.example.toml`](docs/applications.example.toml).
 - `DISCORD_MAPS_FORUM_ID`: `0`. The existing public maps forum.
 - `MAPS_TAG_WAITING`, `MAPS_TAG_ACCEPTED`, `MAPS_TAG_REJECTED`: `Waiting`, `Accepted`,
   `Rejected`. Tag names in the maps forum; they must already exist there.
@@ -279,14 +286,19 @@ At start-up each switched-on flow is checked: channel types and guild, that the 
 hidden from `@everyone` and visible to the staff roles, that the complaint forum is visible to
 senior roles only, and the bot's permissions (view, send, send in threads, read history, manage
 threads; create private threads in the panel channel). The staff forums need the tags `Report`,
-`Appeal`, `Badge`, `Complaint`, `Open`, `Taken`, `Resolved`, `Rejected`; the bot creates the
-missing ones if it has Manage Channels there, otherwise the log names them.
+`Appeal`, `Badge`, `Complaint`, `Application`, `Open`, `Taken`, `Resolved`, `Rejected`; the bot
+creates the missing ones if it has Manage Channels there, otherwise the log names them. The
+applications forum needs no panel channel; it must be hidden from `@everyone` and visible to
+every role named in the positions config.
 
 Commands (registered only while at least one switch is on):
 
 - `/cases panel publish` (head admin) publishes the panel, or edits the published message in
   place. After that the bot keeps it up to date by itself when switches change.
-- `/cases find` (any staff role), `/cases reopen` and `/cases subject` (head admin).
+- `/cases find` (any staff role), `/cases reopen` and `/cases subject` (head admin). On an
+  application these follow the roles of its position instead.
+- `/applications open|close <position>` (the position's deciders) override `open` from the
+  config. The bot writes the positions to `case_settings`, where the website reads them.
 - `/language` and the panel's language button store a person's language choice. Without a
   choice the bot follows the language of their Discord client.
 

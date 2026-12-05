@@ -26,12 +26,13 @@ FORUM_TAGS = (
     "Appeal",
     "Badge",
     "Complaint",
+    "Application",
     "Open",
     "Taken",
     "Resolved",
     "Rejected",
 )
-KIND_TAGS = ("Report", "Appeal", "Badge", "Complaint")
+KIND_TAGS = ("Report", "Appeal", "Badge", "Complaint", "Application")
 # A post or thread a failed attempt left behind is recent; older archives are not walked.
 ADOPT_ARCHIVED_LIMIT = 200
 WEEK_MINUTES = 10080
@@ -74,6 +75,8 @@ class CaseThreads:
             return self.settings.discord_maps_forum_id
         if kind == CaseKind.COMPLAINT:
             return self.settings.cases_senior_forum_id
+        if kind == CaseKind.APPLICATION:
+            return self.settings.cases_applications_forum_id
         return self.settings.cases_staff_forum_id
 
     def user_parent_id(self, kind: CaseKind) -> int:
@@ -97,6 +100,7 @@ class CaseThreads:
                 self.settings.cases_staff_forum_id,
                 self.settings.cases_senior_forum_id,
                 self.settings.discord_maps_forum_id,
+                self.settings.cases_applications_forum_id,
             }
             - {0}
         )
