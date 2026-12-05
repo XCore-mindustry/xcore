@@ -3,6 +3,7 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { locales, type Locale } from "@/i18n/config";
 import { communityCopy } from "@/i18n/community";
+import { applyCopy } from "@/i18n/apply";
 import { glyph } from "@/content";
 import { Glyph } from "./kit";
 
@@ -11,6 +12,7 @@ const items = [
   { id: "top", glyph: glyph.star },
   { id: "matches", glyph: glyph.modePvp },
   { id: "me", glyph: glyph.link },
+  { id: "apply", glyph: glyph.admin },
 ] as const;
 
 export function CommunityNav({ lang }: { lang: Locale }) {
@@ -21,7 +23,7 @@ export function CommunityNav({ lang }: { lang: Locale }) {
 
 export function CommunityNavLinks({ lang, path = "", query = "" }: { lang: Locale; path?: string; query?: string }) {
   const t = communityCopy(lang);
-  const short = { players: t.players, top: t.navTop, matches: t.matches, me: t.navMe };
+  const short = { players: t.players, top: t.navTop, matches: t.matches, me: t.navMe, apply: applyCopy(lang).nav };
   // Keep link codes and filters when changing language.
   const here = (locale: Locale) => {
     const pathname = path ? path.replace(/^\/[a-z]{2}(?=\/|$)/, `/${locale}`) : `/${locale}/players`;

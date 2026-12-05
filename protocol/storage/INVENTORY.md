@@ -8,13 +8,16 @@ component check it. See [README.md](README.md) for how to change a shared docume
 
 | Collection | Schema | Writers | Readers |
 |---|---|---|---|
-| `bans` | [bans.v1](schemas/bans.v1.json) | plugin, bot | plugin, bot |
+| `bans` | [bans.v1](schemas/bans.v1.json) | plugin, bot | plugin, bot, web |
 | `case_notices` | — | plugin, bot | plugin, bot |
+| `case_refusals` | — | bot | bot, web |
+| `case_settings` | — | bot | bot, web |
+| `cases` | — | bot | bot, web |
 | `counters` | [counters.v1](schemas/counters.v1.json) | plugin, bot | plugin, bot |
 | `games_v2` | — | plugin, bot | plugin, bot, web |
 | `maps` | — | plugin | plugin, web |
-| `moderation_audit` | — | plugin, bot | plugin, bot |
-| `mutes` | [mutes.v1](schemas/mutes.v1.json) | plugin, bot | plugin, bot |
+| `moderation_audit` | — | plugin, bot | plugin, bot, web |
+| `mutes` | [mutes.v1](schemas/mutes.v1.json) | plugin, bot | plugin, bot, web |
 | `permission_grants` | [permission_grants.v1](schemas/permission_grants.v1.json) | plugin, bot | plugin, bot |
 | `player_totals` | — | plugin, bot | plugin, bot, web |
 | `players` | [players.v1](schemas/players.v1.json) | plugin, bot | plugin, bot, web |
@@ -25,7 +28,7 @@ component check it. See [README.md](README.md) for how to change a shared docume
 | `settings` | — | plugin | plugin, bot, web |
 | `staff_activity` | — | plugin | bot |
 
-Used by one component only: `account_operation_receipts` (plugin), `admins` (plugin (legacy, read by V1)), `case_panels` (bot), `case_report_limits` (bot), `cases` (bot), `discord_season_posts` (bot), `discord_user_prefs` (bot), `events` (plugin), `map_entities` (plugin), `map_upload_history` (plugin), `map_uploads` (plugin), `private_messages` (plugin), `rating_merge_pending` (bot), `web_account_intents` (web (its own database)).
+Used by one component only: `account_operation_receipts` (plugin), `admins` (plugin (legacy, read by V1)), `case_panels` (bot), `case_report_limits` (bot), `discord_season_posts` (bot), `discord_user_prefs` (bot), `events` (plugin), `map_entities` (plugin), `map_upload_history` (plugin), `map_uploads` (plugin), `private_messages` (plugin), `rating_merge_pending` (bot), `web_account_intents` (web (its own database)), `web_applications` (web (its own database)).
 
 ## `bans`
 
@@ -33,12 +36,13 @@ One ban per document. A ban matches a player by uuid or by ip; unbanning deletes
 
 - **plugin**: [`V7__AssignBanIds.java`](../../plugins/xcore/src/main/java/org/xcore/plugin/database/migration/V7__AssignBanIds.java), [`BanDataRepository.java`](../../plugins/xcore/src/main/java/org/xcore/plugin/database/repository/BanDataRepository.java), [`DataRepository.java`](../../plugins/xcore/src/main/java/org/xcore/plugin/database/repository/DataRepository.java), [`BanData.java`](../../plugins/xcore/src/main/java/org/xcore/plugin/model/BanData.java), [`ModelData.java`](../../plugins/xcore/src/main/java/org/xcore/plugin/model/ModelData.java), [`Punishment.java`](../../plugins/xcore/src/main/java/org/xcore/plugin/model/Punishment.java)
 - **bot**: [`account_merge_store.py`](../../services/discord-bot/src/xcore_discord_bot/account_merge_store.py), [`appeals.py`](../../services/discord-bot/src/xcore_discord_bot/cases/flows/appeals.py), [`punishment_store.py`](../../services/discord-bot/src/xcore_discord_bot/punishment_store.py), [`store_mappers.py`](../../services/discord-bot/src/xcore_discord_bot/store_mappers.py)
+- **web**: [`applications.ts`](../../web/src/lib/server/applications.ts)
 
 | Field | Type | Written by | Read by | Fallback when missing |
 |---|---|---|---|---|
 | `_id` | objectId | **plugin** `BanDataRepository.java`<br>**bot** `punishment_store.py` | **plugin** `BanDataRepository.java`<br>**bot** `punishment_store.py` |  |
 | `ban_id` | positiveInt32 | **plugin** `BanData.java`, `V7__AssignBanIds.java`, `BanDataRepository.java`<br>**bot** `punishment_store.py`, `account_merge_store.py` | **plugin** `BanData.java`<br>**bot** `store_mappers.py`, `appeals.py` | **bot** None when missing or 0; appeals reject a ban_id that is not a positive int |
-| `uuid` | string | **plugin** `Punishment.java`, `DataRepository.java`<br>**bot** `punishment_store.py`, `account_merge_store.py` | **plugin** `Punishment.java`<br>**bot** `store_mappers.py`, `punishment_store.py`, `appeals.py` | **bot** None when blank |
+| `uuid` | string | **plugin** `Punishment.java`, `DataRepository.java`<br>**bot** `punishment_store.py`, `account_merge_store.py` | **plugin** `Punishment.java`<br>**bot** `store_mappers.py`, `punishment_store.py`, `appeals.py`<br>**web** `applications.ts` | **bot** None when blank |
 | `ip` | string \| null | **plugin** `BanData.java`, `BanDataRepository.java`<br>**bot** `punishment_store.py`, `account_merge_store.py` | **plugin** `BanData.java`<br>**bot** `store_mappers.py`, `punishment_store.py`, `appeals.py` | **bot** None when blank |
 | `pid` | int32 \| null | **plugin** `Punishment.java`, `V7__AssignBanIds.java`, `DataRepository.java`<br>**bot** `punishment_store.py`, `account_merge_store.py` | **plugin** `Punishment.java`<br>**bot** `store_mappers.py`, `appeals.py` | **plugin** looked up from players by uuid on save and on lazy ban_id assignment; **bot** None when missing or the sentinel |
 | `case_number` | int32 \| null | **plugin** `Punishment.java`<br>**bot** `punishment_store.py` | **plugin** `Punishment.java`<br>**bot** `store_mappers.py` | **bot** None when missing or 0 |
@@ -46,7 +50,7 @@ One ban per document. A ban matches a player by uuid or by ip; unbanning deletes
 | `admin_name` | string | **plugin** `Punishment.java`<br>**bot** `punishment_store.py` | **plugin** `Punishment.java`<br>**bot** `store_mappers.py`, `appeals.py` | **plugin** "Unknown"; **bot** "Unknown" when missing or blank |
 | `admin_discord_id` | string \| null | **plugin** `Punishment.java`<br>**bot** `punishment_store.py` | **plugin** `Punishment.java`<br>**bot** `store_mappers.py`, `appeals.py` | **plugin** ""; **bot** None when missing or blank |
 | `reason` | string | **plugin** `Punishment.java`, `DataRepository.java`<br>**bot** `punishment_store.py`, `account_merge_store.py` | **plugin** `Punishment.java`<br>**bot** `store_mappers.py`, `account_merge_store.py`, `appeals.py` | **plugin** "Not Specified"; **bot** "Not Specified" when missing or blank |
-| `expire_date` | date \| null | **plugin** `Punishment.java`<br>**bot** `punishment_store.py` | **plugin** `Punishment.java`<br>**bot** `store_mappers.py`, `punishment_store.py`, `appeals.py` | **plugin** permanent when missing or null; **bot** permanent when missing or null; list_bans re-reads the page with expire_date as a long when a date is out of Python's range |
+| `expire_date` | date \| null | **plugin** `Punishment.java`<br>**bot** `punishment_store.py` | **plugin** `Punishment.java`<br>**bot** `store_mappers.py`, `punishment_store.py`, `appeals.py`<br>**web** `applications.ts` | **plugin** permanent when missing or null; **bot** permanent when missing or null; list_bans re-reads the page with expire_date as a long when a date is out of Python's range |
 | `created_at` | int64 | **plugin** `ModelData.java` | **plugin** `ModelData.java` |  |
 | `updated_at` | int64 | **plugin** `ModelData.java` | **plugin** `ModelData.java` |  |
 | `deleted_at` | int64 | **plugin** `ModelData.java` | **plugin** `ModelData.java` |  |
@@ -85,11 +89,12 @@ At most one mute per player uuid; both writers replace the document by uuid and 
 
 - **plugin**: [`DataRepository.java`](../../plugins/xcore/src/main/java/org/xcore/plugin/database/repository/DataRepository.java), [`MuteDataRepository.java`](../../plugins/xcore/src/main/java/org/xcore/plugin/database/repository/MuteDataRepository.java), [`ModelData.java`](../../plugins/xcore/src/main/java/org/xcore/plugin/model/ModelData.java), [`Punishment.java`](../../plugins/xcore/src/main/java/org/xcore/plugin/model/Punishment.java), [`ModerationService.java`](../../plugins/xcore/src/main/java/org/xcore/plugin/service/moderation/ModerationService.java)
 - **bot**: [`account_merge_store.py`](../../services/discord-bot/src/xcore_discord_bot/account_merge_store.py), [`appeals.py`](../../services/discord-bot/src/xcore_discord_bot/cases/flows/appeals.py), [`mongo_store.py`](../../services/discord-bot/src/xcore_discord_bot/mongo_store.py), [`punishment_store.py`](../../services/discord-bot/src/xcore_discord_bot/punishment_store.py), [`staff_actions.py`](../../services/discord-bot/src/xcore_discord_bot/staff_actions.py), [`store_mappers.py`](../../services/discord-bot/src/xcore_discord_bot/store_mappers.py)
+- **web**: [`applications.ts`](../../web/src/lib/server/applications.ts)
 
 | Field | Type | Written by | Read by | Fallback when missing |
 |---|---|---|---|---|
 | `_id` | objectId | **plugin** `MuteDataRepository.java`<br>**bot** `punishment_store.py` | **plugin** `MuteDataRepository.java` |  |
-| `uuid` | string | **plugin** `Punishment.java`, `DataRepository.java`<br>**bot** `punishment_store.py`, `account_merge_store.py` | **plugin** `Punishment.java`<br>**bot** `store_mappers.py`, `mongo_store.py` | **bot** MuteDoc requires it: find_mute raises on a mute without uuid |
+| `uuid` | string | **plugin** `Punishment.java`, `DataRepository.java`<br>**bot** `punishment_store.py`, `account_merge_store.py` | **plugin** `Punishment.java`<br>**bot** `store_mappers.py`, `mongo_store.py`<br>**web** `applications.ts` | **bot** MuteDoc requires it: find_mute raises on a mute without uuid |
 | `pid` | int32 \| null | **plugin** `Punishment.java`, `ModerationService.java`, `DataRepository.java`<br>**bot** `punishment_store.py`, `account_merge_store.py` | **plugin** `Punishment.java`<br>**bot** `store_mappers.py`, `staff_actions.py`, `appeals.py` | **bot** None when missing or the sentinel: the logs leave the PID out, the appeal subject takes the PID of the player with the mute's uuid |
 | `case_number` | int32 \| null | **plugin** `Punishment.java`<br>**bot** `punishment_store.py` | **plugin** `Punishment.java`<br>**bot** `store_mappers.py` | **bot** None when missing or 0 |
 | `name` | string | **plugin** `Punishment.java`, `DataRepository.java`<br>**bot** `punishment_store.py`, `account_merge_store.py` | **plugin** `Punishment.java`<br>**bot** `store_mappers.py`, `mongo_store.py` | **plugin** "Unknown"; **bot** MuteDoc requires it; "Unknown" when blank |
@@ -187,6 +192,33 @@ Disagreements and constraints:
 - `discord_linked_at`: The plugin writes an int64 kept monotonic through discord_link_generation; the bot's account merge writes a plain int (0 is stored as int32) and does not advance discord_link_generation. Every reader compares numerically, so the width is harmless.
 - `created_model_time`: The website falls back to created_model_time when created_at is missing. No writer has used that name: before V1 the field was createdModelTime, and V1 renamed it to created_at.
 
+## `cases`
+
+No schema yet.
+
+- **bot**: [`store.py`](../../services/discord-bot/src/xcore_discord_bot/cases/store.py)
+- **web**: [`applications.ts`](../../web/src/lib/server/applications.ts)
+
+- The website reads staff applications only through the web_application_cases view the bot creates (WEB_VIEWS in cases/store.py): status, dates, submission id, the opener's Discord ID, position, cooldown, whether an interview is set, and the resolution's code, reason and text. Votes, answers, notes and staff names stay out.
+
+## `case_settings`
+
+No schema yet.
+
+- **bot**: [`positions.py`](../../services/discord-bot/src/xcore_discord_bot/cases/positions.py)
+- **web**: [`applications.ts`](../../web/src/lib/server/applications.ts)
+
+- _id applications is a snapshot the bot writes from its positions file and /applications open|close: enabled, and each position without its Discord role IDs. The website has no copy of the file.
+
+## `case_refusals`
+
+No schema yet.
+
+- **bot**: [`applications.py`](../../services/discord-bot/src/xcore_discord_bot/cases/flows/applications.py), [`store.py`](../../services/discord-bot/src/xcore_discord_bot/cases/store.py)
+- **web**: [`applications.ts`](../../web/src/lib/server/applications.ts)
+
+- Applications the bot refused at intake, keyed refused:<submissionId> and kept 30 days (expires_at TTL).
+
 ## `player_totals`
 
 No schema yet.
@@ -216,6 +248,7 @@ No schema yet.
 
 - **plugin**: [`V11__NormalizeAuditActors.java`](../../plugins/xcore/src/main/java/org/xcore/plugin/database/migration/V11__NormalizeAuditActors.java), [`V12__ClearClosedAccountCredentials.java`](../../plugins/xcore/src/main/java/org/xcore/plugin/database/migration/V12__ClearClosedAccountCredentials.java), [`AuditRecordRepository.java`](../../plugins/xcore/src/main/java/org/xcore/plugin/database/repository/AuditRecordRepository.java)
 - **bot**: [`audit_store.py`](../../services/discord-bot/src/xcore_discord_bot/audit_store.py), [`reports.py`](../../services/discord-bot/src/xcore_discord_bot/cases/flows/reports.py), [`store.py`](../../services/discord-bot/src/xcore_discord_bot/cases/store.py), [`staff_activity.py`](../../services/discord-bot/src/xcore_discord_bot/staff_activity.py)
+- **web**: [`applications.ts`](../../web/src/lib/server/applications.ts)
 
 - V11 renamed actor._id to actor.id; a server on a jar older than V11 still writes actor._id until it restarts.
 

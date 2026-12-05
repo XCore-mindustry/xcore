@@ -573,5 +573,8 @@ class Database:
         return self.collections.setdefault(name, Collection(self))
 
     async def command(self, name):
+        if isinstance(name, dict):  # create/collMod of a view: the fake keeps no views
+            assert set(name) >= {"viewOn", "pipeline"}
+            return {"ok": 1}
         assert name == "ping"
         return {"ok": 1}

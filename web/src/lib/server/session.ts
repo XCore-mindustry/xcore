@@ -28,14 +28,18 @@ export type OAuthAttempt = {
 let indexes: Promise<void> | undefined;
 export async function sessionDb() {
   const db = await getWebDb();
-  indexes ??= Promise.all(
-    ["web_sessions", "web_oauth", "web_rate_limits", "web_account_intents"].map(
+  indexes ??= Promise.all([
+    ...["web_sessions", "web_oauth", "web_rate_limits", "web_account_intents", "web_applications"].map(
       (name) =>
         db
           .collection(name)
           .createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
     ),
-  )
+    // One application in flight per Discord account.
+    db
+      .collection("web_applications")
+      .createIndex({ discordId: 1 }, { unique: true, partialFilterExpression: { active: true } }),
+  ])
     .then(() => undefined)
     .catch((error) => {
       indexes = undefined;

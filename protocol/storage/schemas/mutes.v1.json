@@ -32,7 +32,8 @@
       },
       "x-read-by": {
         "plugin": ["plugins/xcore/src/main/java/org/xcore/plugin/model/Punishment.java"],
-        "bot": ["services/discord-bot/src/xcore_discord_bot/store_mappers.py", "services/discord-bot/src/xcore_discord_bot/mongo_store.py"]
+        "bot": ["services/discord-bot/src/xcore_discord_bot/store_mappers.py", "services/discord-bot/src/xcore_discord_bot/mongo_store.py"],
+        "web": ["web/src/lib/server/applications.ts"]
       },
       "x-fallback": {"bot": "MuteDoc requires it: find_mute raises on a mute without uuid"}
     },
@@ -158,7 +159,8 @@
           "services/discord-bot/src/xcore_discord_bot/mongo_store.py",
           "services/discord-bot/src/xcore_discord_bot/punishment_store.py"
         ]
-      }
+      },
+        "web": ["web/src/lib/server/applications.ts"]
     },
     "created_at": {
       "$ref": "urn:xcore:storage:bson-types:v1#/$defs/int64",

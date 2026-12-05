@@ -61,7 +61,8 @@
           "services/discord-bot/src/xcore_discord_bot/store_mappers.py",
           "services/discord-bot/src/xcore_discord_bot/punishment_store.py",
           "services/discord-bot/src/xcore_discord_bot/cases/flows/appeals.py"
-        ]
+        ],
+        "web": ["web/src/lib/server/applications.ts"]
       },
       "x-fallback": {"bot": "None when blank"}
     },
@@ -206,7 +207,8 @@
           "services/discord-bot/src/xcore_discord_bot/store_mappers.py",
           "services/discord-bot/src/xcore_discord_bot/punishment_store.py",
           "services/discord-bot/src/xcore_discord_bot/cases/flows/appeals.py"
-        ]
+        ],
+        "web": ["web/src/lib/server/applications.ts"]
       },
       "x-fallback": {
         "bot": "permanent when missing or null; list_bans re-reads the page with expire_date as a long when a date is out of Python's range",
