@@ -548,9 +548,9 @@ async def purge(service, case: Case) -> None:
             for message_id in posted:
                 try:
                     message = await thread.fetch_message(message_id)
+                    await message.delete()
                 except discord.NotFound:
-                    continue
-                await message.delete()
+                    continue  # already gone, also when deleted between fetch and delete
     await service.checkpoint(
         case.number,
         unset_fields=tuple(f"payload.{name}" for name in PRIVATE_FIELDS),
