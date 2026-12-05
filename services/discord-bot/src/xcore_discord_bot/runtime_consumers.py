@@ -211,6 +211,46 @@ async def consume_case_reports(bot: XCoreDiscordBot) -> None:
     await run_consumer_forever(bot.bus, "Case report", consume, dispatch)
 
 
+CASE_APPLICATION_EVENT = "cases.application.submitted"
+
+
+def case_applications_configured(bot: XCoreDiscordBot) -> bool:
+    service = bot.container.cases
+    if not service.settings.cases_applications_enabled:
+        return False
+    return any(
+        flow.kind == CaseKind.APPLICATION
+        and callable(flow.event_hooks.get(CASE_APPLICATION_EVENT))
+        for flow in service.registry.configured(service.settings)
+    )
+
+
+def case_applications_active(bot: XCoreDiscordBot) -> bool:
+    service = bot.container.cases
+    return (
+        case_applications_configured(bot)
+        and service.storage_available
+        and service.registry.enabled(CaseKind.APPLICATION)
+    )
+
+
+async def consume_case_applications(bot: XCoreDiscordBot) -> None:
+    if not case_applications_configured(bot):
+        return
+    await bot.container.cases_reconcile_daemon.ready.wait()
+    service = bot.container.cases
+
+    async def dispatch(payload) -> None:
+        await service.registry.dispatch_event(CASE_APPLICATION_EVENT, service, payload)
+
+    async def consume(callback) -> None:
+        await bot.container.cases_bus.consume_applications(
+            callback, is_active=lambda: case_applications_active(bot)
+        )
+
+    await run_consumer_forever(bot.bus, "Case application", consume, dispatch)
+
+
 async def consume_bans(bot: XCoreDiscordBot) -> None:
     async def dispatch(event: ModerationBanCreatedV1) -> None:
         if bot.settings.discord_bans_channel_id:

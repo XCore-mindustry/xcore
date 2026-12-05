@@ -23,6 +23,7 @@ FLAG_FIELDS = {
     CaseKind.BADGE: "cases_badges_enabled",
     CaseKind.COMPLAINT: "cases_complaints_enabled",
     CaseKind.MAP: "cases_maps_enabled",
+    CaseKind.APPLICATION: "cases_applications_enabled",
 }
 # Verbs the core implements itself; a flow cannot register an action under these names.
 CORE_VERBS = frozenset({"take", "release", "reject", "reopen"})

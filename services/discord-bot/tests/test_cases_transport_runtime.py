@@ -50,6 +50,7 @@ def service(
         cases_badges_enabled=False,
         cases_maps_enabled=False,
         cases_complaints_enabled=False,
+        cases_applications_enabled=False,
         cases_enabled=flag,
     )
     registry = FlowRegistry()

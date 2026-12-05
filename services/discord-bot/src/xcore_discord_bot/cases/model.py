@@ -14,6 +14,7 @@ class CaseKind(StrEnum):
     BADGE = "badge"
     COMPLAINT = "complaint"
     MAP = "map"
+    APPLICATION = "application"
 
 
 class CaseStatus(StrEnum):
@@ -59,6 +60,7 @@ RESOLUTIONS = {
     CaseKind.BADGE: frozenset({"granted", "rejected"}),
     CaseKind.COMPLAINT: frozenset({"upheld", "rejected"}),
     CaseKind.MAP: frozenset({"accepted", "rejected"}),
+    CaseKind.APPLICATION: frozenset({"accepted", "rejected"}),
 }
 
 
@@ -173,7 +175,7 @@ class Origin:
     server: str | None = None
 
     def __post_init__(self) -> None:
-        if self.source not in {"game", "discord", "forum"}:
+        if self.source not in {"game", "discord", "forum", "web"}:
             raise ValueError("Invalid case origin")
         if not self.submission_id or len(self.submission_id) > 64:
             raise ValueError("Submission id must contain 1–64 characters")

@@ -119,7 +119,10 @@ class RedisTransport:
         skip_discord_producer: bool = False,
         max_attempts: int = MAX_ATTEMPTS_EVT,
         is_active: Callable[[], bool] | None = None,
+        private: bool = False,
     ) -> None:
+        """``private``: the entry holds personal data. It is deleted (``XDEL``) once it is
+        acknowledged, and its dead-letter copy leaves out ``payload_json``."""
         redis = self._require_redis()
         group = f"{self._settings.redis_group_prefix}:{group_suffix}"
         consumer = self._settings.redis_consumer_name
@@ -144,6 +147,7 @@ class RedisTransport:
                     skip_discord_producer=skip_discord_producer,
                     max_attempts=max_attempts,
                     is_active=is_active,
+                    private=private,
                 )
                 self._last_reclaim_at[group] = now
 
@@ -177,6 +181,7 @@ class RedisTransport:
                         skip_discord_producer=skip_discord_producer,
                         max_attempts=max_attempts,
                         source="live",
+                        private=private,
                     )
 
     async def _reclaim_pending(
@@ -191,6 +196,7 @@ class RedisTransport:
         skip_discord_producer: bool,
         max_attempts: int,
         is_active: Callable[[], bool] | None = None,
+        private: bool = False,
     ) -> None:
         redis = self._require_redis()
         cursor = "0-0"
@@ -229,6 +235,7 @@ class RedisTransport:
                     skip_discord_producer=skip_discord_producer,
                     max_attempts=max_attempts,
                     source="reclaim",
+                    private=private,
                 )
 
             if cursor == "0-0":
@@ -247,11 +254,11 @@ class RedisTransport:
         skip_discord_producer: bool,
         max_attempts: int,
         source: str,
+        private: bool = False,
     ) -> None:
-        redis = self._require_redis()
         producer = self._field_str(cast(Any, fields), "producer")
         if skip_discord_producer and producer == "discord-bot":
-            await redis.xack(stream, group, message_id)
+            await self._ack(stream, group, message_id, private=private)
             await self._clear_failure_counter(
                 stream=stream, group=group, message_id=message_id
             )
@@ -279,8 +286,9 @@ class RedisTransport:
                 attempts=attempts,
                 failure_stage="validation",
                 error=error,
+                private=private,
             )
-            await redis.xack(stream, group, message_id)
+            await self._ack(stream, group, message_id, private=private)
             await self._clear_failure_counter(
                 stream=stream, group=group, message_id=message_id
             )
@@ -312,7 +320,8 @@ class RedisTransport:
                 source,
                 attempts,
                 max_attempts,
-                error,
+                # Error text can quote the input; a private entry's log names the type only.
+                type(error).__name__ if private else error,
             )
             if attempts >= max_attempts:
                 await self._route_to_dlq(
@@ -323,17 +332,31 @@ class RedisTransport:
                     attempts=attempts,
                     failure_stage="handler",
                     error=error,
+                    private=private,
                 )
-                await redis.xack(stream, group, message_id)
+                await self._ack(stream, group, message_id, private=private)
                 await self._clear_failure_counter(
                     stream=stream, group=group, message_id=message_id
                 )
             return
 
-        await redis.xack(stream, group, message_id)
+        await self._ack(stream, group, message_id, private=private)
         await self._clear_failure_counter(
             stream=stream, group=group, message_id=message_id
         )
+
+    async def _ack(
+        self, stream: str, group: str, message_id: str, *, private: bool
+    ) -> None:
+        redis = self._require_redis()
+        if not private:
+            await redis.xack(stream, group, message_id)
+            return
+        # One MULTI: an acknowledged entry can no longer be reclaimed to retry the delete.
+        async with redis.pipeline(transaction=True) as pipe:
+            pipe.xack(stream, group, message_id)
+            pipe.xdel(stream, message_id)
+            await pipe.execute()
 
     async def _route_to_dlq(
         self,
@@ -345,10 +368,22 @@ class RedisTransport:
         attempts: int,
         failure_stage: str,
         error: Exception,
+        private: bool = False,
     ) -> None:
         redis = self._require_redis()
         now = int(time.time() * 1000)
         dlq_stream = "xcore:dlq:evt"
+        envelope = self._stringify_field_map(cast(Any, fields))
+        error_message = str(error)
+        if private:
+            # Only routing metadata: the payload and error texts can carry what was submitted.
+            envelope = {
+                key: value
+                for key, value in envelope.items()
+                if key
+                in {"event_id", "event_type", "producer", "created_at", "expires_at"}
+            }
+            error_message = type(error).__name__
 
         source_stream_s = self._to_text(source_stream)
         source_group_s = self._to_text(source_group)
@@ -361,9 +396,9 @@ class RedisTransport:
             "attempts": attempts,
             "failure_stage": failure_stage,
             "error_code": type(error).__name__,
-            "error_message": str(error),
+            "error_message": error_message,
             "failed_at": now,
-            "envelope": self._stringify_field_map(cast(Any, fields)),
+            "envelope": envelope,
         }
 
         await cast(Any, redis).xadd(
@@ -378,7 +413,7 @@ class RedisTransport:
                     "message_id": message_id_s,
                     "attempts": str(attempts),
                     "error_code": type(error).__name__,
-                    "error_message": str(error),
+                    "error_message": error_message,
                     "failed_at": str(now),
                     "payload_json": json.dumps(payload, ensure_ascii=False),
                 },

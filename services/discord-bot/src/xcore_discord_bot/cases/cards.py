@@ -266,9 +266,11 @@ def evidence_messages(case: Case, locale: str) -> list[str]:
                 f" / -{entry.get('destroyed', 0)}"
             )
     secrets = case_secrets(case)
-    return split_evidence(
-        safe_text("\n".join(lines), secrets=secrets, limit=60000)
-    ) + complaint_statement_messages(case, locale)
+    return (
+        split_evidence(safe_text("\n".join(lines), secrets=secrets, limit=60000))
+        + complaint_statement_messages(case, locale)
+        + application_answers(case, locale)
+    )
 
 
 def complaint_statement_messages(case: Case, locale: str) -> list[str]:
@@ -288,3 +290,32 @@ def complaint_statement_messages(case: Case, locale: str) -> list[str]:
         )
         for start in range(0, len(text), 1800)
     ]
+
+
+def label(locale: str, prefix: str, key: str) -> str:
+    """A position's or question's name; a key added to the config without one shows as is."""
+    text = t(locale, prefix + key)
+    return key if text == prefix + key else text
+
+
+def application_answers(case: Case, locale: str) -> list[str]:
+    """An application's long answers, under the card: an embed holds 6000 characters."""
+    if case.kind != CaseKind.APPLICATION:
+        return []
+    parts = [
+        (t(locale, "applications-answer-" + name), case.payload[name])
+        for name in ("motivation", "experience", "mindustry")
+        if case.payload.get(name)
+    ]
+    parts += [
+        (label(locale, "applications-question-", key), answer)
+        for key, answer in case.payload.get("scenarios", {}).items()
+    ]
+    messages = []
+    for title, text in parts:
+        text = safe_text(text, limit=2000)
+        chunks = [text[i : i + 1700] for i in range(0, len(text), 1700)]
+        for index, chunk in enumerate(chunks, 1):
+            suffix = f" ({index}/{len(chunks)})" if len(chunks) > 1 else ""
+            messages.append(f"**{title}**{suffix}\n{chunk}")
+    return messages

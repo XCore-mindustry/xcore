@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 from functools import wraps
 
 import discord
@@ -10,9 +11,12 @@ from ..cases.access import staff_roles
 from ..cases.ids import parse_case_number
 from ..cases.modals import error_text
 from ..cases.model import CaseKind, Party
+from ..cases.positions import all_roles, positions, publish
 from ..cases.views import LanguageView
 from ..i18n import t
 from ..permissions import has_any_role, head_admin_role_ids
+
+logger = logging.getLogger(__name__)
 
 
 def case_command_boundary(callback):
@@ -38,6 +42,9 @@ class CasesCog(commands.Cog):
     panel_group = app_commands.Group(
         name="panel", description="Public cases panel", parent=cases_group
     )
+    applications_group = app_commands.Group(
+        name="applications", description="Staff applications from the website"
+    )
 
     def __init__(self, bot) -> None:
         self.bot = bot
@@ -51,11 +58,14 @@ class CasesCog(commands.Cog):
     ) -> str | None:
         await interaction.response.defer(ephemeral=True, thinking=True)
         locale = await self.service.store.remember_interaction(interaction)
-        roles = (
-            head_admin_role_ids(self.service.settings)
-            if senior
-            else staff_roles(self.service.settings)
-        )
+        settings = self.service.settings
+        roles = head_admin_role_ids(settings) if senior else staff_roles(settings)
+        if not senior:
+            try:
+                # Application roles pass the gate; the service checks each case kind.
+                roles += all_roles(settings)
+            except (OSError, ValueError):
+                pass  # a broken applications config must not lock staff out of /cases
         if not has_any_role(interaction.user, roles):
             await interaction.followup.send(
                 t(locale, "error-not-allowed"), ephemeral=True
@@ -126,7 +136,8 @@ class CasesCog(commands.Cog):
     @app_commands.describe(number="Case number, for example #57")
     @case_command_boundary
     async def reopen(self, interaction: Interaction, number: str) -> None:
-        locale = await self._begin(interaction, senior=True)
+        # The service checks the reopen roles: head admins, or an application's deciders.
+        locale = await self._begin(interaction)
         if locale is None:
             return
         try:
@@ -183,3 +194,58 @@ class CasesCog(commands.Cog):
             ephemeral=True,
         )
         await self.service.store.remember_interaction(interaction)
+
+    @applications_group.command(
+        name="open", description="Accept applications for a staff position"
+    )
+    @app_commands.describe(position="Position key from the applications config")
+    async def applications_open(self, interaction: Interaction, position: str) -> None:
+        await self._set_open(interaction, position, True)
+
+    @applications_group.command(
+        name="close", description="Stop accepting applications for a staff position"
+    )
+    @app_commands.describe(position="Position key from the applications config")
+    async def applications_close(self, interaction: Interaction, position: str) -> None:
+        await self._set_open(interaction, position, False)
+
+    @applications_open.autocomplete("position")
+    @applications_close.autocomplete("position")
+    async def _position_choices(self, interaction: Interaction, current: str):
+        try:
+            keys = positions(self.service.settings)
+        except (OSError, ValueError):
+            return []  # the command itself explains that applications are off
+        return [
+            app_commands.Choice(name=key, value=key)
+            for key in keys
+            if current.lower() in key
+        ][:25]
+
+    async def _set_open(self, interaction: Interaction, key: str, value: bool) -> None:
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        locale = await self.service.store.remember_interaction(interaction)
+        # Before reading the config: a flow left off by a broken file answers here.
+        if not self.service.registry.enabled(CaseKind.APPLICATION):
+            text = t(locale, "applications-flow-off")
+        elif (spec := positions(self.service.settings).get(key)) is None:
+            text = t(locale, "applications-unknown-position")
+        elif not has_any_role(interaction.user, spec.deciders):
+            text = t(locale, "error-not-allowed")
+        elif not self.service.storage_available:
+            text = t(locale, "error-try-again-later")
+        else:
+            try:
+                await publish(self.service, {key: value})
+            except Exception:  # answered here, so the deferred reply does not hang
+                logger.exception("Applications %s could not be saved", key)
+                await interaction.followup.send(
+                    t(locale, "error-try-again-later"), ephemeral=True
+                )
+                return
+            text = t(
+                locale,
+                "applications-now-open" if value else "applications-now-closed",
+                position=key,
+            )
+        await interaction.followup.send(text, ephemeral=True)

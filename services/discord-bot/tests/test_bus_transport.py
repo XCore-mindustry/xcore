@@ -52,3 +52,37 @@ async def test_a_callback_sees_its_event_and_a_stable_delivery_identity() -> Non
     assert second_event == {"n": 2}
     assert json.loads(second_identity)[:2] == ["stream", STREAM]
     assert transport.current_delivery() is None
+
+
+async def test_a_private_entry_is_deleted_once_acknowledged_and_its_dead_letter_has_no_payload() -> (
+    None
+):
+    transport = await _transport()
+
+    async def handled(event) -> None:
+        pass
+
+    def rejected(payload):
+        raise ValueError("invalid")
+
+    for parse in (lambda payload: payload, rejected):
+        fields = {"event_id": "evt", "payload_json": json.dumps({"answer": "private"})}
+        message_id = await transport.redis.xadd(STREAM, fields)
+        await transport._process_event_message(
+            stream=STREAM,
+            group=GROUP,
+            message_id=message_id,
+            fields=fields,
+            callback=handled,
+            parse_payload=parse,
+            parse_fields=None,
+            skip_discord_producer=False,
+            max_attempts=5,
+            source="live",
+            private=True,
+        )
+    assert await transport.redis.xlen(STREAM) == 0
+    [(_, dead)] = await transport.redis.xrange("xcore:dlq:evt")
+    assert "private" not in json.dumps(dead)
+    assert json.loads(dead["payload_json"])["envelope"] == {"event_id": "evt"}
+    assert dead["error_message"] == "ValueError"

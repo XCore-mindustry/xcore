@@ -12,11 +12,33 @@ from ..permissions import (
 )
 from ..settings import Settings
 from .model import AccessDenied, Case, CaseKind, OpeningBlocked
+from .positions import positions
 
 SENIOR_VERBS = frozenset({"reopen", "subject", "publish"})
+# Application buttons the position's veto roles (General Admin) may press too.
+APPLICATION_SHARED_VERBS = frozenset(
+    {"take", "release", "find", "votes", "vote_yes", "vote_no", "vote_abstain"}
+)
 
 
-def roles_for(settings: Settings, kind: CaseKind, verb: str) -> tuple[int, ...]:
+def application_roles(
+    settings: Settings, position: str | None, verb: str
+) -> tuple[int, ...]:
+    spec = positions(settings).get(position or "")
+    # A position removed from the config stays reviewable by the head admins.
+    deciders = spec.deciders if spec else head_admin_role_ids(settings)
+    if verb in APPLICATION_SHARED_VERBS:
+        return tuple(dict.fromkeys(deciders + (spec.veto_roles if spec else ())))
+    return deciders
+
+
+def roles_for(
+    settings: Settings, kind: CaseKind, verb: str, position: str | None = None
+) -> tuple[int, ...]:
+    # Before COMPLAINT and SENIOR_VERBS: every verb on an application, reopen included,
+    # belongs to the roles of its position.
+    if kind == CaseKind.APPLICATION:
+        return application_roles(settings, position, verb)
     if kind == CaseKind.COMPLAINT or verb in SENIOR_VERBS:
         return head_admin_role_ids(settings)
     if verb == "find":
@@ -76,7 +98,7 @@ def conflicted(
         )
     if case.kind == CaseKind.COMPLAINT:
         return matches(case.subject)
-    if case.kind == CaseKind.MAP:
+    if case.kind in {CaseKind.MAP, CaseKind.APPLICATION}:
         return matches(case.opener)
     return False
 
@@ -90,7 +112,10 @@ def check_access(
     linked_uuids: Iterable[str] = (),
 ) -> None:
     discord_id = str(getattr(member, "id", ""))
-    if not discord_id or not has_any_role(member, roles_for(settings, case.kind, verb)):
+    position = case.payload.get("position")
+    if not discord_id or not has_any_role(
+        member, roles_for(settings, case.kind, verb, position)
+    ):
         raise AccessDenied()
     # There is no senior override for a conflict, including read buttons and commands.
     if conflicted(case, discord_id, linked_uuids):
@@ -99,6 +124,11 @@ def check_access(
         verb == "release"
         and case.assignee
         and case.assignee["discord_id"] != discord_id
-        and not has_any_role(member, head_admin_role_ids(settings))
+        and not has_any_role(
+            member,
+            application_roles(settings, position, "approve")
+            if case.kind == CaseKind.APPLICATION
+            else head_admin_role_ids(settings),
+        )
     ):
         raise AccessDenied()

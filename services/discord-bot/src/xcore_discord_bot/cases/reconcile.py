@@ -56,6 +56,14 @@ async def reconcile_cases(service) -> None:
                 "payload.pending_badge": {"$exists": True},
                 "closed_at": {"$gte": now - PENDING_BADGE_WINDOW},
             },
+            {
+                "kind": CaseKind.APPLICATION.value,
+                "progress.retention_done": {"$ne": True},
+                "$or": [
+                    {"closed_at": {"$lte": now - retention}},
+                    {"active": True, "created_at": {"$lte": now - retention}},
+                ],
+            },
         ],
     }
     last = 0
@@ -78,7 +86,7 @@ async def reconcile_cases(service) -> None:
                 log_failure(logger, case.kind, "Cannot reconcile case #%s", case.number)
 
 
-async def reconcile_case(service, case: Case, *, audited: bool) -> None:
+async def reconcile_case(service, case: Case, *, audited: bool) -> None:  # noqa: C901
     now = service.now()
     number = case.number
     flow = service.registry.require(case.kind)
@@ -127,6 +135,9 @@ async def reconcile_case(service, case: Case, *, audited: bool) -> None:
         await service.checkpoint(
             number, set_fields={"evidence.chat": []}, event_type="evidence_cleared"
         )
+    # Duty 6: an application's answers and birth month are kept for a limited time.
+    if case.kind == CaseKind.APPLICATION and flow.reconcile:
+        await flow.reconcile(service, await service.get(number))
 
 
 async def _repair_post(service, case: Case) -> None:
