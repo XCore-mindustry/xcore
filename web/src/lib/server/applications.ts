@@ -292,8 +292,11 @@ export async function getStatus(discordId: string, now = new Date(), db?: Db, we
   }
   const [last] = await cases.find({ "opener.discord_id": discordId }).sort({ created_at: -1 }).limit(1).toArray();
   const [refusal] = await refusals.find({ discord_id: discordId }).sort({ created_at: -1 }).limit(1).toArray();
-  if (refusal && (!last?.created_at || refusal.created_at > last.created_at)) return fromRefusal(refusal);
-  return last ? fromCase(last) : null;
+  const current = last ? fromCase(last) : null;
+  // A newer refusal (say, "duplicate" from a second tab) must not hide a case under review or a pause.
+  if (refusal && canApply(current, now) && (!last?.created_at || refusal.created_at > last.created_at))
+    return fromRefusal(refusal);
+  return current;
 }
 
 /** Whether a new application may be sent now, given the status. */

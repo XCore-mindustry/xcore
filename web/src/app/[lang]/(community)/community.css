@@ -1475,6 +1475,13 @@
   color: #ff8f8f;
 }
 
+/* Five tabs on the narrowest phones: "Matches" and "Аккаунт" need the room. */
+@media (max-width: 359px) {
+  .cx-nav a {
+    font-size: 0.75rem;
+  }
+}
+
 @media (max-width: 640px) {
   .cx-apply-row > .cx-field {
     flex: 1 1 100%;

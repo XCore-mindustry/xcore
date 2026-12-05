@@ -8,6 +8,7 @@ const en = {
   intro: "Apply to join the XCore staff. We review applications in Discord; the answer comes as a Discord DM and appears on this page.",
   closed: "Applications are closed right now. Openings are announced in our Discord.",
   signIn: "Sign in with Discord to apply. We read your linked game profiles, so you do not have to type them in.",
+  signInStatus: "Already applied? Sign in with Discord to see the status.",
   requirements: "Requirements",
   req: {
     age: (p: Params) => `At least ${p.need} years old`,
@@ -111,6 +112,7 @@ const ru: ApplyCopy = {
   intro: "Подайте заявку в стафф XCore. Заявки рассматривают в Discord; ответ придёт в ЛС Discord и появится на этой странице.",
   closed: "Набор сейчас закрыт. О новом наборе объявляем в Discord.",
   signIn: "Войдите через Discord, чтобы подать заявку. Привязанные игровые профили мы возьмём сами, вводить их не нужно.",
+  signInStatus: "Уже подали заявку? Войдите через Discord, чтобы увидеть статус.",
   requirements: "Требования",
   req: {
     age: (p) => `Не младше ${p.need} лет`,
@@ -212,6 +214,7 @@ const uk: ApplyCopy = {
   intro: "Подайте заявку до стаффу XCore. Заявки розглядають у Discord; відповідь прийде в особисті повідомлення Discord і з'явиться на цій сторінці.",
   closed: "Набір зараз закрито. Про новий набір оголошуємо в Discord.",
   signIn: "Увійдіть через Discord, щоб подати заявку. Прив'язані ігрові профілі ми візьмемо самі, вводити їх не треба.",
+  signInStatus: "Уже подали заявку? Увійдіть через Discord, щоб побачити статус.",
   requirements: "Вимоги",
   req: {
     age: (p) => `Не молодше ${p.need} років`,

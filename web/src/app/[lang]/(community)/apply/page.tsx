@@ -111,16 +111,15 @@ async function Apply({ lang }: { lang: Locale }) {
     return (
       <CommunityWindow title={t.title} description={t.intro}>
         {open.length ? <Requirements t={t} positions={open} /> : <Notice>{t.closed}</Notice>}
-        {open.length ? (
-          <div className="card cx-signin">
-            <p>{t.signIn}</p>
-            {oauthConfigured() ? (
-              <SignIn lang={lang} returnTo={`/${lang}/apply`} />
-            ) : (
-              <Notice>{communityCopy(lang).loginUnavailable}</Notice>
-            )}
-          </div>
-        ) : null}
+        {/* Also while closed: an applicant comes back to see the status. */}
+        <div className="card cx-signin">
+          <p>{open.length ? t.signIn : t.signInStatus}</p>
+          {oauthConfigured() ? (
+            <SignIn lang={lang} returnTo={`/${lang}/apply`} />
+          ) : (
+            <Notice>{communityCopy(lang).loginUnavailable}</Notice>
+          )}
+        </div>
       </CommunityWindow>
     );
   const state = await Promise.all([
@@ -144,6 +143,7 @@ async function Apply({ lang }: { lang: Locale }) {
           <Requirements t={t} positions={open} />
           <ApplyForm
             lang={lang}
+            account={session.discordId}
             csrf={session.csrf}
             positions={open.map(({ key, min_age, require_game_account, scenarios }) => ({
               key,

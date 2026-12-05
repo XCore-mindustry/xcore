@@ -140,6 +140,17 @@ describe.skipIf(process.env.XCORE_WEB_INTEGRATION !== "1")("staff applications o
     await expect(submitApplication(session, form, "uk")).rejects.toThrow("applications-busy");
   });
 
+  test("a newer refusal does not hide a case under review", async () => {
+    const game = await getGameDb();
+    await game.collection("cases").updateOne({ _id: 4100 as never }, { $set: { status: "open" }, $unset: { closed_at: "", resolution: "" } });
+    await game.collection("case_refusals").insertOne({
+      _id: "refused:dup" as never, discord_id: DISCORD_ID, reason: "duplicate", cooldown: false, retry_at: null, created_at: new Date(Date.now() + 1_000),
+    });
+    expect(await getStatus(DISCORD_ID)).toMatchObject({ state: "interview", number: 4100 });
+    await game.collection("case_refusals").deleteMany({});
+    await game.collection("cases").updateOne({ _id: 4100 as never }, { $set: { status: "cancelled" } });
+  });
+
   test("a refusal newer than the last case is what the applicant sees", async () => {
     const game = await getGameDb();
     await game.collection("case_refusals").insertOne({

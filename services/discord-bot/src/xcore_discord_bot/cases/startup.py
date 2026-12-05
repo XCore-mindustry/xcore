@@ -54,7 +54,9 @@ async def initialize_flows(service) -> None:
             if kind == CaseKind.MAP:
                 service.maps_enabled_at = service.now()
             service.registry.enable(kind)
-    if service.settings.applications_config_path and service.storage_available:
+    # Even without a config: a website still holding enabled=true would queue applications
+    # no consumer reads.
+    if service.storage_available:
         try:
             await publish(service)
         except Exception:  # noqa: BLE001 -- the website keeps the last snapshot

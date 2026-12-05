@@ -110,6 +110,13 @@ describe("POST /api/applications", () => {
     expect(await response.json()).toEqual({ error: "invalid-application" });
   });
 
+  test("a body over the limit is refused without being parsed", async () => {
+    const { submit } = signedIn();
+    const response = await POST(request(JSON.stringify({ csrf: session.csrf, application: { motivation: "x".repeat(200_000) } })));
+    expect(response.status).toBe(413);
+    expect(submit).not.toHaveBeenCalled();
+  });
+
   test("a wrong CSRF token is refused", async () => {
     const { submit } = signedIn();
     const response = await POST(request(JSON.stringify({ csrf: "other", application: {} })));

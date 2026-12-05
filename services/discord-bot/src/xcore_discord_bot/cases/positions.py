@@ -163,6 +163,12 @@ async def publish(service, changes: dict[str, bool] | None = None) -> None:
             upsert=True,
         )
     merged = await overrides(database)
+    try:
+        listed = list(positions(settings).values())
+    except (OSError, ValueError):
+        listed = (
+            None  # the broken file has turned the flow off; keep the last positions
+        )
     snapshot = [
         {
             **{
@@ -173,16 +179,12 @@ async def publish(service, changes: dict[str, bool] | None = None) -> None:
             "scenarios": list(p.scenarios),
             "open": merged.get(p.key, p.open),
         }
-        for p in positions(settings).values()
+        for p in listed or ()
     ]
-    await collection.update_one(
-        {"_id": SETTINGS_ID},
-        {
-            "$set": {
-                "enabled": service.registry.enabled(CaseKind.APPLICATION),
-                "positions": snapshot,
-                "updated_at": service.now(),
-            }
-        },
-        upsert=True,
-    )
+    fields = {
+        "enabled": service.registry.enabled(CaseKind.APPLICATION),
+        "updated_at": service.now(),
+    }
+    if listed is not None:
+        fields["positions"] = snapshot
+    await collection.update_one({"_id": SETTINGS_ID}, {"$set": fields}, upsert=True)

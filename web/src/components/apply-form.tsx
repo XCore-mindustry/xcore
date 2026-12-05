@@ -24,7 +24,8 @@ type Draft = {
   rulesAccepted: boolean;
 };
 
-const DRAFT = "xcore-apply-draft";
+// Per Discord account: someone else signing in on the same browser must not see these answers.
+const draftKey = (account: string) => `xcore-apply-draft:${account}`;
 const LANGUAGES = ["en", "ru", "uk", "be", "pl", "cs", "de", "es", "fr"];
 const TIMEZONE = /^[A-Za-z][A-Za-z0-9_+-]*(\/[A-Za-z0-9_+-]+){0,2}$/;
 
@@ -61,6 +62,7 @@ export function CheckList({ t, checks }: { t: ApplyCopy; checks: Check[] }) {
 
 type FormProps = {
   lang: Locale;
+  account: string;
   csrf: string;
   positions: Position[];
   checks: Record<string, Check[]>;
@@ -68,9 +70,9 @@ type FormProps = {
 };
 
 const never = () => () => {};
-function readDraft(): string | null {
+function readDraft(key: string): string | null {
   try {
-    return localStorage.getItem(DRAFT);
+    return localStorage.getItem(key);
   } catch {
     return null; // No storage: the form still works, it just forgets.
   }
@@ -82,12 +84,12 @@ function browserZone(): string {
 
 /** Drawn in the browser only: the draft and the time zone live there. */
 export function ApplyForm(props: FormProps) {
-  const saved = useSyncExternalStore(never, readDraft, () => undefined);
+  const saved = useSyncExternalStore(never, () => readDraft(draftKey(props.account)), () => undefined);
   const timezone = useSyncExternalStore(never, browserZone, () => "UTC");
   return saved === undefined ? null : <Form {...props} saved={saved} timezone={timezone} />;
 }
 
-function Form({ lang, csrf, positions, checks, rulesUrl, saved, timezone }: FormProps & { saved: string | null; timezone: string }) {
+function Form({ lang, account, csrf, positions, checks, rulesUrl, saved, timezone }: FormProps & { saved: string | null; timezone: string }) {
   const t = applyCopy(lang);
   const router = useRouter();
   const [draft, setDraft] = useState<Draft>(() => {
@@ -130,7 +132,7 @@ function Form({ lang, csrf, positions, checks, rulesUrl, saved, timezone }: Form
     setDraft((d) => {
       const next = { ...d, ...change };
       try {
-        localStorage.setItem(DRAFT, JSON.stringify(next));
+        localStorage.setItem(draftKey(account), JSON.stringify(next));
       } catch {
         /* Storage full or blocked. */
       }
@@ -189,7 +191,7 @@ function Form({ lang, csrf, positions, checks, rulesUrl, saved, timezone }: Form
     setBusy(false);
     if (result.ok) {
       try {
-        localStorage.removeItem(DRAFT);
+        localStorage.removeItem(draftKey(account));
       } catch {
         /* Nothing to clear. */
       }
