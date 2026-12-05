@@ -14,7 +14,7 @@ from ._privacy import log_failure
 from .model import CaseKind
 from .positions import all_roles, positions, publish
 from .registry import FLAG_FIELDS
-from .threads import FORUM_TAGS
+from .threads import FORUM_TAGS, STATUS_TAGS
 
 logger = logging.getLogger(__name__)
 
@@ -162,9 +162,13 @@ async def validate_flow(service, kind: CaseKind) -> list[str]:  # noqa: C901
         if kind == CaseKind.APPLICATION:
             # A member-specific overwrite bypasses every role check above.
             for target, overwrite in getattr(forum, "overwrites", {}).items():
+                # An uncached member comes as discord.Object(type=Member).
                 if (
-                    isinstance(target, discord.Member)
-                    and not target.bot
+                    (
+                        isinstance(target, discord.Member)
+                        or getattr(target, "type", None) is discord.Member
+                    )
+                    and not getattr(target, "bot", False)
                     and overwrite.view_channel
                     and not member_role_ids(target) & expected
                 ):
@@ -233,7 +237,7 @@ async def validate_flow(service, kind: CaseKind) -> list[str]:  # noqa: C901
             names = {tag.name for tag in forum.available_tags}
             # The applications forum has its own kind tag; the other forums never need it.
             wanted = (
-                ("Application", *FORUM_TAGS[4:])
+                ("Application", *dict.fromkeys(STATUS_TAGS.values()))
                 if kind == CaseKind.APPLICATION
                 else FORUM_TAGS
             )

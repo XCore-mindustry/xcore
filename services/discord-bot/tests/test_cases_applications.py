@@ -402,3 +402,27 @@ async def test_a_member_specific_overwrite_keeps_the_forum_off(tmp_path, monkeyp
     assert service.registry.disabled_reasons[CaseKind.APPLICATION] == (
         "CASES_APPLICATIONS_FORUM_ID is visible to member 777",
     )
+
+
+async def test_an_unreachable_post_keeps_the_answers_until_retention_can_delete_them(
+    tmp_path,
+):
+    service, _db, bot = await applications_core(tmp_path)
+    case = await opened(service)
+    await act(
+        service, case, "reject", member(301, (DECIDER,)), {"reason_code": "other"}
+    )
+    service.now = lambda: NOW + timedelta(days=181)
+    channel = service.threads.channel
+
+    async def forbidden(channel_id):
+        raise discord.Forbidden(SimpleNamespace(status=403, reason="Forbidden"), "no")
+
+    service.threads.channel = forbidden
+    with pytest.raises(discord.Forbidden):
+        await reconcile_case(service, await service.get(case.number), audited=False)
+    assert "motivation" in (await service.get(case.number)).payload
+    service.threads.channel = channel
+    await reconcile_case(service, await service.get(case.number), audited=False)
+    [post] = bot.channels[600].all_threads
+    assert [m.id for m in post.messages] == [post.id]

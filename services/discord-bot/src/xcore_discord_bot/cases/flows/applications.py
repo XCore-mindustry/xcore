@@ -23,7 +23,6 @@ from ...i18n import resolve_dm_locale, t
 from ...permissions import has_any_role, member_role_ids
 from ..cards import (
     add_sanctions,
-    application_answers,
     base_card,
     label,
     safe_text,
@@ -529,24 +528,29 @@ async def purge(service, case: Case) -> None:
     if case.progress.get("retention_done") or not retention_due(service, case):
         return
     thread_id = case.discord.get("thread_id")
-    if thread_id:
+    # Every answer message the evidence step posted, by ID: the text can change with the
+    # language or Discord's trimming. Staff discussion stays.
+    posted = [
+        int(row["data"]["message_id"])
+        for row in case.events
+        if row.get("type") == "evidence_posted"
+        and row.get("data", {}).get("message_id")
+    ]
+    if thread_id and posted:
         try:
             thread = await service.threads.channel(thread_id)
-        except (discord.NotFound, discord.Forbidden):
-            thread = None  # the post is gone or unreachable; the case is still purged
+        except discord.NotFound:
+            thread = None  # the post is gone, and its messages with it
+        # Anything else (Forbidden, 5xx) raises: nothing is unset, the next pass retries.
         if thread is not None:
             if thread.archived:
                 await thread.edit(archived=False)
-            # Exactly the answer messages, as posted with the evidence; staff talk stays.
-            answers = set(
-                application_answers(case, service.settings.cases_staff_locale)
-            )
-            async for message in thread.history(limit=None):
-                if (
-                    message.author.id == service.bot.user.id
-                    and message.content in answers
-                ):
-                    await message.delete()
+            for message_id in posted:
+                try:
+                    message = await thread.fetch_message(message_id)
+                except discord.NotFound:
+                    continue
+                await message.delete()
     await service.checkpoint(
         case.number,
         unset_fields=tuple(f"payload.{name}" for name in PRIVATE_FIELDS),
