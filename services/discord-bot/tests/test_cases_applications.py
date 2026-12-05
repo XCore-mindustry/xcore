@@ -426,3 +426,21 @@ async def test_an_unreachable_post_keeps_the_answers_until_retention_can_delete_
     await reconcile_case(service, await service.get(case.number), audited=False)
     [post] = bot.channels[600].all_threads
     assert [m.id for m in post.messages] == [post.id]
+
+
+async def test_an_answer_sent_but_not_recorded_is_recorded_on_the_retry(tmp_path):
+    service, _db, bot = await applications_core(tmp_path)
+    case = await opened(service)
+    [post] = bot.channels[600].all_threads
+    # As if the bot stopped between sending the answers and recording their IDs.
+    events = [e for e in case.events if e["type"] != "evidence_posted"]
+    await service.store.database["cases"].update_one(
+        {"_id": case.number}, {"$set": {"events": events}}
+    )
+    await service.threads.post_evidence(service, await service.get(case.number))
+    recorded = {
+        int(e["data"]["message_id"])
+        for e in (await service.get(case.number)).events
+        if e["type"] == "evidence_posted"
+    }
+    assert recorded == {m.id for m in post.messages[1:]}

@@ -187,29 +187,43 @@ class CaseThreads:
                 return message
         return None
 
-    async def _has_content(self, thread, content: str) -> bool:
+    async def _find_content(self, thread, content: str):
         async for message in thread.history(limit=ADOPT_ARCHIVED_LIMIT):
             # A post may carry a second line, such as a render's time, after the content.
             if message.author.id == self.bot.user.id and (
                 message.content == content or message.content.startswith(content + "\n")
             ):
-                return True
-        return False
+                return message
+        return None
+
+    async def _has_content(self, thread, content: str) -> bool:
+        return await self._find_content(thread, content) is not None
 
     async def post_evidence(self, service, case: Case) -> None:
         thread = await self.channel(case.discord["thread_id"])
         if thread.archived:
             await thread.edit(archived=False)
+        recorded = {
+            row.get("data", {}).get("message_id")
+            for row in case.events
+            if row.get("type") == "evidence_posted"
+        }
         for content in evidence_messages(case, card_locale(case, self.settings)):
-            if not await self._has_content(thread, content):
+            message = await self._find_content(thread, content)
+            if message is None:
                 message = await thread.send(
                     content, allowed_mentions=discord.AllowedMentions.none()
                 )
-                await service.checkpoint(
-                    case.number,
-                    event_type="evidence_posted",
-                    data={"message_id": str(message.id)},
-                )
+            elif str(message.id) in recorded:
+                continue
+            # Also a message an earlier attempt sent but did not record: retention
+            # deletes application answers by these IDs.
+            await service.checkpoint(
+                case.number,
+                event_type="evidence_posted",
+                data={"message_id": str(message.id)},
+            )
+            recorded.add(str(message.id))
         if case.kind == CaseKind.COMPLAINT:
             await service.checkpoint(
                 case.number,
