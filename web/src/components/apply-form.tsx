@@ -153,7 +153,9 @@ function Form({ lang, csrf, positions, checks, rulesUrl, saved, timezone }: Form
 
   function review(event: FormEvent) {
     event.preventDefault();
-    if (!draft.languages.length && !draft.languagesOther.trim()) {
+    // "required" accepts spaces; the server trims them away.
+    const blank = [draft.motivation, ...position.scenarios.map((k) => draft.scenarios[k] ?? "")].some((a) => !a.trim());
+    if (blank || (!draft.languages.length && !draft.languagesOther.trim())) {
       setError(t.errors["invalid-application"]);
       return;
     }

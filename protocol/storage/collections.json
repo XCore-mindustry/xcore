@@ -98,7 +98,7 @@
         ],
         "web": ["web/src/lib/server/applications.ts"]
       },
-      "notes": ["V11 renamed actor._id to actor.id; a server on a jar older than V11 still writes actor._id until it restarts."]
+      "notes": ["V11 renamed actor._id to actor.id; a server on a jar older than V11 still writes actor._id until it restarts.", "The website reads BAN rows only through the bot's web_ban_audit view (target.uuid and the time fields)."]
     },
     "settings": {
       "writers": {

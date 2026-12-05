@@ -182,7 +182,9 @@ export function ageAt(birthMonth: string, at: Date): number {
 const when = (value: unknown): Date | undefined =>
   value instanceof Date ? value : typeof value === "number" ? new Date(value) : undefined;
 
-/** The same checks as the bot's, minus what only Discord knows (the server, days on it). */
+/** The same checks as the bot's, minus what only Discord knows (the server, days on it).
+ * shortcut: bans are matched by uuid only, the bot also by the profiles' IPs, so an IP ban
+ * shows here as clean and the bot refuses; fine for an early check. */
 export async function requirements(
   discordId: string,
   position: Position,
@@ -206,8 +208,8 @@ export async function requirements(
     for (const view of ["web_bans", "web_mutes"])
       inForce += await game.collection(view).countDocuments({ uuid: { $in: uuids }, ...unexpired });
     const cutoff = new Date(now.getTime() - 30 * DAY);
-    recentBans = await game.collection("moderation_audit").countDocuments({
-      action: "BAN",
+    // moderation_audit through the bot's view: BAN rows, without reasons or staff names.
+    recentBans = await game.collection("web_ban_audit").countDocuments({
       "target.uuid": { $in: uuids },
       // An audit row has either field, never both.
       $or: [{ created_at_epoch_ms: { $gte: cutoff.getTime() } }, { occurred_at: { $gte: cutoff } }],
@@ -249,10 +251,11 @@ function fromCase(row: CaseRow): Status {
   const base = { number: row._id, position: String(row.payload?.position ?? "") };
   if (["creating", "open", "taken"].includes(row.status))
     return { ...base, state: row.interview ? "interview" : "review" };
-  if (row.status === "cancelled") return { ...base, state: "cancelled" };
   const text = row.resolution?.reason_text || undefined;
   if (row.status === "resolved" && row.resolution?.code === "accepted")
     return { ...base, state: "accepted", ...(text ? { text } : {}) };
+  // Only a rejection starts the pause, as in the bot.
+  if (row.status !== "rejected") return { ...base, state: "cancelled" };
   const closed = when(row.closed_at);
   const retry = closed && new Date(closed.getTime() + number(row.payload?.cooldown_days, 30) * DAY);
   return {
@@ -297,7 +300,8 @@ export async function getStatus(discordId: string, now = new Date(), db?: Db, we
 export function canApply(status: Status | null, now = new Date()): boolean {
   if (!status) return true;
   if (["sent", "undelivered", "review", "interview"].includes(status.state)) return false;
-  return !(status.state === "rejected" && status.retryAt && Date.parse(status.retryAt) > now.getTime());
+  // A rejection's pause, or a refusal that names a date (days on the Discord server).
+  return !("retryAt" in status && status.retryAt && Date.parse(status.retryAt) > now.getTime());
 }
 
 // --- sending ---------------------------------------------------------------------------------------
@@ -351,8 +355,12 @@ export async function submitApplication(session: WebSession, input: unknown, lan
     if (error instanceof MongoServerError && error.code === 11000) throw new RequestError(409, "applications-busy");
     throw error;
   }
-  // Stored first: if Redis is down, the status page offers to send it again.
-  await publish(event);
+  try {
+    await publish(event);
+  } catch (error) {
+    // Stored already: the status page shows it, and offers to send it again.
+    console.error("Application queued without Redis", error);
+  }
   return { submissionId: event.submissionId };
 }
 

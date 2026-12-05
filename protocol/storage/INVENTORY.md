@@ -101,7 +101,7 @@ At most one mute per player uuid; both writers replace the document by uuid and 
 | `admin_name` | string | **plugin** `Punishment.java`<br>**bot** `punishment_store.py` | **plugin** `Punishment.java`<br>**bot** `store_mappers.py`, `mongo_store.py` | **plugin** "Unknown"; **bot** MuteDoc requires it; "Unknown" when blank |
 | `admin_discord_id` | string \| null | **plugin** `Punishment.java`<br>**bot** `punishment_store.py` | **plugin** `Punishment.java`<br>**bot** `store_mappers.py` | **plugin** ""; **bot** None when missing or blank |
 | `reason` | string | **plugin** `Punishment.java`, `DataRepository.java`<br>**bot** `punishment_store.py`, `account_merge_store.py` | **plugin** `Punishment.java`<br>**bot** `store_mappers.py`, `mongo_store.py`, `account_merge_store.py` | **plugin** "Not Specified"; **bot** MuteDoc requires it; "Not Specified" when blank |
-| `expire_date` | date | **plugin** `Punishment.java`<br>**bot** `punishment_store.py` | **plugin** `Punishment.java`<br>**bot** `store_mappers.py`, `mongo_store.py`, `punishment_store.py` |  |
+| `expire_date` | date | **plugin** `Punishment.java`<br>**bot** `punishment_store.py` | **plugin** `Punishment.java`<br>**bot** `store_mappers.py`, `mongo_store.py`, `punishment_store.py`<br>**web** `applications.ts` |  |
 | `created_at` | int64 | **plugin** `ModelData.java` | **plugin** `ModelData.java` |  |
 | `updated_at` | int64 | **plugin** `ModelData.java` | **plugin** `ModelData.java` |  |
 | `deleted_at` | int64 | **plugin** `ModelData.java` | **plugin** `ModelData.java` |  |
@@ -251,6 +251,7 @@ No schema yet.
 - **web**: [`applications.ts`](../../web/src/lib/server/applications.ts)
 
 - V11 renamed actor._id to actor.id; a server on a jar older than V11 still writes actor._id until it restarts.
+- The website reads BAN rows only through the bot's web_ban_audit view (target.uuid and the time fields).
 
 ## `settings`
 

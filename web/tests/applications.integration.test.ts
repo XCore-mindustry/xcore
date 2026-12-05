@@ -26,6 +26,10 @@ const VIEWS: Record<string, [string, object[]]> = {
   ]],
   web_bans: ["bans", [{ $project: { uuid: 1, expire_date: 1 } }]],
   web_mutes: ["mutes", [{ $project: { uuid: 1, expire_date: 1 } }]],
+  web_ban_audit: ["moderation_audit", [
+    { $match: { action: "BAN" } },
+    { $project: { "target.uuid": 1, created_at_epoch_ms: 1, occurred_at: 1 } },
+  ]],
 };
 const position: Position = {
   key: "game_moderator", open: true, min_age: 14, min_hours: 12, min_days: 7, min_guild_days: 0,
@@ -76,6 +80,13 @@ describe.skipIf(process.env.XCORE_WEB_INTEGRATION !== "1")("staff applications o
     await game.collection("mutes").insertOne({ uuid: "applicant-uuid", expire_date: null });
     expect((await requirements(DISCORD_ID, position)).find((c) => c.name === "punishments")).toMatchObject({ ok: false, params: { count: 1 } });
     await game.collection("mutes").deleteMany({});
+    await game.collection("moderation_audit").insertMany([
+      { action: "BAN", target: { uuid: "applicant-uuid" }, created_at_epoch_ms: Date.now() - 10 * DAY },
+      { action: "BAN", target: { uuid: "applicant-uuid" }, occurred_at: new Date(Date.now() - 40 * DAY) },
+      { action: "MUTE", target: { uuid: "applicant-uuid" }, created_at_epoch_ms: Date.now() },
+    ]);
+    expect((await requirements(DISCORD_ID, position)).find((c) => c.name === "recent-ban")).toMatchObject({ ok: false, params: { count: 1 } });
+    await game.collection("moderation_audit").deleteMany({});
   });
 
   test("an application is stored, queued once, shown, and resent with the same id", async () => {

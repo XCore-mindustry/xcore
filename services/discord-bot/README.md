@@ -301,7 +301,8 @@ Commands (registered only while at least one switch is on):
   config. The bot writes the positions to `case_settings`, where the website reads them.
   At start-up it also creates the views the website reads instead of the collections:
   `web_application_cases` (an applicant's status, without votes, answers or staff names),
-  `web_bans` and `web_mutes` (`uuid` and `expire_date` only). The bot's Mongo user needs the
+  `web_bans` and `web_mutes` (`uuid` and `expire_date` only), and `web_ban_audit` (when and
+  whom `moderation_audit` banned). The bot's Mongo user needs the
   `createCollection` and `collMod` actions for that.
 - `/language` and the panel's language button store a person's language choice. Without a
   choice the bot follows the language of their Discord client.

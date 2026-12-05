@@ -45,6 +45,19 @@ WEB_VIEWS: dict[str, tuple[str, list]] = {
     ),
     "web_bans": ("bans", [{"$project": {"uuid": 1, "expire_date": 1}}]),
     "web_mutes": ("mutes", [{"$project": {"uuid": 1, "expire_date": 1}}]),
+    "web_ban_audit": (
+        "moderation_audit",
+        [
+            {"$match": {"action": "BAN"}},
+            {
+                "$project": {
+                    "target.uuid": 1,
+                    "created_at_epoch_ms": 1,
+                    "occurred_at": 1,
+                }
+            },
+        ],
+    ),
 }
 
 
