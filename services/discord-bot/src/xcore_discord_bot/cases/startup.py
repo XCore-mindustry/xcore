@@ -162,11 +162,12 @@ async def validate_flow(service, kind: CaseKind) -> list[str]:  # noqa: C901
         if kind == CaseKind.APPLICATION:
             # A member-specific overwrite bypasses every role check above.
             for target, overwrite in getattr(forum, "overwrites", {}).items():
-                # An uncached member comes as discord.Object(type=Member).
+                # An uncached member comes as discord.Object(type=discord.abc.User).
                 if (
                     (
                         isinstance(target, discord.Member)
-                        or getattr(target, "type", None) is discord.Member
+                        or getattr(target, "type", None)
+                        in {discord.Member, discord.abc.User}
                     )
                     and not getattr(target, "bot", False)
                     and overwrite.view_channel

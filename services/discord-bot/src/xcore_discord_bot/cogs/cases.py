@@ -212,9 +212,13 @@ class CasesCog(commands.Cog):
     @applications_open.autocomplete("position")
     @applications_close.autocomplete("position")
     async def _position_choices(self, interaction: Interaction, current: str):
+        try:
+            keys = positions(self.service.settings)
+        except (OSError, ValueError):
+            return []  # the command itself explains that applications are off
         return [
             app_commands.Choice(name=key, value=key)
-            for key in positions(self.service.settings)
+            for key in keys
             if current.lower() in key
         ][:25]
 

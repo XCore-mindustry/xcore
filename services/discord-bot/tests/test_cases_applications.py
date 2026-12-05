@@ -444,3 +444,17 @@ async def test_an_answer_sent_but_not_recorded_is_recorded_on_the_retry(tmp_path
         if e["type"] == "evidence_posted"
     }
     assert recorded == {m.id for m in post.messages[1:]}
+
+
+async def test_an_uncached_member_overwrite_keeps_the_forum_off(tmp_path):
+    service, _db, bot = await applications_core(tmp_path)
+    forum = bot.channels[600]
+    forum.role_permissions[DECIDER] = discord.Permissions(view_channel=True)
+    forum.role_permissions[10] = discord.Permissions.none()
+    # What discord.py gives for a member it has not cached.
+    uncached = discord.Object(id=778, type=discord.abc.User)
+    forum.overwrites = {uncached: discord.PermissionOverwrite(view_channel=True)}
+    await initialize_flows(service)
+    assert service.registry.disabled_reasons[CaseKind.APPLICATION] == (
+        "CASES_APPLICATIONS_FORUM_ID is visible to member 778",
+    )
