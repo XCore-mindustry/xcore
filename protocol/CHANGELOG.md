@@ -3,7 +3,7 @@
 ## 0.20.0
 
 - Add the `cases.application.submitted` v1 event on `xcore:evt:cases:application` (broadcast, seven-day TTL, replayable): a staff application sent from the website. Deduplicate on `submissionId`.
-- The applicant's Discord identity, `locale` (`en`/`ru`/`uk`), `position`, `birthMonth` (`YYYY-MM`, no day), languages, time zone, hours per week, answers and `submittedAt` travel as flat fields. `position` and the `scenarios` keys are open strings matching `^[a-z][a-z0-9_-]{0,31}$`, so new positions and questions need no protocol release. No player UUIDs or IPs.
+- The applicant's Discord identity, `locale` (`en`/`ru`/`uk`), `position`, `birthMonth` (`YYYY-MM`, no day), languages, time zone, hours per week, answers and `submittedAt` travel as flat fields. `position` and the `scenarios` keys are open strings matching `^[a-z][a-z0-9_-]{0,31}(?![\s\S])`, so new positions and questions need no protocol release. No player UUIDs or IPs.
 - `languages` may be empty only when `languagesOther` is set; `rulesAccepted` is always `true`; `playsOverMonth` is optional.
 - Generate TypeScript types for this event into `typescript/cases-applications.ts`. The TypeScript generator now emits event routes, arrays and string maps.
 - `submissionId` is a lowercase UUID and `timezone` an IANA name such as `Europe/Kyiv`. Patterns end in `(?![\s\S])` rather than `$`, so a trailing newline does not pass in Python.
