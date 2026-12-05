@@ -825,7 +825,9 @@ def _render_const_field_checks(schema: NormalizedSchema) -> str:
         if field.const is None:
             continue
         const_name = _const_field_name(field.name)
-        checks.append(f"        if mapping[{field.name!r}] != cls.{const_name}:")
+        # 1 == True in Python, so a boolean constant also needs a real bool.
+        bool_check = f"not isinstance(mapping[{field.name!r}], bool) or " if isinstance(field.const, bool) else ""
+        checks.append(f"        if {bool_check}mapping[{field.name!r}] != cls.{const_name}:")
         checks.append(
             f"            raise ValueError({field.name!r} + \" must equal \" + repr(cls.{const_name}))"
         )

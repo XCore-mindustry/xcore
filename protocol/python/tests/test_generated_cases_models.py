@@ -76,6 +76,26 @@ def test_application_keeps_open_position_and_scenario_keys() -> None:
             CasesApplicationSubmittedV1.from_payload({**payload, field: value})
 
 
+# Bounds the generated model leaves to readers and writers; they check these fixtures themselves.
+APPLICATION_RULES_LEFT_TO_CONSUMERS = {
+    "bad-language-code", "bad-scenario-key", "bad-time", "empty-scenario-answer",
+    "long-discord-name", "long-experience", "long-languages-other", "long-mindustry",
+    "long-motivation", "long-scenario-answer", "long-timezone", "no-languages",
+    "too-many-hours", "too-many-languages", "too-many-scenarios",
+}
+
+
+def test_application_model_skips_exactly_the_documented_rules() -> None:
+    accepted = set()
+    for path in (fixtures_root() / "invalid" / "cases").glob("cases.application.submitted.v1.*.json"):
+        try:
+            CasesApplicationSubmittedV1.from_payload(load_json(path))
+        except ValueError:
+            continue
+        accepted.add(path.name.removeprefix("cases.application.submitted.v1.").removesuffix(".json"))
+    assert accepted == APPLICATION_RULES_LEFT_TO_CONSUMERS
+
+
 def test_generated_cases_models_remain_strict() -> None:
     with pytest.raises(ValueError, match="unexpected fields"):
         CasesNoticeCommandV1.from_payload({

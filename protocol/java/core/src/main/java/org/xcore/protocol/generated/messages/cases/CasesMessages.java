@@ -38,9 +38,6 @@ public final class CasesMessages {
 
         public CasesApplicationSubmittedV1 {
             Objects.requireNonNull(submissionId, "submissionId must not be null");
-            if (submissionId.length() < 1) {
-                throw new IllegalArgumentException("submissionId must be at least 1 characters");
-            }
             Objects.requireNonNull(discordId, "discordId must not be null");
             Objects.requireNonNull(discordName, "discordName must not be null");
             if (discordName.length() < 1) {

@@ -111,8 +111,8 @@ def _render_module(module: TypeScriptModule, plan: GenerationPlan) -> str:
 
     for event_type in module.events:
         route = routes_by_type[event_type]
-        if route.kind != "event":
-            raise ValueError(f"TypeScript module {module.file_name} expects an event route: {event_type}")
+        if route.kind != "event" or route.bindings:
+            raise ValueError(f"TypeScript module {module.file_name} expects an unbound event route: {event_type}")
         messages.append(schemas_by_type[event_type])
         route_blocks.append(
             "\n".join(

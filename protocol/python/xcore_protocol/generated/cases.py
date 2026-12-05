@@ -145,8 +145,8 @@ class CasesApplicationSubmittedV1:
     RULES_ACCEPTED: ClassVar[bool] = True
     def __post_init__(self) -> None:
         _expect_str(self.submissionId, 'submissionId')
-        if len(self.submissionId) < 1:
-            raise ValueError("submissionId is too short")
+        if re.search('^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$', self.submissionId) is None:
+            raise ValueError("submissionId does not match its pattern")
         _expect_str(self.discordId, 'discordId')
         if re.search('^[0-9]{17,20}$', self.discordId) is None:
             raise ValueError("discordId does not match its pattern")
@@ -205,7 +205,7 @@ class CasesApplicationSubmittedV1:
             raise ValueError('messageType' + " must equal " + repr(cls.MESSAGE_TYPE))
         if mapping['messageVersion'] != cls.MESSAGE_VERSION:
             raise ValueError('messageVersion' + " must equal " + repr(cls.MESSAGE_VERSION))
-        if mapping['rulesAccepted'] != cls.RULES_ACCEPTED:
+        if not isinstance(mapping['rulesAccepted'], bool) or mapping['rulesAccepted'] != cls.RULES_ACCEPTED:
             raise ValueError('rulesAccepted' + " must equal " + repr(cls.RULES_ACCEPTED))
         return cls(
             submissionId=_expect_str(mapping['submissionId'], 'submissionId'),
