@@ -45,6 +45,17 @@ _FIELDS = {
     "scenarios",
 }
 
+_TYPES: dict[str, type | tuple[type, ...]] = {
+    "open": bool,
+    "require_game_account": bool,
+    "trial_role": int,
+    "min_age": int,
+    "min_hours": (int, float),
+    "min_days": int,
+    "min_guild_days": int,
+    "cooldown_days": int,
+}
+
 
 @dataclass(frozen=True, slots=True)
 class Position:
@@ -89,6 +100,13 @@ def load_positions(path: str) -> dict[str, Position]:
             raise ValueError(f"{key}: invalid scenarios")
         if len(scenarios) > 8 or len(set(scenarios)) != len(scenarios):
             raise ValueError(f"{key}: at most 8 distinct scenarios")
+        for name, kind in _TYPES.items():
+            value = row.get(name)
+            if value is not None and (
+                not isinstance(value, kind)
+                or isinstance(value, bool) is not (kind is bool)
+            ):
+                raise ValueError(f"{key}.{name} has the wrong type")
         position = Position(
             **{
                 **row,
@@ -136,7 +154,15 @@ async def publish(service, changes: dict[str, bool] | None = None) -> None:
     ``enabled`` is false while the flow is off, so the website shows applications closed.
     """
     settings, database = service.settings, service.store.database
-    merged = {**await overrides(database), **(changes or {})}
+    collection = database["case_settings"]
+    if changes:
+        # One field per position: two commands at once cannot undo each other.
+        await collection.update_one(
+            {"_id": SETTINGS_ID},
+            {"$set": {f"overrides.{k}": v for k, v in changes.items()}},
+            upsert=True,
+        )
+    merged = await overrides(database)
     snapshot = [
         {
             **{
@@ -149,12 +175,11 @@ async def publish(service, changes: dict[str, bool] | None = None) -> None:
         }
         for p in positions(settings).values()
     ]
-    await database["case_settings"].update_one(
+    await collection.update_one(
         {"_id": SETTINGS_ID},
         {
             "$set": {
                 "enabled": service.registry.enabled(CaseKind.APPLICATION),
-                "overrides": merged,
                 "positions": snapshot,
                 "updated_at": service.now(),
             }

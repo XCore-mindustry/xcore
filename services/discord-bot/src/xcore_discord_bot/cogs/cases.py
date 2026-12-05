@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 from functools import wraps
 
 import discord
@@ -10,10 +11,12 @@ from ..cases.access import staff_roles
 from ..cases.ids import parse_case_number
 from ..cases.modals import error_text
 from ..cases.model import CaseKind, Party
-from ..cases.positions import positions, publish
+from ..cases.positions import all_roles, positions, publish
 from ..cases.views import LanguageView
 from ..i18n import t
 from ..permissions import has_any_role, head_admin_role_ids
+
+logger = logging.getLogger(__name__)
 
 
 def case_command_boundary(callback):
@@ -55,11 +58,14 @@ class CasesCog(commands.Cog):
     ) -> str | None:
         await interaction.response.defer(ephemeral=True, thinking=True)
         locale = await self.service.store.remember_interaction(interaction)
-        roles = (
-            head_admin_role_ids(self.service.settings)
-            if senior
-            else staff_roles(self.service.settings)
-        )
+        settings = self.service.settings
+        roles = head_admin_role_ids(settings) if senior else staff_roles(settings)
+        if not senior:
+            try:
+                # Application roles pass the gate; the service checks each case kind.
+                roles += all_roles(settings)
+            except (OSError, ValueError):
+                pass  # a broken applications config must not lock staff out of /cases
         if not has_any_role(interaction.user, roles):
             await interaction.followup.send(
                 t(locale, "error-not-allowed"), ephemeral=True
@@ -220,10 +226,19 @@ class CasesCog(commands.Cog):
             text = t(locale, "applications-unknown-position")
         elif not has_any_role(interaction.user, spec.deciders):
             text = t(locale, "error-not-allowed")
+        elif not self.service.registry.enabled(CaseKind.APPLICATION):
+            text = t(locale, "applications-flow-off")
         elif not self.service.storage_available:
             text = t(locale, "error-try-again-later")
         else:
-            await publish(self.service, {key: value})
+            try:
+                await publish(self.service, {key: value})
+            except Exception:  # answered here, so the deferred reply does not hang
+                logger.exception("Applications %s could not be saved", key)
+                await interaction.followup.send(
+                    t(locale, "error-try-again-later"), ephemeral=True
+                )
+                return
             text = t(
                 locale,
                 "applications-now-open" if value else "applications-now-closed",

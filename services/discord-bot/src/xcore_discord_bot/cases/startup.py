@@ -159,6 +159,16 @@ async def validate_flow(service, kind: CaseKind) -> list[str]:  # noqa: C901
                 )
         # Complaints and applications (personal data, applicants may be minors) are hidden
         # from every role that does not handle them.
+        if kind == CaseKind.APPLICATION:
+            # A member-specific overwrite bypasses every role check above.
+            for target, overwrite in getattr(forum, "overwrites", {}).items():
+                if (
+                    isinstance(target, discord.Member)
+                    and not target.bot
+                    and overwrite.view_channel
+                    and not member_role_ids(target) & expected
+                ):
+                    reasons.append(f"{forum_key} is visible to member {target.id}")
         if kind in {CaseKind.COMPLAINT, CaseKind.APPLICATION}:
             for role in guild.roles:
                 if (
@@ -221,7 +231,13 @@ async def validate_flow(service, kind: CaseKind) -> list[str]:  # noqa: C901
                             )
         if not reasons:
             names = {tag.name for tag in forum.available_tags}
-            missing = [name for name in FORUM_TAGS if name not in names]
+            # The applications forum has its own kind tag; the other forums never need it.
+            wanted = (
+                ("Application", *FORUM_TAGS[4:])
+                if kind == CaseKind.APPLICATION
+                else FORUM_TAGS
+            )
+            missing = [name for name in wanted if name not in names]
             if missing and not bot_permissions.manage_channels:
                 reasons.append(
                     f"{forum_key}: create the tags {', '.join(missing)} or give the bot"

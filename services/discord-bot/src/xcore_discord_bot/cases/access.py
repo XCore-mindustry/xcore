@@ -12,7 +12,7 @@ from ..permissions import (
 )
 from ..settings import Settings
 from .model import AccessDenied, Case, CaseKind, OpeningBlocked
-from .positions import all_roles, positions
+from .positions import positions
 
 SENIOR_VERBS = frozenset({"reopen", "subject", "publish"})
 # Application buttons the position's veto roles (General Admin) may press too.
@@ -63,7 +63,6 @@ def staff_roles(settings: Settings) -> tuple[int, ...]:
             + general_admin_role_ids(settings)
             + head_admin_role_ids(settings)
             + map_reviewer_role_ids(settings)
-            + all_roles(settings)
         )
     )
 

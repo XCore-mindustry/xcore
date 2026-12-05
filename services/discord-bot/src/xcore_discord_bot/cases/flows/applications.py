@@ -21,7 +21,13 @@ from xcore_protocol.generated.cases import CasesApplicationSubmittedV1
 
 from ...i18n import resolve_dm_locale, t
 from ...permissions import has_any_role, member_role_ids
-from ..cards import add_sanctions, base_card, safe_text
+from ..cards import (
+    add_sanctions,
+    application_answers,
+    base_card,
+    label,
+    safe_text,
+)
 from ..model import (
     ActionFailed,
     Case,
@@ -54,7 +60,6 @@ VOTES = {"vote_yes": "yes", "vote_no": "no", "vote_abstain": "abstain"}
 ANSWERS = ("motivation", "experience", "mindustry")
 # What retention erases from the case; status, dates and the reason stay.
 PRIVATE_FIELDS = (*ANSWERS, "scenarios", "birth_month", "languages_other")
-CHUNK = 1700
 
 
 def _refusal_id(submission_id: str) -> str:
@@ -98,7 +103,8 @@ def _check(name: str, ok: bool, hard: bool, **params: Any) -> dict[str, Any]:
 async def _member(service, discord_id: str):
     guild = service.bot.get_guild(service.settings.discord_guild_id)
     if guild is None:
-        return None
+        # Not "not a member": the stream retries instead of refusing on a cold cache.
+        raise RuntimeError("Discord guild is unavailable; application remains pending")
     member = guild.get_member(int(discord_id))
     if member is not None:
         return member
@@ -240,6 +246,11 @@ async def _admission(
     if set(event.scenarios) != set(position.scenarios):
         return "outdated", {}
     evidence = await _requirements(service, event, position, member)
+    if any(
+        c["hard"] and not c["ok"] and c["name"] != "guild-days"
+        for c in evidence["checks"]
+    ):
+        evidence["retry_at"] = None  # waiting would not be enough
     if any(c["hard"] and not c["ok"] for c in evidence["checks"]):
         return "requirements", evidence
     evidence.pop("retry_at")
@@ -358,12 +369,6 @@ async def submitted(service, event: CasesApplicationSubmittedV1) -> None:
 # --- the card -----------------------------------------------------------------------------------
 
 
-def _label(locale: str, prefix: str, key: str) -> str:
-    """A position's or question's name; a key added to the config without one shows as is."""
-    label = t(locale, prefix + key)
-    return key if label == prefix + key else label
-
-
 def _check_line(locale: str, check: dict[str, Any]) -> str:
     mark = "✅" if check["ok"] else "❌" if check["hard"] else "⚠️"
     return f"{mark} " + t(
@@ -407,7 +412,7 @@ def card(case: Case, locale: str) -> discord.Embed:
                 )
     embed.add_field(
         name=t(locale, "applications-position"),
-        value=_label(locale, "applications-position-", p.get("position", "")),
+        value=label(locale, "applications-position-", p.get("position", "")),
     )
     if p.get("birth_month"):
         embed.add_field(
@@ -470,33 +475,11 @@ def card(case: Case, locale: str) -> discord.Embed:
     return embed
 
 
-def answer_messages(case: Case, locale: str) -> list[str]:
-    """The long answers, under the card: an embed holds at most 6000 characters."""
-    parts = [
-        (t(locale, "applications-answer-" + name), case.payload[name])
-        for name in ANSWERS
-        if case.payload.get(name)
-    ]
-    parts += [
-        (_label(locale, "applications-question-", key), answer)
-        for key, answer in case.payload.get("scenarios", {}).items()
-    ]
-    messages = []
-    for title, text in parts:
-        text = safe_text(text, limit=2000)
-        chunks = [text[i : i + CHUNK] for i in range(0, len(text), CHUNK)]
-        for index, chunk in enumerate(chunks, 1):
-            suffix = f" ({index}/{len(chunks)})" if len(chunks) > 1 else ""
-            messages.append(f"**{title}**{suffix}\n{chunk}")
-    return messages
-
-
 # --- hooks --------------------------------------------------------------------------------------
 
 
 async def on_created(service, case: Case) -> None:
-    for text in answer_messages(case, service.settings.cases_staff_locale):
-        await service.threads.post_note(case, text)
+    # The answers are evidence (cards.application_answers): a repaired post gets them again.
     await service.notifier.send(
         service,
         case,
@@ -549,21 +532,29 @@ async def purge(service, case: Case) -> None:
     if thread_id:
         try:
             thread = await service.threads.channel(thread_id)
-        except discord.NotFound:
-            thread = None
+        except (discord.NotFound, discord.Forbidden):
+            thread = None  # the post is gone or unreachable; the case is still purged
         if thread is not None:
             if thread.archived:
                 await thread.edit(archived=False)
+            # Exactly the answer messages, as posted with the evidence; staff talk stays.
+            answers = set(
+                application_answers(case, service.settings.cases_staff_locale)
+            )
             async for message in thread.history(limit=None):
-                # The starter message is the card; staff discussion stays.
-                if message.author.id == service.bot.user.id and message.id != thread.id:
+                if (
+                    message.author.id == service.bot.user.id
+                    and message.content in answers
+                ):
                     await message.delete()
     await service.checkpoint(
         case.number,
         unset_fields=tuple(f"payload.{name}" for name in PRIVATE_FIELDS),
         event_type="evidence_cleared",
     )
-    await service.project(case.number)
+    # Not ``project``: it swallows a failed render, and the old card still shows the age.
+    async with service._lock(f"projection:{case.number}"):
+        await service.threads.render(service, await service.get(case.number))
     await service.checkpoint(case.number, set_fields={"progress.retention_done": True})
 
 
@@ -668,9 +659,14 @@ async def interview(context: ActionContext) -> str:
 def _quorum(context: ActionContext, case: Case, position: Position) -> None:
     """Refuse an approval against a veto unless more than half of the veto role is for it."""
     guild = context.service.bot.get_guild(context.service.settings.discord_guild_id)
+    roles = [guild.get_role(r) if guild else None for r in position.veto_roles]
+    if guild is None and position.veto_roles:
+        roles = [None]
+    if None in roles and any(v.get("veto") for v in case.payload.get("votes", [])):
+        # A veto is on record and its role cannot be read: never approve past it blind.
+        raise ActionFailed(t(context.locale, "applications-veto-unknown"))
     holders: set[int] = set()
-    for role_id in position.veto_roles:
-        role = guild.get_role(role_id) if guild else None
+    for role in roles:
         holders.update(
             m.id
             for m in getattr(role, "members", ())
@@ -719,23 +715,44 @@ def approve_form(case: Case, locale: str) -> tuple[FormField, ...]:
 async def approve(context: ActionContext) -> Case:
     position = _position(context)
 
+    # Stored before the claim, read by ``on_closed``: the role is given only once the
+    # approval is stored, and a failed grant is retried with the rest of the closing.
+    grant = context.values.get("trial_role") == "yes"
+    if context.case.payload.get("grant_trial", False) != grant:
+        await context.service.store.cas(
+            context.case, set_fields={"payload.grant_trial": grant}
+        )
+
     async def action(case: Case) -> Resolution:
         if position is not None:
             _quorum(context, case, position)
-            if position.trial_role and context.values.get("trial_role") == "yes":
-                applicant = await _member(context.service, str(case.opener.discord_id))
-                if applicant is None:
-                    raise ActionFailed(t(context.locale, "applications-not-in-guild"))
-                await applicant.add_roles(
-                    discord.Object(id=position.trial_role),
-                    reason=f"Application #{case.number} approved",
-                )
         return Resolution(
             "accepted",
             reason_text=(context.values.get("message") or "").strip() or None,
         )
 
     return await context.run(action)
+
+
+async def on_closed(service, case: Case) -> None:
+    if not (
+        case.resolution
+        and case.resolution.code == "accepted"
+        and case.payload.get("grant_trial")
+    ):
+        return
+    position = positions(service.settings).get(case.payload.get("position", ""))
+    if position is None or not position.trial_role:
+        return
+    applicant = await _member(service, str(case.opener.discord_id))
+    if applicant is None:
+        logger.warning("Case #%s: the applicant left; no trial role given", case.number)
+        return
+    if position.trial_role not in member_role_ids(applicant):
+        await applicant.add_roles(
+            discord.Object(id=position.trial_role),
+            reason=f"Application #{case.number} approved",
+        )
 
 
 def _taken(case: Case) -> bool:
@@ -774,6 +791,7 @@ APPLICATION_FLOW = flow_registry.register(
         ),
         reject_reasons=REJECT_REASONS,
         on_created=on_created,
+        on_closed=on_closed,
         outcomes=outcomes,
         reconcile=purge,
         event_hooks={APPLICATION_EVENT: submitted},

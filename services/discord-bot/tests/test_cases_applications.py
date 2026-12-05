@@ -66,7 +66,9 @@ async def applications_core(tmp_path, *, config=CONFIG, players=None):
     )
     guild = bot.channels[100].guild
     bot.channels[600] = Forum(bot, 600, guild)
-    bot.channels[600].available_tags = [discord.ForumTag(name=n) for n in FORUM_TAGS]
+    bot.channels[600].available_tags = [
+        discord.ForumTag(name=n) for n in ("Application", *FORUM_TAGS[4:])
+    ]
     applicant = member(APPLICANT, ())
     applicant.joined_at = NOW - timedelta(days=100)
     guild.members[APPLICANT] = applicant
@@ -322,3 +324,81 @@ def test_the_parser_applies_every_rule_the_generated_model_skips():
     for path in invalid:
         with pytest.raises((ValueError, TypeError)):
             parse_application_payload(json.loads(path.read_text()))
+
+
+def test_application_roles_do_not_widen_find_on_other_kinds(tmp_path):
+    from cases_fakes import settings
+
+    path = tmp_path / "applications.toml"
+    path.write_text(CONFIG)
+    cfg = settings(applications_config_path=str(path))
+    assert DECIDER not in roles_for(cfg, CaseKind.REPORT, "find")
+
+
+@pytest.mark.parametrize(
+    "line", ['open = "false"', 'min_hours = "12"', "min_age = true"]
+)
+def test_a_wrongly_typed_position_setting_is_refused_at_load(tmp_path, line):
+    from xcore_discord_bot.cases.positions import load_positions
+
+    path = tmp_path / "applications.toml"
+    path.write_text(f"[positions.x]\ndeciders = [1]\n{line}\n")
+    with pytest.raises(ValueError, match="wrong type"):
+        load_positions(str(path))
+
+
+async def test_a_recorded_veto_blocks_approval_when_the_role_cannot_be_read(tmp_path):
+    service, _db, bot = await applications_core(tmp_path)
+    case = await opened(service)
+    [holder] = veto_holders(bot, 201)
+    await act(service, case, "vote_no", holder)
+    guild = bot.channels[100].guild
+    guild.roles = [role for role in guild.roles if role.id != VETO]
+    with pytest.raises(ActionFailed):
+        await act(service, case, "approve", member(301, (DECIDER,)), {"message": ""})
+
+
+async def test_the_trial_role_is_given_only_after_the_approval_is_stored(tmp_path):
+    config = CONFIG.replace("min_hours = 12", "min_hours = 12\ntrial_role = 30", 1)
+    service, _db, bot = await applications_core(tmp_path, config=config)
+    case = await opened(service)
+    applicant = bot.channels[100].guild.members[APPLICANT]
+    granted = []
+
+    async def add_roles(role, reason=None):
+        granted.append(role.id)
+
+    applicant.add_roles = add_roles
+    decider = member(301, (DECIDER,))
+    await act(service, case, "approve", decider, {"message": "", "trial_role": "yes"})
+    case = await service.get(case.number)
+    assert case.status == CaseStatus.RESOLVED and granted == [30]
+    assert case.progress["closed_hook_done"]
+
+
+async def test_an_unavailable_guild_leaves_the_application_to_the_stream_retry(
+    tmp_path,
+):
+    service, db, bot = await applications_core(tmp_path)
+    bot.get_guild = lambda id: None
+    with pytest.raises(RuntimeError):
+        await submitted(service, application())
+    assert not db["case_refusals"].docs and not db["cases"].docs
+
+
+async def test_a_member_specific_overwrite_keeps_the_forum_off(tmp_path, monkeypatch):
+    service, _db, bot = await applications_core(tmp_path)
+    forum = bot.channels[600]
+    forum.role_permissions[DECIDER] = discord.Permissions(view_channel=True)
+
+    forum.role_permissions[10] = discord.Permissions.none()
+
+    class Reader:  # stands in for a discord.Member target
+        id, bot, roles = 777, False, []
+
+    forum.overwrites = {Reader(): discord.PermissionOverwrite(view_channel=True)}
+    monkeypatch.setattr(discord, "Member", Reader)
+    await initialize_flows(service)
+    assert service.registry.disabled_reasons[CaseKind.APPLICATION] == (
+        "CASES_APPLICATIONS_FORUM_ID is visible to member 777",
+    )

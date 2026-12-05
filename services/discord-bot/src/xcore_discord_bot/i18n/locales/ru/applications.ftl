@@ -51,7 +51,6 @@ applications-approve-message = Сообщение заявителю (необя
 applications-approve-trial = Выдать роль стажёра сейчас?
 applications-trial-no = Нет, выдам сам
 applications-trial-yes = Да
-applications-not-in-guild = Заявителя нет на Discord-сервере, роль выдать нельзя.
 applications-answer-motivation = Почему хочет в стафф
 applications-answer-experience = Опыт в стаффе
 applications-answer-mindustry = Опыт в Mindustry
@@ -63,6 +62,7 @@ applications-button-interview = Собеседование
 applications-button-approve = Одобрить
 applications-received = Ваша заявка в стафф #{ $number } получена. Ответ придёт сюда и на сайт.
 applications-outcome-accepted = Ваша заявка в стафф #{ $number } одобрена!{ $details }
+    Добро пожаловать в команду! С вами свяжутся и расскажут, что дальше.
 applications-outcome-rejected = Ваша заявка в стафф #{ $number } отклонена: { $reason ->
         [requirements] не выполнены требования
         [answers] ответы не убедили
@@ -83,3 +83,5 @@ applications-retry-after = Подать снова можно с { $date }.
 applications-unknown-position = Такой должности нет в конфиге заявок.
 applications-now-open = Набор на { $position } открыт.
 applications-now-closed = Набор на { $position } закрыт.
+applications-veto-unknown = Есть вето, но бот сейчас не видит роль вето. Попробуйте позже.
+applications-flow-off = Заявки в стафф выключены (CASES_APPLICATIONS_ENABLED) или не прошли проверку при запуске.

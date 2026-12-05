@@ -76,7 +76,6 @@ src/xcore_discord_bot/daemons/staff_sync_daemon.py:0: error: Incompatible types 
 src/xcore_discord_bot/cogs/seasons.py:0: error: "Client" has no attribute "container"  [attr-defined]
 src/xcore_discord_bot/cases/flows/badges.py:0: error: Value of type "dict[str, Any] | None" is not indexable  [index]
 src/xcore_discord_bot/cases/flows/badges.py:0: error: Argument 3 to "_recipient" has incompatible type "str | None"; expected "str"  [arg-type]
-src/xcore_discord_bot/daemons/stream_supervisor.py:0: error: Incompatible types in assignment (expression has type "tuple[tuple[Coroutine[Any, Any, None], str], tuple[Coroutine[Any, Any, None], str], ... <11 more items>]", variable has type "tuple[tuple[Coroutine[Any, Any, None], str], tuple[Coroutine[Any, Any, None], str], ... <10 more items>]")  [assignment]
 src/xcore_discord_bot/bot.py:0: error: Item "ForumChannel" of "VoiceChannel | StageChannel | ForumChannel | TextChannel | CategoryChannel | Thread | PrivateChannel" has no attribute "send"  [union-attr]
 src/xcore_discord_bot/bot.py:0: error: Item "CategoryChannel" of "VoiceChannel | StageChannel | ForumChannel | TextChannel | CategoryChannel | Thread | PrivateChannel" has no attribute "send"  [union-attr]
 src/xcore_discord_bot/bot.py:0: error: Item "PrivateChannel" of "VoiceChannel | StageChannel | ForumChannel | TextChannel | CategoryChannel | Thread | PrivateChannel" has no attribute "send"  [union-attr]

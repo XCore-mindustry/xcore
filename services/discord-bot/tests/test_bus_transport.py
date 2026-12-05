@@ -85,3 +85,4 @@ async def test_a_private_entry_is_deleted_once_acknowledged_and_its_dead_letter_
     [(_, dead)] = await transport.redis.xrange("xcore:dlq:evt")
     assert "private" not in json.dumps(dead)
     assert json.loads(dead["payload_json"])["envelope"] == {"event_id": "evt"}
+    assert dead["error_message"] == "ValueError"

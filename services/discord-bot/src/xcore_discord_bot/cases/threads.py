@@ -26,7 +26,6 @@ FORUM_TAGS = (
     "Appeal",
     "Badge",
     "Complaint",
-    "Application",
     "Open",
     "Taken",
     "Resolved",

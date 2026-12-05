@@ -320,7 +320,8 @@ class RedisTransport:
                 source,
                 attempts,
                 max_attempts,
-                error,
+                # Error text can quote the input; a private entry's log names the type only.
+                type(error).__name__ if private else error,
             )
             if attempts >= max_attempts:
                 await self._route_to_dlq(
@@ -348,9 +349,14 @@ class RedisTransport:
         self, stream: str, group: str, message_id: str, *, private: bool
     ) -> None:
         redis = self._require_redis()
-        await redis.xack(stream, group, message_id)
-        if private:
-            await redis.xdel(stream, message_id)
+        if not private:
+            await redis.xack(stream, group, message_id)
+            return
+        # One MULTI: an acknowledged entry can no longer be reclaimed to retry the delete.
+        async with redis.pipeline(transaction=True) as pipe:
+            pipe.xack(stream, group, message_id)
+            pipe.xdel(stream, message_id)
+            await pipe.execute()
 
     async def _route_to_dlq(
         self,
@@ -368,8 +374,16 @@ class RedisTransport:
         now = int(time.time() * 1000)
         dlq_stream = "xcore:dlq:evt"
         envelope = self._stringify_field_map(cast(Any, fields))
+        error_message = str(error)
         if private:
-            envelope.pop("payload_json", None)
+            # Only routing metadata: the payload and error texts can carry what was submitted.
+            envelope = {
+                key: value
+                for key, value in envelope.items()
+                if key
+                in {"event_id", "event_type", "producer", "created_at", "expires_at"}
+            }
+            error_message = type(error).__name__
 
         source_stream_s = self._to_text(source_stream)
         source_group_s = self._to_text(source_group)
@@ -382,7 +396,7 @@ class RedisTransport:
             "attempts": attempts,
             "failure_stage": failure_stage,
             "error_code": type(error).__name__,
-            "error_message": str(error),
+            "error_message": error_message,
             "failed_at": now,
             "envelope": envelope,
         }
@@ -399,7 +413,7 @@ class RedisTransport:
                     "message_id": message_id_s,
                     "attempts": str(attempts),
                     "error_code": type(error).__name__,
-                    "error_message": str(error),
+                    "error_message": error_message,
                     "failed_at": str(now),
                     "payload_json": json.dumps(payload, ensure_ascii=False),
                 },

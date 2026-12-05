@@ -51,7 +51,6 @@ applications-approve-message = Message to the applicant (optional)
 applications-approve-trial = Give the trial role now?
 applications-trial-no = No, I will do it myself
 applications-trial-yes = Yes
-applications-not-in-guild = The applicant is not on the Discord server, so the role cannot be given.
 applications-answer-motivation = Why they want to join
 applications-answer-experience = Staff experience
 applications-answer-mindustry = Mindustry experience
@@ -63,6 +62,7 @@ applications-button-interview = Interview
 applications-button-approve = Approve
 applications-received = Your staff application #{ $number } has been received. We will reply here and on the website.
 applications-outcome-accepted = Your staff application #{ $number } has been approved!{ $details }
+    Welcome to the team! A staff member will contact you about the next steps.
 applications-outcome-rejected = Your staff application #{ $number } has been declined: { $reason ->
         [requirements] the requirements are not met
         [answers] the answers did not convince us
@@ -83,3 +83,5 @@ applications-retry-after = You can apply again from { $date }.
 applications-unknown-position = There is no such position in the applications config.
 applications-now-open = Applications for { $position } are open.
 applications-now-closed = Applications for { $position } are closed.
+applications-veto-unknown = A veto is on record, but the bot cannot read the veto role now. Try again later.
+applications-flow-off = Staff applications are switched off (CASES_APPLICATIONS_ENABLED) or failed their start-up check.
