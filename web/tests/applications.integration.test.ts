@@ -117,11 +117,15 @@ describe.skipIf(process.env.XCORE_WEB_INTEGRATION !== "1")("staff applications o
     expect(await getStatus(DISCORD_ID)).toMatchObject({ state: "sent", submissionId: sent.submissionId });
     expect(await getStatus(DISCORD_ID, new Date(Date.now() + 11 * 60_000))).toMatchObject({ state: "undelivered" });
 
+    // Old enough that only queuedAt keeps it "sent" after the resend.
+    await (await sessionDb()).collection("web_applications").updateOne(
+      { _id: sent.submissionId as never }, { $set: { createdAt: new Date(Date.now() - 60 * 60_000) } },
+    );
     const other = (await createSession("512345678901234567", "someone")).session;
     await expect(resendApplication(other, sent.submissionId)).rejects.toThrow("applications-not-found");
     await resendApplication(session, sent.submissionId);
     // A resend restarts the wait before "not delivered".
-    expect(await getStatus(DISCORD_ID, new Date(Date.now() + 5 * 60_000))).toMatchObject({ state: "sent" });
+    expect(await getStatus(DISCORD_ID)).toMatchObject({ state: "sent" });
     const entries = (await redis.xRange(STREAM, "-", "+")) ?? [];
     expect(entries).toHaveLength(2);
     expect(JSON.parse(entries[1].message.payload_json)).toEqual(event);
@@ -181,5 +185,27 @@ describe.skipIf(process.env.XCORE_WEB_INTEGRATION !== "1")("staff applications o
       _id: "refused:x" as never, discord_id: DISCORD_ID, reason: "blocked", cooldown: false, retry_at: null, created_at: new Date(),
     });
     expect(await getStatus(DISCORD_ID)).toEqual({ state: "refused", reason: "blocked" });
+  });
+
+  test("an older case reopened by staff keeps its pause and stays visible", async () => {
+    const game = await getGameDb();
+    const now = new Date();
+    await game.collection("case_refusals").deleteMany({});
+    await game.collection("cases").insertOne({
+      _id: 4200 as never, kind: "application", status: "cancelled", created_at: now,
+      origin: { source: "web", submission_id: "later", locale: "uk" }, opener: { discord_id: DISCORD_ID },
+      payload: { position: "game_moderator" },
+    });
+    // 4100 (older) reopened and rejected again after 4200 was cancelled.
+    await game.collection("cases").updateOne({ _id: 4100 as never }, {
+      $set: { status: "rejected", closed_at: now, resolution: { code: "rejected", reason_code: "answers" } },
+    });
+    expect(await getStatus(DISCORD_ID)).toMatchObject({ state: "rejected", number: 4100 });
+    // Reopened and under review while the cancelled one is still marked in flight.
+    await game.collection("cases").updateOne({ _id: 4100 as never }, { $set: { status: "open" }, $unset: { closed_at: "", resolution: "" } });
+    await (await sessionDb()).collection("web_applications").insertOne({
+      _id: "later" as never, discordId: DISCORD_ID, active: true, event: {}, createdAt: now, expiresAt: new Date(now.getTime() + DAY),
+    });
+    expect(await getStatus(DISCORD_ID)).toMatchObject({ number: 4100, state: "interview" });
   });
 });

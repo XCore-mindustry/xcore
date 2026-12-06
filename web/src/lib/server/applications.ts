@@ -20,6 +20,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const RFC3339 = /^\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(\.\d+)?([Zz]|[+-]\d{2}:\d{2})$/;
 const TIMEZONE = /^[A-Za-z][A-Za-z0-9_+-]*(\/[A-Za-z0-9_+-]+){0,2}$/;
 const UNDELIVERED_AFTER = 10 * 60_000;
+const ACTIVE = ["creating", "open", "taken"];
 export const LANGUAGES = ["en", "ru", "uk", "be", "pl", "cs", "de", "es", "fr"] as const;
 
 export type Position = {
@@ -253,7 +254,7 @@ type RefusalRow = { _id: string; reason: string; retry_at?: Date | null; created
 
 function fromCase(row: CaseRow): Status {
   const base = { number: row._id, position: String(row.payload?.position ?? "") };
-  if (["creating", "open", "taken"].includes(row.status))
+  if (ACTIVE.includes(row.status))
     return { ...base, state: row.interview ? "interview" : "review" };
   const text = row.resolution?.reason_text || undefined;
   if (row.status === "resolved" && row.resolution?.code === "accepted")
@@ -289,8 +290,9 @@ export async function getStatus(discordId: string, now = new Date(), db?: Db, we
     const refused = found ? null : await refusals.findOne({ _id: `refused:${pending._id}` });
     if (found || refused) {
       await outbox.updateOne({ _id: pending._id }, { $unset: { active: "" } });
-      if (found) return fromCase(found);
-      // A refusal goes through the check below: "duplicate" must not hide the active case.
+      if (found && ACTIVE.includes(found.status)) return fromCase(found);
+      // Anything else goes through the checks below: a closed or refused one must not hide
+      // another case under review or a pause.
     } else {
       const since = (pending.queuedAt ?? pending.createdAt).getTime();
       const late = pending.unsent || now.getTime() - since > UNDELIVERED_AFTER;
@@ -298,8 +300,12 @@ export async function getStatus(discordId: string, now = new Date(), db?: Db, we
     }
   }
   // An active case first: staff can reopen an older one after a newer one closed.
-  const active = await cases.findOne({ "opener.discord_id": discordId, status: { $in: ["creating", "open", "taken"] } });
+  const active = await cases.findOne({ "opener.discord_id": discordId, status: { $in: ACTIVE } });
   if (active) return fromCase(active);
+  // The pause follows the latest rejection by closing time, as the bot counts it.
+  const [rejected] = await cases.find({ "opener.discord_id": discordId, status: "rejected" }).sort({ closed_at: -1 }).limit(1).toArray();
+  const paused = rejected ? fromCase(rejected) : null;
+  if (paused && !canApply(paused, now)) return paused;
   const [last] = await cases.find({ "opener.discord_id": discordId }).sort({ created_at: -1 }).limit(1).toArray();
   const [refusal] = await refusals.find({ discord_id: discordId }).sort({ created_at: -1 }).limit(1).toArray();
   const current = last ? fromCase(last) : null;
