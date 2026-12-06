@@ -199,7 +199,12 @@ function Form({ lang, account, csrf, positions, checks, rulesUrl, saved, timezon
       }
       router.refresh();
     } else if (result.checks) setServerChecks(result.checks);
-    else setError(applyError(t, result.error ?? "unavailable"));
+    else {
+      const code = result.error ?? "unavailable";
+      setError(applyError(t, code));
+      // The application may be stored even so: the refreshed page shows its status. The draft stays.
+      if (code === "applications-busy" || code === "unavailable") router.refresh();
+    }
   }
 
   const months = Array.from({ length: 12 }, (_, i) => ({
