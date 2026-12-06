@@ -234,7 +234,8 @@ export async function requirements(
   ];
   if (answers.birthMonth)
     checks.unshift({ name: "age", ok: ageAt(answers.birthMonth, now) >= position.min_age, hard: true, params: { need: position.min_age } });
-  if (answers.playsOverMonth !== undefined || answers.birthMonth)
+  // Asked only where a game account is required.
+  if (hard && (answers.playsOverMonth !== undefined || answers.birthMonth))
     checks.push({ name: "month", ok: answers.playsOverMonth === true, hard });
   return checks;
 }
@@ -396,8 +397,11 @@ export async function resendApplication(session: WebSession, submissionId: unkno
   if (!row) throw new RequestError(404, "applications-not-found");
   await rateLimit("apply-resend", session.discordId, 5);
   await publish(row.event);
-  await (await sessionDb())
-    .collection<Outbox>("web_applications")
-    .updateOne({ _id: row._id }, { $set: { queuedAt: new Date() }, $unset: { unsent: "" } })
+  await sessionDb()
+    .then((db) =>
+      db
+        .collection<Outbox>("web_applications")
+        .updateOne({ _id: row._id }, { $set: { queuedAt: new Date() }, $unset: { unsent: "" } }),
+    )
     .catch(() => {}); // the resend went out; the bot ignores a second copy
 }
