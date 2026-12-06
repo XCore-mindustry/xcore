@@ -337,7 +337,7 @@ jobs:
           REDIS_URL: redis://127.0.0.1:6379
           WEB_ORIGIN: http://localhost:3000
           XCORE_ACCOUNT_SERVERS: qa-game
-        run: bun test tests/integration.test.ts
+        run: bun test tests/integration.test.ts tests/applications.integration.test.ts
       - run: bun run build
 
   dev:

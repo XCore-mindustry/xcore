@@ -54,7 +54,9 @@ async def initialize_flows(service) -> None:
             if kind == CaseKind.MAP:
                 service.maps_enabled_at = service.now()
             service.registry.enable(kind)
-    if service.settings.applications_config_path and service.storage_available:
+    # Even without a config: a website still holding enabled=true would queue applications
+    # no consumer reads.
+    if service.storage_available:
         try:
             await publish(service)
         except Exception:  # noqa: BLE001 -- the website keeps the last snapshot
@@ -91,6 +93,8 @@ async def validate_flow(service, kind: CaseKind) -> list[str]:  # noqa: C901
     if member_facing and not parent_id:
         reasons.append(f"{parent_key} is not configured")
     if kind == CaseKind.APPLICATION:
+        if not service.store.web_views_ready:
+            reasons.append("a website view could not be created; see the log")
         try:
             if not positions(settings):
                 reasons.append("APPLICATIONS_CONFIG_PATH has no positions")

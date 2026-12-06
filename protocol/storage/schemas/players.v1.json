@@ -38,7 +38,7 @@
           "services/discord-bot/src/xcore_discord_bot/mongo_store.py",
           "services/discord-bot/src/xcore_discord_bot/rating_store.py"
         ],
-        "web": ["web/src/lib/server/stats.ts", "web/src/lib/server/accounts.ts"]
+        "web": ["web/src/lib/server/stats.ts", "web/src/lib/server/accounts.ts", "web/src/lib/server/applications.ts"]
       },
       "x-fallback": {"bot": "None when blank", "web": "\"\""},
       "minLength": 1
@@ -296,7 +296,7 @@
       "x-read-by": {
         "plugin": ["plugins/xcore/src/main/java/org/xcore/plugin/model/PlayerData.java"],
         "bot": ["services/discord-bot/src/xcore_discord_bot/store_mappers.py", "services/discord-bot/src/xcore_discord_bot/account_merge_store.py"],
-        "web": ["web/src/lib/server/stats.ts"]
+        "web": ["web/src/lib/server/stats.ts", "web/src/lib/server/applications.ts"]
       },
       "x-fallback": {"bot": "0", "web": "0"}
     },
@@ -434,7 +434,7 @@
           "services/discord-bot/src/xcore_discord_bot/account_merge_store.py",
           "services/discord-bot/src/xcore_discord_bot/mongo_store.py"
         ],
-        "web": ["web/src/lib/server/stats.ts", "web/src/lib/server/accounts.ts"]
+        "web": ["web/src/lib/server/stats.ts", "web/src/lib/server/accounts.ts", "web/src/lib/server/applications.ts"]
       },
       "x-fallback": {"plugin": "\"\"; link filters match \"\" or missing", "bot": "None when blank", "web": "falsy means unlinked"}
     },
@@ -532,7 +532,7 @@
       "x-read-by": {
         "plugin": ["plugins/xcore/src/main/java/org/xcore/plugin/model/ModelData.java"],
         "bot": ["services/discord-bot/src/xcore_discord_bot/store_mappers.py"],
-        "web": ["web/src/lib/server/stats.ts"]
+        "web": ["web/src/lib/server/stats.ts", "web/src/lib/server/applications.ts"]
       },
       "x-fallback": {"web": "created_model_time, then null"}
     },

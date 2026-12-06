@@ -10,6 +10,7 @@ from types import SimpleNamespace
 import discord
 import pytest
 from cases_fakes import NOW, Forum, Interaction, core, member
+from pymongo.errors import OperationFailure
 from xcore_protocol.generated.cases import CasesApplicationSubmittedV1
 
 from xcore_discord_bot.bus.cases import parse_application_payload
@@ -21,7 +22,7 @@ from xcore_discord_bot.cases.model import (
     CaseKind,
     CaseStatus,
 )
-from xcore_discord_bot.cases.positions import publish
+from xcore_discord_bot.cases.positions import load_positions, publish
 from xcore_discord_bot.cases.reconcile import reconcile_case
 from xcore_discord_bot.cases.startup import initialize_flows
 from xcore_discord_bot.cases.threads import FORUM_TAGS
@@ -458,3 +459,55 @@ async def test_an_uncached_member_overwrite_keeps_the_forum_off(tmp_path):
     assert service.registry.disabled_reasons[CaseKind.APPLICATION] == (
         "CASES_APPLICATIONS_FORUM_ID is visible to member 778",
     )
+
+
+async def test_a_removed_or_broken_config_tells_the_website_applications_are_off(
+    tmp_path, monkeypatch
+):
+    service, db, _bot = await applications_core(tmp_path)
+    await publish(service)
+    assert db["case_settings"].docs[0]["enabled"] is True
+    path = tmp_path / "applications.toml"
+    path.write_text("[positions.broken]\nopen = 1\n")
+    load_positions.cache_clear()
+    await initialize_flows(service)
+    [row] = db["case_settings"].docs
+    assert row["enabled"] is False
+    assert "broken" not in {p["key"] for p in row["positions"]}  # the last good ones
+    monkeypatch.setattr(
+        service,
+        "settings",
+        service.settings.model_copy(
+            update={"applications_config_path": "", "cases_applications_enabled": False}
+        ),
+    )
+    await initialize_flows(service)
+    assert db["case_settings"].docs[0]["enabled"] is False
+
+
+async def test_positions_that_are_not_a_table_are_a_config_error(tmp_path):
+    path = tmp_path / "applications.toml"
+    path.write_text("positions = []\n")
+    with pytest.raises(ValueError, match="table"):
+        load_positions(str(path))
+
+
+async def test_a_view_the_bot_may_not_change_does_not_stop_the_case_flows(
+    tmp_path, caplog
+):
+    service, db, _bot = await applications_core(tmp_path)
+
+    async def refuse(command):
+        raise OperationFailure("not authorized", code=13)
+
+    db.command = refuse
+    await service.store.ensure_indexes()
+    assert (
+        "Website view web_application_cases was not created or updated" in caplog.text
+    )
+    # Applications alone go off: the website could not show their status.
+    await initialize_flows(service)
+    assert service.registry.disabled_reasons[CaseKind.APPLICATION] == (
+        "a website view could not be created; see the log",
+    )
+    assert db["case_settings"].docs[0]["enabled"] is False

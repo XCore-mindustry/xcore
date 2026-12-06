@@ -50,7 +50,7 @@ async function connectRedis() {
   return client;
 }
 
-async function redisClient() {
+export async function redisClient() {
   redisConnection ??= connectRedis().catch((error) => {
     redisConnection = undefined;
     throw error;

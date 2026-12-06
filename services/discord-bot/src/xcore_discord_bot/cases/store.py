@@ -1,10 +1,11 @@
 from __future__ import annotations
 
+import logging
 from datetime import UTC, datetime
 from typing import Any
 
 from pymongo import ASCENDING, DESCENDING, ReturnDocument
-from pymongo.errors import DuplicateKeyError
+from pymongo.errors import DuplicateKeyError, OperationFailure, PyMongoError
 
 from ..i18n import (
     LocalePref,
@@ -19,10 +20,53 @@ from .model import ACTIVE_STATUSES, Case, CaseRace, CaseStatus, check_transition
 CASE_NUMBER_SEED = 2000
 
 
+logger = logging.getLogger(__name__)
 THREAD_INDEX = "discord.thread_id_open"
+# The website reads these, never the collections: no votes, notes, staff names or IPs.
+WEB_VIEWS: dict[str, tuple[str, list]] = {
+    "web_application_cases": (
+        "cases",
+        [
+            {"$match": {"kind": "application"}},
+            {
+                "$project": {
+                    "status": 1,
+                    "created_at": 1,
+                    "closed_at": 1,
+                    "origin.submission_id": 1,
+                    "opener.discord_id": 1,
+                    "payload.position": 1,
+                    "payload.cooldown_days": 1,
+                    "interview": {"$eq": [{"$type": "$payload.interview"}, "object"]},
+                    "resolution.code": 1,
+                    "resolution.reason_code": 1,
+                    "resolution.reason_text": 1,
+                }
+            },
+        ],
+    ),
+    "web_bans": ("bans", [{"$project": {"uuid": 1, "expire_date": 1}}]),
+    "web_mutes": ("mutes", [{"$project": {"uuid": 1, "expire_date": 1}}]),
+    "web_ban_audit": (
+        "moderation_audit",
+        [
+            {"$match": {"action": "BAN"}},
+            {
+                "$project": {
+                    "target.uuid": 1,
+                    "created_at_epoch_ms": 1,
+                    "occurred_at": 1,
+                }
+            },
+        ],
+    ),
+}
 
 
 class CaseStore:
+    # False once a website view could not be made: the site would miss cases or punishments.
+    web_views_ready = True
+
     def __init__(self, store: MongoStore) -> None:
         self._store = store
         self._prefs: dict[int, LocalePref] = {}
@@ -108,11 +152,32 @@ class CaseStore:
         await self.database["moderation_audit"].create_index(
             "details.extra.case", sparse=True
         )
+        for name, (source, pipeline) in WEB_VIEWS.items():
+            try:
+                await self._ensure_view(name, source, pipeline)
+            except PyMongoError:
+                # Only the website needs these: a missing grant must not stop the case flows.
+                self.web_views_ready = False
+                logger.warning(
+                    "Website view %s was not created or updated", name, exc_info=True
+                )
         await self.database["counters"].update_one(
             {"_id": "case_number"},
             {"$setOnInsert": {"seq": CASE_NUMBER_SEED}},
             upsert=True,
         )
+
+    async def _ensure_view(self, name: str, source: str, pipeline: list) -> None:
+        try:
+            await self.database.command(
+                {"create": name, "viewOn": source, "pipeline": pipeline}
+            )
+        except OperationFailure as error:
+            if error.code != 48:  # NamespaceExists: bring an older view up to date
+                raise
+            await self.database.command(
+                {"collMod": name, "viewOn": source, "pipeline": pipeline}
+            )
 
     async def next_case_number(self) -> int:
         row = await self.database["counters"].find_one_and_update(

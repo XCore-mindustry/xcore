@@ -1,5 +1,38 @@
 {
   "shared": {
+    "cases": {
+      "writers": {"bot": ["services/discord-bot/src/xcore_discord_bot/cases/store.py"]},
+      "readers": {
+        "bot": ["services/discord-bot/src/xcore_discord_bot/cases/store.py"],
+        "web": ["web/src/lib/server/applications.ts"]
+      },
+      "notes": [
+        "The website reads staff applications only through the web_application_cases view the bot creates (WEB_VIEWS in cases/store.py): status, dates, submission id, the opener's Discord ID, position, cooldown, whether an interview is set, and the resolution's code, reason and text. Votes, answers, notes and staff names stay out."
+      ]
+    },
+    "case_settings": {
+      "writers": {"bot": ["services/discord-bot/src/xcore_discord_bot/cases/positions.py"]},
+      "readers": {
+        "bot": ["services/discord-bot/src/xcore_discord_bot/cases/positions.py"],
+        "web": ["web/src/lib/server/applications.ts"]
+      },
+      "notes": [
+        "_id applications is a snapshot the bot writes from its positions file and /applications open|close: enabled, and each position without its Discord role IDs. The website has no copy of the file."
+      ]
+    },
+    "case_refusals": {
+      "writers": {"bot": ["services/discord-bot/src/xcore_discord_bot/cases/flows/applications.py"]},
+      "readers": {
+        "bot": [
+          "services/discord-bot/src/xcore_discord_bot/cases/flows/applications.py",
+          "services/discord-bot/src/xcore_discord_bot/cases/store.py"
+        ],
+        "web": ["web/src/lib/server/applications.ts"]
+      },
+      "notes": [
+        "Applications the bot refused at intake, keyed refused:<submissionId> and kept 30 days (expires_at TTL)."
+      ]
+    },
     "player_totals": {
       "writers": {
         "plugin": [
@@ -62,9 +95,10 @@
           "services/discord-bot/src/xcore_discord_bot/staff_activity.py",
           "services/discord-bot/src/xcore_discord_bot/cases/store.py",
           "services/discord-bot/src/xcore_discord_bot/cases/flows/reports.py"
-        ]
+        ],
+        "web": ["web/src/lib/server/applications.ts"]
       },
-      "notes": ["V11 renamed actor._id to actor.id; a server on a jar older than V11 still writes actor._id until it restarts."]
+      "notes": ["V11 renamed actor._id to actor.id; a server on a jar older than V11 still writes actor._id until it restarts.", "The website reads BAN rows only through the bot's web_ban_audit view (target.uuid and the time fields)."]
     },
     "settings": {
       "writers": {
@@ -144,13 +178,13 @@
     }
   },
   "single_component": {
-    "cases": "bot",
     "case_panels": "bot",
     "case_report_limits": "bot",
     "discord_user_prefs": "bot",
     "discord_season_posts": "bot",
     "rating_merge_pending": "bot",
     "web_account_intents": "web (its own database)",
+    "web_applications": "web (its own database)",
     "account_operation_receipts": "plugin",
     "admins": "plugin (legacy, read by V1)",
     "events": "plugin",

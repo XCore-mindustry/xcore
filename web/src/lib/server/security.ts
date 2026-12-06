@@ -53,7 +53,7 @@ export function safeReturnTo(
   if (
     url.origin !== base ||
     !hasLocale(segments[1] ?? "") ||
-    !["me", "link", "players", "top", "matches"].includes(segments[2] ?? "")
+    !["me", "link", "players", "top", "matches", "apply"].includes(segments[2] ?? "")
   )
     return `/${lang}/me`;
   return `${url.pathname}${url.search}`;
