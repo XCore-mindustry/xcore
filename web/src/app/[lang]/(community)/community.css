@@ -1472,7 +1472,8 @@
   border-left: 2px solid var(--edge);
 }
 
-.cx-apply button:disabled {
+.cx-apply button:disabled,
+.cx-notice button:disabled {
   cursor: not-allowed;
   opacity: 0.5;
 }

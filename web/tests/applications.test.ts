@@ -23,9 +23,11 @@ const session: sessions.WebSession = {
 };
 const origin = "https://xcore.example";
 const restore: (() => void)[] = [];
+const webOrigin = process.env.WEB_ORIGIN;
 afterEach(() => {
   for (const r of restore.splice(0)) r();
-  delete process.env.WEB_ORIGIN;
+  if (webOrigin === undefined) delete process.env.WEB_ORIGIN;
+  else process.env.WEB_ORIGIN = webOrigin;
 });
 
 describe("the protocol's rules", () => {

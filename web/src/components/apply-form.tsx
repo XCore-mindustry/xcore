@@ -418,6 +418,7 @@ export function ResendButton({ lang, csrf, submissionId }: { lang: Locale; csrf:
           setBusy(true);
           const result = await post({ csrf, lang, resend: submissionId });
           setBusy(false);
+          setError("");
           if (result.ok) router.refresh();
           else setError(applyError(t, result.error ?? "unavailable"));
         }}
