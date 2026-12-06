@@ -1477,6 +1477,12 @@
   opacity: 0.5;
 }
 
+.cx-apply-row > .text-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
 .cx-apply-error {
   color: #ff8f8f;
 }

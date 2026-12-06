@@ -286,10 +286,12 @@ export async function getStatus(discordId: string, now = new Date(), db?: Db, we
     const refused = found ? null : await refusals.findOne({ _id: `refused:${pending._id}` });
     if (found || refused) {
       await outbox.updateOne({ _id: pending._id }, { $unset: { active: "" } });
-      return found ? fromCase(found) : fromRefusal(refused!);
+      if (found) return fromCase(found);
+      // A refusal goes through the check below: "duplicate" must not hide the active case.
+    } else {
+      const late = pending.unsent || now.getTime() - pending.createdAt.getTime() > UNDELIVERED_AFTER;
+      return { state: late ? "undelivered" : "sent", submissionId: pending._id, position: pending.event.position };
     }
-    const late = pending.unsent || now.getTime() - pending.createdAt.getTime() > UNDELIVERED_AFTER;
-    return { state: late ? "undelivered" : "sent", submissionId: pending._id, position: pending.event.position };
   }
   const [last] = await cases.find({ "opener.discord_id": discordId }).sort({ created_at: -1 }).limit(1).toArray();
   const [refusal] = await refusals.find({ discord_id: discordId }).sort({ created_at: -1 }).limit(1).toArray();
@@ -366,7 +368,8 @@ export async function submitApplication(session: WebSession, input: unknown, lan
     console.error("Application queued without Redis", error);
     await (await sessionDb())
       .collection<Outbox>("web_applications")
-      .updateOne({ _id: event.submissionId }, { $set: { unsent: true } });
+      .updateOne({ _id: event.submissionId }, { $set: { unsent: true } })
+      .catch(() => {}); // then it shows as undelivered after ten minutes
   }
   return { submissionId: event.submissionId };
 }

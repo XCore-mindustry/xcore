@@ -161,6 +161,11 @@ describe.skipIf(process.env.XCORE_WEB_INTEGRATION !== "1")("staff applications o
       _id: "refused:dup" as never, discord_id: DISCORD_ID, reason: "duplicate", cooldown: false, retry_at: null, created_at: new Date(Date.now() + 1_000),
     });
     expect(await getStatus(DISCORD_ID)).toMatchObject({ state: "interview", number: 4100 });
+    // The same when the refused one is the application still marked in flight.
+    const outbox = (await sessionDb()).collection("web_applications");
+    await outbox.insertOne({ _id: "dup" as never, discordId: DISCORD_ID, active: true, event: {}, createdAt: new Date(), expiresAt: new Date(Date.now() + DAY) });
+    expect(await getStatus(DISCORD_ID)).toMatchObject({ state: "interview", number: 4100 });
+    expect((await outbox.findOne({ _id: "dup" as never }))?.active).toBeUndefined();
     await game.collection("case_refusals").deleteMany({});
     await game.collection("cases").updateOne({ _id: 4100 as never }, { $set: { status: "cancelled" } });
   });
