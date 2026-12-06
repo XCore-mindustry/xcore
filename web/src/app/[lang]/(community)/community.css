@@ -1406,6 +1406,7 @@
 }
 
 .cx-tick input {
+  flex-shrink: 0;
   width: 20px;
   height: 20px;
   accent-color: var(--gold);
@@ -1469,6 +1470,11 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   border-left: 2px solid var(--edge);
+}
+
+.cx-apply button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
 }
 
 .cx-apply-error {

@@ -49,6 +49,7 @@ type Outbox = {
   _id: string;
   discordId: string;
   active?: true;
+  unsent?: true; // the last XADD failed
   event: Application;
   createdAt: Date;
   expiresAt: Date;
@@ -287,7 +288,7 @@ export async function getStatus(discordId: string, now = new Date(), db?: Db, we
       await outbox.updateOne({ _id: pending._id }, { $unset: { active: "" } });
       return found ? fromCase(found) : fromRefusal(refused!);
     }
-    const late = now.getTime() - pending.createdAt.getTime() > UNDELIVERED_AFTER;
+    const late = pending.unsent || now.getTime() - pending.createdAt.getTime() > UNDELIVERED_AFTER;
     return { state: late ? "undelivered" : "sent", submissionId: pending._id, position: pending.event.position };
   }
   const [last] = await cases.find({ "opener.discord_id": discordId }).sort({ created_at: -1 }).limit(1).toArray();
@@ -363,6 +364,9 @@ export async function submitApplication(session: WebSession, input: unknown, lan
   } catch (error) {
     // Stored already: the status page shows it, and offers to send it again.
     console.error("Application queued without Redis", error);
+    await (await sessionDb())
+      .collection<Outbox>("web_applications")
+      .updateOne({ _id: event.submissionId }, { $set: { unsent: true } });
   }
   return { submissionId: event.submissionId };
 }
@@ -376,4 +380,5 @@ export async function resendApplication(session: WebSession, submissionId: unkno
   if (!row) throw new RequestError(404, "applications-not-found");
   await rateLimit("apply-resend", session.discordId, 5);
   await publish(row.event);
+  await (await sessionDb()).collection<Outbox>("web_applications").updateOne({ _id: row._id }, { $unset: { unsent: "" } });
 }

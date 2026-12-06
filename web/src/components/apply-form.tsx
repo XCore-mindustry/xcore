@@ -113,8 +113,10 @@ function Form({ lang, account, csrf, positions, checks, rulesUrl, saved, timezon
       {
         // Only fields of the right type: an old or broken draft must not break the form.
         const kept = Object.fromEntries(
-          Object.entries(blank).map(([k, v]) => [k, typeof stored[k] === typeof v && Array.isArray(stored[k]) === Array.isArray(v) ? stored[k] : v]),
+          Object.entries(blank).map(([k, v]) => [k, stored[k] !== null && typeof stored[k] === typeof v && Array.isArray(stored[k]) === Array.isArray(v) ? stored[k] : v]),
         ) as Draft;
+        kept.languages = kept.languages.filter((l) => typeof l === "string");
+        kept.scenarios = Object.fromEntries(Object.entries(kept.scenarios).filter(([, a]) => typeof a === "string"));
         return { ...kept, position: positions.some((p) => p.key === kept.position) ? kept.position : blank.position };
       }
     } catch {
@@ -357,12 +359,15 @@ function Form({ lang, account, csrf, positions, checks, rulesUrl, saved, timezon
           {t.playsOverMonth}
         </label>
       ) : null}
-      <label className="cx-tick">
-        <input type="checkbox" required checked={draft.rulesAccepted} onChange={(e) => update({ rulesAccepted: e.target.checked })} />
-        <a className="text-link" href={rulesUrl} target="_blank" rel="noreferrer">
+      <div className="cx-apply-row">
+        <label className="cx-tick">
+          <input type="checkbox" required checked={draft.rulesAccepted} onChange={(e) => update({ rulesAccepted: e.target.checked })} />
           {t.rules}
+        </label>
+        <a className="text-link" href={rulesUrl} target="_blank" rel="noreferrer">
+          {t.rulesLink}
         </a>
-      </label>
+      </div>
       {error ? <p className="cx-apply-error" role="alert">{error}</p> : null}
       <div className="cx-actions">
         <button className="btn-primary" type="submit">

@@ -89,6 +89,18 @@ describe.skipIf(process.env.XCORE_WEB_INTEGRATION !== "1")("staff applications o
     await game.collection("moderation_audit").deleteMany({});
   });
 
+  test("a check that fails or a closed position stores nothing", async () => {
+    const game = await getGameDb();
+    const outbox = (await sessionDb()).collection("web_applications");
+    const before = await outbox.countDocuments();
+    await expect(submitApplication(session, { ...form, birthMonth: `${new Date().getUTCFullYear() - 13}-01` }, "uk"))
+      .resolves.toMatchObject({ error: "requirements" });
+    await game.collection("case_settings").updateOne({ _id: "applications" as never }, { $set: { enabled: false } });
+    await expect(submitApplication(session, form, "uk")).rejects.toThrow("applications-closed");
+    await game.collection("case_settings").updateOne({ _id: "applications" as never }, { $set: { enabled: true } });
+    expect(await outbox.countDocuments()).toBe(before);
+  });
+
   test("an application is stored, queued once, shown, and resent with the same id", async () => {
     const sent = await submitApplication(session, form, "uk");
     if (!("submissionId" in sent)) throw new Error("refused");
@@ -102,6 +114,8 @@ describe.skipIf(process.env.XCORE_WEB_INTEGRATION !== "1")("staff applications o
     expect(await getStatus(DISCORD_ID)).toMatchObject({ state: "sent", submissionId: sent.submissionId });
     expect(await getStatus(DISCORD_ID, new Date(Date.now() + 11 * 60_000))).toMatchObject({ state: "undelivered" });
 
+    const other = (await createSession("512345678901234567", "someone")).session;
+    await expect(resendApplication(other, sent.submissionId)).rejects.toThrow("applications-not-found");
     await resendApplication(session, sent.submissionId);
     const entries = (await redis.xRange(STREAM, "-", "+")) ?? [];
     expect(entries).toHaveLength(2);
