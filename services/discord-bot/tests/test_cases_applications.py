@@ -505,3 +505,9 @@ async def test_a_view_the_bot_may_not_change_does_not_stop_the_case_flows(
     assert (
         "Website view web_application_cases was not created or updated" in caplog.text
     )
+    # Applications alone go off: the website could not show their status.
+    await initialize_flows(service)
+    assert service.registry.disabled_reasons[CaseKind.APPLICATION] == (
+        "the web_application_cases view could not be created; see the log",
+    )
+    assert db["case_settings"].docs[0]["enabled"] is False

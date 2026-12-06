@@ -392,5 +392,6 @@ export async function resendApplication(session: WebSession, submissionId: unkno
   await publish(row.event);
   await (await sessionDb())
     .collection<Outbox>("web_applications")
-    .updateOne({ _id: row._id }, { $set: { queuedAt: new Date() }, $unset: { unsent: "" } });
+    .updateOne({ _id: row._id }, { $set: { queuedAt: new Date() }, $unset: { unsent: "" } })
+    .catch(() => {}); // the resend went out; the bot ignores a second copy
 }

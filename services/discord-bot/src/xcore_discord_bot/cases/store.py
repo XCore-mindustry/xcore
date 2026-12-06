@@ -64,6 +64,9 @@ WEB_VIEWS: dict[str, tuple[str, list]] = {
 
 
 class CaseStore:
+    # False once the applicant's status view could not be made: the website would not see cases.
+    web_views_ready = True
+
     def __init__(self, store: MongoStore) -> None:
         self._store = store
         self._prefs: dict[int, LocalePref] = {}
@@ -154,6 +157,8 @@ class CaseStore:
                 await self._ensure_view(name, source, pipeline)
             except PyMongoError:
                 # Only the website needs these: a missing grant must not stop the case flows.
+                if name == "web_application_cases":
+                    self.web_views_ready = False
                 logger.warning(
                     "Website view %s was not created or updated", name, exc_info=True
                 )

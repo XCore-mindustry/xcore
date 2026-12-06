@@ -93,6 +93,10 @@ async def validate_flow(service, kind: CaseKind) -> list[str]:  # noqa: C901
     if member_facing and not parent_id:
         reasons.append(f"{parent_key} is not configured")
     if kind == CaseKind.APPLICATION:
+        if not service.store.web_views_ready:
+            reasons.append(
+                "the web_application_cases view could not be created; see the log"
+            )
         try:
             if not positions(settings):
                 reasons.append("APPLICATIONS_CONFIG_PATH has no positions")

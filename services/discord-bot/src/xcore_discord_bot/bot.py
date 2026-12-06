@@ -155,7 +155,7 @@ class XCoreDiscordBot(commands.Bot):
                 )
                 container.cases.storage_available = False
             container.cases_reconcile_daemon.start()
-        else:
+        if not (self.settings.cases_enabled and container.cases.storage_available):
             # No flow runs, so nothing reads applications: a website may still hold enabled=true.
             try:
                 await container.cases.store.database["case_settings"].update_one(
