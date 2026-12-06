@@ -3,6 +3,7 @@ import { createClient } from "redis";
 import { getGameDb } from "../src/lib/server/db";
 import { createSession, sessionDb, type WebSession } from "../src/lib/server/session";
 import {
+  canApply,
   getStatus,
   requirements,
   resendApplication,
@@ -201,6 +202,15 @@ describe.skipIf(process.env.XCORE_WEB_INTEGRATION !== "1")("staff applications o
       $set: { status: "rejected", closed_at: now, resolution: { code: "rejected", reason_code: "answers" } },
     });
     expect(await getStatus(DISCORD_ID)).toMatchObject({ state: "rejected", number: 4100 });
+    // The newer one rejected earlier with a long pause, the older one rejected last with none:
+    // the bot counts the last one, so a new application is allowed.
+    await game.collection("cases").updateOne({ _id: 4200 as never }, {
+      $set: { status: "rejected", closed_at: new Date(now.getTime() - DAY), "payload.cooldown_days": 30, resolution: { code: "rejected", reason_code: "answers" } },
+    });
+    await game.collection("cases").updateOne({ _id: 4100 as never }, { $set: { "payload.cooldown_days": 0 } });
+    const status = await getStatus(DISCORD_ID, new Date(now.getTime() + 1_000));
+    expect(status).toMatchObject({ state: "rejected", number: 4100 });
+    expect(canApply(status, new Date(now.getTime() + 1_000))).toBe(true);
     // Reopened and under review while the cancelled one is still marked in flight.
     await game.collection("cases").updateOne({ _id: 4100 as never }, { $set: { status: "open" }, $unset: { closed_at: "", resolution: "" } });
     await (await sessionDb()).collection("web_applications").insertOne({

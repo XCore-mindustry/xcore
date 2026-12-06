@@ -309,7 +309,8 @@ export async function getStatus(discordId: string, now = new Date(), db?: Db, we
   if (paused && !canApply(paused, now)) return paused;
   const [last] = await cases.find({ "opener.discord_id": discordId }).sort({ created_at: -1 }).limit(1).toArray();
   const [refusal] = await refusals.find({ discord_id: discordId }).sort({ created_at: -1 }).limit(1).toArray();
-  const current = last ? fromCase(last) : null;
+  // A rejection shows as the one closed last: the pause comes from it alone, as in the bot.
+  const current = last?.status === "rejected" ? paused : last ? fromCase(last) : null;
   // A newer refusal (say, "duplicate" from a second tab) must not hide a case under review or a pause.
   if (refusal && canApply(current, now) && (!last?.created_at || refusal.created_at > last.created_at))
     return fromRefusal(refusal);
@@ -320,8 +321,9 @@ export async function getStatus(discordId: string, now = new Date(), db?: Db, we
 export function canApply(status: Status | null, now = new Date()): boolean {
   if (!status) return true;
   if (["sent", "undelivered", "review", "interview"].includes(status.state)) return false;
-  // A rejection's pause, or a refusal that names a date (days on the Discord server).
-  return !("retryAt" in status && status.retryAt && Date.parse(status.retryAt) > now.getTime());
+  // Only a rejection pauses, as in the bot. A refusal's date (days on the Discord server) is
+  // advice for that position; another position may be open to the applicant already.
+  return !(status.state === "rejected" && status.retryAt && Date.parse(status.retryAt) > now.getTime());
 }
 
 // --- sending ---------------------------------------------------------------------------------------

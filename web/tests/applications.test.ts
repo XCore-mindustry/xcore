@@ -83,6 +83,8 @@ test("a new application waits for the one in flight and for the pause", () => {
   expect(canApply({ state: "rejected", number: 1, position: "p", retryAt: "2026-12-06T00:00:00Z" }, now)).toBe(false);
   expect(canApply({ state: "rejected", number: 1, position: "p", retryAt: "2026-12-04T00:00:00Z" }, now)).toBe(true);
   expect(canApply({ state: "cancelled", number: 1, position: "p" }, now)).toBe(true);
+  // A refusal's date belongs to that position only.
+  expect(canApply({ state: "refused", reason: "requirements", retryAt: "2026-12-20T00:00:00Z" }, now)).toBe(true);
 });
 
 describe("POST /api/applications", () => {

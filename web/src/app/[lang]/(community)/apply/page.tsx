@@ -122,22 +122,24 @@ async function Apply({ lang }: { lang: Locale }) {
         </div>
       </CommunityWindow>
     );
-  const state = await Promise.all([
-    getStatus(session.discordId),
-    Promise.all(open.map(async (p) => [p.key, await requirements(session.discordId, p)] as const)),
-  ]).catch(() => null);
-  if (!state)
+  const status = await getStatus(session.discordId).catch(() => undefined);
+  if (status === undefined)
     return (
       <CommunityWindow title={t.title}>
         <DataUnavailable lang={lang} />
       </CommunityWindow>
     );
-  const [status, checks] = state;
-  const formOpen = canApply(status) && open.length > 0;
+  // Read only when the form shows, and a failure here still leaves the status on the page.
+  const checks =
+    canApply(status) && open.length > 0
+      ? await Promise.all(open.map(async (p) => [p.key, await requirements(session.discordId, p)] as const)).catch(() => null)
+      : [];
+  const formOpen = canApply(status) && open.length > 0 && checks !== null;
   return (
     <CommunityWindow title={t.title} description={t.intro}>
       {status ? <StatusNotice t={t} lang={lang} status={status} csrf={session.csrf} /> : null}
       {!open.length && canApply(status) ? <Notice>{t.closed}</Notice> : null}
+      {checks === null ? <DataUnavailable lang={lang} /> : null}
       {formOpen ? (
         <>
           <Requirements t={t} positions={open} />
@@ -151,7 +153,7 @@ async function Apply({ lang }: { lang: Locale }) {
               require_game_account,
               scenarios,
             }))}
-            checks={Object.fromEntries(checks)}
+            checks={Object.fromEntries(checks ?? [])}
             rulesUrl={links.discord}
           />
         </>
