@@ -52,3 +52,27 @@ async def test_setup_and_ready_start_the_staff_role_sync(caplog):
     finally:
         await bot.close()
     container.staff_sync_daemon.stop.assert_awaited_once()
+
+
+async def test_with_every_case_flow_off_the_website_is_told_applications_are_off():
+    bot = make_bot()
+    container = bot.container
+    assert not bot.settings.cases_enabled
+    settings = MagicMock()
+    settings.update_one = AsyncMock()
+    container.cases.store = MagicMock()
+    container.cases.store.database = {"case_settings": settings}
+    for name in ("punishments", "audit"):
+        getattr(container, name).ensure_indexes = AsyncMock()
+    for daemon in ("presence_daemon", "rating_merge_daemon", "stream_supervisor"):
+        getattr(container, daemon).start = MagicMock()
+    container.staff_sync_daemon = MagicMock()
+    container.staff_sync_daemon.stop = AsyncMock()
+    bot._sync_application_commands = AsyncMock()
+    try:
+        await bot.setup_hook()
+    finally:
+        await bot.close()
+    settings.update_one.assert_awaited_once_with(
+        {"_id": "applications"}, {"$set": {"enabled": False}}
+    )

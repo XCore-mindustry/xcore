@@ -97,7 +97,10 @@ describe.skipIf(process.env.XCORE_WEB_INTEGRATION !== "1")("staff applications o
       .resolves.toMatchObject({ error: "requirements" });
     await game.collection("case_settings").updateOne({ _id: "applications" as never }, { $set: { enabled: false } });
     await expect(submitApplication(session, form, "uk")).rejects.toThrow("applications-closed");
-    await game.collection("case_settings").updateOne({ _id: "applications" as never }, { $set: { enabled: true } });
+    // A close the snapshot missed still counts.
+    await game.collection("case_settings").updateOne({ _id: "applications" as never }, { $set: { enabled: true, "overrides.game_moderator": false } });
+    await expect(submitApplication(session, form, "uk")).rejects.toThrow("applications-closed");
+    await game.collection("case_settings").updateOne({ _id: "applications" as never }, { $unset: { overrides: "" } });
     expect(await outbox.countDocuments()).toBe(before);
   });
 
@@ -117,6 +120,8 @@ describe.skipIf(process.env.XCORE_WEB_INTEGRATION !== "1")("staff applications o
     const other = (await createSession("512345678901234567", "someone")).session;
     await expect(resendApplication(other, sent.submissionId)).rejects.toThrow("applications-not-found");
     await resendApplication(session, sent.submissionId);
+    // A resend restarts the wait before "not delivered".
+    expect(await getStatus(DISCORD_ID, new Date(Date.now() + 5 * 60_000))).toMatchObject({ state: "sent" });
     const entries = (await redis.xRange(STREAM, "-", "+")) ?? [];
     expect(entries).toHaveLength(2);
     expect(JSON.parse(entries[1].message.payload_json)).toEqual(event);

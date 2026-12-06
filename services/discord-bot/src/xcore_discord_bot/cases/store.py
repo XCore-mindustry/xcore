@@ -1,10 +1,11 @@
 from __future__ import annotations
 
+import logging
 from datetime import UTC, datetime
 from typing import Any
 
 from pymongo import ASCENDING, DESCENDING, ReturnDocument
-from pymongo.errors import DuplicateKeyError, OperationFailure
+from pymongo.errors import DuplicateKeyError, OperationFailure, PyMongoError
 
 from ..i18n import (
     LocalePref,
@@ -19,6 +20,7 @@ from .model import ACTIVE_STATUSES, Case, CaseRace, CaseStatus, check_transition
 CASE_NUMBER_SEED = 2000
 
 
+logger = logging.getLogger(__name__)
 THREAD_INDEX = "discord.thread_id_open"
 # The website reads these, never the collections: no votes, notes, staff names or IPs.
 WEB_VIEWS: dict[str, tuple[str, list]] = {
@@ -148,7 +150,13 @@ class CaseStore:
             "details.extra.case", sparse=True
         )
         for name, (source, pipeline) in WEB_VIEWS.items():
-            await self._ensure_view(name, source, pipeline)
+            try:
+                await self._ensure_view(name, source, pipeline)
+            except PyMongoError:
+                # Only the website needs these: a missing grant must not stop the case flows.
+                logger.warning(
+                    "Website view %s was not created or updated", name, exc_info=True
+                )
         await self.database["counters"].update_one(
             {"_id": "case_number"},
             {"$setOnInsert": {"seq": CASE_NUMBER_SEED}},

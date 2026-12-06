@@ -10,6 +10,7 @@ from types import SimpleNamespace
 import discord
 import pytest
 from cases_fakes import NOW, Forum, Interaction, core, member
+from pymongo.errors import OperationFailure
 from xcore_protocol.generated.cases import CasesApplicationSubmittedV1
 
 from xcore_discord_bot.bus.cases import parse_application_payload
@@ -482,3 +483,25 @@ async def test_a_removed_or_broken_config_tells_the_website_applications_are_off
     )
     await initialize_flows(service)
     assert db["case_settings"].docs[0]["enabled"] is False
+
+
+async def test_positions_that_are_not_a_table_are_a_config_error(tmp_path):
+    path = tmp_path / "applications.toml"
+    path.write_text("positions = []\n")
+    with pytest.raises(ValueError, match="table"):
+        load_positions(str(path))
+
+
+async def test_a_view_the_bot_may_not_change_does_not_stop_the_case_flows(
+    tmp_path, caplog
+):
+    service, db, _bot = await applications_core(tmp_path)
+
+    async def refuse(command):
+        raise OperationFailure("not authorized", code=13)
+
+    db.command = refuse
+    await service.store.ensure_indexes()
+    assert (
+        "Website view web_application_cases was not created or updated" in caplog.text
+    )

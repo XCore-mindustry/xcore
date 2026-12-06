@@ -11,6 +11,7 @@ from discord.ext import commands
 
 from .bus.transport import RedisTransport
 from .cases._privacy import private_case_command
+from .cases.positions import SETTINGS_ID as APPLICATIONS_SETTINGS_ID
 from .cases.redis_transport import RedisCaseTransport
 from .cases.views import CaseActionButton, PanelButton
 from .cogs import (
@@ -154,6 +155,16 @@ class XCoreDiscordBot(commands.Bot):
                 )
                 container.cases.storage_available = False
             container.cases_reconcile_daemon.start()
+        else:
+            # No flow runs, so nothing reads applications: a website may still hold enabled=true.
+            try:
+                await container.cases.store.database["case_settings"].update_one(
+                    {"_id": APPLICATIONS_SETTINGS_ID}, {"$set": {"enabled": False}}
+                )
+            except Exception:
+                logger.warning(
+                    "Could not mark applications off for the website", exc_info=True
+                )
 
         self.container.stream_supervisor.start()
         self.container.presence_daemon.start()

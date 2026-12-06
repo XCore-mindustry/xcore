@@ -50,6 +50,7 @@ type Outbox = {
   discordId: string;
   active?: true;
   unsent?: true; // the last XADD failed
+  queuedAt?: Date; // the last XADD that worked, if it was a resend
   event: Application;
   createdAt: Date;
   expiresAt: Date;
@@ -156,13 +157,15 @@ const number = (value: unknown, fallback: number) =>
 /** The bot's snapshot. ``enabled`` is false while the flow is off. */
 export async function getApplicationSettings(db?: Db): Promise<{ enabled: boolean; positions: Position[] }> {
   const row = await (db ?? (await getGameDb()))
-    .collection<{ _id: string; enabled?: unknown; positions?: unknown }>("case_settings")
+    .collection<{ _id: string; enabled?: unknown; positions?: unknown; overrides?: unknown }>("case_settings")
     .findOne({ _id: "applications" });
+  // /applications open|close writes one override field each, atomically; the snapshot's copy can be stale.
+  const overrides = plain(row?.overrides) ? row.overrides : {};
   const positions = (Array.isArray(row?.positions) ? row.positions : [])
     .filter((p): p is Record<string, unknown> => plain(p) && typeof p.key === "string" && KEY.test(p.key))
     .map((p) => ({
       key: p.key as string,
-      open: p.open === true,
+      open: typeof overrides[p.key as string] === "boolean" ? overrides[p.key as string] === true : p.open === true,
       min_age: number(p.min_age, 14),
       min_hours: number(p.min_hours, 0),
       min_days: number(p.min_days, 0),
@@ -289,10 +292,14 @@ export async function getStatus(discordId: string, now = new Date(), db?: Db, we
       if (found) return fromCase(found);
       // A refusal goes through the check below: "duplicate" must not hide the active case.
     } else {
-      const late = pending.unsent || now.getTime() - pending.createdAt.getTime() > UNDELIVERED_AFTER;
+      const since = (pending.queuedAt ?? pending.createdAt).getTime();
+      const late = pending.unsent || now.getTime() - since > UNDELIVERED_AFTER;
       return { state: late ? "undelivered" : "sent", submissionId: pending._id, position: pending.event.position };
     }
   }
+  // An active case first: staff can reopen an older one after a newer one closed.
+  const active = await cases.findOne({ "opener.discord_id": discordId, status: { $in: ["creating", "open", "taken"] } });
+  if (active) return fromCase(active);
   const [last] = await cases.find({ "opener.discord_id": discordId }).sort({ created_at: -1 }).limit(1).toArray();
   const [refusal] = await refusals.find({ discord_id: discordId }).sort({ created_at: -1 }).limit(1).toArray();
   const current = last ? fromCase(last) : null;
@@ -383,5 +390,7 @@ export async function resendApplication(session: WebSession, submissionId: unkno
   if (!row) throw new RequestError(404, "applications-not-found");
   await rateLimit("apply-resend", session.discordId, 5);
   await publish(row.event);
-  await (await sessionDb()).collection<Outbox>("web_applications").updateOne({ _id: row._id }, { $unset: { unsent: "" } });
+  await (await sessionDb())
+    .collection<Outbox>("web_applications")
+    .updateOne({ _id: row._id }, { $set: { queuedAt: new Date() }, $unset: { unsent: "" } });
 }

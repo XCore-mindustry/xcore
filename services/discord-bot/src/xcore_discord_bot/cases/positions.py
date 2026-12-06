@@ -82,11 +82,13 @@ def _ids(value: Any, name: str) -> tuple[int, ...]:
 
 
 @cache
-def load_positions(path: str) -> dict[str, Position]:
+def load_positions(path: str) -> dict[str, Position]:  # noqa: C901
     if not path:
         return {}
     with open(path, "rb") as file:
         raw = tomllib.load(file).get("positions", {})
+    if not isinstance(raw, dict):
+        raise ValueError("positions must be a table of positions")  # noqa: TRY004 -- a config error, as the rest
     positions = {}
     for key, row in raw.items():
         if not KEY.fullmatch(key) or not isinstance(row, dict):
