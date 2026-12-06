@@ -150,7 +150,7 @@ function Form({ lang, account, csrf, positions, checks, rulesUrl, saved, timezon
       ? [{ name: "age", ok: ageAt(+draft.year, +draft.month) >= position.min_age, hard: true, params: { need: position.min_age } }]
       : []),
     ...(checks[position.key] ?? []),
-    { name: "month", ok: draft.playsOverMonth, hard: game },
+    ...(game ? [{ name: "month", ok: draft.playsOverMonth, hard: true }] : []),
   ];
   const shown = serverChecks ?? local;
   const blocked = shown.some((c) => c.hard && !c.ok);
