@@ -91,6 +91,7 @@ const en = {
     requirements: "the requirements are not met",
   } as Record<string, string>,
   retryAt: (p: Params) => `You can apply again from ${p.date}.`,
+  refusedRetryAt: (p: Params) => `You can apply for this position again from ${p.date}.`,
   resend: "Send again",
   errors: {
     "invalid-application": "Some answers are missing or too long. Check the form and try again.",
@@ -196,6 +197,7 @@ const ru: ApplyCopy = {
     requirements: "не выполнены требования",
   },
   retryAt: (p) => `Подать снова можно с ${p.date}.`,
+  refusedRetryAt: (p) => `На эту должность можно подать снова с ${p.date}.`,
   resend: "Отправить ещё раз",
   errors: {
     "invalid-application": "Не все ответы заполнены или какой-то слишком длинный. Проверьте форму и попробуйте снова.",
@@ -299,6 +301,7 @@ const uk: ApplyCopy = {
     requirements: "не виконано вимоги",
   },
   retryAt: (p) => `Подати знову можна з ${p.date}.`,
+  refusedRetryAt: (p) => `На цю посаду можна подати знову з ${p.date}.`,
   resend: "Надіслати ще раз",
   errors: {
     "invalid-application": "Не всі відповіді заповнено або якась задовга. Перевірте форму й спробуйте знову.",

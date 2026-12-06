@@ -73,7 +73,7 @@ function StatusNotice({ t, lang, status, csrf }: { t: ApplyCopy; lang: Locale; s
       return (
         <Notice error>
           <p>{t.status.refused({ reason: t.refusedReasons[status.reason] ?? t.refusedReasons.requirements })}</p>
-          {retry ? <p>{retry}</p> : null}
+          {status.retryAt ? <p>{t.refusedRetryAt({ date: day(status.retryAt, lang) })}</p> : null}
         </Notice>
       );
     case "rejected":

@@ -279,10 +279,27 @@ const fromRefusal = (row: RefusalRow): Status => ({
   ...(row.retry_at instanceof Date ? { retryAt: row.retry_at.toISOString() } : {}),
 });
 
+let outboxIndexes: Promise<unknown> | undefined;
+/** Kept apart from sessionDb, so sign-in works without a grant on web_applications. */
+async function outboxCollection(web?: Db) {
+  const db = web ?? (await sessionDb());
+  const outbox = db.collection<Outbox>("web_applications");
+  outboxIndexes ??= Promise.all([
+    outbox.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
+    // One application in flight per Discord account.
+    outbox.createIndex({ discordId: 1 }, { unique: true, partialFilterExpression: { active: true } }),
+  ]).catch((error) => {
+    outboxIndexes = undefined;
+    throw error;
+  });
+  await outboxIndexes;
+  return outbox;
+}
+
 /** The applicant's latest application: the one in flight, else the newer of the last case and the last refusal. */
 export async function getStatus(discordId: string, now = new Date(), db?: Db, web?: Db): Promise<Status | null> {
   const game = db ?? (await getGameDb());
-  const outbox = (web ?? (await sessionDb())).collection<Outbox>("web_applications");
+  const outbox = await outboxCollection(web);
   const cases = game.collection<CaseRow>("web_application_cases");
   const refusals = game.collection<RefusalRow>("case_refusals");
   const pending = await outbox.findOne({ discordId, active: true });
@@ -364,7 +381,7 @@ export async function submitApplication(session: WebSession, input: unknown, lan
   await rateLimit("apply", session.discordId, 3, 86_400);
   const now = new Date();
   try {
-    await (await sessionDb()).collection<Outbox>("web_applications").insertOne({
+    await (await outboxCollection()).insertOne({
       _id: event.submissionId,
       discordId: session.discordId,
       active: true,
@@ -382,8 +399,7 @@ export async function submitApplication(session: WebSession, input: unknown, lan
   } catch (error) {
     // Stored already: the status page shows it, and offers to send it again.
     console.error("Application queued without Redis", error);
-    await (await sessionDb())
-      .collection<Outbox>("web_applications")
+    await (await outboxCollection())
       .updateOne({ _id: event.submissionId }, { $set: { unsent: true } })
       .catch(() => {}); // then it shows as undelivered after ten minutes
   }
@@ -393,17 +409,12 @@ export async function submitApplication(session: WebSession, input: unknown, lan
 /** Queues the same application again. The bot ignores a submission it has already handled. */
 export async function resendApplication(session: WebSession, submissionId: unknown): Promise<void> {
   if (typeof submissionId !== "string" || !UUID.test(submissionId)) throw new RequestError(400, "invalid-application");
-  const row = await (await sessionDb())
-    .collection<Outbox>("web_applications")
+  const row = await (await outboxCollection())
     .findOne({ _id: submissionId, discordId: session.discordId, active: true });
   if (!row) throw new RequestError(404, "applications-not-found");
   await rateLimit("apply-resend", session.discordId, 5);
   await publish(row.event);
-  await sessionDb()
-    .then((db) =>
-      db
-        .collection<Outbox>("web_applications")
-        .updateOne({ _id: row._id }, { $set: { queuedAt: new Date() }, $unset: { unsent: "" } }),
-    )
+  await outboxCollection()
+    .then((outbox) => outbox.updateOne({ _id: row._id }, { $set: { queuedAt: new Date() }, $unset: { unsent: "" } }))
     .catch(() => {}); // the resend went out; the bot ignores a second copy
 }
