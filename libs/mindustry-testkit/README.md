@@ -175,7 +175,7 @@ JVM, so this stays a separate, opt-in tool. See [`render/README.md`](render/READ
 
 ```sh
 ./gradlew exportUiFixtures                      # in a plugin: writes .packet fixtures with MenuFixtures
-../mindustry-testkit/render/render build/ui-render/packets
+../xcore/libs/mindustry-testkit/render/render build/ui-render/packets   # xcore checked out beside it
 ```
 
 ---
@@ -206,27 +206,21 @@ embeds game engine classes. Pair it with AssertJ:
 testImplementation("org.assertj:assertj-core:3.27.7")
 ```
 
-### Local Composite Build
+### Testing a consumer against testkit sources
 
-During development, you can consume testkit directly from source without publishing.
-
-Ad-hoc, without touching the consumer's build files:
-
-```bash
-./gradlew --include-build ../mindustry-testkit test
-```
-
-For a permanent, opt-in switch, add a property-guarded `includeBuild` to the consumer's `settings.gradle.kts` so CI keeps resolving published artifacts by default:
-
-```kotlin
-if (providers.gradleProperty("xcoreTestkitFromSource").orNull.toBoolean()) {
-    includeBuild(file("../mindustry-testkit"))
-}
-```
+The testkit is part of the xcore build and has no `settings.gradle.kts` of its own, so neither
+`--include-build` of this directory nor of the whole repository works (the other libraries there
+have no consumable variants). Publish the three modules to Maven Local from the repository root
+instead; the plugins list `mavenLocal()` first:
 
 ```bash
-./gradlew test -PxcoreTestkitFromSource=true
+./gradlew :libs:mindustry-testkit:core:publishToMavenLocal \
+          :libs:mindustry-testkit:fixtures:publishToMavenLocal \
+          :libs:mindustry-testkit:ui:publishToMavenLocal
 ```
+
+Then run the consumer's tests as usual. Delete `~/.m2/repository/org/xcore/testkit` afterwards:
+the local copy has the release's version and keeps shadowing it.
 
 ---
 
