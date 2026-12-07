@@ -211,7 +211,7 @@ testImplementation("org.assertj:assertj-core:3.27.7")
 The testkit is part of the xcore build and has no `settings.gradle.kts` of its own, so neither
 `--include-build` of this directory nor of the whole repository works (the other libraries there
 have no consumable variants). Publish the three modules to Maven Local from the repository root
-instead; the plugins list `mavenLocal()` first:
+instead:
 
 ```bash
 ./gradlew :libs:mindustry-testkit:core:publishToMavenLocal \
@@ -219,8 +219,18 @@ instead; the plugins list `mavenLocal()` first:
           :libs:mindustry-testkit:ui:publishToMavenLocal
 ```
 
-Then run the consumer's tests as usual. Delete `~/.m2/repository/org/xcore/testkit` afterwards:
-the local copy has the release's version and keeps shadowing it.
+Two things decide whether the consumer's tests then use the local copy rather than the release:
+
+- The consumer resolves dependencies from `mavenLocal()` first. HexedCore-plugin and xcore-sentinel
+  list it first in `dependencyResolutionManagement`; another consumer must add it there, ahead of
+  the releases repository. The `repositories` example above does not include it.
+- The consumer asks for the version these commands publish, the `version` at the top of this
+  directory's `build.gradle.kts`. For any other version Gradle finds nothing in Maven Local and
+  quietly takes the release.
+
+Then run the consumer's tests as usual. Afterward, delete `org/xcore/testkit` from the Maven Local
+repository (`~/.m2/repository` unless Maven's `settings.xml` moves it): the local copy has the
+release's version and keeps shadowing it.
 
 ---
 
