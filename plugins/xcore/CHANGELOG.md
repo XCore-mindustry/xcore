@@ -10,6 +10,8 @@ All notable changes to this project will be documented in this file.
   - `/login` without a password answers with how to get a code; the admin mod gets the new status `SETUP_REQUIRED`.
 
 ### Fixed
+- **MiniPvP: `/sync` no longer puts a player out of the match.** `/sync` sends the world again, and the game then confirms the same connection a second time; MiniPvP took that for a rejoin and sent anyone on its list of defeated players to spectate, so a player who was still fighting lost their side for good, and their team could lose the round with them. A `/sync` now leaves the player where they are; a defeated player who reconnects still spectates.
+  - A player went on that list whenever the team they were first rated for was eliminated, even if they had since moved to another team (by `/set-team`, or back from spectating onto another side). A player who is online and plays on for another team is no longer counted out with their old one.
 - An RTV vote for a chosen map adds its popularity to that map. It looked the map record up by the current map's file, so the +2 went to the map being skipped.
 - The game-over menu and the start of the next match no longer wait for MongoDB on the game thread. The next match starts at once and gets its map record (and on the event server its event) when the lookup answers, retried while the match runs; the menu opens once that record and the current map's are in, using the same record rather than looking it up again. A successful RTV records the skip and the popularity behind the game, and the match on the new map starts the same way. Picking the next map still reads the active event on the game thread on the event server.
 

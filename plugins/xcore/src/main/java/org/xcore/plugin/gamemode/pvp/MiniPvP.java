@@ -115,16 +115,7 @@ public class MiniPvP {
             }
         });
 
-        subscriptions.on(EventType.PlayerConnectionConfirmed.class, e -> {
-            if (defeatedPlayers.contains(e.player.uuid())) {
-                observerService.enter(e.player);
-                Session session = sessionService.get(e.player);
-                if (session == null || session.data == null) return;
-                session.locale().send("pvp-you-spectator", args());
-            } else if (matchTracker != null) {
-                matchTracker.onPlayerJoin(e.player);
-            }
-        });
+        subscriptions.on(EventType.PlayerConnectionConfirmed.class, e -> onConnectionConfirmed(e.player));
 
         subscriptions.on(EventType.PlayerLeave.class, e -> {
             if (matchTracker != null && e.player != null) {
@@ -176,7 +167,7 @@ public class MiniPvP {
 
                         // Mark all players who participated on this team (including disconnected leavers) as defeated
                         for (var p : matchTracker.participants().values()) {
-                            if (p.teamId() == team.id) {
+                            if (p.teamId() == team.id && outWithTeam(p.uuid(), team)) {
                                 defeatedPlayers.add(p.uuid());
                             }
                         }
@@ -204,6 +195,40 @@ public class MiniPvP {
         });
 
         info("MiniPvP loaded.");
+    }
+
+    /**
+     * The game confirms a connection when a player joins, after every map change, and again after
+     * /sync, which only sends the world anew to the same connection. A defeated player who joins is
+     * put back among the spectators; a /sync leaves the player where they are.
+     */
+    void onConnectionConfirmed(Player player) {
+        if (defeatedPlayers.contains(player.uuid())) {
+            if (resynced(player)) return;
+            observerService.enter(player);
+            Session session = sessionService.get(player);
+            if (session == null || session.data == null) return;
+            session.locale().send("pvp-you-spectator", args());
+        } else if (matchTracker != null) {
+            matchTracker.onPlayerJoin(player);
+        }
+    }
+
+    /**
+     * The connection was already in the game: it confirms again after /sync. The list of defeated
+     * players is emptied with the world, so this never hides a confirmation after a map change.
+     */
+    private static boolean resynced(Player player) {
+        return player.con != null && player.con.hasConnected;
+    }
+
+    /**
+     * Whether a player rated for {@code eliminated} goes out with it. One who is online and plays for
+     * another team now, moved by staff or back from spectating onto another side, plays on.
+     */
+    boolean outWithTeam(String uuid, Team eliminated) {
+        Player online = Groups.player == null ? null : Groups.player.find(p -> uuid.equals(p.uuid()));
+        return online == null || online.team() == eliminated || observerService.isObserving(online);
     }
 
     private void updateHud() {
