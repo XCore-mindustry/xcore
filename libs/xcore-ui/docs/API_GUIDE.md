@@ -350,7 +350,7 @@ send a dialog or a slot body over `UiPackets.LIMIT` and throws `UiPackets.TooLar
 ### Checking on the real client
 `./gradlew exportUiFixtures` writes the menus whose real-client layout backs this guide (a root
 with a width, a slot with rows, variants per screen) to `build/ui-render/`. Render them with the
-renderer of [mindustry-testkit](https://github.com/XCore-mindustry/mindustry-testkit/tree/main/render):
+renderer of [mindustry-testkit](../../mindustry-testkit/render/README.md), from `libs/xcore-ui`:
 
 ```sh
 ../mindustry-testkit/render/render --profiles phone,android1080,pc build/ui-render
