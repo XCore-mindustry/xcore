@@ -1,6 +1,7 @@
 package org.xcore.plugin.event.net.admin;
 
 import com.google.gson.Gson;
+import mindustry.game.Team;
 import mindustry.gen.AdminRequestCallPacket;
 import mindustry.gen.Player;
 import mindustry.net.NetConnection;
@@ -11,11 +12,17 @@ import org.junit.jupiter.api.Test;
 import org.xcore.plugin.integration.AdminModIntegration;
 import org.xcore.plugin.model.PlayerPids;
 import org.xcore.plugin.permission.RolesWorld;
+import org.xcore.plugin.permission.grant.GrantDocument;
+import org.xcore.plugin.permission.role.PermissionModelLoader;
 import org.xcore.plugin.permission.role.PermissionSet;
 import org.xcore.plugin.service.moderation.ModerationService;
+import org.xcore.plugin.service.network.RedisObserverStateStore;
+import org.xcore.plugin.session.ObserverService;
 import org.xcore.plugin.session.Session;
 import org.xcore.plugin.session.SessionService;
 import org.xcore.plugin.ui.menu.BanMenu;
+
+import java.time.Instant;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -33,6 +40,7 @@ class AdminRequestHandlerTest {
     private SessionService registry;
     private BanMenu banMenu;
     private ModerationService moderationService;
+    private RedisObserverStateStore observerStateStore;
     private AdminRequestHandler handler;
 
     @BeforeEach
@@ -41,7 +49,10 @@ class AdminRequestHandlerTest {
         registry = mock(SessionService.class);
         banMenu = mock(BanMenu.class);
         moderationService = mock(ModerationService.class);
-        handler = new AdminRequestHandler(sessionService, banMenu, mock(AdminModIntegration.class), new Gson(),
+        observerStateStore = mock(RedisObserverStateStore.class);
+        handler = new AdminRequestHandler(sessionService,
+                new ObserverService(sessionService, observerStateStore),
+                banMenu, mock(AdminModIntegration.class), new Gson(),
                 RolesWorld.permissions(() -> registry), moderationService);
     }
 
@@ -65,10 +76,22 @@ class AdminRequestHandlerTest {
     }
 
     private void request(Player from, Player target, Packets.AdminAction action) {
+        request(from, target, action, null);
+    }
+
+    private void request(Player from, Player target, Packets.AdminAction action, Object params) {
         AdminRequestCallPacket packet = new AdminRequestCallPacket();
         packet.other = target;
         packet.action = action;
+        packet.params = params;
         handler.handle(from.con, packet);
+    }
+
+    private Session sessionFor(Player player) {
+        Session session = mock(Session.class);
+        session.player = player;
+        when(sessionService.get(player)).thenReturn(session);
+        return session;
     }
 
     @Test
@@ -118,5 +141,105 @@ class AdminRequestHandlerTest {
         request(admin, admin, Packets.AdminAction.kick);
 
         verify(admin).kick(Packets.KickReason.kick);
+    }
+
+    @Test
+    @DisplayName("An admin with set-team moves the target the way the command does")
+    void adminSwitchesTeam() {
+        Player target = player("target", false);
+        sessionFor(target);
+
+        request(player("admin", true), target, Packets.AdminAction.switchTeam, Team.crux);
+
+        verify(target).clearUnit();
+        verify(target).team(Team.crux);
+    }
+
+    @Test
+    @DisplayName("A team switch rejects a cached session belonging to another connection with the same UUID")
+    void teamSwitchRejectsMismatchedSession() {
+        var target = player("target", false);
+        var cachedPlayer = player("target", true);
+        var targetSession = sessionFor(target);
+        targetSession.player = cachedPlayer;
+
+        request(player("admin", true), target, Packets.AdminAction.switchTeam, Team.crux);
+
+        verify(sessionService).get(target);
+        verify(target, never()).clearUnit();
+        verify(target, never()).team(any(Team.class));
+        verify(cachedPlayer, never()).clearUnit();
+        verify(cachedPlayer, never()).team(any(Team.class));
+        verifyNoInteractions(observerStateStore);
+    }
+
+    @Test
+    @DisplayName("Switching a spectator to a real team clears their observer state")
+    void adminSwitchesSpectatorTeam() {
+        Player target = player("target", false);
+        Session targetSession = sessionFor(target);
+        when(targetSession.observing()).thenReturn(true);
+        when(sessionService.get("target")).thenReturn(targetSession);
+
+        request(player("admin", true), target, Packets.AdminAction.switchTeam, Team.crux);
+
+        verify(targetSession).endObserving();
+        verify(observerStateStore).deleteAsync("target");
+        verify(target).clearUnit();
+        verify(target).team(Team.crux);
+    }
+
+    @Test
+    @DisplayName("Assigning the observer team keeps the observer state, as the command does")
+    void adminSwitchesToObserverTeam() {
+        Player target = player("target", false);
+        Session targetSession = sessionFor(target);
+        when(targetSession.observing()).thenReturn(true);
+
+        request(player("admin", true), target, Packets.AdminAction.switchTeam, Team.get(255));
+
+        verify(targetSession, never()).endObserving();
+        verify(observerStateStore, never()).deleteAsync(anyString());
+        verify(target).clearUnit();
+        verify(target).team(Team.get(255));
+    }
+
+    @Test
+    @DisplayName("The action needs the same node as the set-team command")
+    void teamSwitchNeedsSetTeamNode() {
+        Player admin = player("admin", true);
+        adminSession(admin).permissionSet = PermissionSet.compile(
+                PermissionModelLoader.parse("""
+                        schemaVersion = 1
+
+                        [roles.admin]
+                        weight = 50
+                        permissions = ["mindustry.admin"]
+                        """),
+                GrantDocument.empty("admin"), "main", true, Instant.now());
+
+        Player target = player("target", false);
+        sessionFor(target);
+
+        request(admin, target, Packets.AdminAction.switchTeam, Team.crux);
+
+        verify(target, never()).clearUnit();
+        verify(target, never()).team(any(Team.class));
+    }
+
+    @Test
+    @DisplayName("A team switch without a team changes nothing")
+    void teamSwitchWithoutTeamDoesNothing() {
+        Player target = player("target", false);
+        sessionFor(target);
+
+        request(player("admin", true), target, Packets.AdminAction.switchTeam, null);
+
+        verify(target, never()).clearUnit();
+        verify(target, never()).team(any(Team.class));
+    }
+
+    private Session adminSession(Player admin) {
+        return registry.get(admin.uuid());
     }
 }

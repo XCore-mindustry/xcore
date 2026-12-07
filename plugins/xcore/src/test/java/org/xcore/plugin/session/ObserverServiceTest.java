@@ -2,10 +2,19 @@ package org.xcore.plugin.session;
 
 import mindustry.game.Team;
 import mindustry.gen.Player;
+import mindustry.net.NetConnection;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.xcore.plugin.concurrent.Async;
+import org.xcore.plugin.concurrent.InlineStorageExecutor;
 import org.xcore.plugin.database.repository.PlayerDataRepository;
 import org.xcore.plugin.service.network.RedisObserverStateStore;
+import org.xcore.plugin.service.network.RedisObserverStateStore.CachedObserverState;
+
+import java.util.ArrayDeque;
+import java.util.concurrent.CompletableFuture;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -230,30 +239,18 @@ class ObserverServiceTest {
     @Test
     @DisplayName("restore uses async get without blocking when Async is present")
     void restore_usesAsyncGetWithoutBlockingWhenAsyncPresent() {
-        SessionService sessionService = new SessionService(mock(SessionFactory.class), mock(PlayerDataRepository.class));
-        RedisObserverStateStore observerStateStore = mock(RedisObserverStateStore.class);
-        org.xcore.plugin.concurrent.Async async = mock(org.xcore.plugin.concurrent.Async.class);
-        ObserverService observerService = new ObserverService(sessionService, observerStateStore, async);
-        Session session = mock(Session.class);
-        session.data = new org.xcore.plugin.model.PlayerData("uuid-1", true);
-        Player player = mock(Player.class);
+        var sessionService = mock(SessionService.class);
+        var observerStateStore = mock(RedisObserverStateStore.class);
+        var async = new Async(InlineStorageExecutor.create(), Runnable::run);
+        var observerService = new ObserverService(sessionService, observerStateStore, async);
+        var player = onlinePlayer();
+        var session = mock(Session.class);
+        var cachedState = new CachedObserverState(Team.crux.id, 0L);
+        session.player = player;
 
-        when(player.uuid()).thenReturn("uuid-1");
-        when(session.observing()).thenReturn(false);
-        var cachedState = new RedisObserverStateStore.CachedObserverState(Team.crux.id, System.currentTimeMillis());
-        when(observerStateStore.getAsync("uuid-1")).thenReturn(java.util.concurrent.CompletableFuture.completedFuture(cachedState));
-        when(observerStateStore.resolveReturnTeam(any())).thenReturn(Team.crux);
-        sessionService.update(session);
-
-        org.mockito.Mockito.doAnswer(invocation -> {
-            Player p = invocation.getArgument(0);
-            var stage = invocation.<java.util.concurrent.CompletionStage<RedisObserverStateStore.CachedObserverState>>getArgument(1);
-            java.util.function.BiConsumer<Player, RedisObserverStateStore.CachedObserverState> cb = invocation.getArgument(2);
-            stage.whenComplete((val, err) -> {
-                if (err == null) cb.accept(p, val);
-            });
-            return null;
-        }).when(async).onMainForPlayer(any(), any(), any());
+        when(sessionService.get(player)).thenReturn(session);
+        when(observerStateStore.getAsync("uuid-1")).thenReturn(CompletableFuture.completedFuture(cachedState));
+        when(observerStateStore.resolveReturnTeam(cachedState)).thenReturn(Team.crux);
 
         observerService.restore(player);
 
@@ -262,6 +259,51 @@ class ObserverServiceTest {
         verify(session).beginObserving(Team.crux);
         verify(player).clearUnit();
         verify(player).team(ObserverService.OBSERVER_TEAM);
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    @DisplayName("Moving to a real team invalidates an in-flight or queued observer restore")
+    void teamChangeInvalidatesPendingRestore(boolean readCompleted) {
+        var sessionService = mock(SessionService.class);
+        var observerStateStore = mock(RedisObserverStateStore.class);
+        var queued = new ArrayDeque<Runnable>();
+        var async = new Async(InlineStorageExecutor.create(), queued::add);
+        var observerService = new ObserverService(sessionService, observerStateStore, async);
+        var player = onlinePlayer();
+        var session = mock(Session.class);
+        var read = new CompletableFuture<CachedObserverState>();
+        var cachedState = new CachedObserverState(Team.sharded.id, 0L);
+        session.player = player;
+
+        when(sessionService.get(player)).thenReturn(session);
+        when(sessionService.get("uuid-1")).thenReturn(session);
+        when(observerStateStore.getAsync("uuid-1")).thenReturn(read);
+        when(observerStateStore.resolveReturnTeam(cachedState)).thenReturn(Team.sharded);
+
+        observerService.restore(player);
+        if(readCompleted) read.complete(cachedState);
+
+        observerService.changeTeam(player, Team.crux);
+        if(!readCompleted) read.complete(cachedState);
+
+        queued.remove().run();
+
+        verify(observerStateStore).deleteAsync("uuid-1");
+        verify(session, never()).beginObserving(any());
+        verify(player).team(Team.crux);
+        verify(player, never()).team(ObserverService.OBSERVER_TEAM);
+    }
+
+    private Player onlinePlayer() {
+        var player = mock(Player.class);
+        player.con = mock(NetConnection.class);
+
+        when(player.uuid()).thenReturn("uuid-1");
+        when(player.isAdded()).thenReturn(true);
+        when(player.con.isConnected()).thenReturn(true);
+
+        return player;
     }
 
     @Test

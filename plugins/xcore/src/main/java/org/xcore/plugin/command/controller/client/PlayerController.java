@@ -12,7 +12,6 @@ import org.jspecify.annotations.Nullable;
 import org.xcore.plugin.cloud.XCoreSender;
 import org.xcore.plugin.command.controller.CloudClientController;
 import org.xcore.plugin.concurrent.Async;
-import org.xcore.plugin.database.repository.PlayerDataRepository;
 import org.xcore.plugin.model.PlayerData;
 import org.xcore.plugin.model.PlayerPids;
 import org.xcore.plugin.permission.PermissionNodes;
@@ -183,12 +182,7 @@ public class PlayerController implements CloudClientController {
             return;
         }
 
-        if (observerService.isObserving(targetSession) && !observerService.isObserverTeam(team)) {
-            observerService.resetObserverState(targetSession.data.uuid);
-        }
-
-        targetSession.player.clearUnit();
-        targetSession.player.team(team);
+        observerService.changeTeam(targetSession.player, team);
     }
 
 

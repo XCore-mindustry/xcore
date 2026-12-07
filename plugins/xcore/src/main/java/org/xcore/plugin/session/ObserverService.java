@@ -4,7 +4,9 @@ import io.avaje.inject.PreDestroy;
 import org.xcore.plugin.event.EventSubscriptions;
 import org.xcore.plugin.startup.ShutdownOrder;
 import arc.graphics.Color;
+import arc.struct.ObjectMap;
 import arc.struct.Seq;
+import arc.util.Log;
 import io.avaje.inject.PostConstruct;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
@@ -20,6 +22,7 @@ import org.xcore.plugin.service.network.RedisObserverStateStore;
 @Singleton
 public class ObserverService {
     private final EventSubscriptions subscriptions = new EventSubscriptions();
+    private final ObjectMap<Player, Object> pendingRestores = new ObjectMap<>();
 
     static final Team OBSERVER_TEAM = Team.get(255);
 
@@ -53,16 +56,13 @@ public class ObserverService {
     @PostConstruct
     public void init() {
         cleanupObserverCores();
-        subscriptions.on(EventType.WorldLoadEvent.class, e -> cleanupObserverCores());
-        subscriptions.on(EventType.PlayEvent.class, e -> cleanupObserverCores());
+        subscriptions.on(EventType.WorldLoadEvent.class, _-> cleanupObserverCores());
+        subscriptions.on(EventType.PlayEvent.class, _-> cleanupObserverCores());
 
         if (Vars.netServer != null && Vars.netServer.admins != null) {
-            Vars.netServer.admins.addActionFilter(action -> {
-                if (action != null && action.player != null && isObserving(action.player)) {
-                    return false;
-                }
-                return true;
-            });
+            Vars.netServer.admins.addActionFilter(
+                action -> action == null || action.player == null || !isObserving(action.player)
+            );
         }
 
         subscriptions.run(EventType.Trigger.update, () -> {
@@ -115,6 +115,23 @@ public class ObserverService {
 
     public boolean isObserverTeam(Team team) {
         return team == OBSERVER_TEAM;
+    }
+
+    /**
+     * Moves a player to {@code team}. A spectator moved to a real team stops spectating, so the
+     * cached observer state cannot bring them back; the carried unit is cleared either way.
+     */
+    public void changeTeam(Player player, Team team) {
+        if (player == null || team == null) {
+            return;
+        }
+
+        if(!isObserverTeam(team) && (pendingRestores.remove(player) != null || isObserving(player))) {
+            resetObserverState(player.uuid());
+        }
+
+        player.clearUnit();
+        player.team(team);
     }
 
     public boolean enter(Session session) {
@@ -202,20 +219,31 @@ public class ObserverService {
         }
 
         if (async != null) {
-            async.onMainForPlayer(player, observerStateStore.getAsync(player.uuid()), (p, cachedState) -> {
-                if (cachedState == null) {
+            var restore = new Object();
+            pendingRestores.put(player, restore);
+            async.onMain(observerStateStore.getAsync(player.uuid()), (cachedState, error) -> {
+                if(pendingRestores.get(player) != restore) return;
+                pendingRestores.remove(player);
+
+                if(error != null) {
+                    Log.err("Observer restore failed for @", player.plainName(), error);
                     return;
                 }
-                Session currentSession = sessionService.get(p);
-                if (currentSession != null) {
-                    currentSession.beginObserving(observerStateStore.resolveReturnTeam(cachedState));
+
+                if(cachedState == null || !Async.isPlayerOnline(player)) return;
+
+                var currentSession = sessionService.get(player);
+                if(currentSession != session || (session != null && session.player != player)) return;
+
+                if(session != null) {
+                    session.beginObserving(observerStateStore.resolveReturnTeam(cachedState));
                 }
-                if (p.unit() != null) {
-                    p.unit().kill();
+                if(player.unit() != null) {
+                    player.unit().kill();
                 }
-                p.clearUnit();
-                p.team(OBSERVER_TEAM);
-                p.deathTimer = 0f;
+                player.clearUnit();
+                player.team(OBSERVER_TEAM);
+                player.deathTimer = 0f;
             });
             return;
         }
@@ -243,8 +271,9 @@ public class ObserverService {
         }
 
         Session session = sessionService.get(playerUuid);
-        if (session != null && session.observing()) {
-            session.endObserving();
+        if(session != null) {
+            if(session.player != null) pendingRestores.remove(session.player);
+            if(session.observing()) session.endObserving();
         }
 
         clearObserverState(playerUuid);

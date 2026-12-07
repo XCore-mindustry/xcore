@@ -8,6 +8,7 @@ import jakarta.inject.Named;
 import jakarta.inject.Singleton;
 import mindustry.Vars;
 import mindustry.game.EventType;
+import mindustry.game.Team;
 import mindustry.gen.AdminRequestCallPacket;
 import mindustry.gen.Call;
 import mindustry.gen.Player;
@@ -21,6 +22,7 @@ import org.xcore.plugin.model.PlayerPids;
 import org.xcore.plugin.permission.PermissionNodes;
 import org.xcore.plugin.permission.PermissionService;
 import org.xcore.plugin.service.moderation.ModerationService;
+import org.xcore.plugin.session.ObserverService;
 import org.xcore.plugin.session.SessionService;
 import org.xcore.plugin.ui.menu.BanMenu;
 
@@ -30,6 +32,7 @@ import static com.ospx.flubundle.Bundle.args;
 public class AdminRequestHandler {
 
     private final SessionService sessionService;
+    private final ObserverService observerService;
     private final BanMenu banMenu;
     private final AdminModIntegration adminModIntegration;
     private final Gson rawGson;
@@ -38,12 +41,14 @@ public class AdminRequestHandler {
 
     @Inject
     public AdminRequestHandler(SessionService sessionService,
+                               ObserverService observerService,
                                BanMenu banMenu,
                                AdminModIntegration adminModIntegration,
                                @Named("raw") Gson rawGson,
                                PermissionService permissions,
                                ModerationService moderationService) {
         this.sessionService = sessionService;
+        this.observerService = observerService;
         this.banMenu = banMenu;
         this.adminModIntegration = adminModIntegration;
         this.rawGson = rawGson;
@@ -57,7 +62,8 @@ public class AdminRequestHandler {
             case kick -> PermissionNodes.MODERATION_KICK;
             case ban -> PermissionNodes.MODERATION_BAN;
             case trace -> PermissionNodes.PLAYERS_PRIVATE_INFO;
-            case wave, switchTeam -> PermissionNodes.MINDUSTRY_ADMIN;
+            case wave -> PermissionNodes.MINDUSTRY_ADMIN;
+            case switchTeam -> PermissionNodes.ADMIN_SET_TEAM;
         };
     }
 
@@ -133,10 +139,12 @@ public class AdminRequestHandler {
                 Log.info("@ has skipped the wave.", admin.plainName());
             }
             case switchTeam -> {
-                var session = sessionService.get(con.player);
-                if (session != null) {
-                    session.locale().send("error-access-denied", args());
-                }
+                if(!(packet.params instanceof Team team)) return;
+
+                var targetSession = sessionService.get(target);
+                if(targetSession == null || targetSession.player != target) return;
+
+                observerService.changeTeam(target, team);
             }
         }
     }

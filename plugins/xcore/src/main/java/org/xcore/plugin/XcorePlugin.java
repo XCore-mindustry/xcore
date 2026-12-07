@@ -30,7 +30,7 @@ public class XcorePlugin extends Plugin {
             }
 
             lifecycleEvents = new EventSubscriptions();
-            lifecycleEvents.on(EventType.DisposeEvent.class, e -> teardown());
+            lifecycleEvents.on(EventType.DisposeEvent.class, _-> teardown());
             shutdownHook = new Thread(XcorePlugin::teardown, "xcore-shutdown-hook");
             try {
                 Runtime.getRuntime().addShutdownHook(shutdownHook);

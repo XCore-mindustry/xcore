@@ -4,6 +4,9 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+- The admin menu's change-team action now moves the target the way `/set-team` does, clearing spectator state and the carried unit, instead of answering "access denied". It asks for the same `xcore.admin.set-team` node as the command.
+
 ## [5.12.0] - 2026-12-07
 
 ### Changed
