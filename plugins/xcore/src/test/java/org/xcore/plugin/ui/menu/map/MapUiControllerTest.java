@@ -770,7 +770,7 @@ class MapUiControllerTest {
         when(mapService.getAvailableMaps()).thenReturn(arc.struct.Seq.with(engineMap));
         var pending = new java.util.concurrent.CompletableFuture<List<MapData>>();
         when(mapDataRepository.findAllAsync()).thenReturn(pending);
-        var cache = new org.xcore.plugin.service.map.MapSummaryCache(mapDataRepository);
+        var cache = new org.xcore.plugin.service.map.MapSummaryCache(mapDataRepository, java.time.Clock.systemUTC());
         cache.refresh();
         var controller = new MapUiController(mapService, mapDataRepository, previewService, observerService, session, null, cache);
         var initial = controller.createInitialBrowserModel(session, 1);
@@ -806,7 +806,7 @@ class MapUiControllerTest {
                 .dislike(3)
                 .build();
         when(mapDataRepository.findAllAsync()).thenReturn(java.util.concurrent.CompletableFuture.completedFuture(List.of(stats)));
-        var cache = new org.xcore.plugin.service.map.MapSummaryCache(mapDataRepository);
+        var cache = new org.xcore.plugin.service.map.MapSummaryCache(mapDataRepository, java.time.Clock.systemUTC());
         cache.refresh().toCompletableFuture().join();
         MapUiController controller = new MapUiController(mapService, mapDataRepository, previewService, observerService, session, null, cache);
         MapUiModel browser = controller.createInitialBrowserModel(session, 1);

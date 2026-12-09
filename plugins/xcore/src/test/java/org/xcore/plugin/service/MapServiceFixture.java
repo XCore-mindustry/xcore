@@ -1,5 +1,6 @@
 package org.xcore.plugin.service;
 
+import org.xcore.plugin.concurrent.MainThreadDispatcher;
 import org.xcore.plugin.config.TomlSecretsConfig;
 import org.xcore.plugin.config.TomlXcoreConfig;
 import org.xcore.plugin.database.repository.EventDataRepository;
@@ -36,7 +37,8 @@ public final class MapServiceFixture {
     public GameStateService gameState = mock(GameStateService.class);
     public RoundScope roundScope = new RoundScope();
     /** A real, empty catalog: nothing is hashed until a test rebuilds it. */
-    public MapIdentityCatalog catalog = new MapIdentityCatalog(mock(MapContentHashService.class));
+    public MapIdentityCatalog catalog = new MapIdentityCatalog(mock(MapContentHashService.class),
+            MainThreadDispatcher.mindustry());
     public MapUploadRepository uploads = mock(MapUploadRepository.class);
 
     public MapServiceFixture() {

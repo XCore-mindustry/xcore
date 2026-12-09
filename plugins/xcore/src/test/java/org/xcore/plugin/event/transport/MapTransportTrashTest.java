@@ -12,17 +12,12 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.mockito.ArgumentCaptor;
-import org.xcore.plugin.concurrent.Async;
-import org.xcore.plugin.concurrent.InlineStorageExecutor;
-import org.xcore.plugin.config.TomlSecretsConfig;
 import org.xcore.plugin.config.TomlXcoreConfig;
-import org.xcore.plugin.database.repository.MapDataRepository;
 import org.xcore.plugin.database.repository.MapUploadRepository;
 import org.xcore.plugin.map.domain.MapContentHash;
 import org.xcore.plugin.model.MapDiscordUpload;
 import org.xcore.plugin.service.MapService;
 import org.xcore.plugin.service.NetworkService;
-import org.xcore.plugin.service.map.MapInspectionService;
 import org.xcore.plugin.service.map.MapTrash;
 import org.xcore.plugin.service.network.RedisNetworkBackend;
 import org.xcore.protocol.generated.messages.maps.MapsMessages.MapsRemoveRequestV1;
@@ -93,10 +88,13 @@ class MapTransportTrashTest {
         }).when(network).subscribe(any(), any());
         var config = new TomlXcoreConfig();
         config.server.name = "mini-pvp";
-        trash = new MapTrash(new TomlSecretsConfig());
-        new MapTransportHandler(network, config, service, mock(MapDataRepository.class),
-                new Async(InlineStorageExecutor.create(), Runnable::run), uploads, mock(MapInspectionService.class), trash)
-                .registerListeners();
+        var fixture = new MapTransportHandlerFixture();
+        fixture.network = network;
+        fixture.config = config;
+        fixture.mapService = service;
+        fixture.uploads = uploads;
+        trash = fixture.trash;
+        fixture.build().registerListeners();
     }
 
     @AfterEach

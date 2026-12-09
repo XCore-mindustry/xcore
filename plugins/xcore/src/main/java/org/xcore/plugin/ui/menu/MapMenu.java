@@ -42,26 +42,6 @@ public class MapMenu extends Menu {
     private final org.xcore.plugin.service.map.MapContentHashService hashService;
     private final org.xcore.plugin.service.map.MapSummaryCache summaryCache;
 
-    public MapMenu(TomlXcoreConfig config, TomlSecretsConfig secretsConfig, SessionService sessionService,
-                   MapDataRepository mapDataRepository, EventDataRepository eventDataRepository,
-                   MapService mapService, Provider<EventMenu> eventMenu, MenuService menuService,
-                   org.xcore.plugin.service.map.MapPreviewService mapPreviewService,
-                   org.xcore.plugin.service.map.MapVoteObserverService mapVoteObserverService) {
-        this(config, secretsConfig, sessionService, mapDataRepository, eventDataRepository,
-                mapService, eventMenu, menuService, mapPreviewService, mapVoteObserverService, null);
-    }
-
-    public MapMenu(TomlXcoreConfig config, TomlSecretsConfig secretsConfig, SessionService sessionService,
-                   MapDataRepository mapDataRepository, EventDataRepository eventDataRepository,
-                   MapService mapService, Provider<EventMenu> eventMenu, MenuService menuService,
-                   org.xcore.plugin.service.map.MapPreviewService mapPreviewService,
-                   org.xcore.plugin.service.map.MapVoteObserverService mapVoteObserverService,
-                   org.xcore.plugin.service.map.MapContentHashService hashService) {
-        this(config, secretsConfig, sessionService, mapDataRepository, eventDataRepository, mapService,
-                eventMenu, menuService, mapPreviewService, mapVoteObserverService, hashService,
-                new org.xcore.plugin.service.map.MapSummaryCache(mapDataRepository));
-    }
-
     @Inject
     public MapMenu(TomlXcoreConfig config, TomlSecretsConfig secretsConfig, SessionService sessionService,
                    MapDataRepository mapDataRepository, EventDataRepository eventDataRepository,
@@ -81,12 +61,6 @@ public class MapMenu extends Menu {
         this.menuService = menuService;
         this.mapPreviewService = mapPreviewService;
         this.mapVoteObserverService = mapVoteObserverService;
-    }
-
-    public MapMenu(TomlXcoreConfig config, TomlSecretsConfig secretsConfig, SessionService sessionService,
-                   MapDataRepository mapDataRepository, EventDataRepository eventDataRepository,
-                   MapService mapService, Provider<EventMenu> eventMenu, MenuService menuService) {
-        this(config, secretsConfig, sessionService, mapDataRepository, eventDataRepository, mapService, eventMenu, menuService, null, null);
     }
 
     @PostConstruct
@@ -146,9 +120,7 @@ public class MapMenu extends Menu {
         var controller = controller(session);
         var initialModel = controller.createInitialDetailsModel(session, m);
         var dialog = menuService.openUi(session, controller, initialModel, true);
-        if (mapVoteObserverService != null) {
-            mapVoteObserverService.registerViewing(session.player.uuid(), initialModel.selectedMapId());
-        }
+        mapVoteObserverService.registerViewing(session.player.uuid(), initialModel.selectedMapId());
         if (dialog != null) {
             dialog.run(org.xcore.plugin.ui.menu.map.MapUiController.PREVIEW, controller.loadPreview(initialModel.selectedMapId()));
         }
@@ -157,7 +129,7 @@ public class MapMenu extends Menu {
     /** The maps menu of {@code session}; on the events server a map can be given an event from it. */
     private org.xcore.plugin.ui.menu.map.MapUiController controller(Session session) {
         var controller = new org.xcore.plugin.ui.menu.map.MapUiController(mapService, mapDataRepository, mapPreviewService, mapVoteObserverService, session, hashService, summaryCache);
-        if (config != null && config.server != null && "event".equals(config.server.name)) {
+        if (config.server != null && "event".equals(config.server.name)) {
             controller.offerEvent(map -> eventMenu.get().createStart(getUuid(session), map));
         }
         return controller;

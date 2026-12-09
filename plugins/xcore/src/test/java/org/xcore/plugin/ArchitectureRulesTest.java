@@ -27,7 +27,6 @@ class ArchitectureRulesTest {
             "org.xcore.plugin.command.controller.client.AuthController",
             "org.xcore.plugin.command.controller.client.BroadcastController",
             "org.xcore.plugin.command.controller.client.EventController",
-            "org.xcore.plugin.command.controller.client.MapController",
             "org.xcore.plugin.command.controller.client.ModerationController",
             "org.xcore.plugin.command.controller.client.PlayerController",
             "org.xcore.plugin.command.controller.client.TeleportController",
@@ -36,7 +35,6 @@ class ArchitectureRulesTest {
             "org.xcore.plugin.event.TransportService",
             "org.xcore.plugin.event.handler.ConnectionHandler",
             "org.xcore.plugin.event.net.chat.ChatMessageHandler",
-            "org.xcore.plugin.event.transport.MapTransportHandler",
             "org.xcore.plugin.integration.AdminModIntegration",
             "org.xcore.plugin.localization.GoogleTranslationProvider",
             "org.xcore.plugin.permission.PermissionService",
@@ -46,11 +44,6 @@ class ArchitectureRulesTest {
             "org.xcore.plugin.service.PlayerDisplayService",
             "org.xcore.plugin.service.ServerDiscoveryService",
             "org.xcore.plugin.service.TopMenuService",
-            "org.xcore.plugin.service.map.MapBlobStore",
-            "org.xcore.plugin.service.map.MapIdentityCatalog",
-            "org.xcore.plugin.service.map.MapSummaryCache",
-            "org.xcore.plugin.service.map.MapTrash",
-            "org.xcore.plugin.service.map.MapVoteObserverService",
             "org.xcore.plugin.service.map.inspect.MapDownloader",
             "org.xcore.plugin.service.moderation.ModerationService",
             "org.xcore.plugin.service.network.RedisNetworkBackend",
@@ -58,9 +51,7 @@ class ArchitectureRulesTest {
             "org.xcore.plugin.session.SessionService",
             "org.xcore.plugin.ui.menu.BanMenu",
             "org.xcore.plugin.ui.menu.EventMenu",
-            "org.xcore.plugin.ui.menu.MapMenu",
-            "org.xcore.plugin.ui.menu.PlayerMenu",
-            "org.xcore.plugin.vote.VoteService"
+            "org.xcore.plugin.ui.menu.PlayerMenu"
     );
 
     /** Source files over {@link #MAX_FILE_LINES} lines. Do not add to this list. */

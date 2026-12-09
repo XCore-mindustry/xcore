@@ -31,6 +31,7 @@ import org.xcore.plugin.ui.MindustryMenuGateway;
 import org.xcore.plugin.ui.flow.MenuMode;
 import org.xcore.plugin.ui.menu.EventMenu;
 import org.xcore.plugin.ui.menu.MapMenu;
+import org.xcore.plugin.ui.menu.MapMenuFixture;
 import org.xcore.plugin.ui.menu.event.EventUiModel;
 import org.xcore.plugin.ui.route.MenuRoute;
 import org.xcore.plugin.service.EventEditorService;
@@ -58,6 +59,20 @@ class MapMenuTest {
     private TomlSecretsConfig secretsConfig;
     private GameState originalState;
 
+    private MapMenu menu(TomlXcoreConfig config, SessionService sessions, Provider<EventMenu> eventMenu,
+                         MenuService menus) {
+        var fixture = new MapMenuFixture();
+        fixture.config = config;
+        fixture.secrets = secretsConfig;
+        fixture.sessions = sessions;
+        fixture.maps = mapDataRepository;
+        fixture.events = eventDataRepository;
+        fixture.mapService = mapService;
+        fixture.eventMenu = eventMenu;
+        fixture.menuService = menus;
+        return fixture.build();
+    }
+
     @BeforeEach
     @SuppressWarnings("unchecked")
     void setUp() {
@@ -78,8 +93,7 @@ class MapMenuTest {
 
         Provider<EventMenu> eventMenu = mock(Provider.class);
 
-        mapMenu = new MapMenu(config, secretsConfig, sessionService,
-                mapDataRepository, eventDataRepository, mapService, eventMenu, menuService);
+        mapMenu = menu(config, sessionService, eventMenu, menuService);
         mapMenu.init();
 
         originalState = mindustry.Vars.state;
@@ -277,8 +291,7 @@ class MapMenuTest {
 
         Provider<EventMenu> eventMenuProvider = mock(Provider.class);
         when(eventMenuProvider.get()).thenReturn(realEventMenu);
-        MapMenu eventMapMenu = new MapMenu(eventConfig, secretsConfig, localSessionService,
-                mapDataRepository, eventDataRepository, mapService, eventMenuProvider, localMenuService);
+        MapMenu eventMapMenu = menu(eventConfig, localSessionService, eventMenuProvider, localMenuService);
         eventMapMenu.init();
         when(localMapProvider.get()).thenReturn(eventMapMenu);
 

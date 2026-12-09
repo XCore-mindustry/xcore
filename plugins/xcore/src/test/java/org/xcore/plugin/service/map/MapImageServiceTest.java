@@ -2,6 +2,8 @@ package org.xcore.plugin.service.map;
 
 import arc.files.Fi;
 import arc.graphics.Pixmap;
+import io.lettuce.core.SetArgs;
+import io.lettuce.core.api.sync.RedisCommands;
 import mindustry.maps.Map;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -14,6 +16,7 @@ import org.xcore.plugin.concurrent.StorageExecutor;
 import org.xcore.plugin.config.TomlSecretsConfig;
 import org.xcore.plugin.service.MapService;
 import org.xcore.plugin.service.map.inspect.DetachedMapReadLock;
+import org.xcore.plugin.service.network.RedisNetworkBackend;
 import org.xcore.plugin.service.map.inspect.MsavFixture;
 import org.xcore.protocol.generated.messages.maps.MapsFileResponseV1Status;
 import org.xcore.protocol.generated.messages.maps.MapsMessages.MapsFileRequestV1;
@@ -32,6 +35,7 @@ import java.time.ZoneOffset;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Function;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -59,11 +63,16 @@ class MapImageServiceTest {
         file = new MsavFixture().write(directory);
         when(maps.findMapByFileName(anyString())).thenReturn(null);
         when(maps.findMapByFileName("arena.msav")).thenReturn(new Map(new Fi(file.toFile()), 5, 5, new arc.struct.StringMap(), true));
-        var blobs = new MapBlobStore((key, value, ttl) -> {
+        RedisCommands<String, byte[]> commands = mock(RedisCommands.class);
+        when(commands.set(anyString(), any(byte[].class), any(SetArgs.class))).thenAnswer(invocation -> {
             writes.incrementAndGet();
-            redis.put(key, value);
-            return true;
-        }, clock);
+            redis.put(invocation.getArgument(0), invocation.getArgument(1));
+            return "OK";
+        });
+        var backend = mock(RedisNetworkBackend.class);
+        when(backend.withBinaryCommands(any(), any())).thenAnswer(invocation ->
+                invocation.<Function<RedisCommands<String, byte[]>, Object>>getArgument(0).apply(commands));
+        var blobs = new MapBlobStore(backend, clock);
         // The game thread is the test thread: main-thread work runs inline.
         service = new MapImageService(maps, new Async(storage, Runnable::run), new DetachedMapReadLock(), blobs, secrets);
     }

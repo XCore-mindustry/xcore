@@ -1,6 +1,5 @@
 package org.xcore.plugin.command.controller.client;
 
-import jakarta.inject.Provider;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.xcore.plugin.cloud.XCoreSender;
@@ -20,7 +19,7 @@ class MapControllerVoteNewWaveTest {
         MapController controller = new MapController(
                 mock(MapDataRepository.class),
                 mapService,
-                provider(),
+                mock(MapMenu.class),
                 async()
         );
 
@@ -40,7 +39,7 @@ class MapControllerVoteNewWaveTest {
         MapController controller = new MapController(
                 mock(MapDataRepository.class),
                 mapService,
-                provider(),
+                mock(MapMenu.class),
                 async()
         );
 
@@ -51,11 +50,6 @@ class MapControllerVoteNewWaveTest {
         controller.avnw(sender);
 
         verify(mapService).startNewWaveSession(player, true);
-    }
-
-    @SuppressWarnings("unchecked")
-    private static Provider<MapMenu> provider() {
-        return mock(Provider.class);
     }
 
     /** Not exercised by these cases, but the constructor requires one. */

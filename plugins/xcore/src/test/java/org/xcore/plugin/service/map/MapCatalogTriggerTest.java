@@ -1,5 +1,6 @@
 package org.xcore.plugin.service.map;
 
+import org.xcore.plugin.event.transport.MapTransportHandlerFixture;
 import org.xcore.plugin.service.MapServiceFixture;
 import arc.Events;
 import mindustry.Vars;
@@ -67,14 +68,11 @@ class MapCatalogTriggerTest {
 
     @Test
     void clientUploadReloadFiresCatalogRebuild() {
-        var transport = new org.xcore.plugin.event.transport.MapTransportHandler(
-                mock(org.xcore.plugin.service.NetworkService.class),
-                new org.xcore.plugin.config.TomlXcoreConfig(),
-                serviceWithTracingCatalog(),
-                mock(org.xcore.plugin.database.repository.MapDataRepository.class),
-                new org.xcore.plugin.concurrent.Async(
-                        org.xcore.plugin.concurrent.RealStorageExecutor.create(), Runnable::run)
-        , mock(org.xcore.plugin.database.repository.MapUploadRepository.class), mock(MapInspectionService.class));
+        var fixture = new MapTransportHandlerFixture();
+        fixture.mapService = serviceWithTracingCatalog();
+        fixture.async = new org.xcore.plugin.concurrent.Async(
+                org.xcore.plugin.concurrent.RealStorageExecutor.create(), Runnable::run);
+        var transport = fixture.build();
         transport.registerListeners();
         Events.fire(new EventType.ServerLoadEvent());
         assertThat(CAPTURED).hasSize(1);
@@ -97,14 +95,13 @@ class MapCatalogTriggerTest {
         var config = new org.xcore.plugin.config.TomlXcoreConfig();
         config.server.name = "test-server";
         var mapService = serviceWithTracingCatalog();
-        var transport = new org.xcore.plugin.event.transport.MapTransportHandler(
-                network,
-                config,
-                mapService,
-                mock(org.xcore.plugin.database.repository.MapDataRepository.class),
-                new org.xcore.plugin.concurrent.Async(
-                        org.xcore.plugin.concurrent.RealStorageExecutor.create(), Runnable::run)
-        , mock(org.xcore.plugin.database.repository.MapUploadRepository.class), mock(MapInspectionService.class));
+        var fixture = new MapTransportHandlerFixture();
+        fixture.network = network;
+        fixture.config = config;
+        fixture.mapService = mapService;
+        fixture.async = new org.xcore.plugin.concurrent.Async(
+                org.xcore.plugin.concurrent.RealStorageExecutor.create(), Runnable::run);
+        var transport = fixture.build();
         transport.registerListeners();
         CAPTURED.clear();
 

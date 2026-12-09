@@ -1,36 +1,26 @@
 package org.xcore.plugin.service.map;
 
-import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
+import lombok.RequiredArgsConstructor;
 import org.xcore.plugin.database.repository.MapDataRepository;
 import org.xcore.plugin.model.MapData;
 
+import java.time.Clock;
 import java.util.List;
-import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
-import java.util.function.LongSupplier;
 
 /** Shared, immutable, stale-while-refresh map metadata. Never waits for MongoDB. */
 @Singleton
+@RequiredArgsConstructor
 public class MapSummaryCache {
     private static final long TTL_MILLIS = 60_000;
     private final MapDataRepository repository;
-    private final LongSupplier clock;
+    private final Clock clock;
     private volatile List<Summary> snapshot = List.of();
     private long expiresAt;
     private boolean loaded;
     private CompletableFuture<List<Summary>> pending;
-
-    @Inject
-    public MapSummaryCache(MapDataRepository repository) {
-        this(repository, System::currentTimeMillis);
-    }
-
-    MapSummaryCache(MapDataRepository repository, LongSupplier clock) {
-        this.repository = Objects.requireNonNull(repository);
-        this.clock = Objects.requireNonNull(clock);
-    }
 
     public List<Summary> snapshot() {
         return snapshot;
@@ -65,7 +55,7 @@ public class MapSummaryCache {
 
     public synchronized CompletionStage<List<Summary>> refresh() {
         if (pending != null) return pending;
-        if (loaded && clock.getAsLong() < expiresAt) {
+        if (loaded && clock.millis() < expiresAt) {
             return CompletableFuture.completedFuture(snapshot);
         }
         var request = new CompletableFuture<List<Summary>>();
@@ -79,7 +69,7 @@ public class MapSummaryCache {
                         } else {
                             snapshot = rows.stream().map(Summary::from).toList();
                             loaded = true;
-                            expiresAt = clock.getAsLong() + TTL_MILLIS;
+                            expiresAt = clock.millis() + TTL_MILLIS;
                             request.complete(snapshot);
                         }
                     } catch (Throwable failure) {

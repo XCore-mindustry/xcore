@@ -34,7 +34,7 @@ class VoteKickTest {
         originalApp = Core.app;
         originalHook = VoteKick.onKick;
         Core.app = mock(Application.class);
-        service = new VoteService();
+        service = new VoteService(new org.xcore.plugin.event.RoundScope());
     }
 
     @AfterEach

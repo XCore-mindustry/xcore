@@ -1,7 +1,7 @@
 package org.xcore.plugin.service.map;
 
-import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
+import lombok.RequiredArgsConstructor;
 import org.xcore.plugin.concurrent.MainThreadDispatcher;
 import org.xcore.plugin.session.Session;
 import org.xcore.plugin.session.SessionService;
@@ -14,21 +14,12 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /** Tracks exact open Map UI sessions and notifies them of live RTV vote progress. */
 @Singleton
+@RequiredArgsConstructor
 public class MapVoteObserverService {
 
     private final SessionService sessionService;
     private final MainThreadDispatcher mainThread;
     private final Map<String, Viewing> openDetailsMap = new ConcurrentHashMap<>();
-
-    @Inject
-    public MapVoteObserverService(SessionService sessionService) {
-        this(sessionService, MainThreadDispatcher.mindustry());
-    }
-
-    MapVoteObserverService(SessionService sessionService, MainThreadDispatcher mainThread) {
-        this.sessionService = sessionService;
-        this.mainThread = mainThread;
-    }
 
     public void registerViewing(String playerUuid, String mapId) {
         if (playerUuid == null || mapId == null) {

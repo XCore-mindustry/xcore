@@ -86,7 +86,8 @@ public class MapUiController implements UiController<MapUiModel, MapUiEvent> {
                            Session session,
                            org.xcore.plugin.service.map.MapContentHashService hashService) {
         this(mapService, mapDataRepository, previewService, observerService, session, hashService,
-                mapDataRepository == null ? null : new org.xcore.plugin.service.map.MapSummaryCache(mapDataRepository));
+                mapDataRepository == null ? null : new org.xcore.plugin.service.map.MapSummaryCache(mapDataRepository,
+                        java.time.Clock.systemUTC()));
     }
 
     public MapUiController(MapService mapService, MapDataRepository mapDataRepository,

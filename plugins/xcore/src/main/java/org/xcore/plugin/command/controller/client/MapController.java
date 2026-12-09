@@ -1,8 +1,7 @@
 package org.xcore.plugin.command.controller.client;
 
-import jakarta.inject.Inject;
-import jakarta.inject.Provider;
 import jakarta.inject.Singleton;
+import lombok.RequiredArgsConstructor;
 import mindustry.Vars;
 import mindustry.maps.Map;
 import org.incendo.cloud.annotations.Argument;
@@ -21,34 +20,13 @@ import org.xcore.plugin.ui.menu.MapMenu;
 import static com.ospx.flubundle.Bundle.args;
 
 @Singleton
+@RequiredArgsConstructor
 public class MapController implements CloudClientController {
 
     private final MapDataRepository mapDataRepository;
     private final MapService mapService;
     private final MapMenu menu;
     private final Async async;
-
-    @Inject
-    public MapController(
-            MapDataRepository mapDataRepository,
-            MapService mapService,
-            MapMenu menu,
-            Async async
-    ) {
-        this.mapDataRepository = mapDataRepository;
-        this.mapService = mapService;
-        this.menu = menu;
-        this.async = async;
-    }
-
-    public MapController(
-            MapDataRepository mapDataRepository,
-            MapService mapService,
-            Provider<MapMenu> menuProvider,
-            Async async
-    ) {
-        this(mapDataRepository, mapService, menuProvider != null ? menuProvider.get() : null, async);
-    }
 
     @Command("map|map-stats|map-statistics")
     public void map(XCoreSender sender) {

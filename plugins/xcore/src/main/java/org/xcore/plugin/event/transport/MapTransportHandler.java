@@ -2,8 +2,8 @@ package org.xcore.plugin.event.transport;
 
 import arc.util.Http;
 import arc.util.Log;
-import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
+import lombok.RequiredArgsConstructor;
 import mindustry.maps.Map;
 import org.xcore.protocol.generated.messages.maps.MapsMessages.MapsListRequestV1;
 import org.xcore.protocol.generated.messages.maps.MapsMessages.MapsLoadCommandV1;
@@ -54,6 +54,7 @@ import static org.xcore.plugin.common.PLog.err;
 import static org.xcore.plugin.common.PLog.info;
 
 @Singleton
+@RequiredArgsConstructor
 public class MapTransportHandler {
 
     private final NetworkService network;
@@ -64,7 +65,6 @@ public class MapTransportHandler {
     private final MapUploadRepository uploadRepository;
     private final MapInspectionService inspection;
     private final MapTrash trash;
-    /** {@code null} in tests that build the handler by hand: lists then show each file's own record. */
     private final org.xcore.plugin.service.map.MapEntities entities;
     private final AtomicInteger inspectionsInFlight = new AtomicInteger();
     private static final int MAX_INSPECTIONS = 4;
@@ -74,38 +74,6 @@ public class MapTransportHandler {
     private final AtomicLong installationSequence = new AtomicLong();
     /** Accessed only on the game thread; storage writes for one file never overtake one another. */
     private final java.util.Map<String, CompletableFuture<Boolean>> pendingUploads = new java.util.HashMap<>();
-
-    @Inject
-    public MapTransportHandler(NetworkService network,
-                               TomlXcoreConfig config,
-                               MapService mapService,
-                               MapDataRepository mapDataRepository,
-                               Async async, MapUploadRepository uploadRepository, MapInspectionService inspection,
-                               MapTrash trash, org.xcore.plugin.service.map.MapEntities entities) {
-        this.network = network;
-        this.config = config;
-        this.mapService = mapService;
-        this.mapDataRepository = mapDataRepository;
-        this.async = async;
-        this.uploadRepository = uploadRepository;
-        this.inspection = inspection;
-        this.trash = trash;
-        this.entities = entities;
-    }
-
-    public MapTransportHandler(NetworkService network, TomlXcoreConfig config, MapService mapService,
-                               MapDataRepository mapDataRepository, Async async,
-                               MapUploadRepository uploadRepository, MapInspectionService inspection, MapTrash trash) {
-        this(network, config, mapService, mapDataRepository, async, uploadRepository, inspection, trash, null);
-    }
-
-    /** Keeps removed and replaced files aside with the default retention. */
-    public MapTransportHandler(NetworkService network, TomlXcoreConfig config, MapService mapService,
-                               MapDataRepository mapDataRepository, Async async,
-                               MapUploadRepository uploadRepository, MapInspectionService inspection) {
-        this(network, config, mapService, mapDataRepository, async, uploadRepository, inspection,
-                new MapTrash(new org.xcore.plugin.config.TomlSecretsConfig()));
-    }
 
     /** What an upload replaced: the earlier file's hash, and where it was kept. */
     private record Replaced(String contentHash, String trashId) {}
@@ -131,7 +99,7 @@ public class MapTransportHandler {
                         catch (RuntimeException failure) { Log.err("[Maps] Could not initialize statistics for " + fileName, failure); }
                     }
                     // The file may now belong to another map (its post); relink in the background.
-                    if (entities != null) entities.refresh(fileName);
+                    entities.refresh(fileName);
                     return true;
                 }).future());
         pendingUploads.put(fileName, write);
@@ -147,7 +115,6 @@ public class MapTransportHandler {
 
     /** Each file's record with the ratings of its whole map (all revisions and modes), when known. */
     private List<MapData> withMapTotals(List<MapIdentity> snapshot, List<MapData> persisted, String mode) {
-        if (entities == null) return persisted;
         java.util.Map<String, org.xcore.plugin.service.map.MapEntities.Totals> totals;
         try {
             totals = entities.totals(snapshot.stream().map(MapIdentity::fileName).toList());
