@@ -56,14 +56,6 @@ public class BanMenu extends Menu {
         this.hierarchy = hierarchy;
     }
 
-    public BanMenu(TomlSecretsConfig secretsConfig,
-                   SessionService sessionService,
-                   ModerationService moderationService,
-                   TimeService timeService,
-                   MenuService menuService) {
-        this(secretsConfig, sessionService, moderationService, timeService, menuService, TargetHierarchy.none());
-    }
-
     @PostConstruct
     public void init() {
         menuService.registerRoute(new BanFlow());

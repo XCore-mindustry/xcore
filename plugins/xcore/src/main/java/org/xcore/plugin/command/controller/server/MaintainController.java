@@ -74,27 +74,6 @@ public class MaintainController implements CloudServerController {
         this.toggleConfigService = new RuntimeToggleConfigService(serverLocalConfig, tomlStore);
     }
 
-    public MaintainController(NetworkService network,
-                              PlayerDataRepository playerDataRepository,
-                              PluginState pluginState,
-                              SessionService sessionService,
-                              MapIdentityAuditService mapIdentityAuditService,
-                              TopMenuCacheService topMenuCacheService,
-                              TomlXcoreConfig serverLocalConfig,
-                              ServerLocalConfigTomlStore tomlStore) {
-        this(network, playerDataRepository, pluginState, sessionService, mapIdentityAuditService, topMenuCacheService, serverLocalConfig, tomlStore, null);
-    }
-
-    public MaintainController(NetworkService network,
-                              PlayerDataRepository playerDataRepository,
-                              PluginState pluginState,
-                              SessionService sessionService,
-                              MapIdentityAuditService mapIdentityAuditService,
-                              TomlXcoreConfig serverLocalConfig,
-                              ServerLocalConfigTomlStore tomlStore) {
-        this(network, playerDataRepository, pluginState, sessionService, mapIdentityAuditService, null, serverLocalConfig, tomlStore, null);
-    }
-
     @Command("exit")
     @CommandDescription("Terminates the server process immediately.")
     public void exit(XCoreSender sender) {
@@ -176,19 +155,13 @@ public class MaintainController implements CloudServerController {
             }
 
             // network.post performs a blocking Redis XADD; keep it off the reactive Mongo pool.
-            Runnable finish = () -> {
-                if (deleted > 0 && topMenuCacheService != null) {
+            async.run(() -> {
+                if (deleted > 0) {
                     topMenuCacheService.invalidateAllAsync();
                 }
                 network.post(new PlayerDataCacheReloadCommandV1(serverLocalConfig.server.name));
                 PLog.info("Deleted @ bots from database.", deleted);
-            };
-
-            if (async != null) {
-                async.run(finish);
-            } else {
-                finish.run();
-            }
+            });
         });
     }
 

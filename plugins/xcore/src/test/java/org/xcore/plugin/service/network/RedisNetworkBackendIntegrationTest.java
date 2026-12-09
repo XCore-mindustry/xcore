@@ -72,7 +72,7 @@ class RedisNetworkBackendIntegrationTest {
     @DisplayName("send rejects unsupported payloads without publishing any fallback stream")
     void sendRejectsUnsupportedPayloadsWithoutPublishingAnyFallbackStream() {
         TomlXcoreConfig config = baseConfig("alpha");
-        requesterBackend = new RedisNetworkBackend(config);
+        requesterBackend = RedisNetworkBackendFixture.create(config);
         requesterBackend.connect();
 
         requesterBackend.send(new Object());
@@ -94,7 +94,7 @@ class RedisNetworkBackendIntegrationTest {
     @DisplayName("sendAwait returns once the event is stored and fails when Redis cannot take it")
     void sendAwaitConfirmsOrFails() {
         TomlXcoreConfig config = baseConfig("alpha");
-        requesterBackend = new RedisNetworkBackend(config);
+        requesterBackend = RedisNetworkBackendFixture.create(config);
 
         assertThatThrownBy(() -> requesterBackend.sendAwait(
                 new ChatMessageV1("tester", "lost", "alpha"), java.time.Duration.ofSeconds(1)))
@@ -117,7 +117,7 @@ class RedisNetworkBackendIntegrationTest {
     @DisplayName("send publishes envelope to mapped stream")
     void sendPublishesEnvelopeToMappedStream() {
         TomlXcoreConfig config = baseConfig("alpha");
-        requesterBackend = new RedisNetworkBackend(config);
+        requesterBackend = RedisNetworkBackendFixture.create(config);
         requesterBackend.connect();
 
         requesterBackend.send(new ChatMessageV1("tester", "hello", "alpha"));
@@ -150,8 +150,8 @@ class RedisNetworkBackendIntegrationTest {
         TomlXcoreConfig alphaConfig = baseConfig("alpha");
         TomlXcoreConfig betaConfig = baseConfig("beta");
 
-        serverBackend = new RedisNetworkBackend(alphaConfig);
-        requesterBackend = new RedisNetworkBackend(betaConfig);
+        serverBackend = RedisNetworkBackendFixture.create(alphaConfig);
+        requesterBackend = RedisNetworkBackendFixture.create(betaConfig);
         serverBackend.connect();
         requesterBackend.connect();
 
@@ -194,8 +194,8 @@ class RedisNetworkBackendIntegrationTest {
         TomlXcoreConfig alphaConfig = baseConfig("alpha");
         TomlXcoreConfig betaConfig = baseConfig("beta");
 
-        serverBackend = new RedisNetworkBackend(alphaConfig);
-        requesterBackend = new RedisNetworkBackend(betaConfig);
+        serverBackend = RedisNetworkBackendFixture.create(alphaConfig);
+        requesterBackend = RedisNetworkBackendFixture.create(betaConfig);
         serverBackend.connect();
         requesterBackend.connect();
 
@@ -236,7 +236,7 @@ class RedisNetworkBackendIntegrationTest {
     @DisplayName("send serializes canonical moderation ban created event on primary route")
     void sendSerializesBanDataInstant() {
         TomlXcoreConfig config = baseConfig("alpha");
-        requesterBackend = new RedisNetworkBackend(config);
+        requesterBackend = RedisNetworkBackendFixture.create(config);
         requesterBackend.connect();
 
         BanData banData = punishment(new BanData(), "u-1", "player");
@@ -276,7 +276,7 @@ class RedisNetworkBackendIntegrationTest {
     @DisplayName("send serializes canonical moderation mute created event")
     void sendSerializesCanonicalModerationMuteCreatedEvent() {
         TomlXcoreConfig config = baseConfig("alpha");
-        requesterBackend = new RedisNetworkBackend(config);
+        requesterBackend = RedisNetworkBackendFixture.create(config);
         requesterBackend.connect();
 
         MuteData muteData = punishment(new MuteData(), "u-1", "player");
@@ -316,7 +316,7 @@ class RedisNetworkBackendIntegrationTest {
     @DisplayName("subscribe consumes canonical moderation ban created event from primary route")
     void subscribeConsumesCanonicalModerationBanCreatedEvent() throws InterruptedException {
         TomlXcoreConfig config = baseConfig("alpha");
-        requesterBackend = new RedisNetworkBackend(config);
+        requesterBackend = RedisNetworkBackendFixture.create(config);
         requesterBackend.connect();
 
         CountDownLatch latch = new CountDownLatch(1);
@@ -352,7 +352,7 @@ class RedisNetworkBackendIntegrationTest {
     @DisplayName("send serializes canonical vote-kick event to moderation votekick stream")
     void sendSerializesVoteKickEvent() {
         TomlXcoreConfig config = baseConfig("alpha");
-        requesterBackend = new RedisNetworkBackend(config);
+        requesterBackend = RedisNetworkBackendFixture.create(config);
         requesterBackend.connect();
 
         requesterBackend.send(org.xcore.plugin.service.network.ModerationProtocolMapper.toVoteKickCreated(
@@ -396,7 +396,7 @@ class RedisNetworkBackendIntegrationTest {
     void subscribeConsumesReadOnlyStreamMessages() throws InterruptedException {
         TomlXcoreConfig config = baseConfig("alpha");
 
-        requesterBackend = new RedisNetworkBackend(config);
+        requesterBackend = RedisNetworkBackendFixture.create(config);
         requesterBackend.connect();
 
         CountDownLatch latch = new CountDownLatch(1);
@@ -422,7 +422,7 @@ class RedisNetworkBackendIntegrationTest {
     void kickBannedSubscribeWorks() throws InterruptedException {
         TomlXcoreConfig config = baseConfig("alpha");
 
-        requesterBackend = new RedisNetworkBackend(config);
+        requesterBackend = RedisNetworkBackendFixture.create(config);
         requesterBackend.connect();
 
         CountDownLatch latch = new CountDownLatch(1);
@@ -461,8 +461,8 @@ class RedisNetworkBackendIntegrationTest {
 
         TomlXcoreConfig requesterConfig = baseConfig("discord");
 
-        serverBackend = new RedisNetworkBackend(serverConfig);
-        requesterBackend = new RedisNetworkBackend(requesterConfig);
+        serverBackend = RedisNetworkBackendFixture.create(serverConfig);
+        requesterBackend = RedisNetworkBackendFixture.create(requesterConfig);
         serverBackend.connect();
         requesterBackend.connect();
 
@@ -506,8 +506,8 @@ class RedisNetworkBackendIntegrationTest {
 
         TomlXcoreConfig requesterConfig = baseConfig("discord");
 
-        serverBackend = new RedisNetworkBackend(serverConfig);
-        requesterBackend = new RedisNetworkBackend(requesterConfig);
+        serverBackend = RedisNetworkBackendFixture.create(serverConfig);
+        requesterBackend = RedisNetworkBackendFixture.create(requesterConfig);
         serverBackend.connect();
         requesterBackend.connect();
 
@@ -552,7 +552,7 @@ class RedisNetworkBackendIntegrationTest {
     @DisplayName("a refused rpc request is answered with status=error and the reason")
     void rpcRespondErrorCarriesStatusAndReason() throws InterruptedException {
         TomlXcoreConfig serverConfig = baseConfig("target");
-        serverBackend = new RedisNetworkBackend(serverConfig);
+        serverBackend = RedisNetworkBackendFixture.create(serverConfig);
         serverBackend.connect();
 
         Subscription<RatingAccountsMergeRequestV1> subscription = serverBackend.subscribe(
@@ -597,7 +597,7 @@ class RedisNetworkBackendIntegrationTest {
     @DisplayName("an idempotent rpc request reaches its handler whatever other request types share the stream")
     void idempotentRpcRequestIsNotClaimedByOtherTypes() throws InterruptedException {
         TomlXcoreConfig serverConfig = baseConfig("target");
-        serverBackend = new RedisNetworkBackend(serverConfig);
+        serverBackend = RedisNetworkBackendFixture.create(serverConfig);
         serverBackend.connect();
 
         int requests = 12;
@@ -643,7 +643,7 @@ class RedisNetworkBackendIntegrationTest {
     void expiredRpcRequestIsDropped() throws InterruptedException {
         TomlXcoreConfig serverConfig = baseConfig("target");
 
-        serverBackend = new RedisNetworkBackend(serverConfig);
+        serverBackend = RedisNetworkBackendFixture.create(serverConfig);
         serverBackend.connect();
 
         CountDownLatch handlerLatch = new CountDownLatch(1);
@@ -681,7 +681,7 @@ class RedisNetworkBackendIntegrationTest {
     void mutatingDuplicateMessageExecutesOnce() throws InterruptedException {
         TomlXcoreConfig config = baseConfig("alpha");
 
-        requesterBackend = new RedisNetworkBackend(config);
+        requesterBackend = RedisNetworkBackendFixture.create(config);
         requesterBackend.connect();
 
         AtomicInteger executions = new AtomicInteger(0);
@@ -731,7 +731,7 @@ class RedisNetworkBackendIntegrationTest {
         config.transport.redis.dlq.enabled = true;
         config.transport.redis.dlq.maxDeliveryAttempts = 1;
 
-        requesterBackend = new RedisNetworkBackend(config);
+        requesterBackend = RedisNetworkBackendFixture.create(config);
         requesterBackend.connect();
 
         CountDownLatch failureSeen = new CountDownLatch(1);
@@ -780,7 +780,7 @@ class RedisNetworkBackendIntegrationTest {
         TomlXcoreConfig config = baseConfig("alpha");
         config.transport.redis.reclaim.enabled = true;
 
-        requesterBackend = new RedisNetworkBackend(config);
+        requesterBackend = RedisNetworkBackendFixture.create(config);
         requesterBackend.connect();
 
         Subscription<ChatMessageV1> subscription = requesterBackend.subscribe(ChatMessageV1.class, event -> {
@@ -798,7 +798,7 @@ class RedisNetworkBackendIntegrationTest {
     void requestCancelStopsRpcAwaitLifecycle() {
         TomlXcoreConfig requesterConfig = baseConfig("discord");
 
-        requesterBackend = new RedisNetworkBackend(requesterConfig);
+        requesterBackend = RedisNetworkBackendFixture.create(requesterConfig);
         requesterBackend.connect();
 
         AtomicInteger responses = new AtomicInteger();

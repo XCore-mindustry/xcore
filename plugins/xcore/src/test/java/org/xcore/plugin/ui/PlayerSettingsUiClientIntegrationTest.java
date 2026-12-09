@@ -13,12 +13,12 @@ import org.junit.jupiter.api.Test;
 import org.xcore.plugin.config.TomlSecretsConfig;
 import org.xcore.plugin.database.repository.PlayerDataRepository;
 import org.xcore.plugin.model.PlayerData;
-import org.xcore.plugin.service.PlayerDisplayService;
 import org.xcore.plugin.service.PlayerProfileSettingsService;
 import org.xcore.plugin.session.Session;
 import org.xcore.plugin.session.SessionService;
 import org.xcore.plugin.ui.menu.PlayerMenu;
 import org.xcore.testkit.ui.DeterministicUiLoop;
+import org.xcore.plugin.ui.menu.PlayerMenuFixture;
 
 import java.util.Locale;
 
@@ -95,19 +95,12 @@ class PlayerSettingsUiClientIntegrationTest {
 
         loop.onChoose(choose -> menuService.onMenuBuilderResult(session, choose.toMenuResult()));
 
-        playerMenu = new PlayerMenu(
-                new TomlSecretsConfig(),
-                sessionService,
-                null,
-                null,
-                bundle,
-                mock(PlayerDisplayService.class),
-                profileSettings,
-                null,
-                menuService,
-                null,
-                null
-        );
+        var fixture = new PlayerMenuFixture();
+        fixture.sessions = sessionService;
+        fixture.bundle = bundle;
+        fixture.profileSettings = profileSettings;
+        fixture.menus = menuService;
+        playerMenu = fixture.build();
     }
 
     @AfterEach

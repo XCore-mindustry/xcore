@@ -57,16 +57,6 @@ public class DataController implements CloudServerController {
         this.tomlStore = tomlStore;
     }
 
-    public DataController(PlayerDataRepository playerDataRepository,
-                          TomlXcoreConfig config,
-                          Gson prettyGson,
-                          FindService find,
-                          ServerLocalConfigPathEditor pathEditor,
-                          ServerLocalConfigTomlRenderer tomlRenderer,
-                          ServerLocalConfigTomlStore tomlStore) {
-        this(playerDataRepository, config, prettyGson, find, null, pathEditor, tomlRenderer, tomlStore);
-    }
-
     @Command("xconfig")
     @CommandDescription("Displays the current server-local XCore configuration. Use it to discover valid TOML paths and values.")
     public void xconfigShow(XCoreSender sender) {
@@ -131,7 +121,7 @@ public class DataController implements CloudServerController {
         modifyJson(root.get(field), value);
         PlayerData result = prettyGson.fromJson(root.toJson(JsonWriter.OutputType.json), PlayerData.class);
         result.id = data.id;
-        if (playerDataRepository.save(result) && topMenuCacheService != null) {
+        if (playerDataRepository.save(result)) {
             topMenuCacheService.invalidateAllAsync();
         }
         Log.info("PlayerData for @ updated. Field '@' -> '@'.", data.nickname, field, value);

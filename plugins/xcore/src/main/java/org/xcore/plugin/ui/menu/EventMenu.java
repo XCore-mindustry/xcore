@@ -2,6 +2,7 @@ package org.xcore.plugin.ui.menu;
 
 import arc.util.Log;
 import jakarta.inject.Inject;
+import jakarta.inject.Named;
 import jakarta.inject.Provider;
 import jakarta.inject.Singleton;
 import mindustry.Vars;
@@ -59,20 +60,13 @@ public class EventMenu extends Menu implements EventUiBackend {
     private final Async async;
     private final Clock clock;
 
+    /** {@code clock} is in the server's own zone: the times of an event are the ones its staff plans by. */
     @Inject
     public EventMenu(TomlSecretsConfig secretsConfig, SessionService sessionService,
                      MapService mapService, EventService eventService, EventEditorService eventEditorService,
                      EventViewService eventViewService, VoteService voteService, Provider<MapMenu> mapMenu,
-                     MapPreviewService mapPreviewService, MenuService menuService, Async async) {
-        // The server's own zone: the times of an event are the ones its staff plans by.
-        this(secretsConfig, sessionService, mapService, eventService, eventEditorService, eventViewService,
-                voteService, mapMenu, mapPreviewService, menuService, async, Clock.systemDefaultZone());
-    }
-
-    public EventMenu(TomlSecretsConfig secretsConfig, SessionService sessionService,
-                     MapService mapService, EventService eventService, EventEditorService eventEditorService,
-                     EventViewService eventViewService, VoteService voteService, Provider<MapMenu> mapMenu,
-                     MapPreviewService mapPreviewService, MenuService menuService, Async async, Clock clock) {
+                     MapPreviewService mapPreviewService, MenuService menuService, Async async,
+                     @Named("serverZone") Clock clock) {
         super(secretsConfig, sessionService);
         this.mapService = mapService;
         this.eventService = eventService;
@@ -235,13 +229,13 @@ public class EventMenu extends Menu implements EventUiBackend {
 
     @Override
     public @Nullable String cachedPreview(MapData map) {
-        Map file = mapPreviewService == null ? null : mapService.findPersistedMap(map);
+        Map file = mapService.findPersistedMap(map);
         return file == null ? null : mapPreviewService.getCachedRegionName(file);
     }
 
     @Override
     public void requestPreview(Player player, MapData map, BiConsumer<String, Throwable> done) {
-        Map file = mapPreviewService == null ? null : mapService.findPersistedMap(map);
+        Map file = mapService.findPersistedMap(map);
         if (file == null) {
             done.accept(null, new IllegalStateException("The map is not among the maps of this server"));
             return;

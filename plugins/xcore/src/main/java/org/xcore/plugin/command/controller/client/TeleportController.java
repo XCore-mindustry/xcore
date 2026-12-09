@@ -1,7 +1,7 @@
 package org.xcore.plugin.command.controller.client;
 
-import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
+import lombok.RequiredArgsConstructor;
 import mindustry.Vars;
 import mindustry.gen.Player;
 import org.incendo.cloud.annotations.Argument;
@@ -18,18 +18,10 @@ import org.xcore.plugin.command.controller.CloudClientController;
 import static com.ospx.flubundle.Bundle.args;
 
 @Singleton
+@RequiredArgsConstructor
 public class TeleportController implements CloudClientController {
 
     private final TargetHierarchy hierarchy;
-
-    @Inject
-    public TeleportController(TargetHierarchy hierarchy) {
-        this.hierarchy = hierarchy;
-    }
-
-    public TeleportController() {
-        this(TargetHierarchy.none());
-    }
 
     /** The console moves anybody; a player only those they outrank. */
     private boolean mayMove(XCoreSender sender, Player target) {

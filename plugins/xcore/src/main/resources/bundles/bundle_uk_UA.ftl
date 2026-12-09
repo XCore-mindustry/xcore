@@ -1573,7 +1573,6 @@ admin-cmd-suicide-done = [accent]Ваш юніт знищено.
 admin-cmd-alert-message = [gold][Оповіщення][white] { $message }
 admin-cmd-alert-done = [accent]Оповіщення надіслано гравцям: [green]{ $count }[accent].
 admin-cmd-toast-done = [accent]Сповіщення надіслано гравцям: [green]{ $count }[accent].
-admin-cmd-announcement-unavailable = [scarlet]Сервіс оголошень недоступний.
 admin-cmd-announcement-list = [accent]Активні оголошення ([gold]{ $count }[accent]): [white]{ $keys } [gray](use_custom_list={ $custom })
 admin-cmd-announcement-sent = [accent]Оголошення [white]'{ $key }'[accent] надіслано гравцям: [green]{ $count }[accent].
 admin-cmd-announcement-rotated = [accent]Надіслано оголошення з ротації: [white]'{ $key }'[accent].

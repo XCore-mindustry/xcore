@@ -35,6 +35,7 @@ import org.xcore.plugin.service.EventEditorService.MapChoice;
 import org.xcore.plugin.service.EventService;
 import org.xcore.plugin.service.EventViewService;
 import org.xcore.plugin.service.MapService;
+import org.xcore.plugin.service.map.MapPreviewService;
 import org.xcore.plugin.session.Session;
 import org.xcore.plugin.session.SessionService;
 import org.xcore.plugin.ui.menu.EventMenu;
@@ -145,7 +146,7 @@ class EventMenuTest {
         return new EventMenu(secretsConfig, sessionService, mapService, eventService,
                 new EventEditorService(eventDataRepository, mapDataRepository),
                 new EventViewService(eventDataRepository, mapDataRepository, playerDataRepository),
-                voteService, () -> mapMenu, null, menuService, new Async(storage, mainThread::add), CLOCK);
+                voteService, () -> mapMenu, mock(MapPreviewService.class), menuService, new Async(storage, mainThread::add), CLOCK);
     }
 
     private Session session() {

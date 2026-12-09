@@ -8,6 +8,7 @@ import org.xcore.plugin.model.LeaderboardCursor;
 import org.xcore.plugin.model.LeaderboardSlice;
 import org.xcore.plugin.model.PlayerData;
 import org.xcore.plugin.model.enums.TopCategory;
+import org.xcore.plugin.integration.top.TopCategoryRegistry;
 
 import java.util.List;
 
@@ -33,7 +34,7 @@ class TopMenuServiceTest {
         LeaderboardSlice<PlayerData> slice = new LeaderboardSlice<>(List.of(player), false, null);
         when(cacheService.getTopSlice(1L, TopCategory.PLAYTIME, 10, null)).thenReturn(slice);
 
-        TopMenuService service = new TopMenuService(config("mini-pvp"), repository, cacheService);
+        TopMenuService service = new TopMenuService(config("mini-pvp"), repository, cacheService, new TopCategoryRegistry());
 
         TopMenuService.TopCursorPage page = service.loadCursorPage(null, null, 1, 10, null);
 
@@ -46,7 +47,7 @@ class TopMenuServiceTest {
     @DisplayName("only the playtime category is built in; ladders register their own")
     void builtInCategories_arePlaytimeOnly() {
         TopMenuService service = new TopMenuService(config("mini-pvp"),
-                mock(PlayerDataRepository.class), mock(TopMenuCacheService.class));
+                mock(PlayerDataRepository.class), mock(TopMenuCacheService.class), new TopCategoryRegistry());
 
         assertThat(service.categoryRegistry().all())
                 .extracting(provider -> provider.id())
@@ -62,7 +63,7 @@ class TopMenuServiceTest {
         when(cacheService.getTotalEntries(1L)).thenReturn(0L);
         when(repository.findTopRank(TopCategory.PLAYTIME, null)).thenReturn(null);
 
-        TopMenuService service = new TopMenuService(config("survival"), repository, cacheService);
+        TopMenuService service = new TopMenuService(config("survival"), repository, cacheService, new TopCategoryRegistry());
 
         TopMenuService.TopCursorPage page = service.loadCursorPage(null, null, 4, 10, null);
 
@@ -92,7 +93,7 @@ class TopMenuServiceTest {
         when(cacheService.getTopSlice(5L, TopCategory.PLAYTIME, 10, null)).thenReturn(null);
         when(repository.findTopSlice(TopCategory.PLAYTIME, null, 10)).thenReturn(slice);
 
-        TopMenuService service = new TopMenuService(config("survival"), repository, cacheService);
+        TopMenuService service = new TopMenuService(config("survival"), repository, cacheService, new TopCategoryRegistry());
 
         TopMenuService.TopCursorPage page = service.loadCursorPage(TopCategory.PLAYTIME, null, 1, 10, null);
 
@@ -118,7 +119,7 @@ class TopMenuServiceTest {
         when(cacheService.getTopSlice(2L, TopCategory.HEXED, 10, cursor)).thenReturn(slice);
         when(repository.findTopRank(TopCategory.HEXED, null)).thenReturn(4);
 
-        TopMenuService service = new TopMenuService(config("survival"), repository, cacheService);
+        TopMenuService service = new TopMenuService(config("survival"), repository, cacheService, new TopCategoryRegistry());
 
         TopMenuService.TopCursorPage page = service.loadCursorPage(TopCategory.HEXED, cursor, 2, 10, null);
 
@@ -135,7 +136,7 @@ class TopMenuServiceTest {
     void invalidateLeaderboardCache_delegatesToCacheService() {
         PlayerDataRepository repository = mock(PlayerDataRepository.class);
         TopMenuCacheService cacheService = mock(TopMenuCacheService.class);
-        TopMenuService service = new TopMenuService(config("survival"), repository, cacheService);
+        TopMenuService service = new TopMenuService(config("survival"), repository, cacheService, new TopCategoryRegistry());
 
         service.invalidateLeaderboardCache();
 

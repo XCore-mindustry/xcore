@@ -23,24 +23,7 @@ class ArchitectureRulesTest {
 
     /** Beans that still have test-only constructors. Do not add to this list. */
     private static final Set<String> MULTI_CONSTRUCTOR_BEANS = Set.of(
-            "org.xcore.plugin.chat.ChatDeliveryService",
-            "org.xcore.plugin.command.controller.client.AuthController",
-            "org.xcore.plugin.command.controller.client.BroadcastController",
-            "org.xcore.plugin.command.controller.client.EventController",
-            "org.xcore.plugin.command.controller.client.ModerationController",
-            "org.xcore.plugin.command.controller.client.PlayerController",
-            "org.xcore.plugin.command.controller.client.TeleportController",
-            "org.xcore.plugin.command.controller.server.DataController",
-            "org.xcore.plugin.command.controller.server.MaintainController",
-            "org.xcore.plugin.service.AccountMergeService",
-            "org.xcore.plugin.service.PlayerDisplayService",
-            "org.xcore.plugin.service.ServerDiscoveryService",
-            "org.xcore.plugin.service.TopMenuService",
-            "org.xcore.plugin.service.moderation.ModerationService",
-            "org.xcore.plugin.service.network.RedisNetworkBackend",
-            "org.xcore.plugin.ui.menu.BanMenu",
-            "org.xcore.plugin.ui.menu.EventMenu",
-            "org.xcore.plugin.ui.menu.PlayerMenu"
+            "org.xcore.plugin.chat.ChatDeliveryService"
     );
 
     /** Source files over {@link #MAX_FILE_LINES} lines. Do not add to this list. */

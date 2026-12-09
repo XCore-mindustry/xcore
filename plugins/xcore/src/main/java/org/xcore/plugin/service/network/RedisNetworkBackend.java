@@ -87,34 +87,6 @@ public final class RedisNetworkBackend {
         this.envelopeFactory = new RedisEnvelopeFactory(config, gson);
     }
 
-    public RedisNetworkBackend(TomlXcoreConfig config) {
-        this(config, createRedisGson(), new RedisStreamRouter(), createStandaloneDependencies(config));
-    }
-
-    private RedisNetworkBackend(TomlXcoreConfig config,
-                                Gson gson,
-                                RedisStreamRouter router,
-                                StandaloneDependencies dependencies) {
-        this(config,
-                gson,
-                router,
-                new RedisStreamSupport(config),
-                new RedisRpcTracker(gson),
-                dependencies.connectionManager(),
-                dependencies.transportHealth());
-    }
-
-    private static StandaloneDependencies createStandaloneDependencies(TomlXcoreConfig config) {
-        RedisTransportHealth transportHealth = new RedisTransportHealth();
-        return new StandaloneDependencies(new RedisConnectionManager(config, transportHealth), transportHealth);
-    }
-
-    private record StandaloneDependencies(
-            RedisConnectionManager connectionManager,
-            RedisTransportHealth transportHealth
-    ) {
-    }
-
     public static Gson createRedisGson() {
         return new GsonBuilder()
                 .registerTypeAdapter(Instant.class, (com.google.gson.JsonSerializer<Instant>)

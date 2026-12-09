@@ -1,8 +1,7 @@
 package org.xcore.plugin.command.controller.client;
 
-import jakarta.inject.Inject;
-import jakarta.inject.Provider;
 import jakarta.inject.Singleton;
+import lombok.RequiredArgsConstructor;
 import org.incendo.cloud.annotations.Argument;
 import org.incendo.cloud.annotations.Command;
 import org.incendo.cloud.annotations.Default;
@@ -11,18 +10,10 @@ import org.xcore.plugin.command.controller.CloudClientController;
 import org.xcore.plugin.ui.menu.EventMenu;
 
 @Singleton
+@RequiredArgsConstructor
 public class EventController implements CloudClientController {
 
     private final EventMenu menu;
-
-    @Inject
-    public EventController(EventMenu menu) {
-        this.menu = menu;
-    }
-
-    public EventController(Provider<EventMenu> menuProvider) {
-        this(menuProvider.get());
-    }
 
     @Command("event")
     public void event(XCoreSender sender) {

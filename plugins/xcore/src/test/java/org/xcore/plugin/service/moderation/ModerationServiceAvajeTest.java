@@ -34,6 +34,7 @@ import org.xcore.plugin.service.FindService;
 import org.xcore.plugin.service.NetworkService;
 import org.xcore.plugin.service.TimeService;
 import org.xcore.plugin.session.SessionService;
+import org.xcore.plugin.service.SecurityService;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -979,6 +980,7 @@ class ModerationServiceAvajeTest {
                 builder.register(config);
             }
             if (builder.isBeanAbsent(ModerationService.class)) {
+                SecurityService security = org.mockito.Mockito.mock(SecurityService.class);
                 builder.register(new ModerationService(
                         builder.get(PlayerDataRepository.class),
                         builder.get(BanDataRepository.class),
@@ -988,7 +990,8 @@ class ModerationServiceAvajeTest {
                         builder.get(FindService.class),
                         builder.get(TimeService.class),
                         builder.get(AuditService.class),
-                        builder.get(TomlXcoreConfig.class)
+                        builder.get(TomlXcoreConfig.class),
+                        () -> security
                 ));
             }
         }

@@ -2,10 +2,9 @@ package org.xcore.plugin.command.controller.client;
 
 import arc.struct.Seq;
 import arc.util.Nullable;
-import com.ospx.flubundle.Bundle;
 import com.ospx.flubundle.mindustry.Messenger;
-import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
+import lombok.RequiredArgsConstructor;
 import java.util.List;
 import mindustry.gen.Call;
 import mindustry.gen.Player;
@@ -23,20 +22,11 @@ import org.xcore.plugin.service.AnnouncementService;
 import static com.ospx.flubundle.Bundle.args;
 
 @Singleton
+@RequiredArgsConstructor
 public class BroadcastController implements CloudClientController {
 
     private final AnnouncementService announcementService;
     private final Messenger messenger;
-
-    @Inject
-    public BroadcastController(AnnouncementService announcementService, Messenger messenger) {
-        this.announcementService = announcementService;
-        this.messenger = messenger;
-    }
-
-    public BroadcastController() {
-        this(null, Messenger.of(Bundle.INSTANCE));
-    }
 
     @Command("alert <targets> <message>")
     @CommandDescription("Displays a prominent announcement banner to target players.")
@@ -78,11 +68,6 @@ public class BroadcastController implements CloudClientController {
             XCoreSender sender,
             @Argument("key") @Nullable String key
     ) {
-        if (announcementService == null) {
-            sender.send("admin-cmd-announcement-unavailable");
-            return;
-        }
-
         if (key != null && !key.isBlank()) {
             if ("list".equalsIgnoreCase(key.trim())) {
                 List<String> active = announcementService.getActiveMessages();

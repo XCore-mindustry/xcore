@@ -1559,7 +1559,6 @@ admin-cmd-suicide-done = [accent]Ваш юнит уничтожен.
 admin-cmd-alert-message = [gold][Оповещение][white] { $message }
 admin-cmd-alert-done = [accent]Оповещение отправлено игрокам: [green]{ $count }[accent].
 admin-cmd-toast-done = [accent]Уведомление отправлено игрокам: [green]{ $count }[accent].
-admin-cmd-announcement-unavailable = [scarlet]Сервис объявлений недоступен.
 admin-cmd-announcement-list = [accent]Активные объявления ([gold]{ $count }[accent]): [white]{ $keys } [gray](use_custom_list={ $custom })
 admin-cmd-announcement-sent = [accent]Объявление [white]'{ $key }'[accent] отправлено игрокам: [green]{ $count }[accent].
 admin-cmd-announcement-rotated = [accent]Отправлено объявление из ротации: [white]'{ $key }'[accent].

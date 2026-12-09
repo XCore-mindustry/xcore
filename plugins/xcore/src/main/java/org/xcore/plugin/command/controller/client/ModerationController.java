@@ -1,7 +1,7 @@
 package org.xcore.plugin.command.controller.client;
 
-import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
+import lombok.RequiredArgsConstructor;
 import mindustry.gen.Player;
 import org.incendo.cloud.annotation.specifier.Greedy;
 import org.incendo.cloud.annotations.Argument;
@@ -12,7 +12,6 @@ import org.incendo.cloud.annotations.Permission;
 import org.xcore.plugin.cloud.XCoreSender;
 import org.xcore.plugin.cloud.annotation.DefaultUnit;
 import org.xcore.plugin.command.controller.CloudClientController;
-import org.xcore.plugin.concurrent.Async;
 import org.xcore.plugin.localization.Localization;
 import org.xcore.plugin.model.PlayerData;
 import org.xcore.plugin.model.PlayerPids;
@@ -37,29 +36,14 @@ import java.util.concurrent.TimeUnit;
 import static com.ospx.flubundle.Bundle.args;
 
 @Singleton
+@RequiredArgsConstructor
 public class ModerationController implements CloudClientController {
 
     private final ModerationService moderationService;
     private final FindService find;
     private final SessionService sessionService;
     private final AuditHistoryMenu auditHistoryMenu;
-    private final Async async;
     private final TargetHierarchy hierarchy;
-
-    @Inject
-    public ModerationController(ModerationService moderationService, FindService find, SessionService sessionService,
-                                AuditHistoryMenu auditHistoryMenu, Async async, TargetHierarchy hierarchy) {
-        this.moderationService = moderationService;
-        this.find = find;
-        this.sessionService = sessionService;
-        this.auditHistoryMenu = auditHistoryMenu;
-        this.async = async;
-        this.hierarchy = hierarchy;
-    }
-
-    public ModerationController(ModerationService moderationService, FindService find, SessionService sessionService) {
-        this(moderationService, find, sessionService, null, null, TargetHierarchy.none());
-    }
 
     @Permission(PermissionNodes.MODERATION_BAN)
     @Command("ban <target> <period> [reason]")
@@ -209,7 +193,7 @@ public class ModerationController implements CloudClientController {
     @Command("audit [target]")
     public void audit(XCoreSender sender, @Argument("target") @Default("") String target) {
         Session session = resolveActiveSession(sender);
-        if (session == null || auditHistoryMenu == null) return;
+        if (session == null) return;
         Localization local = session.locale();
 
         if (target.isBlank()) {

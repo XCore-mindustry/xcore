@@ -20,12 +20,11 @@ import org.xcore.plugin.model.PlayerData;
 import org.xcore.plugin.model.PlayerStatsOverview;
 import org.xcore.plugin.player.Badge;
 import org.xcore.plugin.service.PlayerDisplayService;
-import org.xcore.plugin.service.PlayerProfileSettingsService;
 import org.xcore.plugin.session.Session;
 import org.xcore.plugin.session.SessionService;
-import org.xcore.plugin.ui.menu.AuditHistoryMenu;
 import org.xcore.plugin.ui.menu.PlayerMenu;
 import org.xcore.testkit.ui.DeterministicUiLoop;
+import org.xcore.plugin.ui.menu.PlayerMenuFixture;
 
 import java.util.Locale;
 import java.util.Set;
@@ -122,19 +121,14 @@ class PlayerProfileUiClientIntegrationTest {
         PlayerDisplayService displayService = mock(PlayerDisplayService.class);
         when(displayService.resolveBaseName(any(), any())).thenReturn("TestUser");
 
-        playerMenu = new PlayerMenu(
-                new TomlSecretsConfig(),
-                sessionService,
-                gameDataRepo,
-                playerDataRepo,
-                bundle,
-                displayService,
-                mock(PlayerProfileSettingsService.class),
-                mock(AuditHistoryMenu.class),
-                menuService,
-                null,
-                null
-        );
+        var fixture = new PlayerMenuFixture();
+        fixture.sessions = sessionService;
+        fixture.games = gameDataRepo;
+        fixture.players = playerDataRepo;
+        fixture.bundle = bundle;
+        fixture.display = displayService;
+        fixture.menus = menuService;
+        playerMenu = fixture.build();
     }
 
     @AfterEach
