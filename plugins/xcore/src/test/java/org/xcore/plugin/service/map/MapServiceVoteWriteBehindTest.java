@@ -1,5 +1,6 @@
 package org.xcore.plugin.service.map;
 
+import org.xcore.plugin.service.MapServiceFixture;
 import com.ospx.flubundle.Bundle;
 import org.bson.types.ObjectId;
 import org.junit.jupiter.api.Test;
@@ -9,13 +10,8 @@ import org.xcore.plugin.database.repository.PlayerDataRepository;
 import org.xcore.plugin.model.MapData;
 import org.xcore.plugin.model.PlayerData;
 import org.xcore.plugin.service.GameStateService;
-import org.xcore.plugin.service.MapService;
 import org.xcore.plugin.session.Session;
 import org.xcore.plugin.session.SessionService;
-import org.xcore.plugin.vote.VoteNewWaveFactory;
-import org.xcore.plugin.vote.VoteRtvFactory;
-import org.xcore.plugin.vote.VoteService;
-import org.xcore.plugin.config.TomlXcoreConfig;
 
 import java.util.HashMap;
 import java.util.concurrent.CompletableFuture;
@@ -49,17 +45,11 @@ class MapServiceVoteWriteBehindTest {
         var persisted = new CompletableFuture<Boolean>();
         when(mapRepository.applyVoteAsync(eq(map.id), anyInt(), anyDouble(), anyInt(), anyInt())).thenReturn(persisted);
 
-        var service = new MapService(
-                mock(org.xcore.plugin.database.repository.EventDataRepository.class),
-                mapRepository,
-                sessionService,
-                new TomlXcoreConfig(),
-                new TomlSecretsConfig(),
-                mock(VoteService.class),
-                mock(VoteNewWaveFactory.class),
-                mock(VoteRtvFactory.class),
-                new GameStateService()
-        );
+        var fixture = new MapServiceFixture();
+        fixture.maps = mapRepository;
+        fixture.sessions = sessionService;
+        fixture.gameState = new GameStateService();
+        var service = fixture.build();
 
         service.handleReputation(mindustry.gen.Player.create(), true, map);
 
@@ -89,17 +79,11 @@ class MapServiceVoteWriteBehindTest {
         when(mapRepository.applyVoteAsync(eq(map.id), anyInt(), anyDouble(), anyInt(), anyInt()))
                 .thenReturn(CompletableFuture.failedFuture(new RuntimeException("mongo timeout")));
 
-        var service = new MapService(
-                mock(org.xcore.plugin.database.repository.EventDataRepository.class),
-                mapRepository,
-                sessionService,
-                new TomlXcoreConfig(),
-                new TomlSecretsConfig(),
-                mock(VoteService.class),
-                mock(VoteNewWaveFactory.class),
-                mock(VoteRtvFactory.class),
-                new GameStateService()
-        );
+        var fixture = new MapServiceFixture();
+        fixture.maps = mapRepository;
+        fixture.sessions = sessionService;
+        fixture.gameState = new GameStateService();
+        var service = fixture.build();
 
         // Should complete without throwing exception
         service.handleReputation(mindustry.gen.Player.create(), true, map);
@@ -126,17 +110,11 @@ class MapServiceVoteWriteBehindTest {
         when(mapRepository.applyVoteAsync(eq(existingData.id), anyInt(), anyDouble(), anyInt(), anyInt()))
                 .thenReturn(CompletableFuture.completedFuture(true));
 
-        var service = new MapService(
-                mock(org.xcore.plugin.database.repository.EventDataRepository.class),
-                mapRepository,
-                sessionService,
-                new TomlXcoreConfig(),
-                new TomlSecretsConfig(),
-                mock(VoteService.class),
-                mock(VoteNewWaveFactory.class),
-                mock(VoteRtvFactory.class),
-                new GameStateService()
-        );
+        var fixture = new MapServiceFixture();
+        fixture.maps = mapRepository;
+        fixture.sessions = sessionService;
+        fixture.gameState = new GameStateService();
+        var service = fixture.build();
 
         var oldState = mindustry.Vars.state;
         mindustry.Vars.state = new mindustry.core.GameState();
@@ -178,17 +156,11 @@ class MapServiceVoteWriteBehindTest {
         when(mapRepository.applyVoteAsync(eq(map.id), eq(-1), anyDouble(), eq(-1), eq(0)))
                 .thenReturn(CompletableFuture.completedFuture(true));
 
-        var service = new MapService(
-                mock(org.xcore.plugin.database.repository.EventDataRepository.class),
-                mapRepository,
-                sessionService,
-                new TomlXcoreConfig(),
-                new TomlSecretsConfig(),
-                mock(VoteService.class),
-                mock(VoteNewWaveFactory.class),
-                mock(VoteRtvFactory.class),
-                new GameStateService()
-        );
+        var fixture = new MapServiceFixture();
+        fixture.maps = mapRepository;
+        fixture.sessions = sessionService;
+        fixture.gameState = new GameStateService();
+        var service = fixture.build();
 
         service.handleReputation(mindustry.gen.Player.create(), true, true, map);
 
@@ -220,17 +192,11 @@ class MapServiceVoteWriteBehindTest {
         when(mapRepository.applyVoteAsync(eq(map.id), eq(1), eq(2.0), eq(0), eq(-1)))
                 .thenReturn(CompletableFuture.completedFuture(true));
 
-        var service = new MapService(
-                mock(org.xcore.plugin.database.repository.EventDataRepository.class),
-                mapRepository,
-                sessionService,
-                new TomlXcoreConfig(),
-                new TomlSecretsConfig(),
-                mock(VoteService.class),
-                mock(VoteNewWaveFactory.class),
-                mock(VoteRtvFactory.class),
-                new GameStateService()
-        );
+        var fixture = new MapServiceFixture();
+        fixture.maps = mapRepository;
+        fixture.sessions = sessionService;
+        fixture.gameState = new GameStateService();
+        var service = fixture.build();
 
         service.handleReputation(mindustry.gen.Player.create(), false, true, map);
 
@@ -262,17 +228,11 @@ class MapServiceVoteWriteBehindTest {
         when(mapRepository.applyVoteAsync(any(), anyInt(), anyDouble(), anyInt(), anyInt()))
                 .thenReturn(failedFuture);
 
-        var service = new MapService(
-                mock(org.xcore.plugin.database.repository.EventDataRepository.class),
-                mapRepository,
-                sessionService,
-                new TomlXcoreConfig(),
-                new TomlSecretsConfig(),
-                mock(VoteService.class),
-                mock(VoteNewWaveFactory.class),
-                mock(VoteRtvFactory.class),
-                new GameStateService()
-        );
+        var fixture = new MapServiceFixture();
+        fixture.maps = mapRepository;
+        fixture.sessions = sessionService;
+        fixture.gameState = new GameStateService();
+        var service = fixture.build();
 
         service.handleReputation(mindustry.gen.Player.create(), true, false, map);
 

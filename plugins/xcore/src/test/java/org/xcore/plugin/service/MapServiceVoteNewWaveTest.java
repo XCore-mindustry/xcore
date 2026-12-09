@@ -10,17 +10,13 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.xcore.plugin.config.TomlSecretsConfig;
 import org.xcore.plugin.config.TomlXcoreConfig;
-import org.xcore.plugin.database.repository.EventDataRepository;
-import org.xcore.plugin.database.repository.MapDataRepository;
 import org.xcore.plugin.localization.Localization;
 import org.xcore.plugin.model.enums.Feature;
 import org.xcore.plugin.session.Session;
 import org.xcore.plugin.session.SessionService;
 import org.xcore.plugin.vote.VoteNewWave;
 import org.xcore.plugin.vote.VoteNewWaveFactory;
-import org.xcore.plugin.vote.VoteRtvFactory;
 import org.xcore.plugin.vote.VoteService;
 
 import static org.mockito.ArgumentMatchers.anyMap;
@@ -62,17 +58,9 @@ class MapServiceVoteNewWaveTest {
         when(sessionService.get("player-1")).thenReturn(session);
         when(session.locale()).thenReturn(localization);
 
-        MapService service = new MapService(
-                mock(EventDataRepository.class),
-                mock(MapDataRepository.class),
-                sessionService,
-                new TomlXcoreConfig(),
-                new TomlSecretsConfig(),
-                mock(VoteService.class),
-                mock(VoteNewWaveFactory.class),
-                mock(VoteRtvFactory.class),
-                mock(GameStateService.class)
-        );
+        var fixture = new MapServiceFixture();
+        fixture.sessions = sessionService;
+        var service = fixture.build();
 
         Vars.state.rules.waves = false;
 
@@ -95,17 +83,10 @@ class MapServiceVoteNewWaveTest {
         TomlXcoreConfig config = new TomlXcoreConfig();
         config.runtime.disabledFeatures.add(Feature.VNW.key());
 
-        MapService service = new MapService(
-                mock(EventDataRepository.class),
-                mock(MapDataRepository.class),
-                sessionService,
-                config,
-                new TomlSecretsConfig(),
-                mock(VoteService.class),
-                mock(VoteNewWaveFactory.class),
-                mock(VoteRtvFactory.class),
-                mock(GameStateService.class)
-        );
+        var fixture = new MapServiceFixture();
+        fixture.sessions = sessionService;
+        fixture.config = config;
+        var service = fixture.build();
 
         Vars.state.rules.waves = true;
 
@@ -128,17 +109,10 @@ class MapServiceVoteNewWaveTest {
         when(session.locale()).thenReturn(localization);
         when(voteService.isVoting()).thenReturn(false);
 
-        MapService service = new MapService(
-                mock(EventDataRepository.class),
-                mock(MapDataRepository.class),
-                sessionService,
-                new TomlXcoreConfig(),
-                new TomlSecretsConfig(),
-                voteService,
-                mock(VoteNewWaveFactory.class),
-                mock(VoteRtvFactory.class),
-                mock(GameStateService.class)
-        );
+        var fixture = new MapServiceFixture();
+        fixture.sessions = sessionService;
+        fixture.votes = voteService;
+        var service = fixture.build();
 
         Vars.state.rules.waves = true;
 
@@ -163,17 +137,11 @@ class MapServiceVoteNewWaveTest {
         when(session.locale()).thenReturn(localization);
         when(voteFactory.create(7)).thenReturn(vote);
 
-        MapService service = new MapService(
-                mock(EventDataRepository.class),
-                mock(MapDataRepository.class),
-                sessionService,
-                new TomlXcoreConfig(),
-                new TomlSecretsConfig(),
-                voteService,
-                voteFactory,
-                mock(VoteRtvFactory.class),
-                mock(GameStateService.class)
-        );
+        var fixture = new MapServiceFixture();
+        fixture.sessions = sessionService;
+        fixture.votes = voteService;
+        fixture.newWaveVotes = voteFactory;
+        var service = fixture.build();
 
         Vars.state.rules.waves = true;
         Vars.state.wave = 7;

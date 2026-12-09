@@ -1,5 +1,6 @@
 package org.xcore.plugin.service.map;
 
+import org.xcore.plugin.service.MapServiceFixture;
 import arc.Events;
 import mindustry.Vars;
 import mindustry.game.EventType;
@@ -43,22 +44,15 @@ class MapCatalogTriggerTest {
 
     private MapService serviceWithTracingCatalog() {
         var catalog = mock(MapIdentityCatalog.class);
+        org.mockito.Mockito.when(catalog.snapshot()).thenReturn(new MapIdentityCatalog.Snapshot(0, List.of(), java.util.Map.of()));
         doAnswer(call -> {
             CAPTURED.add(List.copyOf(call.getArgument(0)));
             return java.util.concurrent.CompletableFuture.completedFuture(true);
         }).when(catalog).rebuild(any());
-        var service = new MapService(
-                mock(org.xcore.plugin.database.repository.EventDataRepository.class),
-                mock(org.xcore.plugin.database.repository.MapDataRepository.class),
-                mock(org.xcore.plugin.session.SessionService.class),
-                new org.xcore.plugin.config.TomlXcoreConfig(),
-                new org.xcore.plugin.config.TomlSecretsConfig(),
-                mock(org.xcore.plugin.vote.VoteService.class),
-                mock(org.xcore.plugin.vote.VoteNewWaveFactory.class),
-                mock(org.xcore.plugin.vote.VoteRtvFactory.class),
-                new GameStateService()
-        );
-        service.attachIdentityCatalog(catalog);
+        var fixture = new MapServiceFixture();
+        fixture.gameState = new GameStateService();
+        fixture.catalog = catalog;
+        var service = fixture.build();
         service.registerCatalogTriggers();
         return service;
     }

@@ -7,14 +7,13 @@ import org.xcore.plugin.startup.ShutdownOrder;
 import arc.func.Boolf;
 import arc.struct.Seq;
 import arc.util.Strings;
-import org.jspecify.annotations.Nullable;
+import lombok.RequiredArgsConstructor;
 import io.avaje.inject.PostConstruct;
 import org.xcore.plugin.database.repository.MapUploadRepository;
 import org.xcore.plugin.model.MapDiscordUpload;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.CompletableFuture;
-import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import mindustry.Vars;
 import mindustry.game.EventType;
@@ -45,6 +44,7 @@ import static mindustry.Vars.state;
 import static mindustry.Vars.maps;
 
 @Singleton
+@RequiredArgsConstructor
 public class MapService {
     private final EventSubscriptions subscriptions = new EventSubscriptions();
     private static final int NEW_VOTE_REPUTATION_DELTA = 1;
@@ -61,68 +61,14 @@ public class MapService {
     private final VoteRtvFactory voteRtvFactory;
     private final GameStateService gameStateService;
     private final RoundScope roundScope;
-    private volatile org.xcore.plugin.service.map.MapIdentityCatalog identityCatalog;
-
+    private final MapIdentityCatalog identityCatalog;
     private final MapUploadRepository uploadRepository;
+
     private volatile java.util.Map<String, MapDiscordUpload> uploads = java.util.Map.of();
     private final AtomicLong uploadRevision = new AtomicLong();
     private final AtomicLong catalogRevision = new AtomicLong();
     private volatile boolean catalogRebuilding;
     private volatile CompletionStage<Void> catalogReady = CompletableFuture.completedFuture(null);
-
-    @Inject
-    public MapService(EventDataRepository eventDataRepository,
-                      MapDataRepository mapDataRepository,
-                      SessionService sessionService,
-                      TomlXcoreConfig config,
-                      TomlSecretsConfig secretsConfig,
-                      VoteService voteService,
-                      VoteNewWaveFactory voteNewWaveFactory,
-                      VoteRtvFactory voteRtvFactory,
-                      GameStateService gameStateService,
-                      RoundScope roundScope,
-                      @Nullable MapIdentityCatalog identityCatalog,
-                      @Nullable MapUploadRepository uploadRepository) {
-        this.eventDataRepository = eventDataRepository;
-        this.mapDataRepository = mapDataRepository;
-        this.sessionService = sessionService;
-        this.config = config;
-        this.secretsConfig = secretsConfig;
-        this.voteService = voteService;
-        this.voteNewWaveFactory = voteNewWaveFactory;
-        this.voteRtvFactory = voteRtvFactory;
-        this.gameStateService = gameStateService;
-        this.roundScope = roundScope;
-        this.identityCatalog = identityCatalog;
-        this.uploadRepository = uploadRepository;
-    }
-
-    public MapService(EventDataRepository eventDataRepository,
-                      MapDataRepository mapDataRepository,
-                      SessionService sessionService,
-                      TomlXcoreConfig config,
-                      TomlSecretsConfig secretsConfig,
-                      VoteService voteService,
-                      VoteNewWaveFactory voteNewWaveFactory,
-                      VoteRtvFactory voteRtvFactory,
-                      GameStateService gameStateService) {
-        this(eventDataRepository, mapDataRepository, sessionService, config, secretsConfig,
-                voteService, voteNewWaveFactory, voteRtvFactory, gameStateService, null);
-    }
-
-    public MapService(EventDataRepository events, MapDataRepository maps, SessionService sessions,
-                      TomlXcoreConfig config, TomlSecretsConfig secrets, VoteService votes,
-                      VoteNewWaveFactory waves, VoteRtvFactory rtv, GameStateService games,
-                      MapIdentityCatalog catalog) {
-        this(events, maps, sessions, config, secrets, votes, waves, rtv, games, catalog, null);
-    }
-
-    public MapService(EventDataRepository events, MapDataRepository maps, SessionService sessions,
-                      TomlXcoreConfig config, TomlSecretsConfig secrets, VoteService votes,
-                      VoteNewWaveFactory waves, VoteRtvFactory rtv, GameStateService games,
-                      MapIdentityCatalog catalog, MapUploadRepository uploads) {
-        this(events, maps, sessions, config, secrets, votes, waves, rtv, games, new RoundScope(), catalog, uploads);
-    }
 
     @PostConstruct
     public void init() {
@@ -387,12 +333,7 @@ public class MapService {
         );
     }
 
-    /** Optional identity catalog hook; absent when the reactive store is unavailable. */
-    public void attachIdentityCatalog(org.xcore.plugin.service.map.MapIdentityCatalog catalog) {
-        this.identityCatalog = catalog;
-    }
-
-    /** Registers engine event triggers; safe in headless tests, no-op without a catalog. */
+    /** Registers engine event triggers. */
     public void registerCatalogTriggers() {
         subscriptions.on(EventType.ServerLoadEvent.class, ignored -> rebuildIdentityCatalog());
         subscriptions.on(EventType.WorldLoadEvent.class, ignored -> {
@@ -410,8 +351,6 @@ public class MapService {
 
     public CompletionStage<Void> rebuildIdentityCatalogAsync() {
         rememberInstalledCustomMaps();
-        var catalog = this.identityCatalog;
-        if (catalog == null) return CompletableFuture.completedFuture(null);
         var sources = new java.util.ArrayList<org.xcore.plugin.service.map.MapIdentityCatalog.Source>();
         for (Map map : getAvailableMaps()) {
             if (map.file == null) continue;
@@ -421,7 +360,7 @@ public class MapService {
         long revision = catalogRevision.incrementAndGet();
         catalogRebuilding = true;
         clearAttribution();
-        var ready = catalog.rebuild(sources).thenCompose(rebuilt -> {
+        var ready = identityCatalog.rebuild(sources).thenCompose(rebuilt -> {
             if (revision != catalogRevision.get()) return CompletableFuture.<Void>completedFuture(null);
             catalogRebuilding = false;
             return Boolean.TRUE.equals(rebuilt) ? refreshAttribution() : CompletableFuture.<Void>completedFuture(null);
@@ -438,10 +377,8 @@ public class MapService {
 
     /** Which custom map files are installed, for lookups off the game thread (no disk reads there). */
     private void rememberInstalledCustomMaps() {
-        var engine = Vars.maps;
-        if (engine == null || mapDataRepository == null) return;
         var names = new java.util.ArrayList<String>();
-        for (Map map : engine.customMaps()) {
+        for (Map map : maps.customMaps()) {
             if (map.file != null) names.add(map.file.name());
         }
         mapDataRepository.installedCustomMaps(names);
@@ -453,14 +390,13 @@ public class MapService {
     }
 
     public CompletionStage<Void> refreshAttribution() {
-        var catalog = identityCatalog;
-        if (catalog == null || uploadRepository == null || catalogRebuilding) return CompletableFuture.completedFuture(null);
+        if (catalogRebuilding) return CompletableFuture.completedFuture(null);
         long revision = uploadRevision.incrementAndGet();
-        var snapshot = catalog.snapshot();
+        var snapshot = identityCatalog.snapshot();
         return uploadRepository.snapshotAsync(snapshot.entries()).handle((result, failure) -> {
             if (failure != null) org.xcore.plugin.common.PLog.warn("Map attribution refresh failed: @", failure.toString());
             else if (!catalogRebuilding && revision == uploadRevision.get()
-                    && snapshot.generation() == catalog.snapshot().generation()) uploads = result;
+                    && snapshot.generation() == identityCatalog.snapshot().generation()) uploads = result;
             return (Void) null;
         });
     }
@@ -477,16 +413,15 @@ public class MapService {
 
     /** The catalog's entry for a file (name, author, hash), or null; safe on any thread. */
     public org.xcore.plugin.service.map.MapIdentityCatalog.Entry catalogEntry(String fileName) {
-        var catalog = identityCatalog;
-        var snapshot = catalog == null || fileName == null ? null : catalog.snapshot();
-        if (snapshot == null) return null;
+        if (fileName == null) return null;
+        var snapshot = identityCatalog.snapshot();
         for (var entry : snapshot.entries()) if (fileName.equals(entry.fileName())) return entry;
         return null;
     }
 
     /**
      * The SHA-256 of the map's file as the identity catalog last hashed it, lower-case hex, or
-     * {@code null} before the catalog has hashed it or without a catalog.
+     * {@code null} before the catalog has hashed it.
      */
     public String contentHashFor(Map map) {
         return map == null || map.file == null ? null : contentHashes().get(map.file.name());
@@ -497,9 +432,7 @@ public class MapService {
      * looks each map up once instead of scanning the catalog per map.
      */
     public java.util.Map<String, String> contentHashes() {
-        var catalog = identityCatalog;
-        var snapshot = catalog == null ? null : catalog.snapshot();
-        if (snapshot == null) return java.util.Map.of();
+        var snapshot = identityCatalog.snapshot();
         var entries = snapshot.entries();
         java.util.Map<String, String> hashes = new java.util.HashMap<>(entries.size() * 2);
         for (var entry : entries) {
