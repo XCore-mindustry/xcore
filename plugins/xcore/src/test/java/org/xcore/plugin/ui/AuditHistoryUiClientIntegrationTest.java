@@ -9,6 +9,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.xcore.plugin.permission.RolesWorld;
 import org.xcore.plugin.config.TomlSecretsConfig;
 import org.xcore.plugin.database.repository.PlayerDataRepository;
 import org.xcore.plugin.model.AuditAction;
@@ -108,6 +109,7 @@ class AuditHistoryUiClientIntegrationTest {
                 player,
                 viewerData
         );
+        session.permissions = RolesWorld.permissionsFor(session);
 
         when(sessionService.get(anyString())).thenReturn(session);
 

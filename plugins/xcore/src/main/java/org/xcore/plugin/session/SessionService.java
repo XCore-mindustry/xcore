@@ -4,8 +4,8 @@ import arc.func.Boolf;
 import arc.func.Cons;
 import arc.struct.ObjectMap;
 import org.xcore.plugin.common.PLog;
-import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
+import lombok.RequiredArgsConstructor;
 import mindustry.game.Team;
 import mindustry.gen.Groups;
 import mindustry.gen.Player;
@@ -29,6 +29,7 @@ import java.util.function.Predicate;
 import java.util.stream.Stream;
 
 @Singleton
+@RequiredArgsConstructor
 public class SessionService {
 
     private final SessionFactory sessionFactory;
@@ -41,27 +42,6 @@ public class SessionService {
      * Key: player UUID, Value: player data
      */
     private final ObjectMap<String, Session> sessionCache = new ObjectMap<>();
-
-    @Inject
-    public SessionService(SessionFactory sessionFactory,
-                          PlayerDataRepository playerDataRepository,
-                          TopMenuCacheService topMenuCacheService,
-                          PermissionService permissionService) {
-        this.sessionFactory = sessionFactory;
-        this.playerDataRepository = playerDataRepository;
-        this.topMenuCacheService = topMenuCacheService;
-        this.permissionService = permissionService;
-    }
-
-    public SessionService(SessionFactory sessionFactory,
-                          PlayerDataRepository playerDataRepository,
-                          TopMenuCacheService topMenuCacheService) {
-        this(sessionFactory, playerDataRepository, topMenuCacheService, null);
-    }
-
-    public SessionService(SessionFactory sessionFactory, PlayerDataRepository playerDataRepository) {
-        this(sessionFactory, playerDataRepository, null);
-    }
 
     /**
      * Gets cached player data by player instance.
@@ -625,7 +605,7 @@ public class SessionService {
 
     private Session createSession(Player player, PlayerData data) {
         Session session = sessionFactory.create(player, data);
-        if (session != null && permissionService != null) {
+        if (session != null) {
             session.permissions = permissionService;
         }
         return session;
@@ -675,9 +655,7 @@ public class SessionService {
     }
 
     private void invalidateLeaderboardCache() {
-        if (topMenuCacheService != null) {
-            topMenuCacheService.invalidateAllAsync();
-        }
+        topMenuCacheService.invalidateAllAsync();
     }
 
     /**

@@ -97,6 +97,7 @@ class AuditHistoryUiControllerTest {
                 player,
                 viewerData
         );
+        session.permissions = RolesWorld.permissionsFor(session);
         RolesWorld.asAdmin(session, Instant.now());
         when(sessionService.get("viewer-uuid")).thenReturn(session);
     }

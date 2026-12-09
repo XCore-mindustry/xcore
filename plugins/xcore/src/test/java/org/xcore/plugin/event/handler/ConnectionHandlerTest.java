@@ -11,9 +11,7 @@ import org.xcore.plugin.config.TomlSecretsConfig;
 import org.xcore.plugin.config.TomlXcoreConfig;
 import org.xcore.plugin.localization.Localization;
 import org.xcore.plugin.model.PlayerData;
-import org.xcore.plugin.permission.PermissionSessions;
 import org.xcore.plugin.permission.RolesWorld;
-import org.xcore.plugin.permission.grant.InMemoryGrantStore;
 import org.xcore.plugin.service.NetworkService;
 import org.xcore.plugin.service.PlayerDisplayService;
 import org.xcore.plugin.service.PrivateMessageService;
@@ -45,13 +43,6 @@ import java.util.concurrent.Callable;
 @WithHeadlessWorld
 class ConnectionHandlerTest {
 
-    /**
-     * Both legs run inline: the storage phase on the calling thread, the game-thread
-     * continuation straight after. This keeps the join assertions synchronous without a
-     * sleep, and is the only way to observe the end of the chain.
-     */
-    private final Async async = new Async(InlineStorageExecutor.create(), Runnable::run);
-
     private HeadlessWorld world;
     private Administration admins;
 
@@ -76,11 +67,15 @@ class ConnectionHandlerTest {
 
         // A dispatcher that has not come back around yet stands in for a busy tick loop.
         java.util.List<Runnable> queued = new java.util.ArrayList<>();
-        ConnectionHandler handler = new ConnectionHandler(sessionService, networkService, config,
-                new TomlSecretsConfig(), mock(VoteService.class), privateMessageService,
-                playerDisplayService, observerService,
-                mock(MapVoteObserverService.class),
-                new Async(org.xcore.plugin.concurrent.InlineStorageExecutor.create(), queued::add), permissionSessions());
+        var fixture = new ConnectionHandlerFixture();
+        fixture.sessions = sessionService;
+        fixture.network = networkService;
+        fixture.config = config;
+        fixture.privateMessages = privateMessageService;
+        fixture.display = playerDisplayService;
+        fixture.observers = observerService;
+        fixture.async = new Async(InlineStorageExecutor.create(), queued::add);
+        ConnectionHandler handler = fixture.build();
 
         MockPlayer client = world.addPlayer(b -> b.name("Joiner").address("2.2.2.2").uuid("uuid-async"));
         Player player = client.player();
@@ -125,12 +120,14 @@ class ConnectionHandlerTest {
         ObserverService observerService = mock(ObserverService.class);
 
         java.util.List<Runnable> queued = new java.util.ArrayList<>();
-        ConnectionHandler handler = new ConnectionHandler(sessionService, networkService,
-                new TomlXcoreConfig(), new TomlSecretsConfig(), mock(VoteService.class),
-                privateMessageService, playerDisplayService,
-                observerService,
-                mock(MapVoteObserverService.class),
-                new Async(org.xcore.plugin.concurrent.InlineStorageExecutor.create(), queued::add), permissionSessions());
+        var fixture = new ConnectionHandlerFixture();
+        fixture.sessions = sessionService;
+        fixture.network = networkService;
+        fixture.privateMessages = privateMessageService;
+        fixture.display = playerDisplayService;
+        fixture.observers = observerService;
+        fixture.async = new Async(InlineStorageExecutor.create(), queued::add);
+        ConnectionHandler handler = fixture.build();
 
         MockPlayer client = world.addPlayer(b -> b.name("Quitter").address("2.2.2.2").uuid("uuid-gone"));
         Player player = client.player();
@@ -161,12 +158,11 @@ class ConnectionHandlerTest {
         PrivateMessageService privateMessageService = mock(PrivateMessageService.class);
 
         java.util.List<Runnable> queued = new java.util.ArrayList<>();
-        ConnectionHandler handler = new ConnectionHandler(sessionService,
-                mock(NetworkService.class), new TomlXcoreConfig(), new TomlSecretsConfig(),
-                mock(VoteService.class), privateMessageService, mock(PlayerDisplayService.class),
-                mock(ObserverService.class),
-                mock(MapVoteObserverService.class),
-                new Async(org.xcore.plugin.concurrent.InlineStorageExecutor.create(), queued::add), permissionSessions());
+        var fixture = new ConnectionHandlerFixture();
+        fixture.sessions = sessionService;
+        fixture.privateMessages = privateMessageService;
+        fixture.async = new Async(InlineStorageExecutor.create(), queued::add);
+        ConnectionHandler handler = fixture.build();
 
         MockPlayer client = world.addPlayer(b -> b.name("Quitter").address("2.2.2.2").uuid("uuid-gone2"));
         Player player = client.player();
@@ -202,19 +198,17 @@ class ConnectionHandlerTest {
         config.server.name = "mini-pvp";
         TomlSecretsConfig secretsConfig = new TomlSecretsConfig();
 
-        ConnectionHandler handler = new ConnectionHandler(
-                sessionService,
-                networkService,
-                config,
-                secretsConfig,
-                voteService,
-                privateMessageService,
-                playerDisplayService,
-                observerService,
-                mock(MapVoteObserverService.class),
-                async,
-                permissionSessions(true)
-        );
+        var fixture = new ConnectionHandlerFixture();
+        fixture.sessions = sessionService;
+        fixture.network = networkService;
+        fixture.config = config;
+        fixture.secrets = secretsConfig;
+        fixture.votes = voteService;
+        fixture.privateMessages = privateMessageService;
+        fixture.display = playerDisplayService;
+        fixture.observers = observerService;
+        fixture.permissionSessions = ConnectionHandlerFixture.permissionSessions(true);
+        ConnectionHandler handler = fixture.build();
 
         MockPlayer client = world.addPlayer(b -> b.name("[red]Renamed[]").admin(true).address("2.2.2.2").uuid("uuid-1").usid("usid-1"));
         Player player = client.player();
@@ -265,19 +259,16 @@ class ConnectionHandlerTest {
         config.server.name = "mini-pvp";
         TomlSecretsConfig secretsConfig = new TomlSecretsConfig();
 
-        ConnectionHandler handler = new ConnectionHandler(
-                sessionService,
-                networkService,
-                config,
-                secretsConfig,
-                voteService,
-                privateMessageService,
-                playerDisplayService,
-                observerService,
-                mock(MapVoteObserverService.class),
-                async,
-                permissionSessions()
-        );
+        var fixture = new ConnectionHandlerFixture();
+        fixture.sessions = sessionService;
+        fixture.network = networkService;
+        fixture.config = config;
+        fixture.secrets = secretsConfig;
+        fixture.votes = voteService;
+        fixture.privateMessages = privateMessageService;
+        fixture.display = playerDisplayService;
+        fixture.observers = observerService;
+        ConnectionHandler handler = fixture.build();
 
         MockPlayer client = world.addPlayer(b -> b.name("[blue]NewName[]").admin(false).address("1.1.1.1").uuid("uuid-1").usid("usid-1"));
         Player player = client.player();
@@ -314,10 +305,11 @@ class ConnectionHandlerTest {
         SessionService sessionService = mock(SessionService.class);
         MapVoteObserverService mapObserver = mock(MapVoteObserverService.class);
         VoteService voteService = mock(VoteService.class);
-        ConnectionHandler handler = new ConnectionHandler(sessionService,
-                mock(NetworkService.class), new TomlXcoreConfig(), new TomlSecretsConfig(), voteService,
-                mock(PrivateMessageService.class), mock(PlayerDisplayService.class),
-                mock(ObserverService.class), mapObserver, async, permissionSessions());
+        var fixture = new ConnectionHandlerFixture();
+        fixture.sessions = sessionService;
+        fixture.votes = voteService;
+        fixture.mapObservers = mapObserver;
+        ConnectionHandler handler = fixture.build();
         MockPlayer client = world.addPlayer(b -> b.address("1.1.1.1").uuid("uuid-left"));
         Player player = client.player();
 
@@ -332,10 +324,10 @@ class ConnectionHandlerTest {
     void onPlayerLeave_marksPlayerOffline() {
         SessionService sessionService = mock(SessionService.class);
         NetworkService networkService = mock(NetworkService.class);
-        ConnectionHandler handler = new ConnectionHandler(sessionService,
-                networkService, new TomlXcoreConfig(), new TomlSecretsConfig(),
-                mock(VoteService.class), mock(PrivateMessageService.class),
-                mock(PlayerDisplayService.class), mock(ObserverService.class), mock(MapVoteObserverService.class), async, permissionSessions());
+        var fixture = new ConnectionHandlerFixture();
+        fixture.sessions = sessionService;
+        fixture.network = networkService;
+        ConnectionHandler handler = fixture.build();
 
         MockPlayer client = world.addPlayer(b -> b.name("Leaver").address("1.1.1.1").uuid("uuid-left"));
         Player player = client.player();
@@ -358,12 +350,11 @@ class ConnectionHandlerTest {
     void onPlayerJoin_quarantinesAdminUntilTheIpIsChecked() {
         SessionService sessionService = mock(SessionService.class);
         java.util.List<Runnable> queued = new java.util.ArrayList<>();
-        ConnectionHandler handler = new ConnectionHandler(sessionService, mock(NetworkService.class),
-                new TomlXcoreConfig(), new TomlSecretsConfig(), mock(VoteService.class),
-                mock(PrivateMessageService.class), mock(PlayerDisplayService.class),
-                mock(ObserverService.class),
-                mock(MapVoteObserverService.class),
-                new Async(org.xcore.plugin.concurrent.InlineStorageExecutor.create(), queued::add), permissionSessions(true));
+        var fixture = new ConnectionHandlerFixture();
+        fixture.sessions = sessionService;
+        fixture.async = new Async(InlineStorageExecutor.create(), queued::add);
+        fixture.permissionSessions = ConnectionHandlerFixture.permissionSessions(true);
+        ConnectionHandler handler = fixture.build();
 
         MockPlayer client = world.addPlayer(b -> b.name("Boss").admin(true).address("2.2.2.2").uuid("uuid-admin"));
         Player player = client.player();
@@ -383,11 +374,11 @@ class ConnectionHandlerTest {
     void onPlayerJoin_restoresAdminWhenTheIpIsUnchanged() {
         SessionService sessionService = mock(SessionService.class);
         PrivateMessageService privateMessageService = mock(PrivateMessageService.class);
-        ConnectionHandler handler = new ConnectionHandler(sessionService, mock(NetworkService.class),
-                new TomlXcoreConfig(), new TomlSecretsConfig(), mock(VoteService.class),
-                privateMessageService, mock(PlayerDisplayService.class),
-                mock(ObserverService.class),
-                mock(MapVoteObserverService.class), async, permissionSessions(true));
+        var fixture = new ConnectionHandlerFixture();
+        fixture.sessions = sessionService;
+        fixture.privateMessages = privateMessageService;
+        fixture.permissionSessions = ConnectionHandlerFixture.permissionSessions(true);
+        ConnectionHandler handler = fixture.build();
 
         MockPlayer client = world.addPlayer(b -> b.name("Boss").admin(true).address("1.1.1.1").uuid("uuid-admin"));
         Player player = client.player();
@@ -413,10 +404,10 @@ class ConnectionHandlerTest {
     @DisplayName("an admin from a new ip never gets the flag back")
     void onPlayerJoin_doesNotRestoreAdminWhenTheIpChanged() {
         SessionService sessionService = mock(SessionService.class);
-        ConnectionHandler handler = new ConnectionHandler(sessionService, mock(NetworkService.class),
-                new TomlXcoreConfig(), new TomlSecretsConfig(), mock(VoteService.class),
-                mock(PrivateMessageService.class), mock(PlayerDisplayService.class), mock(ObserverService.class),
-                mock(MapVoteObserverService.class), async, permissionSessions(true));
+        var fixture = new ConnectionHandlerFixture();
+        fixture.sessions = sessionService;
+        fixture.permissionSessions = ConnectionHandlerFixture.permissionSessions(true);
+        ConnectionHandler handler = fixture.build();
 
         MockPlayer client = world.addPlayer(b -> b.name("Boss").admin(true).address("9.9.9.9").uuid("uuid-admin"));
         Player player = client.player();
@@ -442,10 +433,9 @@ class ConnectionHandlerTest {
     @DisplayName("an entry of the game's admin list gives nothing on a server that does not trust it")
     void onPlayerJoin_ignoresTheAdminListUnlessTrusted() {
         SessionService sessionService = mock(SessionService.class);
-        ConnectionHandler handler = new ConnectionHandler(sessionService, mock(NetworkService.class),
-                new TomlXcoreConfig(), new TomlSecretsConfig(), mock(VoteService.class),
-                mock(PrivateMessageService.class), mock(PlayerDisplayService.class), mock(ObserverService.class),
-                mock(MapVoteObserverService.class), async, permissionSessions());
+        var fixture = new ConnectionHandlerFixture();
+        fixture.sessions = sessionService;
+        ConnectionHandler handler = fixture.build();
 
         MockPlayer client = world.addPlayer(b -> b.name("Boss").admin(true).address("1.1.1.1").uuid("uuid-admin"));
         Player player = client.player();
@@ -470,11 +460,9 @@ class ConnectionHandlerTest {
     @DisplayName("a non-admin never has the flag touched")
     void onPlayerJoin_leavesNonAdminFlagAlone() {
         SessionService sessionService = mock(SessionService.class);
-        ConnectionHandler handler = new ConnectionHandler(sessionService, mock(NetworkService.class),
-                new TomlXcoreConfig(), new TomlSecretsConfig(), mock(VoteService.class),
-                mock(PrivateMessageService.class), mock(PlayerDisplayService.class),
-                mock(ObserverService.class),
-                mock(MapVoteObserverService.class), async, permissionSessions());
+        var fixture = new ConnectionHandlerFixture();
+        fixture.sessions = sessionService;
+        ConnectionHandler handler = fixture.build();
 
         MockPlayer client = world.addPlayer(b -> b.name("Rando").address("1.1.1.1").uuid("uuid-plain"));
         Player player = client.player();
@@ -499,11 +487,10 @@ class ConnectionHandlerTest {
     @DisplayName("onPlayerJoin kicks the player when the storage phase fails")
     void onPlayerJoin_kicksThePlayerWhenStorageFails() {
         SessionService sessionService = mock(SessionService.class);
-        ConnectionHandler handler = new ConnectionHandler(sessionService,
-                mock(NetworkService.class), new TomlXcoreConfig(), new TomlSecretsConfig(),
-                mock(VoteService.class), mock(PrivateMessageService.class),
-                mock(PlayerDisplayService.class), mock(ObserverService.class), mock(MapVoteObserverService.class),
-                new Async(failingStorage(), Runnable::run), permissionSessions());
+        var fixture = new ConnectionHandlerFixture();
+        fixture.sessions = sessionService;
+        fixture.async = new Async(failingStorage(), Runnable::run);
+        ConnectionHandler handler = fixture.build();
 
         MockPlayer client = world.addPlayer(b -> b.name("Unlucky").address("1.1.1.1").uuid("uuid-mongo-down"));
         Player player = client.player();
@@ -527,10 +514,12 @@ class ConnectionHandlerTest {
                 java.util.Map.of("number", "57"), null, null);
         var prepared = java.util.List.of(notice);
         when(notices.prepareJoin("case-player")).thenReturn(prepared);
-        var handler = new ConnectionHandler(sessions, mock(NetworkService.class), new TomlXcoreConfig(),
-                new TomlSecretsConfig(), mock(VoteService.class), mock(PrivateMessageService.class),
-                mock(PlayerDisplayService.class), mock(ObserverService.class),
-                mock(MapVoteObserverService.class), loop.async, permissionSessions(), notices, recent);
+        var fixture = new ConnectionHandlerFixture();
+        fixture.sessions = sessions;
+        fixture.async = loop.async;
+        fixture.caseNotices = notices;
+        fixture.recentPlayers = recent;
+        var handler = fixture.build();
         MockPlayer client = world.addPlayer(b -> b.name("Case Player").address("1.1.1.1").uuid("case-player"));
         Player player = client.player();
         var data = new PlayerData("case-player", true);
@@ -557,10 +546,10 @@ class ConnectionHandlerTest {
     void casesLeaveSnapshotsStaffBeforeSessionRemoval() {
         SessionService sessions = mock(SessionService.class);
         var recent = mock(org.xcore.plugin.cases.RecentPlayers.class);
-        var handler = new ConnectionHandler(sessions, mock(NetworkService.class), new TomlXcoreConfig(),
-                new TomlSecretsConfig(), mock(VoteService.class), mock(PrivateMessageService.class),
-                mock(PlayerDisplayService.class), mock(ObserverService.class),
-                mock(MapVoteObserverService.class), async, permissionSessions(), mock(org.xcore.plugin.cases.CaseNoticeService.class), recent);
+        var fixture = new ConnectionHandlerFixture();
+        fixture.sessions = sessions;
+        fixture.recentPlayers = recent;
+        var handler = fixture.build();
         MockPlayer client = world.addPlayer(b -> b.address("1.1.1.1").uuid("leaving").admin(true));
         Player player = client.player();
         var session = mock(Session.class);
@@ -572,15 +561,6 @@ class ConnectionHandlerTest {
         var order = Mockito.inOrder(recent, sessions);
         order.verify(recent).left(session, true);
         order.verify(sessions).registerLogout(player);
-    }
-
-    /** Roles over an empty store: nobody holds anything unless the game's admin list is trusted. */
-    private static PermissionSessions permissionSessions() {
-        return permissionSessions(false);
-    }
-
-    private static PermissionSessions permissionSessions(boolean trustNativeAdmins) {
-        return new RolesWorld("mini-pvp", new RolesWorld.MutableClock(), new InMemoryGrantStore(), trustNativeAdmins).sessions;
     }
 
     /** A storage executor whose task fails, the way an unreachable Mongo would. */

@@ -100,7 +100,7 @@ class PlayerProfileUiControllerTest {
         player.con = mock(NetConnection.class);
         player.con.mobile = mobile;
 
-        return new Session(
+        Session session = new Session(
                 new TomlSecretsConfig(),
                 bundle,
                 null,
@@ -108,6 +108,8 @@ class PlayerProfileUiControllerTest {
                 player,
                 data
         );
+        session.permissions = RolesWorld.permissionsFor(session);
+        return session;
     }
 
     private PlayerStatsOverview createSampleStats() {

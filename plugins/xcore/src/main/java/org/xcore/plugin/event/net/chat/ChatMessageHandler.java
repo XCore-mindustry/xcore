@@ -1,8 +1,8 @@
 package org.xcore.plugin.event.net.chat;
 
 import arc.util.Log;
-import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
+import lombok.RequiredArgsConstructor;
 import mindustry.gen.Player;
 import org.xcore.plugin.cases.RecentChatBuffer;
 import org.xcore.plugin.chat.ChatDeliveryService;
@@ -13,6 +13,7 @@ import org.xcore.plugin.service.SecurityService;
 import org.xcore.protocol.generated.messages.chat.ChatMessages.ChatMessageV1;
 
 @Singleton
+@RequiredArgsConstructor
 public class ChatMessageHandler {
 
     private final TomlXcoreConfig config;
@@ -21,31 +22,7 @@ public class ChatMessageHandler {
     private final SecurityService securityService;
     private final ChatFormatService chatFormatService;
     private final VoteChatInterceptor voteChatInterceptor;
-
     private final RecentChatBuffer recentChat;
-
-    @Inject
-    public ChatMessageHandler(TomlXcoreConfig config,
-                              ChatDeliveryService chatDeliveryService,
-                              NetworkService network,
-                              SecurityService securityService,
-                              ChatFormatService chatFormatService,
-                              VoteChatInterceptor voteChatInterceptor,
-                              RecentChatBuffer recentChat) {
-        this.recentChat = recentChat;
-        this.config = config;
-        this.chatDeliveryService = chatDeliveryService;
-        this.network = network;
-        this.securityService = securityService;
-        this.chatFormatService = chatFormatService;
-        this.voteChatInterceptor = voteChatInterceptor;
-    }
-
-    public ChatMessageHandler(TomlXcoreConfig config, ChatDeliveryService chatDeliveryService, NetworkService network,
-                              SecurityService securityService, ChatFormatService chatFormatService,
-                              VoteChatInterceptor voteChatInterceptor) {
-        this(config, chatDeliveryService, network, securityService, chatFormatService, voteChatInterceptor, null);
-    }
 
     public String handle(Player author, String text) {
         if (voteChatInterceptor.intercept(author, text)) {
@@ -69,7 +46,7 @@ public class ChatMessageHandler {
             return null;
         }
 
-        if (recentChat != null) recentChat.record(author, text, false);
+        recentChat.record(author, text, false);
 
         author.sendMessage(chatFormatService.formatChat(author, text), author, text);
         chatDeliveryService.deliverGlobal(author, text);

@@ -28,8 +28,8 @@ import org.xcore.plugin.model.*;
 import org.xcore.plugin.rating.ladder.LadderService;
 import org.xcore.plugin.service.moderation.AuditService;
 import org.xcore.plugin.session.SessionService;
+import org.xcore.plugin.session.SessionServiceFixture;
 import org.xcore.plugin.session.Session;
-import org.xcore.plugin.session.SessionFactory;
 import org.xcore.protocol.generated.messages.server.ServerMessages.PlayerDataCacheReloadCommandV1;
 import org.xcore.testkit.core.DeterministicQueue;
 
@@ -136,7 +136,7 @@ class AccountMergeServiceTest {
         }
         PlayerData expectedBinding = targetLinked ? storedTarget : storedSource;
 
-        var onlineSessions = new SessionService(mock(SessionFactory.class), playerDataRepository);
+        var onlineSessions = SessionServiceFixture.with(playerDataRepository);
         Session sourceSession = mock(Session.class);
         sourceSession.data = source;
         onlineSessions.update(sourceSession);

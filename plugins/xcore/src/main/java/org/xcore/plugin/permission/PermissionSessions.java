@@ -1,8 +1,8 @@
 package org.xcore.plugin.permission;
 
-import jakarta.inject.Inject;
 import jakarta.inject.Provider;
 import jakarta.inject.Singleton;
+import lombok.RequiredArgsConstructor;
 import org.xcore.plugin.common.PLog;
 import org.xcore.plugin.concurrent.MainThreadDispatcher;
 import org.xcore.plugin.concurrent.StorageExecutor;
@@ -17,7 +17,6 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.Executor;
 
 /**
  * Keeps the {@link PermissionSet} of every online player in step with the store.
@@ -28,6 +27,7 @@ import java.util.concurrent.Executor;
  * never stops denying.
  */
 @Singleton
+@RequiredArgsConstructor
 public class PermissionSessions {
 
     /** How often {@link #refreshAll()} is meant to be called. */
@@ -40,24 +40,8 @@ public class PermissionSessions {
     private final GrantStore store;
     private final Provider<SessionService> sessions;
     private final StaffAccess staffAccess;
-    private final Executor io;
-    private final Executor main;
-
-    @Inject
-    public PermissionSessions(PermissionRoles roles, GrantStore store, Provider<SessionService> sessions,
-                              StaffAccess staffAccess, StorageExecutor storage) {
-        this(roles, store, sessions, staffAccess, storage::execute, MainThreadDispatcher.mindustry()::execute);
-    }
-
-    public PermissionSessions(PermissionRoles roles, GrantStore store, Provider<SessionService> sessions,
-                              StaffAccess staffAccess, Executor io, Executor main) {
-        this.roles = roles;
-        this.store = store;
-        this.sessions = sessions;
-        this.staffAccess = staffAccess;
-        this.io = io;
-        this.main = main;
-    }
+    private final StorageExecutor io;
+    private final MainThreadDispatcher main;
 
     /**
      * Reads what a joining player is granted. I/O; a failure is the caller's to handle, since a

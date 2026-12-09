@@ -12,9 +12,9 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.xcore.cloud.mindustry.MindustryCommandManager;
 import org.xcore.cloud.mindustry.MindustrySender;
+import org.xcore.plugin.permission.RolesWorld;
 import org.xcore.plugin.cloud.config.CloudGuardConfigurer;
 import org.xcore.plugin.cloud.config.CloudManagerFactory;
-import org.xcore.plugin.permission.PermissionService;
 import org.xcore.plugin.permission.RemoteConsoleScope;
 import org.xcore.plugin.cloud.config.DisabledCommandPolicy;
 import org.xcore.plugin.config.TomlSecretsConfig;
@@ -73,7 +73,7 @@ class CloudCommandPipelineIntegrationTest {
                 bundle,
                 () -> sessionService,
                 metricsService,
-                new PermissionService(), new RemoteConsoleScope(),
+                RolesWorld.permissions(() -> sessionService), new RemoteConsoleScope(),
                 mock(org.xcore.plugin.cloud.config.CloudCaptionConfigurer.class)
         );
         manager = factory.createManager(handler);
@@ -87,7 +87,7 @@ class CloudCommandPipelineIntegrationTest {
                 secretsConfig,
                 policy,
                 metricsService,
-                new PermissionService()
+                RolesWorld.permissions(() -> sessionService)
         );
 
         guardConfigurer.configure(manager, commandName -> {
