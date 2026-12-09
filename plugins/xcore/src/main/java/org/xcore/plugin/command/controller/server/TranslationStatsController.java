@@ -7,12 +7,16 @@ import org.incendo.cloud.annotations.Command;
 import org.incendo.cloud.annotations.CommandDescription;
 import org.xcore.plugin.cloud.XCoreSender;
 import org.xcore.plugin.command.controller.CloudServerController;
+import org.xcore.plugin.concurrent.Async;
 import org.xcore.plugin.config.TomlSecretsConfig;
 import org.xcore.plugin.config.TomlXcoreConfig;
 import org.xcore.plugin.service.TranslationMetricsService;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 
 @Singleton
 public class TranslationStatsController implements CloudServerController {
@@ -20,25 +24,60 @@ public class TranslationStatsController implements CloudServerController {
     private final TomlXcoreConfig config;
     private final TomlSecretsConfig secretsConfig;
     private final TranslationMetricsService translationMetricsService;
+    private final Async async;
 
     @Inject
     public TranslationStatsController(TomlXcoreConfig config,
                                       TomlSecretsConfig secretsConfig,
-                                      TranslationMetricsService translationMetricsService) {
+                                      TranslationMetricsService translationMetricsService,
+                                      Async async) {
         this.config = config;
         this.secretsConfig = secretsConfig;
         this.translationMetricsService = translationMetricsService;
+        this.async = async;
     }
 
     @Command("trstats")
     @CommandDescription("Shows translation pipeline metrics and per-provider statistics.")
     public void translationStats(XCoreSender sender) {
+        List<CompletableFuture<Runnable>> sections = new ArrayList<>();
+        sections.add(translationMetricsService.readGlobalTotalsAsync()
+                .<Map<String, String>, Runnable>thenCombine(translationMetricsService.readCurrentMinuteGlobalAsync(),
+                        (totals, minute) -> () -> logGlobalStats(totals, minute))
+                .toCompletableFuture());
+
+        for (String providerId : config.translation.pipeline) {
+            if (providerId == null || providerId.isBlank()) {
+                continue;
+            }
+
+            var providerConfig = secretsConfig.translation.providers.get(providerId);
+            if (providerConfig == null) {
+                sections.add(CompletableFuture.completedFuture(() -> Log.info("  - @ (missing config)", providerId)));
+                continue;
+            }
+
+            sections.add(translationMetricsService.readProviderTotalsAsync(providerId)
+                    .<Map<String, String>, Runnable>thenCombine(translationMetricsService.readCurrentMinuteProviderAsync(providerId),
+                            (totals, minute) -> () -> logProviderStats(providerId, providerConfig, totals, minute))
+                    .toCompletableFuture());
+        }
+
+        async.onMain(CompletableFuture.allOf(sections.toArray(CompletableFuture[]::new)), (ignored, error) -> {
+            if (error != null) {
+                Log.err("Failed to read translation statistics", error);
+                return;
+            }
+            for (var section : sections) {
+                section.resultNow().run();
+            }
+        });
+    }
+
+    private void logGlobalStats(Map<String, String> totals, Map<String, String> minute) {
         Log.info("Translation stats for server '@':", config.server.name);
         Log.info(" Pipeline enabled: @", config.translation.enabled);
         Log.info(" Pipeline: @", String.join(" -> ", config.translation.pipeline));
-
-        Map<String, String> totals = translationMetricsService.readGlobalTotals();
-        Map<String, String> minute = translationMetricsService.readCurrentMinuteGlobal();
 
         long requestsTotal = longValue(totals, "requests_total");
         long cacheHitsTotal = longValue(totals, "cache_hits_total");
@@ -72,40 +111,29 @@ public class TranslationStatsController implements CloudServerController {
                 longValue(totals, "late_translation_dropped_total"));
 
         Log.info(" Providers:");
-        for (String providerId : config.translation.pipeline) {
-            if (providerId == null || providerId.isBlank()) {
-                continue;
-            }
+    }
 
-            TomlSecretsConfig.TranslationSection.ProviderConfig providerConfig = secretsConfig.translation.providers.get(providerId);
-            if (providerConfig == null) {
-                Log.info("  - @ (missing config)", providerId);
-                continue;
-            }
+    private void logProviderStats(String providerId, TomlSecretsConfig.TranslationSection.ProviderConfig providerConfig,
+                                  Map<String, String> providerTotals, Map<String, String> providerMinute) {
+        long attempts = longValue(providerTotals, "attempts_total");
+        long success = longValue(providerTotals, "success_total");
+        long failure = longValue(providerTotals, "failure_total");
+        long latencySum = longValue(providerTotals, "latency_sum_ms");
+        long latencyCount = longValue(providerTotals, "latency_count");
+        long currentMinuteProvider = longValue(providerMinute, "attempts_total");
+        double avgLatency = latencyCount <= 0L ? 0.0d : (double) latencySum / latencyCount;
 
-            Map<String, String> providerTotals = translationMetricsService.readProviderTotals(providerId);
-            Map<String, String> providerMinute = translationMetricsService.readCurrentMinuteProvider(providerId);
-
-            long attempts = longValue(providerTotals, "attempts_total");
-            long success = longValue(providerTotals, "success_total");
-            long failure = longValue(providerTotals, "failure_total");
-            long latencySum = longValue(providerTotals, "latency_sum_ms");
-            long latencyCount = longValue(providerTotals, "latency_count");
-            long currentMinuteProvider = longValue(providerMinute, "attempts_total");
-            double avgLatency = latencyCount <= 0L ? 0.0d : (double) latencySum / latencyCount;
-
-            Log.info(
-                    "  - @ [type=@ enabled=@] attempts=@ success=@ failure=@ current_minute=@ avg_latency=@ms",
-                    providerId,
-                    providerConfig.type,
-                    providerConfig.enabled,
-                    attempts,
-                    success,
-                    failure,
-                    currentMinuteProvider,
-                    formatDouble(avgLatency)
-            );
-        }
+        Log.info(
+                "  - @ [type=@ enabled=@] attempts=@ success=@ failure=@ current_minute=@ avg_latency=@ms",
+                providerId,
+                providerConfig.type,
+                providerConfig.enabled,
+                attempts,
+                success,
+                failure,
+                currentMinuteProvider,
+                formatDouble(avgLatency)
+        );
     }
 
     private long longValue(Map<String, String> values, String key) {

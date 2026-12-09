@@ -140,7 +140,7 @@ class TranslationMetricsServiceTest {
         service.incrementGlobal("requests_total");
         service.incrementGlobal("cache_hits_total");
 
-        assertThat(service.readGlobalTotals())
+        assertThat(service.readGlobalTotalsAsync().toCompletableFuture().join())
                 .containsEntry("requests_total", "2")
                 .containsEntry("cache_hits_total", "1");
     }
@@ -159,10 +159,10 @@ class TranslationMetricsServiceTest {
         service.markProviderSuccess("google");
         service.markProviderFailure("google", "timeout");
 
-        assertThat(service.readGlobalTotals()).isEmpty();
-        assertThat(service.readProviderTotals("google")).isEmpty();
-        assertThat(service.readCurrentMinuteGlobal()).isEmpty();
-        assertThat(service.readCurrentMinuteProvider("google")).isEmpty();
+        assertThat(service.readGlobalTotalsAsync().toCompletableFuture().join()).isEmpty();
+        assertThat(service.readProviderTotalsAsync("google").toCompletableFuture().join()).isEmpty();
+        assertThat(service.readCurrentMinuteGlobalAsync().toCompletableFuture().join()).isEmpty();
+        assertThat(service.readCurrentMinuteProviderAsync("google").toCompletableFuture().join()).isEmpty();
         verifyNoInteractions(backend);
     }
 
@@ -176,10 +176,10 @@ class TranslationMetricsServiceTest {
         );
         TranslationMetricsService service = new TranslationMetricsService(backend, config("mini-pvp"));
 
-        assertThat(service.readGlobalTotals()).isEmpty();
-        assertThat(service.readProviderTotals("google")).isEmpty();
-        assertThat(service.readCurrentMinuteGlobal()).isEmpty();
-        assertThat(service.readCurrentMinuteProvider("google")).isEmpty();
+        assertThat(service.readGlobalTotalsAsync().toCompletableFuture().join()).isEmpty();
+        assertThat(service.readProviderTotalsAsync("google").toCompletableFuture().join()).isEmpty();
+        assertThat(service.readCurrentMinuteGlobalAsync().toCompletableFuture().join()).isEmpty();
+        assertThat(service.readCurrentMinuteProviderAsync("google").toCompletableFuture().join()).isEmpty();
     }
 
     @SuppressWarnings("unchecked")
