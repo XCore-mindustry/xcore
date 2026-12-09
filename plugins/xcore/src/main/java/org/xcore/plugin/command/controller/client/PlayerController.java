@@ -1,7 +1,7 @@
 package org.xcore.plugin.command.controller.client;
 
-import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
+import lombok.RequiredArgsConstructor;
 import mindustry.game.Team;
 import mindustry.gen.Player;
 import org.incendo.cloud.annotations.Argument;
@@ -28,6 +28,7 @@ import java.util.function.BiConsumer;
 import static com.ospx.flubundle.Bundle.args;
 
 @Singleton
+@RequiredArgsConstructor
 public class PlayerController implements CloudClientController {
 
     private final SessionService sessionService;
@@ -36,36 +37,6 @@ public class PlayerController implements CloudClientController {
     private final TopMenu topMenu;
     private final Async async;
     private final LeaderboardService leaderboardService;
-
-    @Inject
-    public PlayerController(SessionService sessionService,
-                            ObserverService observerService,
-                            PlayerMenu menu,
-                            TopMenu topMenu,
-                            Async async,
-                            LeaderboardService leaderboardService) {
-        this.sessionService = sessionService;
-        this.observerService = observerService;
-        this.menu = menu;
-        this.topMenu = topMenu;
-        this.async = async;
-        this.leaderboardService = leaderboardService;
-    }
-
-    public PlayerController(SessionService sessionService,
-                            ObserverService observerService,
-                            PlayerMenu menu,
-                            TopMenu topMenu,
-                            Async async) {
-        this(sessionService, observerService, menu, topMenu, async, null);
-    }
-
-    public PlayerController(SessionService sessionService,
-                            ObserverService observerService,
-                            PlayerMenu menu,
-                            TopMenu topMenu) {
-        this(sessionService, observerService, menu, topMenu, null);
-    }
 
     @Command("player|stats|me|player-statistics [target]")
     public void player(XCoreSender sender, @Argument("target") String target) {
@@ -119,25 +90,11 @@ public class PlayerController implements CloudClientController {
     private void fetchAndOpen(Player player, CompletionStage<PlayerData> stage, BiConsumer<Player, PlayerData> openAction) {
         if (player == null || stage == null) return;
 
-        if (async != null) {
-            async.onMainForPlayer(player, stage, (p, data) -> {
-                if (data != null) {
-                    openAction.accept(p, data);
-                } else {
-                    Session s = sessionService.get(p.uuid());
-                    if (s != null && s.locale() != null) {
-                        s.locale().send("error-player-not-found");
-                    }
-                }
-            });
-            return;
-        }
-
-        stage.whenComplete((data, error) -> {
-            if (error == null && data != null) {
-                openAction.accept(player, data);
+        async.onMainForPlayer(player, stage, (p, data) -> {
+            if (data != null) {
+                openAction.accept(p, data);
             } else {
-                Session s = sessionService.get(player.uuid());
+                Session s = sessionService.get(p.uuid());
                 if (s != null && s.locale() != null) {
                     s.locale().send("error-player-not-found");
                 }
@@ -194,7 +151,7 @@ public class PlayerController implements CloudClientController {
         }
 
         session.data.leaderboard = !session.data.leaderboard;
-        if (!session.data.leaderboard && leaderboardService != null) {
+        if (!session.data.leaderboard) {
             leaderboardService.hide(sender.player());
         }
 

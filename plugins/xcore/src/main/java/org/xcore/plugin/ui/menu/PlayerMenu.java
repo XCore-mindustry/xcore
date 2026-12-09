@@ -66,60 +66,6 @@ public class PlayerMenu extends Menu {
         this.auditHistoryMenu = auditHistoryMenu;
     }
 
-    public PlayerMenu(TomlSecretsConfig secretsConfig,
-                      SessionService sessionService,
-                      GameDataRepository gameDataRepository,
-                      PlayerDataRepository playerDataRepository,
-                      Bundle bundle,
-                      PlayerDisplayService playerDisplayService,
-                      PlayerProfileSettingsService profileSettings,
-                      AuditHistoryMenu auditHistoryMenu,
-                      MenuService menuService,
-                      Async async,
-                      ProfileSectionRegistry profileSections) {
-        this(secretsConfig, sessionService, gameDataRepository, playerDataRepository, bundle, playerDisplayService,
-                profileSettings, auditHistoryMenu, menuService, async, profileSections, TargetHierarchy.none());
-    }
-
-    public PlayerMenu(TomlSecretsConfig secretsConfig,
-                      SessionService sessionService,
-                      GameDataRepository gameDataRepository,
-                      PlayerDataRepository playerDataRepository,
-                      Bundle bundle,
-                      PlayerDisplayService playerDisplayService,
-                      PlayerProfileSettingsService profileSettings,
-                      AuditHistoryMenu auditHistoryMenu,
-                      MenuService menuService,
-                      Async async,
-                      ProfileSectionRegistry profileSections,
-                      TargetHierarchy hierarchy) {
-        this(secretsConfig, sessionService, gameDataRepository, playerDataRepository, bundle, playerDisplayService,
-                profileSettings, auditHistoryMenu, menuService, async, profileSections, hierarchy, () -> null);
-    }
-
-    public PlayerMenu(TomlSecretsConfig secretsConfig,
-                      SessionService sessionService,
-                      GameDataRepository gameDataRepository,
-                      Bundle bundle,
-                      PlayerDisplayService playerDisplayService,
-                      PlayerProfileSettingsService profileSettings,
-                      AuditHistoryMenu auditHistoryMenu,
-                      MenuService menuService,
-                      Async async) {
-        this(secretsConfig, sessionService, gameDataRepository, null, bundle, playerDisplayService, profileSettings, auditHistoryMenu, menuService, async, null);
-    }
-
-    public PlayerMenu(TomlSecretsConfig secretsConfig,
-                      SessionService sessionService,
-                      GameDataRepository gameDataRepository,
-                      Bundle bundle,
-                      PlayerDisplayService playerDisplayService,
-                      PlayerProfileSettingsService profileSettings,
-                      AuditHistoryMenu auditHistoryMenu,
-                      MenuService menuService) {
-        this(secretsConfig, sessionService, gameDataRepository, null, bundle, playerDisplayService, profileSettings, auditHistoryMenu, menuService, null, null);
-    }
-
     @PostConstruct
     public void init() {
     }
@@ -177,26 +123,22 @@ public class PlayerMenu extends Menu {
      */
     public Effect<PlayerProfileUiController.ProfileEvent> loadDetails(Session session, PlayerData target) {
         return dialog -> {
-            if (async == null || session == null || session.player == null || target == null) return;
-            async.forPlayer(session.player, () -> details(session, target), (player, details) ->
+            if (session == null || session.player == null || target == null) return;
+            async.forPlayer(session.player, () -> details(target), (player, details) ->
                     dialog.dispatch(new PlayerProfileUiController.ProfileEvent.DetailsLoaded(target.uuid, details)));
         };
     }
 
     /** Blocking. */
-    private ProfileDetails details(Session session, PlayerData target) {
-        PlayerDataRepository players = playerDataRepository != null ? playerDataRepository : session.playerDataRepository;
-        Integer hexedTop = players != null ? players.findTopRank(TopCategory.HEXED, target) : null;
-        PlayerStatsOverview stats = gameDataRepository != null
-                ? gameDataRepository.aggregatePlayerStatsOverview(target.uuid)
-                : null;
-        return new ProfileDetails(stats, hexedTop,
-                profileSections != null ? profileSections.load(target) : java.util.List.of());
+    private ProfileDetails details(PlayerData target) {
+        Integer hexedTop = playerDataRepository.findTopRank(TopCategory.HEXED, target);
+        PlayerStatsOverview stats = gameDataRepository.aggregatePlayerStatsOverview(target.uuid);
+        return new ProfileDetails(stats, hexedTop, profileSections.load(target));
     }
 
     /** Whether the profile can offer the viewer's own match history. */
     public boolean hasMatchHistory() {
-        return matchHistory != null && matchHistory.get() != null;
+        return matchHistory.get() != null;
     }
 
     /**
@@ -205,7 +147,7 @@ public class PlayerMenu extends Menu {
      */
     public void openMatches(Session session, PlayerData self, PlayerProfileUiController.Tab returnTab,
                             ProfileDetails cached) {
-        MatchHistoryMenu menu = matchHistory != null ? matchHistory.get() : null;
+        MatchHistoryMenu menu = matchHistory.get();
         if (menu == null || session == null || session.data == null || !session.data.uuid.equals(self.uuid)) return;
         menu.open(session, null, () -> openProfileUi(session, self, returnTab, cached));
     }

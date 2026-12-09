@@ -5,6 +5,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.xcore.plugin.cloud.XCoreSender;
+import org.xcore.plugin.concurrent.Async;
 import org.xcore.plugin.config.ServerLocalConfigTomlStore;
 import org.xcore.plugin.config.TomlXcoreConfig;
 import org.xcore.plugin.database.repository.PlayerDataRepository;
@@ -19,7 +20,9 @@ import org.xcore.plugin.session.SessionService;
 import java.util.concurrent.CompletableFuture;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -148,6 +151,11 @@ class MaintainControllerTest {
         var configFile = mock(Fi.class);
         var tomlStore = new ServerLocalConfigTomlStore(configFile);
         var sender = mock(XCoreSender.class);
+        var async = mock(Async.class);
+        doAnswer(invocation -> {
+            invocation.<Runnable>getArgument(0).run();
+            return null;
+        }).when(async).run(any());
 
         when(repository.deleteBotsAsync()).thenReturn(CompletableFuture.completedFuture(3L));
 
@@ -159,7 +167,8 @@ class MaintainControllerTest {
                 auditService,
                 topMenuCacheService,
                 serverLocalConfig,
-                tomlStore
+                tomlStore,
+                async
         );
 
         controller.deleteBots(sender);
@@ -178,8 +187,10 @@ class MaintainControllerTest {
                 new PluginState(),
                 mock(SessionService.class),
                 mock(MapIdentityAuditService.class),
+                mock(TopMenuCacheService.class),
                 serverLocalConfig,
-                new ServerLocalConfigTomlStore(configFile)
+                new ServerLocalConfigTomlStore(configFile),
+                mock(Async.class)
         );
     }
 }

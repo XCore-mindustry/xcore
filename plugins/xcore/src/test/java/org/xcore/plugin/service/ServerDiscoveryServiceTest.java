@@ -19,7 +19,10 @@ import org.xcore.plugin.concurrent.RealStorageExecutor;
 import org.xcore.plugin.config.TomlXcoreConfig;
 
 import java.nio.ByteBuffer;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.LongSupplier;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -79,7 +82,8 @@ class ServerDiscoveryServiceTest {
     @DisplayName("only the first query is deferred; later ones answer without touching the game thread")
     void handleDiscovery_answersSubsequentQueriesWithoutTheGameThread() {
         java.util.List<Runnable> pending = new java.util.ArrayList<>();
-        ServerDiscoveryService service = new ServerDiscoveryService(config(), new Async(RealStorageExecutor.create(), pending::add));
+        ServerDiscoveryService service = new ServerDiscoveryService(config(), new Async(RealStorageExecutor.create(), pending::add),
+                System::nanoTime);
 
         AtomicBoolean firstAnswered = new AtomicBoolean();
         service.handleDiscovery(ByteBuffer.allocate(500), () -> firstAnswered.set(true));
@@ -102,10 +106,10 @@ class ServerDiscoveryServiceTest {
     @DisplayName("a burst of queries costs at most one queued refresh, not one per query")
     void handleDiscovery_coalescesRefreshesUnderLoad() {
         java.util.List<Runnable> pending = new java.util.ArrayList<>();
-        // A zero interval means every snapshot is immediately stale, which is the worst case
-        // a flood can produce. The queue must still grow by at most one.
+        // A clock that jumps a second per reading makes every snapshot immediately stale, which
+        // is the worst case a flood can produce. The queue must still grow by at most one.
         ServerDiscoveryService service = new ServerDiscoveryService(
-                config(), new Async(RealStorageExecutor.create(), pending::add), 0L);
+                config(), new Async(RealStorageExecutor.create(), pending::add), alwaysStale());
 
         service.handleDiscovery(ByteBuffer.allocate(500), () -> {
         });
@@ -124,7 +128,7 @@ class ServerDiscoveryServiceTest {
     void handleDiscovery_refreshesAgainAfterTheIntervalPasses() {
         java.util.List<Runnable> pending = new java.util.ArrayList<>();
         ServerDiscoveryService service = new ServerDiscoveryService(
-                config(), new Async(RealStorageExecutor.create(), pending::add), 0L);
+                config(), new Async(RealStorageExecutor.create(), pending::add), alwaysStale());
 
         service.handleDiscovery(ByteBuffer.allocate(500), () -> {
         });
@@ -142,6 +146,12 @@ class ServerDiscoveryServiceTest {
         assertThat(pending).hasSize(1);
     }
 
+    /** Each reading is a second after the last, so no snapshot is ever fresh. */
+    private static LongSupplier alwaysStale() {
+        AtomicLong now = new AtomicLong();
+        return () -> now.addAndGet(TimeUnit.SECONDS.toNanos(1));
+    }
+
     private static TomlXcoreConfig config() {
         TomlXcoreConfig config = new TomlXcoreConfig();
         config.normalize();
@@ -151,7 +161,7 @@ class ServerDiscoveryServiceTest {
     @Test
     @DisplayName("handleDiscovery writes configured description")
     void handleDiscoveryWritesConfiguredDescription() {
-        var service = new ServerDiscoveryService(config(10), async);
+        var service = new ServerDiscoveryService(config(10), async, System::nanoTime);
 
         ByteBuffer buffer = ByteBuffer.allocate(512);
         service.handleDiscovery(buffer, () -> {});
@@ -163,7 +173,7 @@ class ServerDiscoveryServiceTest {
     @Test
     @DisplayName("handleDiscovery writes zero player limit when disabled")
     void handleDiscoveryWritesZeroPlayerLimitWhenDisabled() {
-        var service = new ServerDiscoveryService(config(0), async);
+        var service = new ServerDiscoveryService(config(0), async, System::nanoTime);
 
         ByteBuffer buffer = ByteBuffer.allocate(512);
         service.handleDiscovery(buffer, () -> {});
@@ -185,7 +195,7 @@ class ServerDiscoveryServiceTest {
         Groups.player.add(player(false));
         Groups.player.add(player(false));
 
-        var service = new ServerDiscoveryService(config(3), async);
+        var service = new ServerDiscoveryService(config(3), async, System::nanoTime);
 
         ByteBuffer buffer = ByteBuffer.allocate(512);
         service.handleDiscovery(buffer, () -> {});
@@ -197,7 +207,8 @@ class ServerDiscoveryServiceTest {
     @Test
     @DisplayName("handleDiscovery defers the snapshot to the game thread before answering")
     void handleDiscoveryDefersSnapshotToGameThread() {
-        var service = new ServerDiscoveryService(config(10), new Async(RealStorageExecutor.create(), queued::add));
+        var service = new ServerDiscoveryService(config(10), new Async(RealStorageExecutor.create(), queued::add),
+                System::nanoTime);
 
         ByteBuffer buffer = ByteBuffer.allocate(512);
         var responded = new AtomicBoolean();
@@ -220,7 +231,7 @@ class ServerDiscoveryServiceTest {
     void handleDiscoveryFallsBackToEmptyMapName() {
         Vars.state.map = null;
 
-        var service = new ServerDiscoveryService(config(10), async);
+        var service = new ServerDiscoveryService(config(10), async, System::nanoTime);
         ByteBuffer buffer = ByteBuffer.allocate(512);
         service.handleDiscovery(buffer, () -> {});
 
@@ -232,7 +243,7 @@ class ServerDiscoveryServiceTest {
     void handleDiscoveryUsesEmptyDescriptionWhenAdministrationDescriptionOff() {
         configuredDescription = "off";
 
-        var service = new ServerDiscoveryService(config(10), async);
+        var service = new ServerDiscoveryService(config(10), async, System::nanoTime);
 
         ByteBuffer buffer = ByteBuffer.allocate(512);
         service.handleDiscovery(buffer, () -> {});

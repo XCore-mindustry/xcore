@@ -36,8 +36,10 @@ import org.xcore.plugin.ui.route.MenuRoute;
 import org.xcore.plugin.service.EventEditorService;
 import org.xcore.plugin.service.EventService;
 import org.xcore.plugin.service.EventViewService;
+import org.xcore.plugin.service.map.MapPreviewService;
 import org.xcore.plugin.vote.VoteService;
 
+import java.time.Clock;
 import java.util.Locale;
 import java.util.Optional;
 
@@ -272,8 +274,8 @@ class MapMenuTest {
         Provider<MapMenu> localMapProvider = mock(Provider.class);
         EventMenu realEventMenu = new EventMenu(secretsConfig, localSessionService, mapService,
                 mock(EventService.class), eventEditorService, eventViewService, mock(VoteService.class),
-                localMapProvider, null, localMenuService,
-                new Async(InlineStorageExecutor.create(), Runnable::run));
+                localMapProvider, mock(MapPreviewService.class), localMenuService,
+                new Async(InlineStorageExecutor.create(), Runnable::run), Clock.systemDefaultZone());
 
         Provider<EventMenu> eventMenuProvider = mock(Provider.class);
         when(eventMenuProvider.get()).thenReturn(realEventMenu);

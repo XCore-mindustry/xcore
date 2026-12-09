@@ -1533,7 +1533,6 @@ admin-cmd-suicide-done = [accent]You killed your unit.
 admin-cmd-alert-message = [gold][Alert][white] { $message }
 admin-cmd-alert-done = [accent]Alert sent to [green]{ $count } [accent]player(s).
 admin-cmd-toast-done = [accent]Toast sent to [green]{ $count } [accent]player(s).
-admin-cmd-announcement-unavailable = [scarlet]Announcement service is not available.
 admin-cmd-announcement-list = [accent]Active announcements ([gold]{ $count }[accent]): [white]{ $keys } [gray](use_custom_list={ $custom })
 admin-cmd-announcement-sent = [accent]Announcement [white]'{ $key }'[accent] sent to [green]{ $count } [accent]player(s).
 admin-cmd-announcement-rotated = [accent]Rotated announcement [white]'{ $key }'[accent] sent.

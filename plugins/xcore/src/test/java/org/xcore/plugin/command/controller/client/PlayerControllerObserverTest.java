@@ -8,13 +8,10 @@ import org.xcore.plugin.cloud.XCoreSender;
 import org.xcore.plugin.database.repository.PlayerDataRepository;
 import org.xcore.plugin.localization.Localization;
 import org.xcore.plugin.model.PlayerData;
-import org.xcore.plugin.session.ObserverService;
 import org.xcore.plugin.session.Session;
-import org.xcore.plugin.session.SessionFactory;
 import org.xcore.plugin.session.SessionService;
 import org.xcore.plugin.service.network.RedisObserverStateStore;
 import org.xcore.plugin.ui.menu.PlayerMenu;
-import org.xcore.plugin.ui.menu.TopMenu;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -29,14 +26,9 @@ class PlayerControllerObserverTest {
     @Test
     @DisplayName("observer command moves player into observer team instead of derelict")
     void observerCommand_movesPlayerIntoObserverTeamInsteadOfDerelict() {
-        SessionService sessionService = new SessionService(mock(SessionFactory.class), mock(PlayerDataRepository.class));
-        ObserverService observerService = new ObserverService(sessionService, mock(RedisObserverStateStore.class));
-        PlayerController controller = new PlayerController(
-                sessionService,
-                observerService,
-                mock(PlayerMenu.class),
-                mock(TopMenu.class)
-        );
+        PlayerControllerFixture fixture = new PlayerControllerFixture();
+        SessionService sessionService = fixture.sessions;
+        PlayerController controller = fixture.build();
 
         Player player = Player.create();
         player.con = mock(mindustry.net.NetConnection.class);
@@ -67,15 +59,10 @@ class PlayerControllerObserverTest {
     @Test
     @DisplayName("observer command exits observer mode when player is already observing")
     void observerCommand_exitsObserverModeWhenPlayerIsAlreadyObserving() {
-        SessionService sessionService = new SessionService(mock(SessionFactory.class), mock(PlayerDataRepository.class));
-        RedisObserverStateStore observerStateStore = mock(RedisObserverStateStore.class);
-        ObserverService observerService = new ObserverService(sessionService, observerStateStore);
-        PlayerController controller = new PlayerController(
-                sessionService,
-                observerService,
-                mock(PlayerMenu.class),
-                mock(TopMenu.class)
-        );
+        PlayerControllerFixture fixture = new PlayerControllerFixture();
+        RedisObserverStateStore observerStateStore = fixture.observerStore;
+        SessionService sessionService = fixture.sessions;
+        PlayerController controller = fixture.build();
 
         Player player = Player.create();
         player.con = mock(mindustry.net.NetConnection.class);
@@ -107,15 +94,10 @@ class PlayerControllerObserverTest {
     @Test
     @DisplayName("set-team clears observer state before moving spectator to real team")
     void setTeam_clearsObserverStateBeforeMovingSpectatorToRealTeam() {
-        SessionService sessionService = new SessionService(mock(SessionFactory.class), mock(PlayerDataRepository.class));
-        RedisObserverStateStore observerStateStore = mock(RedisObserverStateStore.class);
-        ObserverService observerService = new ObserverService(sessionService, observerStateStore);
-        PlayerController controller = new PlayerController(
-                sessionService,
-                observerService,
-                mock(PlayerMenu.class),
-                mock(TopMenu.class)
-        );
+        PlayerControllerFixture fixture = new PlayerControllerFixture();
+        RedisObserverStateStore observerStateStore = fixture.observerStore;
+        SessionService sessionService = fixture.sessions;
+        PlayerController controller = fixture.build();
 
         Player player = mock(Player.class);
         when(player.uuid()).thenReturn("uuid-1");
@@ -141,15 +123,10 @@ class PlayerControllerObserverTest {
     @Test
     @DisplayName("set-team keeps observer state when assigning observer team")
     void setTeam_keepsObserverStateWhenAssigningObserverTeam() {
-        SessionService sessionService = new SessionService(mock(SessionFactory.class), mock(PlayerDataRepository.class));
-        RedisObserverStateStore observerStateStore = mock(RedisObserverStateStore.class);
-        ObserverService observerService = new ObserverService(sessionService, observerStateStore);
-        PlayerController controller = new PlayerController(
-                sessionService,
-                observerService,
-                mock(PlayerMenu.class),
-                mock(TopMenu.class)
-        );
+        PlayerControllerFixture fixture = new PlayerControllerFixture();
+        RedisObserverStateStore observerStateStore = fixture.observerStore;
+        SessionService sessionService = fixture.sessions;
+        PlayerController controller = fixture.build();
 
         Player player = mock(Player.class);
         when(player.uuid()).thenReturn("uuid-1");
@@ -175,16 +152,11 @@ class PlayerControllerObserverTest {
     @Test
     @DisplayName("player command fast-path serves self and online players without database")
     void player_servesSelfAndOnlinePlayersWithoutDatabase() {
-        PlayerDataRepository repository = mock(PlayerDataRepository.class);
-        SessionService sessionService = new SessionService(mock(SessionFactory.class), repository);
-        ObserverService observerService = new ObserverService(sessionService, mock(RedisObserverStateStore.class));
-        PlayerMenu menu = mock(PlayerMenu.class);
-        PlayerController controller = new PlayerController(
-                sessionService,
-                observerService,
-                menu,
-                mock(TopMenu.class)
-        );
+        PlayerControllerFixture fixture = new PlayerControllerFixture();
+        PlayerDataRepository repository = fixture.repository;
+        PlayerMenu menu = fixture.menu;
+        SessionService sessionService = fixture.sessions;
+        PlayerController controller = fixture.build();
 
         Player selfPlayer = mock(Player.class);
         when(selfPlayer.uuid()).thenReturn("uuid-self");
@@ -221,25 +193,23 @@ class PlayerControllerObserverTest {
     @Test
     @DisplayName("player command offline target queries repository and opens menu")
     void player_offlineTargetQueriesAsyncRepositoryAndOpensMenu() {
-        PlayerDataRepository repository = mock(PlayerDataRepository.class);
+        PlayerControllerFixture fixture = new PlayerControllerFixture();
+        PlayerMenu menu = fixture.menu;
+        SessionService sessionService = fixture.sessions;
+        PlayerController controller = fixture.build();
+
         PlayerData offlineData = new PlayerData("uuid-offline", true);
         offlineData.pid = 99;
 
-        when(repository.findByPidAsync(99))
+        when(fixture.repository.findByPidAsync(99))
                 .thenReturn(java.util.concurrent.CompletableFuture.completedFuture(offlineData));
-
-        SessionService sessionService = new SessionService(mock(SessionFactory.class), repository);
-        ObserverService observerService = new ObserverService(sessionService, mock(RedisObserverStateStore.class));
-        PlayerMenu menu = mock(PlayerMenu.class);
-        PlayerController controller = new PlayerController(
-                sessionService,
-                observerService,
-                menu,
-                mock(TopMenu.class)
-        );
 
         Player selfPlayer = mock(Player.class);
         when(selfPlayer.uuid()).thenReturn("uuid-self");
+        // The menu opens only for a player who is still online when the lookup finishes.
+        when(selfPlayer.isAdded()).thenReturn(true);
+        selfPlayer.con = mock(mindustry.net.NetConnection.class);
+        when(selfPlayer.con.isConnected()).thenReturn(true);
 
         Session selfSession = mock(Session.class);
         selfSession.player = selfPlayer;

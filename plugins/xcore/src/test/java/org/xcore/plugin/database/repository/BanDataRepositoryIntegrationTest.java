@@ -231,7 +231,8 @@ class BanDataRepositoryIntegrationTest {
                 org.mockito.Mockito.mock(org.xcore.plugin.service.NetworkService.class),
                 org.mockito.Mockito.mock(org.xcore.plugin.service.FindService.class),
                 org.mockito.Mockito.mock(org.xcore.plugin.service.TimeService.class), auditService,
-                new org.xcore.plugin.config.TomlXcoreConfig());
+                new org.xcore.plugin.config.TomlXcoreConfig(),
+                () -> org.mockito.Mockito.mock(org.xcore.plugin.service.SecurityService.class));
         var target = org.xcore.plugin.model.PlayerData.builder().uuid("target").pid(567).nickname("Target").build();
 
         var result = service.tempBanByUuidOrIp("target", null, "Target", java.time.Duration.ofHours(1),

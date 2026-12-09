@@ -8,6 +8,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.xcore.plugin.config.TomlSecretsConfig;
+import org.xcore.plugin.permission.TargetHierarchy;
 import org.xcore.plugin.database.repository.PlayerDataRepository;
 import org.xcore.plugin.localization.Localization;
 import org.xcore.plugin.model.BanData;
@@ -57,7 +58,8 @@ class BanMenuTest {
         Provider<SessionService> sessionProvider = mock(Provider.class);
         when(sessionProvider.get()).thenReturn(sessionService);
         menuService = new MenuService(sessionProvider, gateway);
-        banMenu = new BanMenu(new TomlSecretsConfig(), sessionService, moderationService, timeService, menuService);
+        banMenu = new BanMenu(new TomlSecretsConfig(), sessionService, moderationService, timeService, menuService,
+                TargetHierarchy.none());
         banMenu.init();
 
         session = session("admin-uuid", 1);

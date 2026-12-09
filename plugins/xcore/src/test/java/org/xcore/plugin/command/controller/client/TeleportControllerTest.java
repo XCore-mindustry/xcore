@@ -12,6 +12,7 @@ import org.xcore.cloud.mindustry.MindustrySender;
 import org.xcore.cloud.mindustry.selector.TargetSelector.MultiplePlayerSelector;
 import org.xcore.cloud.mindustry.selector.TargetSelector.SinglePlayerSelector;
 import org.xcore.plugin.cloud.XCoreSender;
+import org.xcore.plugin.permission.TargetHierarchy;
 import org.xcore.testkit.fixtures.HeadlessWorld;
 import org.xcore.testkit.fixtures.MockPlayer;
 import org.xcore.testkit.fixtures.junit.WithHeadlessWorld;
@@ -27,7 +28,7 @@ import static org.mockito.Mockito.*;
 @WithHeadlessWorld(width = 64, height = 64)
 class TeleportControllerTest {
 
-    private final TeleportController controller = new TeleportController();
+    private final TeleportController controller = new TeleportController(TargetHierarchy.none());
 
     private static final Bundle BUNDLE = englishBundle();
 

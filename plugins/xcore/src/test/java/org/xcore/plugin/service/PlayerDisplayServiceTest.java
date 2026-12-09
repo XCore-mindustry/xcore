@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.xcore.plugin.config.TomlXcoreConfig;
 import org.xcore.plugin.gamemode.hexed.HexedRanks;
+import org.xcore.plugin.integration.PlayerDisplayRegistry;
 import org.xcore.plugin.model.PlayerData;
 
 import java.util.HashSet;
@@ -19,7 +20,7 @@ class PlayerDisplayServiceTest {
     @Test
     @DisplayName("buildDisplayName uses nickname when no badges are active")
     void nicknameOnly() {
-        var service = new PlayerDisplayService(config("mini-pvp"));
+        var service = service("mini-pvp");
         var data = basePlayer();
 
         assertThat(service.buildDisplayName(data, null)).isEqualTo("PlayerOne");
@@ -28,7 +29,7 @@ class PlayerDisplayServiceTest {
     @Test
     @DisplayName("buildDisplayName prefers custom nickname")
     void customNicknamePreferred() {
-        var service = new PlayerDisplayService(config("mini-pvp"));
+        var service = service("mini-pvp");
         var data = basePlayer();
         data.customNickname = "[green]Custom[]";
 
@@ -38,7 +39,7 @@ class PlayerDisplayServiceTest {
     @Test
     @DisplayName("buildDisplayName includes selected manual badge when unlocked")
     void selectedBadgeIncluded() {
-        var service = new PlayerDisplayService(config("mini-pvp"));
+        var service = service("mini-pvp");
         var data = basePlayer();
         data.unlockedBadges.add("developer");
         data.activeBadge = "developer";
@@ -49,7 +50,7 @@ class PlayerDisplayServiceTest {
     @Test
     @DisplayName("buildDisplayName uses player color only for selected badge glyph when mode is player-color")
     void selectedBadgeUsesPlayerColorWhenConfigured() {
-        var service = new PlayerDisplayService(config("mini-pvp"));
+        var service = service("mini-pvp");
         var data = basePlayer();
         data.unlockedBadges.add("developer");
         data.activeBadge = "developer";
@@ -65,7 +66,7 @@ class PlayerDisplayServiceTest {
     @Test
     @DisplayName("buildDisplayName draws the whole selected badge in the player color when mode is player-color-full")
     void selectedBadgeWhollyInPlayerColorWhenConfigured() {
-        var service = new PlayerDisplayService(config("mini-pvp"));
+        var service = service("mini-pvp");
         var data = basePlayer();
         data.unlockedBadges.add("developer");
         data.activeBadge = "developer";
@@ -81,7 +82,7 @@ class PlayerDisplayServiceTest {
     @Test
     @DisplayName("buildDisplayName falls back to default badge color when player color is unavailable")
     void selectedBadgeFallsBackWhenPlayerColorUnavailable() {
-        var service = new PlayerDisplayService(config("mini-pvp"));
+        var service = service("mini-pvp");
         var data = basePlayer();
         data.unlockedBadges.add("developer");
         data.activeBadge = "developer";
@@ -93,7 +94,7 @@ class PlayerDisplayServiceTest {
     @Test
     @DisplayName("buildDisplayName ignores selected badge when it is not unlocked")
     void lockedBadgeIgnored() {
-        var service = new PlayerDisplayService(config("mini-pvp"));
+        var service = service("mini-pvp");
         var data = basePlayer();
         data.activeBadge = "developer";
 
@@ -103,7 +104,7 @@ class PlayerDisplayServiceTest {
     @Test
     @DisplayName("buildDisplayName includes automatic admin badge")
     void adminBadgeIncluded() {
-        var service = new PlayerDisplayService(config("mini-pvp"));
+        var service = service("mini-pvp");
         var data = basePlayer();
         Player player = Mockito.mock(Player.class);
         player.admin = true;
@@ -114,7 +115,7 @@ class PlayerDisplayServiceTest {
     @Test
     @DisplayName("buildDisplayName hides admin badge when runtime player admin is false")
     void runtimeAdminStateWinsForOnlinePlayer() {
-        var service = new PlayerDisplayService(config("mini-pvp"));
+        var service = service("mini-pvp");
         var data = basePlayer();
         data.admin = true;
 
@@ -127,7 +128,7 @@ class PlayerDisplayServiceTest {
     @Test
     @DisplayName("chat badge prefix excludes base nickname")
     void chatBadgePrefixOnlyUsesBadges() {
-        var service = new PlayerDisplayService(config("mini-pvp"));
+        var service = service("mini-pvp");
         var data = basePlayer();
         data.admin = true;
         data.unlockedBadges.add("translator");
@@ -140,7 +141,7 @@ class PlayerDisplayServiceTest {
     @Test
     @DisplayName("chat badge prefix uses player color only for selected badge glyph when mode is player-color")
     void chatBadgePrefixUsesPlayerColorWhenConfigured() {
-        var service = new PlayerDisplayService(config("mini-pvp"));
+        var service = service("mini-pvp");
         var data = basePlayer();
         data.unlockedBadges.add("translator");
         data.activeBadge = "translator";
@@ -157,7 +158,7 @@ class PlayerDisplayServiceTest {
     @Test
     @DisplayName("buildDisplayName composes admin badge manual badge and nickname together")
     void fullComposition() {
-        var service = new PlayerDisplayService(config("mini-pvp"));
+        var service = service("mini-pvp");
         var data = basePlayer();
         data.admin = true;
         data.unlockedBadges.add("developer");
@@ -173,7 +174,7 @@ class PlayerDisplayServiceTest {
     @Test
     @DisplayName("resolveSelectedBadgeTag rejects non selectable system badge")
     void systemBadgeCannotBeSelectedManually() {
-        var service = new PlayerDisplayService(config("mini-pvp"));
+        var service = service("mini-pvp");
         var data = basePlayer();
         data.unlockedBadges.add("admin");
         data.activeBadge = "admin";
@@ -184,7 +185,7 @@ class PlayerDisplayServiceTest {
     @Test
     @DisplayName("buildDisplayName and buildChatBadgePrefix include external display tags")
     void externalDisplayTagsIncluded() {
-        var registry = new org.xcore.plugin.integration.PlayerDisplayRegistry();
+        var registry = new PlayerDisplayRegistry();
         registry.register(new org.xcore.plugin.integration.PlayerDisplayProvider() {
             @Override
             public String id() {
@@ -206,7 +207,7 @@ class PlayerDisplayServiceTest {
 
     @Test
     void offlinePlayerHasNoSystemBadgeDespiteLegacyFlag() {
-        var service = new PlayerDisplayService(config("mini-pvp"));
+        var service = service("mini-pvp");
         var data = basePlayer();
         data.admin = true;
         assertThat(service.resolveSystemBadgeTag(data)).isEmpty();
@@ -219,6 +220,10 @@ class PlayerDisplayServiceTest {
         data.unlockedBadges = new HashSet<>();
         data.activeBadge = "";
         return data;
+    }
+
+    private static PlayerDisplayService service(String server) {
+        return new PlayerDisplayService(config(server), new PlayerDisplayRegistry());
     }
 
     private static TomlXcoreConfig config(String server) {

@@ -13,11 +13,9 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.xcore.plugin.config.TomlXcoreConfig;
 import org.xcore.plugin.database.repository.BanDataRepository;
-import org.xcore.plugin.database.repository.GameDataRepository;
 import org.xcore.plugin.database.repository.MuteDataRepository;
 import org.xcore.plugin.database.repository.MuteDataRepositoryFixture;
 import org.xcore.plugin.database.repository.PlayerDataRepository;
-import org.xcore.plugin.permission.grant.InMemoryGrantStore;
 import org.xcore.plugin.model.AuditAction;
 import org.xcore.plugin.model.AuditActor;
 import org.xcore.plugin.model.AuditActorType;
@@ -26,7 +24,6 @@ import org.xcore.plugin.model.AuditOrigin;
 import org.xcore.plugin.model.AuditRecord;
 import org.xcore.plugin.model.AuditTarget;
 import org.xcore.plugin.model.PlayerData;
-import org.xcore.plugin.rating.ladder.LadderService;
 import org.xcore.plugin.service.moderation.AuditService;
 import org.xcore.plugin.service.moderation.ModerationService;
 import org.xcore.plugin.session.SessionService;
@@ -127,6 +124,7 @@ class MutePersistenceIntegrationTest {
     private ModerationService moderation() {
         var config = new TomlXcoreConfig();
         config.server.name = "test-server";
+        var security = mock(SecurityService.class);
         var audit = mock(AuditService.class);
         when(audit.append(any())).thenReturn(AuditAppendResult.success(AuditRecord.builder()
                 .auditId("audit-1")
@@ -137,7 +135,7 @@ class MutePersistenceIntegrationTest {
                 .occurredAt(Instant.now())
                 .build()));
         return new ModerationService(mock(PlayerDataRepository.class), mock(BanDataRepository.class), mutes, sessions,
-                mock(NetworkService.class), find, mock(TimeService.class), audit, config);
+                mock(NetworkService.class), find, mock(TimeService.class), audit, config, () -> security);
     }
 
     private AccountMergeService merges(PlayerData... known) {
@@ -146,9 +144,13 @@ class MutePersistenceIntegrationTest {
         for (var player : known) when(players.findByUuid(player.uuid)).thenReturn(player);
         var config = new TomlXcoreConfig();
         config.server.name = "test-server";
-        return new AccountMergeService(players, mock(GameDataRepository.class), mock(BanDataRepository.class), mutes,
-                new InMemoryGrantStore(), mock(AuditService.class), sessions, mock(PlayerDisplayService.class), mock(NetworkService.class), find,
-                mock(TopMenuCacheService.class), mock(LadderService.class), config);
+        var merges = new AccountMergeServiceFixture();
+        merges.players = players;
+        merges.mutes = mutes;
+        merges.sessions = sessions;
+        merges.find = find;
+        merges.config = config;
+        return merges.build();
     }
 
     private Document stored(String uuid) {

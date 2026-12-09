@@ -1,8 +1,8 @@
 package org.xcore.plugin.service.moderation;
 
 import arc.util.Log;
-import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
+import lombok.RequiredArgsConstructor;
 import org.xcore.plugin.config.TomlXcoreConfig;
 import org.xcore.plugin.database.repository.BanDataRepository;
 import org.xcore.plugin.database.repository.MuteDataRepository;
@@ -46,6 +46,7 @@ import static mindustry.Vars.netServer;
  * Eliminates code duplication across client, server, and Discord controllers.
  */
 @Singleton
+@RequiredArgsConstructor
 public class ModerationService {
     public static final String PLAYER_NOT_FOUND_MESSAGE = "Player not found";
     public static final String MISSING_ACTOR_MESSAGE = "Moderation actor is missing";
@@ -76,41 +77,6 @@ public class ModerationService {
     private final AuditService auditService;
     private final TomlXcoreConfig config;
     private final jakarta.inject.Provider<SecurityService> securityService;
-
-    @Inject
-    public ModerationService(PlayerDataRepository playerDataRepository,
-                             BanDataRepository banDataRepository,
-                             MuteDataRepository muteDataRepository,
-                             SessionService sessionService,
-                             NetworkService network,
-                             FindService find,
-                             TimeService timeService,
-                             AuditService auditService,
-                             TomlXcoreConfig config,
-                             jakarta.inject.Provider<SecurityService> securityService) {
-        this.playerDataRepository = playerDataRepository;
-        this.banDataRepository = banDataRepository;
-        this.muteDataRepository = muteDataRepository;
-        this.sessionService = sessionService;
-        this.network = network;
-        this.find = find;
-        this.time = timeService;
-        this.auditService = auditService;
-        this.config = config;
-        this.securityService = securityService;
-    }
-
-    public ModerationService(PlayerDataRepository playerDataRepository,
-                             BanDataRepository banDataRepository,
-                             MuteDataRepository muteDataRepository,
-                             SessionService sessionService,
-                             NetworkService network,
-                             FindService find,
-                             TimeService timeService,
-                             AuditService auditService,
-                             TomlXcoreConfig config) {
-        this(playerDataRepository, banDataRepository, muteDataRepository, sessionService, network, find, timeService, auditService, config, () -> null);
-    }
 
     /**
      * Executes a unified ban command.
@@ -473,10 +439,7 @@ public class ModerationService {
         network.post(ModerationProtocolMapper.toMuteCreated(mute, config.server.name, eventOccurredAt(audit)));
         postAuditEvent(audit);
 
-        SecurityService sec = security();
-        if (sec != null) {
-            sec.setMuted(target.uuid, mute);
-        }
+        securityService.get().setMuted(target.uuid, mute);
 
         return ModerationResult.success("Player '" + target.nickname + "' muted successfully", mute);
     }
@@ -500,10 +463,7 @@ public class ModerationService {
 
         auditAndPublishPardon(AuditAction.UNMUTE, target.uuid, target.pid, target.nickname, null, adminName, adminDiscordId);
 
-        SecurityService sec = security();
-        if (sec != null) {
-            sec.clearMute(target.uuid);
-        }
+        securityService.get().clearMute(target.uuid);
 
         return ModerationResult.success("Player '" + target.nickname + "' unmuted successfully", target);
     }
@@ -514,10 +474,6 @@ public class ModerationService {
 
     public ModerationResult<PlayerData> unmuteById(int id, String adminName, String adminDiscordId) {
         return unmutePlayer(sessionService.getOrLoadFromDb(id), adminName, adminDiscordId);
-    }
-
-    private SecurityService security() {
-        return securityService != null ? securityService.get() : null;
     }
 
     public ModerationResult<BanData> tempBanByUuidOrIp(String uuid, String ip, String name, Duration duration, String reason, String adminName, String adminDiscordId) {

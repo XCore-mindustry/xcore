@@ -2,6 +2,7 @@ package org.xcore.plugin.service;
 
 import arc.Core;
 import jakarta.inject.Inject;
+import jakarta.inject.Named;
 import jakarta.inject.Singleton;
 import mindustry.core.Version;
 import mindustry.gen.Groups;
@@ -12,6 +13,7 @@ import org.xcore.plugin.config.TomlXcoreConfig;
 
 import java.nio.ByteBuffer;
 import java.util.concurrent.TimeUnit;
+import java.util.function.LongSupplier;
 
 import static mindustry.Vars.state;
 import static org.xcore.plugin.common.PacketUtils.writeString;
@@ -22,17 +24,13 @@ public class ServerDiscoveryService {
     private final TomlXcoreConfig config;
     private final Async async;
 
-    @Inject
-    public ServerDiscoveryService(TomlXcoreConfig config, Async async) {
-        this(config, async, REFRESH_INTERVAL_NANOS);
-    }
+    private final LongSupplier nanoTime;
 
-    /** Test seam: the interval is what staleness is measured against, so a test can set it
-     * to zero rather than sleeping through a real one. */
-    ServerDiscoveryService(TomlXcoreConfig config, Async async, long refreshIntervalNanos) {
+    @Inject
+    public ServerDiscoveryService(TomlXcoreConfig config, Async async, @Named("nanoTime") LongSupplier nanoTime) {
         this.config = config;
         this.async = async;
-        this.refreshIntervalNanos = refreshIntervalNanos;
+        this.nanoTime = nanoTime;
     }
 
     /**
@@ -41,8 +39,6 @@ public class ServerDiscoveryService {
      * taken a moment earlier, and it bounds how much game-thread work a flood can cause.
      */
     private static final long REFRESH_INTERVAL_NANOS = TimeUnit.MILLISECONDS.toNanos(500);
-
-    private final long refreshIntervalNanos;
 
     /**
      * Sampled state, read only on the game thread. Volatile rather than atomic because
@@ -124,7 +120,7 @@ public class ServerDiscoveryService {
     }
 
     private boolean isStale(DiscoverySnapshot snapshot) {
-        return System.nanoTime() - snapshot.capturedAtNanos() >= refreshIntervalNanos;
+        return nanoTime.getAsLong() - snapshot.capturedAtNanos() >= REFRESH_INTERVAL_NANOS;
     }
 
     private DiscoverySnapshot capture() {
@@ -140,7 +136,7 @@ public class ServerDiscoveryService {
                 state.rules.mode().ordinal(),
                 config.server.playerLimit > 0 ? config.server.playerLimit + Groups.player.count(player -> player.admin) : 0,
                 state.rules.modeName,
-                System.nanoTime()
+                nanoTime.getAsLong()
         );
     }
 

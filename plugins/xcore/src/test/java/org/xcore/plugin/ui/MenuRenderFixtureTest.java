@@ -29,8 +29,6 @@ import org.xcore.plugin.model.AggregatedPlayerStats;
 import org.xcore.plugin.model.ModeStatsSummary;
 import org.xcore.plugin.model.PlayerData;
 import org.xcore.plugin.model.PlayerStatsOverview;
-import org.xcore.plugin.service.PlayerDisplayService;
-import org.xcore.plugin.service.PlayerProfileSettingsService;
 import org.xcore.plugin.session.Session;
 import org.xcore.plugin.session.SessionService;
 import org.xcore.plugin.ui.kit.LayoutAssert;
@@ -41,6 +39,7 @@ import org.xcore.plugin.ui.menu.ProfileDetails;
 import org.xcore.plugin.ui.menu.TopMenu;
 import org.xcore.plugin.ui.menu.TopUiController;
 import org.xcore.testkit.ui.MenuFixtures;
+import org.xcore.plugin.ui.menu.PlayerMenuFixture;
 
 import java.io.IOException;
 import java.nio.file.Path;
@@ -118,9 +117,10 @@ class MenuRenderFixtureTest {
     @FieldSource("org.xcore.plugin.ui.kit.LayoutAssert#LANGUAGES")
     void exportLocalizedMenus(String language) throws IOException {
         session.localization = LayoutAssert.localization(language);
-        PlayerMenu players = new PlayerMenu(new TomlSecretsConfig(), sessions, null, null,
-                Bundle.INSTANCE, mock(PlayerDisplayService.class), mock(PlayerProfileSettingsService.class),
-                null, menus, null, null);
+        var playerMenu = new PlayerMenuFixture();
+        playerMenu.sessions = sessions;
+        playerMenu.menus = menus;
+        PlayerMenu players = playerMenu.build();
         for (var tab : PlayerSettingsUiController.Tab.values()) {
             fixture = "settings-" + language + "-" + tab.name().toLowerCase(Locale.ROOT);
             players.openSettingsUi(session, session.data, tab);
