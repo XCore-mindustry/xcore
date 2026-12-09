@@ -13,7 +13,7 @@ import org.junit.jupiter.api.Test;
 import org.xcore.plugin.config.TomlXcoreConfig;
 import org.xcore.plugin.concurrent.Async;
 import org.xcore.plugin.concurrent.MainThreadDispatcher;
-import org.xcore.plugin.concurrent.StorageExecutor;
+import org.xcore.plugin.concurrent.RealStorageExecutor;
 import org.xcore.plugin.model.PlayerData;
 import org.xcore.plugin.rating.ladder.LadderService;
 import org.xcore.plugin.database.repository.PlayerDataRepository;
@@ -57,7 +57,7 @@ class ModerationTransportHandlerTest {
         NetServer netServer = mock(NetServer.class);
         netServer.admins = mock(Administration.class);
         Vars.netServer = netServer;
-        async = new Async(new StorageExecutor(4), Runnable::run);
+        async = new Async(RealStorageExecutor.create(), Runnable::run);
     }
 
     @AfterEach
@@ -170,7 +170,7 @@ class ModerationTransportHandlerTest {
 
         ModerationTransportHandler handler = new ModerationTransportHandler(
                 network, sessionService, config, playerDisplayService,
-                mock(LadderService.class), new Async(new StorageExecutor(4), deferred),
+                mock(LadderService.class), new Async(RealStorageExecutor.create(), deferred),
                 new org.xcore.plugin.permission.RemoteConsoleScope());
 
         Map<Class<?>, Cons<?>> listeners = new HashMap<>();

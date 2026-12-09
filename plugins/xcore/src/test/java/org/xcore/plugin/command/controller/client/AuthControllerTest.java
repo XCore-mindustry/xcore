@@ -8,6 +8,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.xcore.plugin.cloud.XCoreSender;
 import org.xcore.plugin.concurrent.MainThreadDispatcher;
+import org.xcore.plugin.concurrent.RealStorageExecutor;
 import org.xcore.plugin.concurrent.StorageExecutor;
 import org.xcore.plugin.localization.Localization;
 import org.xcore.plugin.model.PlayerData;
@@ -47,7 +48,7 @@ class AuthControllerTest {
         sessionService = mock(SessionService.class);
         playerDisplayService = mock(PlayerDisplayService.class);
         // Use single-thread StorageExecutor for predictable testing
-        storageExecutor = new StorageExecutor(4);
+        storageExecutor = RealStorageExecutor.create();
 
         // Synchronous main-thread dispatcher for immediate continuation in tests
         MainThreadDispatcher synchronousMainThread = Runnable::run;

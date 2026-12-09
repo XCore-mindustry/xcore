@@ -73,7 +73,7 @@ class MapCatalogTriggerTest {
                 serviceWithTracingCatalog(),
                 mock(org.xcore.plugin.database.repository.MapDataRepository.class),
                 new org.xcore.plugin.concurrent.Async(
-                        new org.xcore.plugin.concurrent.StorageExecutor(4), Runnable::run)
+                        org.xcore.plugin.concurrent.RealStorageExecutor.create(), Runnable::run)
         , mock(org.xcore.plugin.database.repository.MapUploadRepository.class), mock(MapInspectionService.class));
         transport.registerListeners();
         Events.fire(new EventType.ServerLoadEvent());
@@ -103,7 +103,7 @@ class MapCatalogTriggerTest {
                 mapService,
                 mock(org.xcore.plugin.database.repository.MapDataRepository.class),
                 new org.xcore.plugin.concurrent.Async(
-                        new org.xcore.plugin.concurrent.StorageExecutor(4), Runnable::run)
+                        org.xcore.plugin.concurrent.RealStorageExecutor.create(), Runnable::run)
         , mock(org.xcore.plugin.database.repository.MapUploadRepository.class), mock(MapInspectionService.class));
         transport.registerListeners();
         CAPTURED.clear();

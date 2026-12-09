@@ -1,8 +1,8 @@
 package org.xcore.plugin.cases;
 
 import io.avaje.inject.PreDestroy;
-import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
+import lombok.RequiredArgsConstructor;
 import mindustry.gen.Player;
 import org.xcore.plugin.concurrent.GameThread;
 import org.xcore.plugin.model.PlayerPids;
@@ -11,34 +11,24 @@ import org.xcore.plugin.startup.ShutdownOrder;
 import org.xcore.protocol.generated.shared.CaseChatLineV1;
 import org.xcore.protocol.generated.shared.CaseChatLineV1Role;
 
+import java.time.Clock;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
-import java.util.function.LongSupplier;
 
 @Singleton
+@RequiredArgsConstructor
 public class RecentChatBuffer {
     static final int CAPACITY = 200;
     static final long RETENTION_MILLIS = 15 * 60_000L;
     private final CasesFeature feature;
     private final SessionService sessions;
-    private final LongSupplier clock;
+    private final Clock clock;
     private final ArrayDeque<Line> lines = new ArrayDeque<>();
     private volatile boolean stopped;
     private long nextOrder;
-
-    @Inject
-    public RecentChatBuffer(CasesFeature feature, SessionService sessions) {
-        this(feature, sessions, System::currentTimeMillis);
-    }
-
-    RecentChatBuffer(CasesFeature feature, SessionService sessions, LongSupplier clock) {
-        this.feature = feature;
-        this.sessions = sessions;
-        this.clock = clock;
-    }
 
     public synchronized void record(Player player, String text, boolean team) {
         GameThread.require("RecentChatBuffer.record");
@@ -53,7 +43,7 @@ public class RecentChatBuffer {
         if (!active() || text == null || text.stripLeading().startsWith("/")) return;
         prune();
         if (lines.size() == CAPACITY) lines.removeFirst();
-        lines.addLast(new Line(clock.getAsLong(), nextOrder++, uuid, PlayerPids.orNull(pid),
+        lines.addLast(new Line(clock.millis(), nextOrder++, uuid, PlayerPids.orNull(pid),
                 CaseText.name(name), CaseText.plain(text, 256), team));
     }
 
@@ -62,7 +52,7 @@ public class RecentChatBuffer {
         if (!active()) return List.of();
         prune();
         int count = Math.clamp(limit, 0, 30);
-        long since = clock.getAsLong() - Math.clamp(windowSeconds, 0, 900) * 1000L;
+        long since = clock.millis() - Math.clamp(windowSeconds, 0, 900) * 1000L;
         var recent = lines.stream().filter(line -> line.at() >= since).toList().reversed();
         var selected = new ArrayList<Line>();
         for (Line line : recent) {
@@ -87,7 +77,7 @@ public class RecentChatBuffer {
     }
 
     private void prune() {
-        long since = clock.getAsLong() - RETENTION_MILLIS;
+        long since = clock.millis() - RETENTION_MILLIS;
         while (!lines.isEmpty() && lines.peekFirst().at() < since) lines.removeFirst();
     }
 

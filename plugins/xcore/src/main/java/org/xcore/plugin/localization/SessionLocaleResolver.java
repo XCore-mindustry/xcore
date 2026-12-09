@@ -4,8 +4,8 @@ import com.ospx.flubundle.Bundle;
 import com.ospx.flubundle.LocaleCodes;
 import com.ospx.flubundle.LocaleResolver;
 import io.avaje.inject.PostConstruct;
-import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
+import lombok.RequiredArgsConstructor;
 import mindustry.gen.Player;
 import mindustry.net.Packets;
 import org.xcore.plugin.common.PLog;
@@ -14,10 +14,10 @@ import org.xcore.plugin.database.repository.PlayerDataRepository;
 import org.xcore.plugin.session.Session;
 import org.xcore.plugin.session.SessionService;
 
+import java.time.Clock;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.function.LongSupplier;
 
 /**
  * Makes the shared {@link Bundle} honour the language a player selected in settings, so every
@@ -30,6 +30,7 @@ import java.util.function.LongSupplier;
  * those use what is known in memory and otherwise the client locale.
  */
 @Singleton
+@RequiredArgsConstructor
 public class SessionLocaleResolver implements LocaleResolver {
 
     /** A remembered language older than this is re-read from the database when that is allowed. */
@@ -42,21 +43,8 @@ public class SessionLocaleResolver implements LocaleResolver {
     private final Bundle bundle;
     private final SessionService sessionService;
     private final PlayerDataRepository playerDataRepository;
-    private final LongSupplier clock;
+    private final Clock clock;
     private final Map<String, Known> known = new ConcurrentHashMap<>();
-
-    @Inject
-    public SessionLocaleResolver(Bundle bundle, SessionService sessionService, PlayerDataRepository playerDataRepository) {
-        this(bundle, sessionService, playerDataRepository, System::currentTimeMillis);
-    }
-
-    SessionLocaleResolver(Bundle bundle, SessionService sessionService, PlayerDataRepository playerDataRepository,
-                          LongSupplier clock) {
-        this.bundle = bundle;
-        this.sessionService = sessionService;
-        this.playerDataRepository = playerDataRepository;
-        this.clock = clock;
-    }
 
     @PostConstruct
     public void install() {
@@ -83,8 +71,8 @@ public class SessionLocaleResolver implements LocaleResolver {
         }
 
         Known entry = known.get(packet.uuid);
-        boolean fresh = entry != null && clock.getAsLong() - entry.at() < FRESH_MILLIS;
-        if (!fresh && playerDataRepository != null && !GameThread.isGameThread()) {
+        boolean fresh = entry != null && clock.millis() - entry.at() < FRESH_MILLIS;
+        if (!fresh && !GameThread.isGameThread()) {
             try {
                 String stored = playerDataRepository.findLanguage(packet.uuid);
                 entry = store(packet.uuid, stored == null ? "auto" : stored);
@@ -101,7 +89,7 @@ public class SessionLocaleResolver implements LocaleResolver {
         }
         String language = normalize(session.data.language);
         Known entry = known.get(session.data.uuid);
-        if (entry == null || !entry.language().equals(language) || clock.getAsLong() - entry.at() > FRESH_MILLIS / 2) {
+        if (entry == null || !entry.language().equals(language) || clock.millis() - entry.at() > FRESH_MILLIS / 2) {
             store(session.data.uuid, language);
         }
     }
@@ -110,7 +98,7 @@ public class SessionLocaleResolver implements LocaleResolver {
         if (known.size() >= MAX_REMEMBERED) {
             known.clear();
         }
-        Known entry = new Known(normalize(language), clock.getAsLong());
+        Known entry = new Known(normalize(language), clock.millis());
         known.put(uuid, entry);
         return entry;
     }

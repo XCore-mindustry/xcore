@@ -13,6 +13,7 @@ import org.xcore.plugin.service.NetworkService;
 import org.xcore.plugin.session.Session;
 import org.xcore.plugin.session.SessionService;
 
+import java.time.Clock;
 import java.util.Locale;
 
 import static org.mockito.Mockito.mock;
@@ -25,10 +26,10 @@ public final class CasesWorld {
     public final NetworkService network = mock(NetworkService.class);
     public final CasesFeature feature = new CasesFeature(secrets, config);
     public final CasesTestLoop loop = new CasesTestLoop();
-    public final RecentChatBuffer chat = new RecentChatBuffer(feature, sessions);
-    public final RecentPlayers recent = new RecentPlayers(feature, secrets);
+    public final RecentChatBuffer chat = new RecentChatBuffer(feature, sessions, Clock.systemUTC());
+    public final RecentPlayers recent = new RecentPlayers(feature, secrets, Clock.systemUTC());
     public final BlockHistoryRegistry history = new BlockHistoryRegistry();
-    public final ReportRateLimiter limiter = new ReportRateLimiter(secrets);
+    public final ReportRateLimiter limiter = new ReportRateLimiter(secrets, Clock.systemUTC());
     public final CaseEvidenceService evidence = new CaseEvidenceService(feature, chat, recent, history);
     public final ReportService reports = new ReportService(feature, secrets, config, sessions, recent, evidence,
             limiter, network, loop.async);

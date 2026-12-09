@@ -76,7 +76,7 @@ class GameDataRepositoryLogicTest {
         doThrow(new com.mongodb.MongoSocketReadException("reset", new com.mongodb.ServerAddress()))
                 .doThrow(duplicate).when(documents).insertOne(any(Document.class));
         var totals = mock(org.xcore.plugin.service.stats.PlayerTotalsStore.class);
-        var storage = new org.xcore.plugin.concurrent.StorageExecutor(2);
+        var storage = org.xcore.plugin.concurrent.RealStorageExecutor.create();
         var retrying = new GameDataRepository(database, null, new TomlSecretsConfig(), totals, storage, null);
         retrying.retryDelaysMs = new long[]{1};
         try {
@@ -100,7 +100,7 @@ class GameDataRepositoryLogicTest {
         when(totals.enabled()).thenReturn(true);
         var lost = new com.mongodb.MongoSocketReadException("reset", new com.mongodb.ServerAddress());
         when(totals.write(any())).thenThrow(lost).thenReturn(false);
-        var storage = new org.xcore.plugin.concurrent.StorageExecutor(2);
+        var storage = org.xcore.plugin.concurrent.RealStorageExecutor.create();
         var retrying = new GameDataRepository(database, null, new TomlSecretsConfig(), totals, storage, null);
         retrying.retryDelaysMs = new long[]{1};
         try {
@@ -142,7 +142,7 @@ class GameDataRepositoryLogicTest {
             firstAttempt.countDown();
             throw new com.mongodb.MongoSocketReadException("reset", new com.mongodb.ServerAddress());
         });
-        var storage = new org.xcore.plugin.concurrent.StorageExecutor(2);
+        var storage = org.xcore.plugin.concurrent.RealStorageExecutor.create();
         var repository = new GameDataRepository(database, null, new TomlSecretsConfig(), totals, storage, null);
         // Far longer than the test: only the shutdown can bring the retry forward.
         repository.retryDelaysMs = new long[]{600_000};
@@ -181,7 +181,7 @@ class GameDataRepositoryLogicTest {
             }
             return true;
         });
-        var storage = new org.xcore.plugin.concurrent.StorageExecutor(2);
+        var storage = org.xcore.plugin.concurrent.RealStorageExecutor.create();
         var repository = new GameDataRepository(database, null, new TomlSecretsConfig(), totals, storage, null);
         try {
             repository.saveOnceAsync(GameData.builder().matchId("match-1").build());

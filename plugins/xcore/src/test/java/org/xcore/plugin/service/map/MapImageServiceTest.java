@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.xcore.plugin.concurrent.Async;
 import org.xcore.plugin.concurrent.GameThread;
+import org.xcore.plugin.concurrent.RealStorageExecutor;
 import org.xcore.plugin.concurrent.StorageExecutor;
 import org.xcore.plugin.config.TomlSecretsConfig;
 import org.xcore.plugin.service.MapService;
@@ -54,7 +55,7 @@ class MapImageServiceTest {
     void start() throws Exception {
         GameThread.setGameThreadOverride(Thread.currentThread());
         engine = HeadlessWorld.builder().dimensions(8, 8).build();
-        storage = new StorageExecutor(4);
+        storage = RealStorageExecutor.create();
         file = new MsavFixture().write(directory);
         when(maps.findMapByFileName(anyString())).thenReturn(null);
         when(maps.findMapByFileName("arena.msav")).thenReturn(new Map(new Fi(file.toFile()), 5, 5, new arc.struct.StringMap(), true));

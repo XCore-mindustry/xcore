@@ -16,6 +16,7 @@ import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.wait.strategy.Wait;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
+import org.xcore.plugin.concurrent.RealStorageExecutor;
 import org.xcore.plugin.concurrent.StorageExecutor;
 import org.xcore.plugin.config.TomlSecretsConfig;
 import org.xcore.plugin.config.TomlXcoreConfig;
@@ -106,7 +107,7 @@ class StorageMergeContractIntegrationTest {
             if (!docs.isEmpty()) database.getCollection(collection, BsonDocument.class).insertMany(docs);
         });
 
-        var storage = new StorageExecutor(1);
+        var storage = RealStorageExecutor.create();
         try {
             var result = merges(database, storage).merge(new AccountMergeService.MergeRequest(
                     "#" + request.get("source_pid").getAsInt(), "#" + request.get("target_pid").getAsInt(),

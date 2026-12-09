@@ -5,7 +5,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.xcore.plugin.concurrent.Async;
-import org.xcore.plugin.concurrent.StorageExecutor;
+import org.xcore.plugin.concurrent.RealStorageExecutor;
 import org.xcore.plugin.config.TomlSecretsConfig;
 import org.xcore.plugin.database.repository.PlayerDataRepository;
 import org.xcore.plugin.integration.idempotency.InMemoryIdempotencyLedger;
@@ -77,7 +77,7 @@ class SeasonLifecycleServiceTest {
             lifecycle = new SeasonLifecycleService(seasons, resolver, schedule,
                     new SeasonFinalizer(standings, players, schedule), prizes, ledger, audit, config,
                     // The "game thread" continuation runs inline.
-                    new Async(new StorageExecutor(4), Runnable::run), clock);
+                    new Async(RealStorageExecutor.create(), Runnable::run), clock);
             lifecycle.addObserver(observed::add);
             lifecycle.addEvents(events);
             ladders = new LadderService(standings, ledger, lifecycle);

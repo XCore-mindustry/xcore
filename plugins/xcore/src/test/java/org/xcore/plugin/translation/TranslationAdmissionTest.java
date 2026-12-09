@@ -35,7 +35,7 @@ class TranslationAdmissionTest {
     void slots_areCapped() {
         TomlXcoreConfig config = new TomlXcoreConfig();
         config.translation.limits.maxConcurrentRequests = 1;
-        TranslationAdmission admission = new TranslationAdmission(config);
+        TranslationAdmission admission = new TranslationAdmission(config, System::nanoTime);
 
         assertThat(admission.tryAcquireSlot()).isTrue();
         assertThat(admission.tryAcquireSlot()).isFalse();
