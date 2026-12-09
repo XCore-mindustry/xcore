@@ -293,17 +293,21 @@ public final class ConfigTomlTemplateWriter {
         [translation.providers.google]
         type = "google"
         enabled = true
-        # Provider API key (keep secret).
-        api_key = ""
-        base_url = "https://api.openai.com/v1"
-        model = "gpt-5.4"
-        api_mode = ""
-        organization = ""
-        project = ""
-        timeout_seconds = 15
-        max_retries = 1
-        temperature = 0.0
-        supported_languages = []
+
+        # An OpenAI-compatible provider. Add "openai" to pipeline to use it.
+        # [translation.providers.openai]
+        # type = "openai"
+        # enabled = true
+        # api_key = ""  # keep secret
+        # base_url = "https://api.openai.com/v1"
+        # model = "gpt-5.4"
+        # api_mode = ""
+        # organization = ""
+        # project = ""
+        # timeout_seconds = 15
+        # max_retries = 1
+        # temperature = 0.0
+        # supported_languages = []
         """;
     }
 }
