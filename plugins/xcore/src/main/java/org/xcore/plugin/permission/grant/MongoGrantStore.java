@@ -44,15 +44,11 @@ public class MongoGrantStore implements GrantStore {
 
     @Inject
     public MongoGrantStore(MongoDatabase database, TomlSecretsConfig config) {
-        this(database.getCollection(COLLECTION, Document.class));
+        this.collection = database.getCollection(COLLECTION, Document.class);
         // Read-only stores must not perform index-management writes during creation.
         if (!config.database.readOnly) {
             collection.createIndex(new Document(GRANTS + "." + EXPIRES_AT, 1));
         }
-    }
-
-    MongoGrantStore(MongoCollection<Document> collection) {
-        this.collection = collection;
     }
 
     @Override

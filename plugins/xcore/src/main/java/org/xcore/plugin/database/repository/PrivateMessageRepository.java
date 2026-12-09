@@ -40,10 +40,6 @@ public class PrivateMessageRepository extends DataRepository<PrivateMessage> {
         collection.createIndex(new Document("to_uuid", 1).append("from_uuid", 1).append("created_at", -1), new IndexOptions());
     }
 
-    public PrivateMessageRepository(MongoDatabase database, TomlSecretsConfig secretsConfig) {
-        this(database, null, secretsConfig);
-    }
-
     public List<PrivateMessage> findInbox(String uuid, int skip, int limit) {
         return collection.find(inboxFilter(uuid))
                 .sort(Sorts.descending("created_at", "_id"))
@@ -65,9 +61,6 @@ public class PrivateMessageRepository extends DataRepository<PrivateMessage> {
     }
 
     public java.util.concurrent.CompletionStage<Long> countUnreadAsync(String uuid) {
-        if (reactiveCollection == null) {
-            return java.util.concurrent.CompletableFuture.completedFuture(countUnread(uuid));
-        }
         return MongoAsync.first(reactiveCollection.countDocuments(Filters.and(
                 eq("to_uuid", uuid),
                 eq("recipient_deleted", false),

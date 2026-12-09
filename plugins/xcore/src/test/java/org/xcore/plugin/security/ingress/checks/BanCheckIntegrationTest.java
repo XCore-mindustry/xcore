@@ -23,6 +23,7 @@ import org.xcore.plugin.concurrent.Async;
 import org.xcore.plugin.concurrent.StorageExecutor;
 import org.xcore.plugin.config.TomlSecretsConfig;
 import org.xcore.plugin.database.repository.BanDataRepository;
+import org.xcore.plugin.database.repository.BanDataRepositoryFixture;
 import org.xcore.plugin.security.ingress.AccessResult;
 
 import java.time.Instant;
@@ -72,7 +73,10 @@ class BanCheckIntegrationTest {
         database.drop();
         var config = new TomlSecretsConfig();
         config.externalLinks.discordUrl = "https://discord.example";
-        repository = new BanDataRepository(database, config);
+        var fixture = new BanDataRepositoryFixture();
+        fixture.database = database;
+        fixture.secrets = config;
+        repository = fixture.build();
         database.getCollection("players").insertOne(new Document("uuid", "uuid-1").append("pid", 567));
         var bundle = new Bundle(Locale.ENGLISH);
         bundle.addSource(new Fi("src/main/resources/bundles"));

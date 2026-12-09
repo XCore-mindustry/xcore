@@ -20,10 +20,10 @@ import org.xcore.plugin.concurrent.StorageExecutor;
 import org.xcore.plugin.config.TomlSecretsConfig;
 import org.xcore.plugin.config.TomlXcoreConfig;
 import org.xcore.plugin.database.MongoTransactions;
-import org.xcore.plugin.database.repository.BanDataRepository;
-import org.xcore.plugin.database.repository.GameDataRepository;
-import org.xcore.plugin.database.repository.MuteDataRepository;
-import org.xcore.plugin.database.repository.PlayerDataRepository;
+import org.xcore.plugin.database.repository.BanDataRepositoryFixture;
+import org.xcore.plugin.database.repository.GameDataRepositoryFixture;
+import org.xcore.plugin.database.repository.MuteDataRepositoryFixture;
+import org.xcore.plugin.database.repository.PlayerDataRepositoryFixture;
 import org.xcore.plugin.localization.TranslatorLanguagesProvider;
 import org.xcore.plugin.permission.grant.MongoGrantStore;
 import org.xcore.plugin.rating.ladder.LadderService;
@@ -134,14 +134,27 @@ class StorageMergeContractIntegrationTest {
         var secrets = new TomlSecretsConfig();
         var config = new TomlXcoreConfig();
         config.server.name = "merge-contract";
-        var players = new PlayerDataRepository(database, secrets);
-        var totals = new PlayerTotalsStore(database, new MongoTransactions(client), storage, config, secrets);
-        var games = new GameDataRepository(database, null, secrets, totals, storage, null);
+        var playerRepository = new PlayerDataRepositoryFixture();
+        playerRepository.database = database;
+        playerRepository.secrets = secrets;
+        var players = playerRepository.build();
+        var gameRepository = new GameDataRepositoryFixture();
+        gameRepository.database = database;
+        gameRepository.secrets = secrets;
+        gameRepository.totals = new PlayerTotalsStore(database, new MongoTransactions(client), storage, config, secrets, null);
+        gameRepository.storage = storage;
+        var games = gameRepository.build();
+        var bans = new BanDataRepositoryFixture();
+        bans.database = database;
+        bans.secrets = secrets;
+        var mutes = new MuteDataRepositoryFixture();
+        mutes.database = database;
+        mutes.secrets = secrets;
         var sessions = mock(SessionService.class);
         when(sessions.getOrLoadFromDb(anyInt())).thenAnswer(call -> players.findByPid(call.getArgument(0)));
         var find = new FindService(sessions, mock(TranslatorLanguagesProvider.class));
-        return new AccountMergeService(client, players, games, new BanDataRepository(database, secrets),
-                new MuteDataRepository(database, secrets), new MongoGrantStore(database, secrets), mock(AuditService.class), sessions,
+        return new AccountMergeService(client, players, games, bans.build(),
+                mutes.build(), new MongoGrantStore(database, secrets), mock(AuditService.class), sessions,
                 mock(PlayerDisplayService.class), mock(NetworkService.class), find, mock(TopMenuCacheService.class),
                 mock(LadderService.class), config);
     }

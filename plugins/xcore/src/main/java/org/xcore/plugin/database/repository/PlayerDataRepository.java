@@ -52,7 +52,7 @@ public class PlayerDataRepository extends DataRepository<PlayerData> {
 
         super(database, reactiveMongoStore, "players", PlayerData.class, secretsConfig);
         this.counters = database.getCollection("counters");
-        this.reactiveCounters = reactiveMongoStore != null ? reactiveMongoStore.collection("counters", Document.class) : null;
+        this.reactiveCounters = reactiveMongoStore.collection("counters", Document.class);
 
         collection.createIndex(new Document("uuid", 1), new IndexOptions().unique(true));
         collection.createIndex(new Document("pid", 1));
@@ -66,10 +66,6 @@ public class PlayerDataRepository extends DataRepository<PlayerData> {
         collection.createIndex(new Document("discord_id", 1));
         collection.createIndex(new Document("total_play_time", -1).append("pid", 1));
         collection.createIndex(new Document("hexed_rank", -1).append("hexed_points", -1).append("pid", 1));
-    }
-
-    public PlayerDataRepository(MongoDatabase database, TomlSecretsConfig secretsConfig) {
-        this(database, null, secretsConfig);
     }
 
     @Override
@@ -103,8 +99,6 @@ public class PlayerDataRepository extends DataRepository<PlayerData> {
     @Override
     public java.util.concurrent.CompletionStage<Boolean> saveAsync(PlayerData data) {
         if (data == null || isReadOnly()) return java.util.concurrent.CompletableFuture.completedFuture(false);
-        if (reactiveCollection == null) return java.util.concurrent.CompletableFuture.failedFuture(
-                new IllegalStateException("Reactive MongoDB store is required for saveAsync"));
         var pid = !PlayerPids.isAssigned(data.pid) ? generatePidAsync()
                 : java.util.concurrent.CompletableFuture.completedFuture(data.pid);
         return pid.thenCompose(value -> {
@@ -165,10 +159,6 @@ public class PlayerDataRepository extends DataRepository<PlayerData> {
     }
 
     public java.util.concurrent.CompletionStage<Integer> generatePidAsync() {
-        if (reactiveCounters == null) {
-            return java.util.concurrent.CompletableFuture.failedFuture(new IllegalStateException(
-                    "Reactive MongoDB store is required for generatePidAsync"));
-        }
         Document find = new Document("_id", "player_id");
         Document update = new Document("$inc", new Document("seq", 1));
         var options = new FindOneAndUpdateOptions().upsert(true).returnDocument(ReturnDocument.AFTER);
@@ -235,10 +225,6 @@ public class PlayerDataRepository extends DataRepository<PlayerData> {
         if (uuid == null || uuid.isBlank()) {
             return java.util.concurrent.CompletableFuture.completedFuture(null);
         }
-        if (reactiveCollection == null) {
-            return java.util.concurrent.CompletableFuture.failedFuture(new IllegalStateException(
-                    "Reactive MongoDB store is required for findByUuidAsync"));
-        }
         return MongoAsync.first(reactiveCollection.find(eq("uuid", uuid)));
     }
 
@@ -247,10 +233,6 @@ public class PlayerDataRepository extends DataRepository<PlayerData> {
     }
 
     public java.util.concurrent.CompletionStage<PlayerData> findByPidAsync(int id) {
-        if (reactiveCollection == null) {
-            return java.util.concurrent.CompletableFuture.failedFuture(new IllegalStateException(
-                    "Reactive MongoDB store is required for findByPidAsync"));
-        }
         return MongoAsync.first(reactiveCollection.find(eq("pid", id)));
     }
 
@@ -267,10 +249,6 @@ public class PlayerDataRepository extends DataRepository<PlayerData> {
     public java.util.concurrent.CompletionStage<PlayerData> findByUsernameAsync(String username) {
         if (username == null || username.isBlank()) {
             return java.util.concurrent.CompletableFuture.completedFuture(null);
-        }
-        if (reactiveCollection == null) {
-            return java.util.concurrent.CompletableFuture.failedFuture(new IllegalStateException(
-                    "Reactive MongoDB store is required for findByUsernameAsync"));
         }
 
         return MongoAsync.first(
@@ -303,7 +281,7 @@ public class PlayerDataRepository extends DataRepository<PlayerData> {
      * Called once on plugin startup, before any session is registered.
      */
     public java.util.concurrent.CompletionStage<Long> clearOnlineFlagsAsync() {
-        if (reactiveCollection == null || isReadOnly()) {
+        if (isReadOnly()) {
             return java.util.concurrent.CompletableFuture.completedFuture(0L);
         }
 
@@ -542,11 +520,6 @@ public class PlayerDataRepository extends DataRepository<PlayerData> {
             return java.util.concurrent.CompletableFuture.completedFuture(false);
         }
 
-        if (reactiveCollection == null) {
-            return java.util.concurrent.CompletableFuture.failedFuture(new IllegalStateException(
-                    "Reactive MongoDB store is required for updateByUuidAsync"));
-        }
-
         return MongoAsync.first(reactiveCollection.updateOne(
                 eq("uuid", uuid),
                 Updates.combine(
@@ -599,10 +572,6 @@ public class PlayerDataRepository extends DataRepository<PlayerData> {
     public java.util.concurrent.CompletionStage<Long> deleteBotsAsync() {
         if (isReadOnly()) {
             return java.util.concurrent.CompletableFuture.completedFuture(0L);
-        }
-        if (reactiveCollection == null) {
-            return java.util.concurrent.CompletableFuture.failedFuture(new IllegalStateException(
-                    "Reactive MongoDB store is required for deleteBotsAsync"));
         }
         return MongoAsync.first(reactiveCollection.deleteMany(lt("total_play_time", 2)))
                 .thenApply(result -> result == null ? 0L : result.getDeletedCount());

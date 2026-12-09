@@ -38,17 +38,9 @@ public class MapEntityRepository extends DataRepository<MapEntity> {
         collection.createIndex(new Document("reputation", -1));
     }
 
-    public MapEntityRepository(MongoDatabase database, TomlSecretsConfig secretsConfig) {
-        this(database, null, secretsConfig);
-    }
-
     public CompletionStage<MapEntity> findByContentHashAsync(String contentHash) {
         if (contentHash == null || contentHash.isBlank()) {
             return CompletableFuture.completedFuture(null);
-        }
-        if (reactiveCollection == null) {
-            return CompletableFuture.failedFuture(new IllegalStateException(
-                    "Reactive MongoDB store is required for findByContentHashAsync"));
         }
         return MongoAsync.first(reactiveCollection.find(eq("content_hash", contentHash)));
     }
@@ -56,10 +48,6 @@ public class MapEntityRepository extends DataRepository<MapEntity> {
     public CompletionStage<java.util.List<MapEntity>> findBySlugAsync(String slug) {
         if (slug == null || slug.isBlank()) {
             return CompletableFuture.completedFuture(java.util.List.of());
-        }
-        if (reactiveCollection == null) {
-            return CompletableFuture.failedFuture(new IllegalStateException(
-                    "Reactive MongoDB store is required for findBySlugAsync"));
         }
         return MongoAsync.list(reactiveCollection.find(eq("slug", slug)));
     }

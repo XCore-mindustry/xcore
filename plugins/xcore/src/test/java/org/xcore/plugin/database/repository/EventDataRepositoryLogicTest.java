@@ -10,12 +10,14 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.xcore.plugin.config.TomlSecretsConfig;
+import org.xcore.plugin.database.ReactiveMongoStore;
 import org.xcore.plugin.database.repository.EventDataRepository.Listing;
 import org.xcore.plugin.model.EventData;
 
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.RETURNS_DEEP_STUBS;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -30,7 +32,7 @@ class EventDataRepositoryLogicTest {
         MongoCollection<EventData> collection = mock(MongoCollection.class);
         when(database.getCollection("events", EventData.class)).thenReturn(collection);
 
-        repository = new EventDataRepository(database, new TomlSecretsConfig());
+        repository = new EventDataRepository(database, mock(ReactiveMongoStore.class, RETURNS_DEEP_STUBS), new TomlSecretsConfig());
     }
 
     @Test

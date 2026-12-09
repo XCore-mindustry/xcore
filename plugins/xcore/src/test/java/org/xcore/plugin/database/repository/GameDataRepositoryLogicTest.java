@@ -5,7 +5,6 @@ import com.mongodb.client.MongoDatabase;
 import org.bson.Document;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.xcore.plugin.config.TomlSecretsConfig;
 import org.xcore.plugin.model.GameData;
 
 import java.util.concurrent.CompletableFuture;
@@ -26,7 +25,18 @@ class GameDataRepositoryLogicTest {
         MongoDatabase database = mock(MongoDatabase.class);
         collection = mock(MongoCollection.class);
         when(database.getCollection("games_v2", GameData.class)).thenReturn(collection);
-        repository = new GameDataRepository(database, new TomlSecretsConfig());
+        var fixture = new GameDataRepositoryFixture();
+        fixture.database = database;
+        repository = fixture.build();
+    }
+
+    private static GameDataRepository repository(MongoDatabase database, org.xcore.plugin.service.stats.PlayerTotalsStore totals,
+                                                 org.xcore.plugin.concurrent.StorageExecutor storage) {
+        var fixture = new GameDataRepositoryFixture();
+        fixture.database = database;
+        fixture.totals = totals;
+        fixture.storage = storage;
+        return fixture.build();
     }
 
     @Test
@@ -77,7 +87,7 @@ class GameDataRepositoryLogicTest {
                 .doThrow(duplicate).when(documents).insertOne(any(Document.class));
         var totals = mock(org.xcore.plugin.service.stats.PlayerTotalsStore.class);
         var storage = new org.xcore.plugin.concurrent.StorageExecutor(2);
-        var retrying = new GameDataRepository(database, null, new TomlSecretsConfig(), totals, storage, null);
+        var retrying = repository(database, totals, storage);
         retrying.retryDelaysMs = new long[]{1};
         try {
             // The first insert landed but its reply was lost; the retry hits the _id the driver already assigned.
@@ -101,7 +111,7 @@ class GameDataRepositoryLogicTest {
         var lost = new com.mongodb.MongoSocketReadException("reset", new com.mongodb.ServerAddress());
         when(totals.write(any())).thenThrow(lost).thenReturn(false);
         var storage = new org.xcore.plugin.concurrent.StorageExecutor(2);
-        var retrying = new GameDataRepository(database, null, new TomlSecretsConfig(), totals, storage, null);
+        var retrying = repository(database, totals, storage);
         retrying.retryDelaysMs = new long[]{1};
         try {
             // The first commit reply was lost; the replay finds the stored match and reports a duplicate.
@@ -143,7 +153,7 @@ class GameDataRepositoryLogicTest {
             throw new com.mongodb.MongoSocketReadException("reset", new com.mongodb.ServerAddress());
         });
         var storage = new org.xcore.plugin.concurrent.StorageExecutor(2);
-        var repository = new GameDataRepository(database, null, new TomlSecretsConfig(), totals, storage, null);
+        var repository = repository(database, totals, storage);
         // Far longer than the test: only the shutdown can bring the retry forward.
         repository.retryDelaysMs = new long[]{600_000};
         try {
@@ -182,7 +192,7 @@ class GameDataRepositoryLogicTest {
             return true;
         });
         var storage = new org.xcore.plugin.concurrent.StorageExecutor(2);
-        var repository = new GameDataRepository(database, null, new TomlSecretsConfig(), totals, storage, null);
+        var repository = repository(database, totals, storage);
         try {
             repository.saveOnceAsync(GameData.builder().matchId("match-1").build());
             assertThat(started.await(5, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
