@@ -9,6 +9,8 @@ import mindustry.net.NetConnection;
 import org.xcore.plugin.config.TomlXcoreConfig;
 import org.xcore.plugin.concurrent.Async;
 import org.xcore.plugin.database.repository.PlayerDataRepository;
+import org.xcore.plugin.gamemode.pvp.rating.MiniPvPMatchTracker;
+import org.xcore.plugin.gamemode.pvp.rating.MiniPvPRatingSettler;
 import org.xcore.plugin.service.LeaderboardService;
 import org.xcore.plugin.service.TopMenuCacheService;
 import org.xcore.plugin.session.ObserverService;
@@ -27,15 +29,7 @@ class MiniPvPRoundStateTest {
     @DisplayName("clearRoundState clears stale observer restore state for defeated players")
     void clearRoundState_clearsStaleObserverRestoreStateForDefeatedPlayers() {
         ObserverService observerService = mock(ObserverService.class);
-        MiniPvP miniPvP = new MiniPvP(
-                mock(TomlXcoreConfig.class),
-                mock(SessionService.class),
-                mock(PlayerDataRepository.class),
-                mock(LeaderboardService.class),
-                mock(TopMenuCacheService.class),
-                observerService,
-                mock(Async.class)
-        );
+        MiniPvP miniPvP = miniPvP(observerService);
 
         miniPvP.defeatedPlayers.add("uuid-1");
         miniPvP.defeatedPlayers.add("uuid-2");
@@ -55,15 +49,7 @@ class MiniPvPRoundStateTest {
         TomlXcoreConfig config = new TomlXcoreConfig();
         config.server.name = "mini-pvp";
 
-        MiniPvP miniPvP = new MiniPvP(
-                config,
-                mock(SessionService.class),
-                mock(PlayerDataRepository.class),
-                mock(LeaderboardService.class),
-                mock(TopMenuCacheService.class),
-                mock(ObserverService.class),
-                mock(Async.class)
-        );
+        MiniPvP miniPvP = miniPvP(config, mock(ObserverService.class));
 
         // roundHadMultipleTeams is false
         miniPvP.checkPvPGameOver();
@@ -80,29 +66,27 @@ class MiniPvPRoundStateTest {
     @DisplayName("countActivePlayers ignores null, derelict, and observer team")
     void countActivePlayers_ignoresInvalidTeams() {
         ObserverService observerService = mock(ObserverService.class);
-        MiniPvP miniPvP = new MiniPvP(
-                mock(TomlXcoreConfig.class),
-                mock(SessionService.class),
-                mock(PlayerDataRepository.class),
-                mock(LeaderboardService.class),
-                mock(TopMenuCacheService.class),
-                observerService,
-                mock(Async.class)
-        );
+        MiniPvP miniPvP = miniPvP(observerService);
 
         assertThat(miniPvP.countActivePlayers(null)).isEqualTo(0);
         assertThat(miniPvP.countActivePlayers(mindustry.game.Team.derelict)).isEqualTo(0);
     }
 
     private static MiniPvP miniPvP(ObserverService observerService) {
+        return miniPvP(mock(TomlXcoreConfig.class), observerService);
+    }
+
+    private static MiniPvP miniPvP(TomlXcoreConfig config, ObserverService observerService) {
         return new MiniPvP(
-                mock(TomlXcoreConfig.class),
+                config,
                 mock(SessionService.class),
                 mock(PlayerDataRepository.class),
                 mock(LeaderboardService.class),
                 mock(TopMenuCacheService.class),
                 observerService,
-                mock(Async.class)
+                mock(Async.class),
+                new MiniPvPMatchTracker(),
+                mock(MiniPvPRatingSettler.class)
         );
     }
 

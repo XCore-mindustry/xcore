@@ -1,6 +1,5 @@
 package org.xcore.plugin.event.transport;
 
-import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import org.xcore.plugin.common.PLog;
 import org.jspecify.annotations.Nullable;
@@ -53,28 +52,18 @@ public class RatingTransportHandler {
     private final PrizeService prizes;
     private final PluginIdempotencyLedger ledger;
 
-    @Inject
     public RatingTransportHandler(NetworkService network,
                                   TomlXcoreConfig config,
                                   SeasonLifecycleService lifecycle,
                                   LadderService ladders,
                                   PrizeService prizes,
                                   PluginIdempotencyLedgerFactory ledgerFactory) {
-        this(network, config, lifecycle, ladders, prizes, ledgerFactory.create(LEDGER_ID));
-    }
-
-    RatingTransportHandler(NetworkService network,
-                           TomlXcoreConfig config,
-                           SeasonLifecycleService lifecycle,
-                           LadderService ladders,
-                           PrizeService prizes,
-                           PluginIdempotencyLedger ledger) {
         this.network = network;
         this.config = config;
         this.lifecycle = lifecycle;
         this.ladders = ladders;
         this.prizes = prizes;
-        this.ledger = ledger;
+        this.ledger = ledgerFactory.create(LEDGER_ID);
     }
 
     public void registerListeners() {

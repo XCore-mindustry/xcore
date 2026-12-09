@@ -1,5 +1,6 @@
 package org.xcore.plugin.rating.season;
 
+import org.xcore.plugin.rating.ladder.LadderServiceFixture;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -73,14 +74,26 @@ class SeasonLifecycleServiceTest {
         final RecordingEvents events = new RecordingEvents();
 
         Server() {
-            SeasonSchedule schedule = SeasonSchedule.from(config.rating.seasons);
-            lifecycle = new SeasonLifecycleService(seasons, resolver, schedule,
-                    new SeasonFinalizer(standings, players, schedule), prizes, ledger, audit, config,
-                    // The "game thread" continuation runs inline.
-                    new Async(new StorageExecutor(4), Runnable::run), clock);
+            var fixture = new SeasonLifecycleServiceFixture();
+            fixture.seasons = seasons;
+            fixture.resolver = resolver;
+            fixture.config = config;
+            fixture.schedule = SeasonSchedule.from(config.rating.seasons);
+            fixture.finalizer = new SeasonFinalizer(standings, players, fixture.schedule);
+            fixture.prizes = prizes;
+            fixture.ledger = ledger;
+            fixture.audit = audit;
+            // Storage work runs on real threads; the "game thread" continuation runs inline.
+            fixture.async = new Async(new StorageExecutor(4), Runnable::run);
+            fixture.clock = clock;
+            lifecycle = fixture.build();
             lifecycle.addObserver(observed::add);
             lifecycle.addEvents(events);
-            ladders = new LadderService(standings, ledger, lifecycle);
+            var ladderFixture = new LadderServiceFixture();
+            ladderFixture.store = standings;
+            ladderFixture.ledger = ledger;
+            ladderFixture.seasons = lifecycle;
+            ladders = ladderFixture.build();
         }
     }
 

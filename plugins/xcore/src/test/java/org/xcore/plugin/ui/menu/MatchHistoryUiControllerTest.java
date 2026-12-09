@@ -1,5 +1,7 @@
 package org.xcore.plugin.ui.menu;
 
+import org.xcore.plugin.rating.view.LadderViewsFixture;
+import org.xcore.plugin.rating.ladder.LadderServiceFixture;
 import com.ospx.flubundle.Bundle;
 import com.ospx.flubundle.Localizer;
 import mindustry.game.Team;
@@ -16,10 +18,8 @@ import org.xcore.plugin.concurrent.Async;
 import org.xcore.plugin.concurrent.InlineStorageExecutor;
 import org.xcore.plugin.config.TomlSecretsConfig;
 import org.xcore.plugin.database.repository.PlayerDataRepository;
-import org.xcore.plugin.integration.idempotency.InMemoryIdempotencyLedger;
 import org.xcore.plugin.model.PlayerData;
 import org.xcore.plugin.rating.RatingPolicy;
-import org.xcore.plugin.rating.ladder.InMemoryLadderStore;
 import org.xcore.plugin.rating.ladder.LadderDefinition;
 import org.xcore.plugin.rating.ladder.LadderSeasons;
 import org.xcore.plugin.rating.ladder.LadderService;
@@ -27,11 +27,7 @@ import org.xcore.plugin.rating.match.InMemoryMatchStore;
 import org.xcore.plugin.rating.match.MatchParticipant;
 import org.xcore.plugin.rating.match.MatchRecord;
 import org.xcore.plugin.rating.match.MatchReport;
-import org.xcore.plugin.rating.prize.InMemoryPrizeGrantRepository;
-import org.xcore.plugin.rating.season.InMemorySeasonStore;
 import org.xcore.plugin.rating.season.SeasonAnnouncer;
-import org.xcore.plugin.rating.season.SeasonResolver;
-import org.xcore.plugin.rating.season.SeasonSchedule;
 import org.xcore.plugin.rating.view.LadderViews;
 import org.xcore.plugin.rating.view.MatchPresenters;
 import org.xcore.plugin.rating.view.StandardMatchPresenter;
@@ -108,8 +104,10 @@ class MatchHistoryUiControllerTest {
             public void matchSettled(String ladderId, int season) {
             }
         };
-        LadderService ladders = new LadderService(new InMemoryLadderStore(), new InMemoryIdempotencyLedger(),
-                seasons, matches);
+        var ladderFixture = new LadderServiceFixture();
+        ladderFixture.seasons = seasons;
+        ladderFixture.matches = matches;
+        LadderService ladders = ladderFixture.build();
         ladders.register(MINI_PVP);
         ladders.register(FFA);
 
@@ -120,9 +118,10 @@ class MatchHistoryUiControllerTest {
         when(announcer.followed()).thenReturn(List.of(MINI_PVP));
         PlayerDataRepository players = mock(PlayerDataRepository.class);
         Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
-        LadderViews views = new LadderViews(new InMemorySeasonStore(), new SeasonResolver(),
-                SeasonSchedule.from(new TomlSecretsConfig().rating.seasons), players,
-                new InMemoryPrizeGrantRepository(), clock);
+        var viewFixture = new LadderViewsFixture();
+        viewFixture.players = players;
+        viewFixture.clock = clock;
+        LadderViews views = viewFixture.build();
 
         playerMenu = mock(PlayerMenu.class);
         sessionService = mock(SessionService.class);

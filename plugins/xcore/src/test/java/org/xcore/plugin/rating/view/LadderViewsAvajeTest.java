@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 import org.xcore.plugin.config.ClockFactory;
 import org.xcore.plugin.config.ClockFactory$DI;
 import org.xcore.plugin.config.TomlSecretsConfig;
+import org.xcore.plugin.database.repository.PlayerDataRepository;
 import org.xcore.plugin.localization.Localization;
 import org.xcore.plugin.rating.prize.PrizeGrantRepository;
 import org.xcore.plugin.rating.season.SeasonResolver;
@@ -45,6 +46,7 @@ class LadderViewsAvajeTest {
                 .mock(SeasonStore.class)
                 .mock(SeasonResolver.class)
                 .mock(PrizeGrantRepository.class)
+                .mock(PlayerDataRepository.class)
                 .build()) {
             assertThat(scope.get(Clock.class)).isSameAs(fixed);
             assertThat(scope.get(LadderViews.class).text().remaining(now.plusSeconds(3600), local)).isEqualTo("1h");

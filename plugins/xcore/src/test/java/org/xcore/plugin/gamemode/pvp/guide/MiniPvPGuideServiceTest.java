@@ -1,12 +1,11 @@
 package org.xcore.plugin.gamemode.pvp.guide;
 
+import org.xcore.plugin.rating.ladder.LadderServiceFixture;
 import org.junit.jupiter.api.Test;
-import org.xcore.plugin.integration.idempotency.InMemoryIdempotencyLedger;
 import org.xcore.plugin.rating.RatingPolicy;
 import org.xcore.plugin.rating.ladder.InMemoryLadderStore;
 import org.xcore.plugin.rating.ladder.Ladder;
 import org.xcore.plugin.rating.ladder.LadderDefinition;
-import org.xcore.plugin.rating.ladder.LadderService;
 import org.xcore.plugin.rating.ladder.LadderStanding;
 
 import java.util.Map;
@@ -16,7 +15,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 class MiniPvPGuideServiceTest {
 
     private static Ladder ladder(InMemoryLadderStore store) {
-        return new LadderService(store, new InMemoryIdempotencyLedger())
+        var ladders = new LadderServiceFixture();
+        ladders.store = store;
+        return ladders.build()
                 .register(new LadderDefinition("minipvp", "top-menu-category-mini-pvp", RatingPolicy.teamEloV1()));
     }
 

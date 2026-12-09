@@ -2,12 +2,10 @@ package org.xcore.plugin.rating.ladder;
 
 import arc.util.Log;
 import com.mongodb.client.ClientSession;
-import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import org.jspecify.annotations.Nullable;
 import org.xcore.plugin.integration.idempotency.PluginIdempotencyLedger;
 import org.xcore.plugin.integration.idempotency.PluginIdempotencyLedgerFactory;
-import org.xcore.plugin.rating.match.InMemoryMatchStore;
 import org.xcore.plugin.rating.match.MatchStore;
 
 import java.util.List;
@@ -27,28 +25,12 @@ public class LadderService {
     private final MatchStore matches;
     private final ConcurrentMap<String, Ladder> ladders = new ConcurrentHashMap<>();
 
-    @Inject
     public LadderService(LadderStore store, PluginIdempotencyLedgerFactory ledgerFactory, LadderSeasons seasons,
                          MatchStore matches) {
-        this(store, ledgerFactory.create(LEDGER_ID), seasons, matches);
-    }
-
-    /** Ladders with one open-ended season, and a match history kept in memory. */
-    public LadderService(LadderStore store, PluginIdempotencyLedger ledger) {
-        this(store, ledger, LadderSeasons.single());
-    }
-
-    /** Ladders with a match history kept in memory. */
-    public LadderService(LadderStore store, PluginIdempotencyLedger ledger, LadderSeasons seasons) {
-        this(store, ledger, seasons, new InMemoryMatchStore());
-    }
-
-    public LadderService(LadderStore store, PluginIdempotencyLedger ledger, LadderSeasons seasons,
-                         MatchStore matches) {
-        this.store = Objects.requireNonNull(store, "store");
-        this.ledger = Objects.requireNonNull(ledger, "ledger");
-        this.seasons = Objects.requireNonNull(seasons, "seasons");
-        this.matches = Objects.requireNonNull(matches, "matches");
+        this.store = store;
+        this.ledger = ledgerFactory.create(LEDGER_ID);
+        this.seasons = seasons;
+        this.matches = matches;
     }
 
     /**

@@ -23,7 +23,10 @@ class LadderTest {
     void setUp() {
         store = new InMemoryLadderStore();
         ledger = new InMemoryIdempotencyLedger();
-        ladder = new LadderService(store, ledger).register(new LadderDefinition("duel", "duel-name", POLICY));
+        var ladders = new LadderServiceFixture();
+        ladders.store = store;
+        ladders.ledger = ledger;
+        ladder = ladders.build().register(new LadderDefinition("duel", "duel-name", POLICY));
     }
 
     private static MatchSettlement match(String matchId, StandingMutation... mutations) {

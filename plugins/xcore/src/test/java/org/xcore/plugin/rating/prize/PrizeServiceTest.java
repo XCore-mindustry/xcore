@@ -60,8 +60,11 @@ class PrizeServiceTest {
                 return badgeOutcome;
             }
         };
-        service = new PrizeService(grants, seasons, List.of(badge, new CustomPrizeHandler()),
-                Clock.fixed(NOW, ZoneOffset.UTC));
+        service = service(List.of(badge, new CustomPrizeHandler()));
+    }
+
+    private PrizeService service(List<PrizeHandler> handlers) {
+        return new PrizeService(grants, seasons, handlers, Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
     private static SeasonPodiumEntry entry(int place, String uuid) {
@@ -165,11 +168,10 @@ class PrizeServiceTest {
     @Test
     @DisplayName("a kind without a handler is refused")
     void unknownKind() {
-        PrizeService bare = new PrizeService(grants, seasons, List.of(), Clock.fixed(NOW, ZoneOffset.UTC));
+        PrizeService bare = service(List.of());
 
         assertThatThrownBy(() -> bare.validate(NITRO)).isInstanceOf(SeasonException.class);
-        assertThatThrownBy(() -> new PrizeService(grants, seasons,
-                List.of(new CustomPrizeHandler(), new CustomPrizeHandler()), Clock.fixed(NOW, ZoneOffset.UTC)))
+        assertThatThrownBy(() -> service(List.of(new CustomPrizeHandler(), new CustomPrizeHandler())))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 

@@ -4,7 +4,7 @@ import io.avaje.inject.PreDestroy;
 import org.xcore.plugin.event.EventSubscriptions;
 import org.xcore.plugin.startup.ShutdownOrder;
 import io.avaje.inject.PostConstruct;
-import jakarta.inject.Inject;
+import lombok.RequiredArgsConstructor;
 import jakarta.inject.Singleton;
 import mindustry.game.EventType;
 import mindustry.gen.Player;
@@ -20,7 +20,6 @@ import java.time.Duration;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -32,6 +31,7 @@ import static com.ospx.flubundle.Bundle.args;
  * modes it does not host.
  */
 @Singleton
+@RequiredArgsConstructor
 public class SeasonAnnouncer implements SeasonObserver {
     private final EventSubscriptions subscriptions = new EventSubscriptions();
     private final SeasonLifecycleService lifecycle;
@@ -41,29 +41,6 @@ public class SeasonAnnouncer implements SeasonObserver {
     private final PlayerDisplayRefreshService displays;
     private final Clock clock;
     private final Map<String, LadderDefinition> followed = new ConcurrentHashMap<>();
-
-    public SeasonAnnouncer(SeasonLifecycleService lifecycle,
-                           SeasonResolver resolver,
-                           SeasonSchedule schedule,
-                           SessionService sessions,
-                           PlayerDisplayRefreshService displays) {
-        this(lifecycle, resolver, schedule, sessions, displays, Clock.systemUTC());
-    }
-
-    @Inject
-    SeasonAnnouncer(SeasonLifecycleService lifecycle,
-                    SeasonResolver resolver,
-                    SeasonSchedule schedule,
-                    SessionService sessions,
-                    PlayerDisplayRefreshService displays,
-                    Clock clock) {
-        this.lifecycle = Objects.requireNonNull(lifecycle, "lifecycle");
-        this.resolver = Objects.requireNonNull(resolver, "resolver");
-        this.schedule = Objects.requireNonNull(schedule, "schedule");
-        this.sessions = Objects.requireNonNull(sessions, "sessions");
-        this.displays = Objects.requireNonNull(displays, "displays");
-        this.clock = Objects.requireNonNull(clock, "clock");
-    }
 
     @PostConstruct
     public void init() {

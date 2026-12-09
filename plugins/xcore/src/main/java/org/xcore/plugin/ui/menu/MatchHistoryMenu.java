@@ -1,9 +1,9 @@
 package org.xcore.plugin.ui.menu;
 
 import arc.util.Log;
-import jakarta.inject.Inject;
 import jakarta.inject.Provider;
 import jakarta.inject.Singleton;
+import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.xcore.plugin.concurrent.Async;
 import org.xcore.plugin.localization.Localization;
@@ -32,6 +32,7 @@ import static org.xcore.plugin.ui.kit.Texts.t;
  * ladder this server knows, the ladders of the modes it hosts first.
  */
 @Singleton
+@RequiredArgsConstructor
 public class MatchHistoryMenu {
 
     private final LadderService ladders;
@@ -43,38 +44,6 @@ public class MatchHistoryMenu {
     private final SessionService sessionService;
     private final Async async;
     private final Clock clock;
-
-    public MatchHistoryMenu(LadderService ladders,
-                            SeasonAnnouncer announcer,
-                            LadderViews views,
-                            MatchPresenters presenters,
-                            Provider<PlayerMenu> playerMenu,
-                            MenuService menuService,
-                            SessionService sessionService,
-                            Async async) {
-        this(ladders, announcer, views, presenters, playerMenu, menuService, sessionService, async, Clock.systemUTC());
-    }
-
-    @Inject
-    public MatchHistoryMenu(LadderService ladders,
-                            SeasonAnnouncer announcer,
-                            LadderViews views,
-                            MatchPresenters presenters,
-                            Provider<PlayerMenu> playerMenu,
-                            MenuService menuService,
-                            SessionService sessionService,
-                            Async async,
-                            Clock clock) {
-        this.ladders = ladders;
-        this.announcer = announcer;
-        this.views = views;
-        this.presenters = presenters;
-        this.playerMenu = playerMenu;
-        this.menuService = menuService;
-        this.sessionService = sessionService;
-        this.async = async;
-        this.clock = clock;
-    }
 
     /** {@code /matches}: a fresh start, so the dialog offers no way back to a menu closed long ago. */
     public void matches(String uuid) {
