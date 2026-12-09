@@ -1,8 +1,8 @@
 package org.xcore.plugin.event.handler;
 
 import arc.util.Log;
-import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import mindustry.game.EventType.PlayerJoin;
 import mindustry.game.EventType.PlayerLeave;
@@ -37,6 +37,7 @@ import static com.ospx.flubundle.Bundle.args;
 
 @Slf4j
 @Singleton
+@RequiredArgsConstructor
 public class ConnectionHandler {
 
     private final SessionService sessionService;
@@ -53,44 +54,6 @@ public class ConnectionHandler {
 
     private final CaseNoticeService caseNotices;
     private final RecentPlayers recentPlayers;
-
-    @Inject
-    public ConnectionHandler(SessionService sessionService,
-                             NetworkService network,
-                             TomlXcoreConfig config,
-                             TomlSecretsConfig secretsConfig,
-                             VoteService voteService,
-                             PrivateMessageService privateMessageService,
-                             PlayerDisplayService playerDisplayService,
-                             ObserverService observerService,
-                             MapVoteObserverService mapVoteObserverService,
-                             Async async,
-                             PermissionSessions permissionSessions,
-                             CaseNoticeService caseNotices,
-                             RecentPlayers recentPlayers) {
-        this.caseNotices = caseNotices;
-        this.recentPlayers = recentPlayers;
-        this.sessionService = sessionService;
-        this.network = network;
-        this.config = config;
-        this.secretsConfig = secretsConfig;
-        this.voteService = voteService;
-        this.privateMessageService = privateMessageService;
-        this.playerDisplayService = playerDisplayService;
-        this.observerService = observerService;
-        this.mapVoteObserverService = mapVoteObserverService;
-        this.async = async;
-        this.permissionSessions = permissionSessions;
-    }
-
-    public ConnectionHandler(SessionService sessionService, NetworkService network, TomlXcoreConfig config,
-                             TomlSecretsConfig secretsConfig, VoteService voteService,
-                             PrivateMessageService privateMessageService, PlayerDisplayService playerDisplayService,
-                             ObserverService observerService, MapVoteObserverService mapVoteObserverService, Async async,
-                             PermissionSessions permissionSessions) {
-        this(sessionService, network, config, secretsConfig, voteService, privateMessageService, playerDisplayService,
-                observerService, mapVoteObserverService, async, permissionSessions, null, null);
-    }
 
     public void onPlayerJoin(PlayerJoin event) {
         if (event == null || event.player == null) return;
@@ -140,7 +103,7 @@ public class ConnectionHandler {
         }
 
         long unreadMessages = privateMessageService.countUnread(data.uuid);
-        List<CaseNotice> notices = caseNotices == null ? List.of() : caseNotices.prepareJoin(data.uuid);
+        List<CaseNotice> notices = caseNotices.prepareJoin(data.uuid);
 
         // The game's admin list vouches for a connection only from the address it knows.
         boolean nativeAdmin = permissionSessions.trustsNativeAdmin(join.admin()) && !ipChanged;
@@ -162,7 +125,7 @@ public class ConnectionHandler {
 
         permissionSessions.attach(session, prepared.permissions(), prepared.nativeAdmin());
 
-        if (recentPlayers != null) recentPlayers.joined(session.data.uuid);
+        recentPlayers.joined(session.data.uuid);
         observerService.restore(player);
 
         PlayerData data = session.data;
@@ -192,7 +155,7 @@ public class ConnectionHandler {
         if (prepared.unreadMessages() > 0 && locale != null) {
             locale.send("private-message-join-notification", args("count", prepared.unreadMessages()));
         }
-        if (caseNotices != null) caseNotices.completeJoin(session, prepared.notices());
+        caseNotices.completeJoin(session, prepared.notices());
         if (data.username != null && !data.username.isEmpty()) {
             Log.info("@ [@] #@ @ joined", player.plainName(), data.username, data.pid, player.uuid());
         }
@@ -229,10 +192,8 @@ public class ConnectionHandler {
         Player player = event.player;
 
         mapVoteObserverService.unregisterViewing(player.uuid());
-        if (recentPlayers != null) {
-            Session leaving = sessionService.get(player);
-            recentPlayers.left(leaving, ReportService.isStaff(leaving));
-        }
+        Session leaving = sessionService.get(player);
+        recentPlayers.left(leaving, ReportService.isStaff(leaving));
         Session session = sessionService.registerLogout(player);
         PlayerData data = session != null ? session.data : null;
 

@@ -3,8 +3,8 @@ package org.xcore.plugin.event;
 import arc.util.Log;
 import io.avaje.inject.PostConstruct;
 import io.avaje.inject.PreDestroy;
-import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
+import lombok.RequiredArgsConstructor;
 import mindustry.core.Version;
 import mindustry.game.EventType;
 import mindustry.gen.Groups;
@@ -30,9 +30,11 @@ import java.net.HttpURLConnection;
 import java.net.URI;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 @Singleton
+@RequiredArgsConstructor
 public class TransportService {
 
     static final long HOST_RESOLUTION_FAILURE_BACKOFF_MS = 300_000L;
@@ -58,39 +60,7 @@ public class TransportService {
 
     private final CasesTransportHandler casesTransportHandler;
     private final MapImageTransportHandler mapImageTransportHandler;
-
-    @Inject
-    public TransportService(ChatTransportHandler chatTransportHandler,
-                            DiscordLinkTransportHandler discordLinkTransportHandler,
-                            ModerationTransportHandler moderationTransportHandler,
-                            MapTransportHandler mapTransportHandler,
-                            RatingTransportHandler ratingTransportHandler,
-                            SecurityTransportHandler securityTransportHandler,
-                            NetworkService network,
-                            TomlXcoreConfig config,
-                            StorageExecutor storageExecutor,
-                            CasesTransportHandler casesTransportHandler,
-                            MapImageTransportHandler mapImageTransportHandler) {
-        this.casesTransportHandler = casesTransportHandler;
-        this.mapImageTransportHandler = mapImageTransportHandler;
-        this.chatTransportHandler = chatTransportHandler;
-        this.discordLinkTransportHandler = discordLinkTransportHandler;
-        this.moderationTransportHandler = moderationTransportHandler;
-        this.mapTransportHandler = mapTransportHandler;
-        this.ratingTransportHandler = ratingTransportHandler;
-        this.securityTransportHandler = securityTransportHandler;
-        this.network = network;
-        this.config = config;
-        this.storageExecutor = storageExecutor;
-    }
-
-    public TransportService(ChatTransportHandler chatTransportHandler, DiscordLinkTransportHandler discordLinkTransportHandler,
-                            ModerationTransportHandler moderationTransportHandler, MapTransportHandler mapTransportHandler,
-                            RatingTransportHandler ratingTransportHandler, SecurityTransportHandler securityTransportHandler,
-                            NetworkService network, TomlXcoreConfig config, StorageExecutor storageExecutor) {
-        this(chatTransportHandler, discordLinkTransportHandler, moderationTransportHandler, mapTransportHandler,
-                ratingTransportHandler, securityTransportHandler, network, config, storageExecutor, null, null);
-    }
+    private final Clock clock;
 
     @PostConstruct
     public void init() {
@@ -156,8 +126,8 @@ public class TransportService {
         mapTransportHandler.registerListeners();
         ratingTransportHandler.registerListeners();
         securityTransportHandler.registerListeners();
-        if (casesTransportHandler != null) casesTransportHandler.registerListeners();
-        if (mapImageTransportHandler != null) mapImageTransportHandler.registerListeners();
+        casesTransportHandler.registerListeners();
+        mapImageTransportHandler.registerListeners();
     }
 
     /**
@@ -169,7 +139,7 @@ public class TransportService {
      * and this only reads the cache; a heartbeat published before the first resolution
      * succeeds simply carries no host, and picks it up on the next one.
      */
-    protected String resolveHostAddress() {
+    String resolveHostAddress() {
         String configuredHost = configuredPublicHostOverride();
         if (configuredHost != null) {
             cachedPublicHost = configuredHost;
@@ -188,7 +158,7 @@ public class TransportService {
 
     /** Starts at most one background resolution, subject to the failure backoff. */
     private void schedulePublicHostResolution() {
-        long now = currentTimeMillis();
+        long now = clock.millis();
         if (now < nextPublicHostResolveAttemptAtMs) {
             return;
         }
@@ -197,7 +167,7 @@ public class TransportService {
         }
 
         try {
-            dispatchPublicHostResolution();
+            storageExecutor.execute(this::runPublicHostResolution);
         } catch (RuntimeException rejected) {
             hostResolveInFlight.set(false);
             Log.warn("Could not schedule public host resolution: @", rejected.toString());
@@ -205,21 +175,10 @@ public class TransportService {
     }
 
     /**
-     * Hands the lookup to the storage executor and clears the in-flight flag when it ends.
-     *
-     * <p>Protected so tests can run the lookup deterministically; production always goes
-     * through the storage executor. The guards above it must stay in place, so they are not
-     * part of this seam.
-     */
-    protected void dispatchPublicHostResolution() {
-        storageExecutor.execute(this::runPublicHostResolution);
-    }
-
-    /**
-     * The lookup body, with the in-flight bookkeeping kept in one place so a test seam
+     * The lookup body, with the in-flight bookkeeping kept in one place so a failed lookup
      * cannot leave the flag set and silently suppress every later retry.
      */
-    protected void runPublicHostResolution() {
+    private void runPublicHostResolution() {
         try {
             fetchPublicHost();
         } finally {
@@ -227,7 +186,7 @@ public class TransportService {
         }
     }
 
-    protected void fetchPublicHost() {
+    private void fetchPublicHost() {
         try {
             HttpURLConnection connection = openPublicHostConnection();
             connection.setRequestMethod("GET");
@@ -243,20 +202,12 @@ public class TransportService {
             }
         } catch (Exception ex) {
             Log.warn("Failed to resolve public host via api.ipify.org: @", ex.toString());
-            nextPublicHostResolveAttemptAtMs = currentTimeMillis() + hostResolutionFailureBackoffMs();
+            nextPublicHostResolveAttemptAtMs = clock.millis() + HOST_RESOLUTION_FAILURE_BACKOFF_MS;
         }
     }
 
     protected HttpURLConnection openPublicHostConnection() throws Exception {
         return (HttpURLConnection) URI.create(PUBLIC_HOST_RESOLVER_URL).toURL().openConnection();
-    }
-
-    protected long currentTimeMillis() {
-        return System.currentTimeMillis();
-    }
-
-    protected long hostResolutionFailureBackoffMs() {
-        return HOST_RESOLUTION_FAILURE_BACKOFF_MS;
     }
 
     private String configuredPublicHostOverride() {

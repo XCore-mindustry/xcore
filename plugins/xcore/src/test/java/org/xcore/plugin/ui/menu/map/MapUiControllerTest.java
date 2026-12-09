@@ -79,6 +79,7 @@ class MapUiControllerTest {
                 null,
                 data
         );
+        session.permissions = RolesWorld.permissionsFor(session);
     }
 
     @AfterEach

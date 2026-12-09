@@ -72,19 +72,6 @@ public class AdminModIntegration {
         this.hierarchy = hierarchy;
     }
 
-    public AdminModIntegration(PlayerDataRepository playerDataRepository,
-                               SessionService sessionService,
-                               ModerationService moderationService,
-                               AdminAuthService adminAuthService,
-                               DiscordLinkService discordLinkService,
-                               DiscordMenu discordMenu,
-                               Gson rawGson,
-                               Async async,
-                               PermissionService permissions) {
-        this(playerDataRepository, sessionService, moderationService, adminAuthService, discordLinkService, discordMenu,
-                rawGson, async, permissions, TargetHierarchy.none());
-    }
-
     @PostConstruct
     public void init() {
         netServer.addPacketHandler("take_ban_data", (player, content) -> {

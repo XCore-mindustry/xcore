@@ -28,10 +28,7 @@ class SessionServiceTest {
         PlayerDataRepository playerDataRepository = mock(PlayerDataRepository.class);
         when(playerDataRepository.updateConnectionData("uuid-1", "2.2.2.2", "[red]Renamed[]")).thenReturn(true);
 
-        SessionService service = new SessionService(
-                mock(SessionFactory.class),
-                playerDataRepository
-        );
+        SessionService service = SessionServiceFixture.with(playerDataRepository);
 
         Session session = mock(Session.class);
         session.data = new PlayerData("uuid-1", true);
@@ -52,10 +49,7 @@ class SessionServiceTest {
         PlayerDataRepository playerDataRepository = mock(PlayerDataRepository.class);
         when(playerDataRepository.updateGlobalChatVisible("uuid-1", false)).thenReturn(true);
 
-        SessionService service = new SessionService(
-                mock(SessionFactory.class),
-                playerDataRepository
-        );
+        SessionService service = SessionServiceFixture.with(playerDataRepository);
 
         Session session = mock(Session.class);
         session.data = new PlayerData("uuid-1", true);
@@ -74,10 +68,7 @@ class SessionServiceTest {
         PlayerDataRepository playerDataRepository = mock(PlayerDataRepository.class);
         when(playerDataRepository.updateDiscordRelayVisible("uuid-1", false)).thenReturn(true);
 
-        SessionService service = new SessionService(
-                mock(SessionFactory.class),
-                playerDataRepository
-        );
+        SessionService service = SessionServiceFixture.with(playerDataRepository);
 
         Session session = mock(Session.class);
         session.data = new PlayerData("uuid-1", true);
@@ -96,10 +87,7 @@ class SessionServiceTest {
         PlayerDataRepository playerDataRepository = mock(PlayerDataRepository.class);
         when(playerDataRepository.updateBadgeSymbolColorMode("uuid-1", "player-color")).thenReturn(true);
 
-        SessionService service = new SessionService(
-                mock(SessionFactory.class),
-                playerDataRepository
-        );
+        SessionService service = SessionServiceFixture.with(playerDataRepository);
 
         Session session = mock(Session.class);
         session.data = new PlayerData("uuid-1", true);
@@ -119,11 +107,10 @@ class SessionServiceTest {
         TopMenuCacheService topMenuCacheService = mock(TopMenuCacheService.class);
         when(playerDataRepository.incrementPlayTime("uuid-1", 5)).thenReturn(true);
 
-        SessionService service = new SessionService(
-                mock(SessionFactory.class),
-                playerDataRepository,
-                topMenuCacheService
-        );
+        var fixture = new SessionServiceFixture();
+        fixture.players = playerDataRepository;
+        fixture.topMenuCache = topMenuCacheService;
+        SessionService service = fixture.build();
 
         Session session = mock(Session.class);
         session.data = new PlayerData("uuid-1", true);
@@ -143,11 +130,7 @@ class SessionServiceTest {
         when(playerDataRepository.incrementPlayTimeAsync("uuid-1", 5))
                 .thenReturn(java.util.concurrent.CompletableFuture.completedFuture(true));
 
-        SessionService service = new SessionService(
-                mock(SessionFactory.class),
-                playerDataRepository,
-                mock(TopMenuCacheService.class)
-        );
+        SessionService service = SessionServiceFixture.with(playerDataRepository);
 
         Session session = mock(Session.class);
         session.data = new PlayerData("uuid-1", true);
@@ -165,11 +148,7 @@ class SessionServiceTest {
         when(playerDataRepository.incrementPlayTimeAsync("uuid-1", 5))
                 .thenReturn(java.util.concurrent.CompletableFuture.completedFuture(false));
 
-        SessionService service = new SessionService(
-                mock(SessionFactory.class),
-                playerDataRepository,
-                mock(TopMenuCacheService.class)
-        );
+        SessionService service = SessionServiceFixture.with(playerDataRepository);
 
         Session session = mock(Session.class);
         session.data = new PlayerData("uuid-1", true);
@@ -183,10 +162,7 @@ class SessionServiceTest {
     @Test
     @DisplayName("getActive returns session only when fully active")
     void getActive_returnsSessionOnlyWhenFullyActive() {
-        SessionService service = new SessionService(
-                mock(SessionFactory.class),
-                mock(PlayerDataRepository.class)
-        );
+        SessionService service = new SessionServiceFixture().build();
 
         assertThat(service.getActive("missing")).isNull();
         assertThat(service.getActive((mindustry.gen.Player) null)).isNull();
@@ -209,10 +185,7 @@ class SessionServiceTest {
     @Test
     @DisplayName("update with null or invalid session does not throw")
     void update_withInvalidData_doesNotThrow() {
-        SessionService service = new SessionService(
-                mock(SessionFactory.class),
-                mock(PlayerDataRepository.class)
-        );
+        SessionService service = new SessionServiceFixture().build();
 
         org.assertj.core.api.Assertions.assertThatCode(() -> service.update((Session) null))
                 .doesNotThrowAnyException();
@@ -230,11 +203,10 @@ class SessionServiceTest {
         TopMenuCacheService topMenuCacheService = mock(TopMenuCacheService.class);
         when(playerDataRepository.save(org.mockito.ArgumentMatchers.any(PlayerData.class))).thenReturn(true);
 
-        SessionService service = new SessionService(
-                mock(SessionFactory.class),
-                playerDataRepository,
-                topMenuCacheService
-        );
+        var fixture = new SessionServiceFixture();
+        fixture.players = playerDataRepository;
+        fixture.topMenuCache = topMenuCacheService;
+        SessionService service = fixture.build();
 
         Session session = mock(Session.class);
         session.data = new PlayerData("uuid-1", true);
@@ -249,7 +221,7 @@ class SessionServiceTest {
     @Test
     @DisplayName("streamCached returns cached sessions")
     void streamCached_returnsCachedSessions() {
-        SessionService service = new SessionService(mock(SessionFactory.class), mock(PlayerDataRepository.class));
+        SessionService service = new SessionServiceFixture().build();
         Session alpha = session("uuid-1", Team.sharded);
         Session beta = session("uuid-2", Team.crux);
 
@@ -264,7 +236,7 @@ class SessionServiceTest {
     @Test
     @DisplayName("getAllCachedSnapshot returns stable snapshot independent of later cache changes")
     void getAllCachedSnapshot_returnsStableSnapshotIndependentOfLaterCacheChanges() {
-        SessionService service = new SessionService(mock(SessionFactory.class), mock(PlayerDataRepository.class));
+        SessionService service = new SessionServiceFixture().build();
         Session alpha = session("uuid-1", Team.sharded);
         Session beta = session("uuid-2", Team.crux);
 
@@ -281,7 +253,7 @@ class SessionServiceTest {
     @Test
     @DisplayName("getAllCached exposes snapshot semantics for enhanced for iteration")
     void getAllCached_exposesSnapshotSemanticsForEnhancedForIteration() {
-        SessionService service = new SessionService(mock(SessionFactory.class), mock(PlayerDataRepository.class));
+        SessionService service = new SessionServiceFixture().build();
         Session alpha = session("uuid-1", Team.sharded);
         Session beta = session("uuid-2", Team.crux);
 
@@ -301,7 +273,7 @@ class SessionServiceTest {
     @Test
     @DisplayName("findByTeam returns only matching online sessions")
     void findByTeam_returnsOnlyMatchingOnlineSessions() {
-        SessionService service = new SessionService(mock(SessionFactory.class), mock(PlayerDataRepository.class));
+        SessionService service = new SessionServiceFixture().build();
         Session red = session("uuid-red", Team.sharded);
         Session blue = session("uuid-blue", Team.crux);
         Session offline = sessionWithoutPlayer("uuid-offline");
@@ -318,7 +290,7 @@ class SessionServiceTest {
     @Test
     @DisplayName("forEachOnline visits only sessions with online player data")
     void forEachOnline_visitsOnlySessionsWithOnlinePlayerData() {
-        SessionService service = new SessionService(mock(SessionFactory.class), mock(PlayerDataRepository.class));
+        SessionService service = new SessionServiceFixture().build();
         Session red = session("uuid-red", Team.sharded);
         Session offline = sessionWithoutPlayer("uuid-offline");
 
@@ -335,7 +307,7 @@ class SessionServiceTest {
     @Test
     @DisplayName("broadcastToTeam sends only to matching team sessions")
     void broadcastToTeam_sendsOnlyToMatchingTeamSessions() {
-        SessionService service = new SessionService(mock(SessionFactory.class), mock(PlayerDataRepository.class));
+        SessionService service = new SessionServiceFixture().build();
         Session red = session("uuid-red", Team.sharded);
         Session blue = session("uuid-blue", Team.crux);
 
@@ -351,7 +323,7 @@ class SessionServiceTest {
     @Test
     @DisplayName("broadcastFiltered sends only to sessions matching predicate")
     void broadcastFiltered_sendsOnlyToSessionsMatchingPredicate() {
-        SessionService service = new SessionService(mock(SessionFactory.class), mock(PlayerDataRepository.class));
+        SessionService service = new SessionServiceFixture().build();
         Session globalOn = session("uuid-on", Team.sharded);
         globalOn.data.globalChatVisible = true;
         Session globalOff = session("uuid-off", Team.crux);
@@ -369,7 +341,7 @@ class SessionServiceTest {
     @Test
     @DisplayName("broadcastFiltered can treat legacy null chat preference as enabled")
     void broadcastFiltered_treatsLegacyNullChatPreferenceAsEnabled() {
-        SessionService service = new SessionService(mock(SessionFactory.class), mock(PlayerDataRepository.class));
+        SessionService service = new SessionServiceFixture().build();
         Session legacy = session("uuid-legacy", Team.sharded);
         legacy.data.globalChatVisible = null;
         Session disabled = session("uuid-disabled", Team.crux);
@@ -387,7 +359,7 @@ class SessionServiceTest {
     @Test
     @DisplayName("findOnlineByPid returns matching online session, including negative pids, and null when offline or unassigned")
     void findOnlineByPid_returnsMatchingOnlineSessionAndNullWhenOfflineOrUnassigned() {
-        SessionService service = new SessionService(mock(SessionFactory.class), mock(PlayerDataRepository.class));
+        SessionService service = new SessionServiceFixture().build();
 
         Session online = session("uuid-42", Team.sharded);
         online.data.pid = 42;
@@ -416,7 +388,7 @@ class SessionServiceTest {
         when(repository.findByPidAsync(77))
                 .thenReturn(java.util.concurrent.CompletableFuture.completedFuture(offlinePidPlayer));
 
-        SessionService service = new SessionService(mock(SessionFactory.class), repository);
+        SessionService service = SessionServiceFixture.with(repository);
 
         Session online = session("uuid-online", Team.sharded);
         online.data.pid = 10;

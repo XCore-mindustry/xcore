@@ -37,8 +37,8 @@ public class Session {
     public PlayerData data;
     public Localization localization;
     public XCoreSender sender;
-    /** Replaced by the shared service when the session is registered. */
-    public PermissionService permissions = new PermissionService();
+    /** Set to the shared service when the session is registered. */
+    public PermissionService permissions;
     /** What the player is granted on this server; replaced as a whole when the grants change. Roles mode only. */
     public volatile PermissionSet permissionSet = PermissionSet.EMPTY;
     /** Whether the player has logged in as staff on this connection. A role alone proves nothing about who holds the uuid. */

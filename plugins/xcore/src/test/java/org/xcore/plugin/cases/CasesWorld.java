@@ -7,7 +7,7 @@ import org.xcore.plugin.config.TomlXcoreConfig;
 import org.xcore.plugin.integration.blockhistory.BlockHistoryRegistry;
 import org.xcore.plugin.localization.Localization;
 import org.xcore.plugin.model.PlayerData;
-import org.xcore.plugin.permission.PermissionService;
+import org.xcore.plugin.permission.RolesWorld;
 import org.xcore.plugin.permission.role.PermissionSet;
 import org.xcore.plugin.service.NetworkService;
 import org.xcore.plugin.session.Session;
@@ -54,7 +54,7 @@ public final class CasesWorld {
         session.data = new PlayerData();
         session.data.uuid = uuid;
         session.data.pid = pid;
-        session.permissions = new PermissionService();
+        session.permissions = RolesWorld.permissions(() -> sessions);
         session.permissionSet = PermissionSet.EMPTY;
         Localization locale = mock(Localization.class);
         session.localization = locale;

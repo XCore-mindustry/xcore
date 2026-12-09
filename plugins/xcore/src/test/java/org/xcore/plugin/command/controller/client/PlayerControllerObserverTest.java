@@ -5,13 +5,15 @@ import mindustry.gen.Player;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.xcore.plugin.cloud.XCoreSender;
+import org.xcore.plugin.concurrent.Async;
+import org.xcore.plugin.concurrent.InlineStorageExecutor;
 import org.xcore.plugin.database.repository.PlayerDataRepository;
 import org.xcore.plugin.localization.Localization;
 import org.xcore.plugin.model.PlayerData;
 import org.xcore.plugin.session.ObserverService;
 import org.xcore.plugin.session.Session;
-import org.xcore.plugin.session.SessionFactory;
 import org.xcore.plugin.session.SessionService;
+import org.xcore.plugin.session.SessionServiceFixture;
 import org.xcore.plugin.service.network.RedisObserverStateStore;
 import org.xcore.plugin.ui.menu.PlayerMenu;
 import org.xcore.plugin.ui.menu.TopMenu;
@@ -26,11 +28,13 @@ import static org.mockito.Mockito.when;
 
 class PlayerControllerObserverTest {
 
+    private final Async async = new Async(InlineStorageExecutor.create(), Runnable::run);
+
     @Test
     @DisplayName("observer command moves player into observer team instead of derelict")
     void observerCommand_movesPlayerIntoObserverTeamInsteadOfDerelict() {
-        SessionService sessionService = new SessionService(mock(SessionFactory.class), mock(PlayerDataRepository.class));
-        ObserverService observerService = new ObserverService(sessionService, mock(RedisObserverStateStore.class));
+        SessionService sessionService = new SessionServiceFixture().build();
+        ObserverService observerService = new ObserverService(sessionService, mock(RedisObserverStateStore.class), async);
         PlayerController controller = new PlayerController(
                 sessionService,
                 observerService,
@@ -67,9 +71,9 @@ class PlayerControllerObserverTest {
     @Test
     @DisplayName("observer command exits observer mode when player is already observing")
     void observerCommand_exitsObserverModeWhenPlayerIsAlreadyObserving() {
-        SessionService sessionService = new SessionService(mock(SessionFactory.class), mock(PlayerDataRepository.class));
+        SessionService sessionService = new SessionServiceFixture().build();
         RedisObserverStateStore observerStateStore = mock(RedisObserverStateStore.class);
-        ObserverService observerService = new ObserverService(sessionService, observerStateStore);
+        ObserverService observerService = new ObserverService(sessionService, observerStateStore, async);
         PlayerController controller = new PlayerController(
                 sessionService,
                 observerService,
@@ -107,9 +111,9 @@ class PlayerControllerObserverTest {
     @Test
     @DisplayName("set-team clears observer state before moving spectator to real team")
     void setTeam_clearsObserverStateBeforeMovingSpectatorToRealTeam() {
-        SessionService sessionService = new SessionService(mock(SessionFactory.class), mock(PlayerDataRepository.class));
+        SessionService sessionService = new SessionServiceFixture().build();
         RedisObserverStateStore observerStateStore = mock(RedisObserverStateStore.class);
-        ObserverService observerService = new ObserverService(sessionService, observerStateStore);
+        ObserverService observerService = new ObserverService(sessionService, observerStateStore, async);
         PlayerController controller = new PlayerController(
                 sessionService,
                 observerService,
@@ -141,9 +145,9 @@ class PlayerControllerObserverTest {
     @Test
     @DisplayName("set-team keeps observer state when assigning observer team")
     void setTeam_keepsObserverStateWhenAssigningObserverTeam() {
-        SessionService sessionService = new SessionService(mock(SessionFactory.class), mock(PlayerDataRepository.class));
+        SessionService sessionService = new SessionServiceFixture().build();
         RedisObserverStateStore observerStateStore = mock(RedisObserverStateStore.class);
-        ObserverService observerService = new ObserverService(sessionService, observerStateStore);
+        ObserverService observerService = new ObserverService(sessionService, observerStateStore, async);
         PlayerController controller = new PlayerController(
                 sessionService,
                 observerService,
@@ -176,8 +180,8 @@ class PlayerControllerObserverTest {
     @DisplayName("player command fast-path serves self and online players without database")
     void player_servesSelfAndOnlinePlayersWithoutDatabase() {
         PlayerDataRepository repository = mock(PlayerDataRepository.class);
-        SessionService sessionService = new SessionService(mock(SessionFactory.class), repository);
-        ObserverService observerService = new ObserverService(sessionService, mock(RedisObserverStateStore.class));
+        SessionService sessionService = SessionServiceFixture.with(repository);
+        ObserverService observerService = new ObserverService(sessionService, mock(RedisObserverStateStore.class), async);
         PlayerMenu menu = mock(PlayerMenu.class);
         PlayerController controller = new PlayerController(
                 sessionService,
@@ -228,8 +232,8 @@ class PlayerControllerObserverTest {
         when(repository.findByPidAsync(99))
                 .thenReturn(java.util.concurrent.CompletableFuture.completedFuture(offlineData));
 
-        SessionService sessionService = new SessionService(mock(SessionFactory.class), repository);
-        ObserverService observerService = new ObserverService(sessionService, mock(RedisObserverStateStore.class));
+        SessionService sessionService = SessionServiceFixture.with(repository);
+        ObserverService observerService = new ObserverService(sessionService, mock(RedisObserverStateStore.class), async);
         PlayerMenu menu = mock(PlayerMenu.class);
         PlayerController controller = new PlayerController(
                 sessionService,

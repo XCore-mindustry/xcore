@@ -1,7 +1,6 @@
 package org.xcore.plugin.permission.role;
 
 import arc.files.Fi;
-import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import org.xcore.plugin.common.PLog;
 import org.xcore.plugin.config.TomlXcoreConfig;
@@ -23,40 +22,20 @@ public class PermissionRoles {
     private final String serverName;
     private final Fi file;
     private final Clock clock;
-    private volatile PermissionModel model = PermissionModel.EMPTY;
+    private volatile PermissionModel model;
 
-    public PermissionRoles(TomlXcoreConfig config) {
-        this(config, Clock.systemUTC());
-    }
-
-    @Inject
     public PermissionRoles(TomlXcoreConfig config, Clock clock) {
-        this(config.permissions.trustNativeAdmins,
-                config.server.name,
-                Fi.get(config.paths.globalConfigDirectory == null || config.paths.globalConfigDirectory.isBlank()
-                        ? System.getProperty("user.home")
-                        : config.paths.globalConfigDirectory).child(FILE_NAME),
-                clock);
+        this.trustNativeAdmins = config.permissions.trustNativeAdmins;
+        this.serverName = config.server.name;
+        this.file = Fi.get(config.paths.globalConfigDirectory == null || config.paths.globalConfigDirectory.isBlank()
+                ? System.getProperty("user.home")
+                : config.paths.globalConfigDirectory).child(FILE_NAME);
+        this.clock = clock;
 
         // No usable role file would leave the server with no staff at all, or with whatever
         // was half-read. Refuse to start instead.
         this.model = read();
         PLog.infoTag("Permissions", "@ roles from @", model.roles().size(), file.absolutePath());
-    }
-
-    /** For tests: no file is read until {@link #reload()}. */
-    public PermissionRoles(boolean trustNativeAdmins, String serverName, Fi file, Clock clock) {
-        this.trustNativeAdmins = trustNativeAdmins;
-        this.serverName = serverName;
-        this.file = file;
-        this.clock = clock;
-    }
-
-    /** A model given directly; for tests. */
-    public static PermissionRoles of(PermissionModel model, String serverName, boolean trustNativeAdmins, Clock clock) {
-        PermissionRoles roles = new PermissionRoles(trustNativeAdmins, serverName, null, clock);
-        roles.model = model;
-        return roles;
     }
 
     public boolean trustNativeAdmins() {
@@ -91,8 +70,8 @@ public class PermissionRoles {
     }
 
     private PermissionModel read() {
-        if (file == null || !file.exists()) {
-            throw new PermissionConfigException((file == null ? FILE_NAME : file.absolutePath()) + " does not exist");
+        if (!file.exists()) {
+            throw new PermissionConfigException(file.absolutePath() + " does not exist");
         }
         return PermissionModelLoader.parse(file.readString("UTF-8"));
     }

@@ -15,6 +15,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.xcore.plugin.permission.RolesWorld;
 import org.xcore.plugin.cloud.CloudService;
 import org.xcore.plugin.cloud.XCoreSender;
 import org.xcore.plugin.config.TomlSecretsConfig;
@@ -86,6 +87,7 @@ class HelpUiClientIntegrationTest {
                 player,
                 data
         );
+        session.permissions = RolesWorld.permissionsFor(session);
         org.xcore.plugin.localization.Localization localization = mock(org.xcore.plugin.localization.Localization.class);
         when(localization.t(anyString())).thenAnswer(i -> i.getArgument(0));
         when(localization.t(anyString(), anyMap())).thenAnswer(i -> i.getArgument(0));

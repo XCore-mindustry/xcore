@@ -14,6 +14,7 @@ import org.xcore.plugin.event.net.chat.VoteChatInterceptor;
 import org.xcore.plugin.service.ChatFormatService;
 import org.xcore.plugin.service.NetworkService;
 import org.xcore.plugin.service.SecurityService;
+import org.xcore.plugin.cases.RecentChatBuffer;
 import org.xcore.plugin.chat.ChatDeliveryService;
 import org.xcore.plugin.session.SessionService;
 import org.xcore.plugin.vote.VoteService;
@@ -55,7 +56,8 @@ class NetEventServiceTest {
                 network,
                 securityService,
                 chatFormatService,
-                voteChatInterceptor
+                voteChatInterceptor,
+                mock(RecentChatBuffer.class)
         );
 
         service = new NetEventService(

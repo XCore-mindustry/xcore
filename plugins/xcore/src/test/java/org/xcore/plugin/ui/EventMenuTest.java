@@ -16,6 +16,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.xcore.plugin.permission.RolesWorld;
 import org.xcore.plugin.concurrent.Async;
 import org.xcore.plugin.concurrent.InlineStorageExecutor;
 import org.xcore.plugin.concurrent.StorageExecutor;
@@ -156,6 +157,7 @@ class EventMenuTest {
         data.nickname = "ospx";
         Session session = new Session(new TomlSecretsConfig(), mock(Bundle.class), menuService,
                 mock(PlayerDataRepository.class), player, data);
+        session.permissions = RolesWorld.permissionsFor(session);
         Localization localization = mock(Localization.class);
         when(localization.t(anyString())).thenAnswer(invocation -> invocation.getArgument(0));
         when(localization.t(anyString(), anyMap())).thenAnswer(invocation -> invocation.getArgument(0));

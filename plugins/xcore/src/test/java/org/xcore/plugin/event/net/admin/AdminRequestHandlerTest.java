@@ -9,6 +9,8 @@ import mindustry.net.Packets;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.xcore.plugin.concurrent.Async;
+import org.xcore.plugin.concurrent.InlineStorageExecutor;
 import org.xcore.plugin.integration.AdminModIntegration;
 import org.xcore.plugin.model.PlayerPids;
 import org.xcore.plugin.permission.RolesWorld;
@@ -51,7 +53,8 @@ class AdminRequestHandlerTest {
         moderationService = mock(ModerationService.class);
         observerStateStore = mock(RedisObserverStateStore.class);
         handler = new AdminRequestHandler(sessionService,
-                new ObserverService(sessionService, observerStateStore),
+                new ObserverService(sessionService, observerStateStore,
+                        new Async(InlineStorageExecutor.create(), Runnable::run)),
                 banMenu, mock(AdminModIntegration.class), new Gson(),
                 RolesWorld.permissions(() -> registry), moderationService);
     }
