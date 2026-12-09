@@ -1,9 +1,5 @@
 package org.xcore.plugin.service.map.inspect;
 
-import io.avaje.inject.PreDestroy;
-import jakarta.inject.Inject;
-import jakarta.inject.Singleton;
-import org.xcore.plugin.startup.ShutdownOrder;
 
 import java.io.*;
 import java.net.URI;
@@ -18,7 +14,6 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
 /** Blocking worker API; one deadline covers headers, redirects and the entire streaming body. */
-@Singleton
 public final class MapDownloader implements AutoCloseable {
     private final HttpClient client;
     private final Duration timeout;
@@ -26,8 +21,6 @@ public final class MapDownloader implements AutoCloseable {
     private final ScheduledExecutorService deadlines = Executors.newSingleThreadScheduledExecutor(
             Thread.ofPlatform().daemon().name("map-inspection-deadline").factory());
 
-    @Inject
-    public MapDownloader() { this(Duration.ofSeconds(30), null); }
 
     public MapDownloader(Duration timeout, Path tempDirectory) {
         if (timeout.isZero() || timeout.isNegative()) throw new IllegalArgumentException("Positive timeout required");
@@ -132,7 +125,6 @@ public final class MapDownloader implements AutoCloseable {
     }
 
     @Override
-    @PreDestroy(priority = ShutdownOrder.DRAIN_STORAGE)
     public void close() { deadlines.shutdownNow(); client.shutdownNow(); }
 
     public record Download(Path path, String sha256, int sizeBytes) implements AutoCloseable {
