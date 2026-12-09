@@ -16,15 +16,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Keeps the plugin from growing back into the shapes the 2026-12 cleanup removes.
- * Each allowlist may only shrink: when a listed class or file is fixed, the test fails
- * until it is removed from the list.
+ * The source length allowlist shrinks as files are split.
  */
 class ArchitectureRulesTest {
-
-    /** Beans that still have test-only constructors. Do not add to this list. */
-    private static final Set<String> MULTI_CONSTRUCTOR_BEANS = Set.of(
-            "org.xcore.plugin.chat.ChatDeliveryService"
-    );
 
     /** Source files over {@link #MAX_FILE_LINES} lines. Do not add to this list. */
     private static final Set<String> LONG_FILES = Set.of(
@@ -62,7 +56,7 @@ class ArchitectureRulesTest {
         assertThat(offenders)
                 .as("@Singleton classes need exactly one constructor. Tests build them with mocks or a fixture"
                         + " instead of extra constructors.")
-                .isEqualTo(new TreeSet<>(MULTI_CONSTRUCTOR_BEANS));
+                .isEmpty();
     }
 
     @Test
