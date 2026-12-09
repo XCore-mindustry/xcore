@@ -15,7 +15,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.xcore.plugin.concurrent.Async;
-import org.xcore.plugin.concurrent.StorageExecutor;
+import org.xcore.plugin.concurrent.RealStorageExecutor;
 import org.xcore.plugin.config.TomlXcoreConfig;
 
 import java.nio.ByteBuffer;
@@ -32,7 +32,7 @@ class ServerDiscoveryServiceTest {
      * Inline dispatcher: discovery is now sampled on the game thread, so the existing
      * assertions can keep reading the buffer straight after the call.
      */
-    private final Async async = new Async(new StorageExecutor(4), Runnable::run);
+    private final Async async = new Async(RealStorageExecutor.create(), Runnable::run);
 
     private final java.util.List<Runnable> queued = new java.util.ArrayList<>();
 
@@ -79,7 +79,7 @@ class ServerDiscoveryServiceTest {
     @DisplayName("only the first query is deferred; later ones answer without touching the game thread")
     void handleDiscovery_answersSubsequentQueriesWithoutTheGameThread() {
         java.util.List<Runnable> pending = new java.util.ArrayList<>();
-        ServerDiscoveryService service = new ServerDiscoveryService(config(), new Async(new StorageExecutor(4), pending::add));
+        ServerDiscoveryService service = new ServerDiscoveryService(config(), new Async(RealStorageExecutor.create(), pending::add));
 
         AtomicBoolean firstAnswered = new AtomicBoolean();
         service.handleDiscovery(ByteBuffer.allocate(500), () -> firstAnswered.set(true));
@@ -105,7 +105,7 @@ class ServerDiscoveryServiceTest {
         // A zero interval means every snapshot is immediately stale, which is the worst case
         // a flood can produce. The queue must still grow by at most one.
         ServerDiscoveryService service = new ServerDiscoveryService(
-                config(), new Async(new StorageExecutor(4), pending::add), 0L);
+                config(), new Async(RealStorageExecutor.create(), pending::add), 0L);
 
         service.handleDiscovery(ByteBuffer.allocate(500), () -> {
         });
@@ -124,7 +124,7 @@ class ServerDiscoveryServiceTest {
     void handleDiscovery_refreshesAgainAfterTheIntervalPasses() {
         java.util.List<Runnable> pending = new java.util.ArrayList<>();
         ServerDiscoveryService service = new ServerDiscoveryService(
-                config(), new Async(new StorageExecutor(4), pending::add), 0L);
+                config(), new Async(RealStorageExecutor.create(), pending::add), 0L);
 
         service.handleDiscovery(ByteBuffer.allocate(500), () -> {
         });
@@ -197,7 +197,7 @@ class ServerDiscoveryServiceTest {
     @Test
     @DisplayName("handleDiscovery defers the snapshot to the game thread before answering")
     void handleDiscoveryDefersSnapshotToGameThread() {
-        var service = new ServerDiscoveryService(config(10), new Async(new StorageExecutor(4), queued::add));
+        var service = new ServerDiscoveryService(config(10), new Async(RealStorageExecutor.create(), queued::add));
 
         ByteBuffer buffer = ByteBuffer.allocate(512);
         var responded = new AtomicBoolean();

@@ -6,7 +6,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.xcore.plugin.concurrent.Async;
-import org.xcore.plugin.concurrent.StorageExecutor;
+import org.xcore.plugin.concurrent.RealStorageExecutor;
 import org.xcore.plugin.config.TomlSecretsConfig;
 import org.xcore.plugin.database.repository.PlayerDataRepository;
 import org.xcore.plugin.integration.idempotency.InMemoryIdempotencyLedger;
@@ -84,7 +84,7 @@ class SeasonLifecycleServiceTest {
             fixture.ledger = ledger;
             fixture.audit = audit;
             // Storage work runs on real threads; the "game thread" continuation runs inline.
-            fixture.async = new Async(new StorageExecutor(4), Runnable::run);
+            fixture.async = new Async(RealStorageExecutor.create(), Runnable::run);
             fixture.clock = clock;
             lifecycle = fixture.build();
             lifecycle.addObserver(observed::add);

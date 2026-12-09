@@ -61,6 +61,6 @@ class MapControllerVoteNewWaveTest {
     /** Not exercised by these cases, but the constructor requires one. */
     private static org.xcore.plugin.concurrent.Async async() {
         return new org.xcore.plugin.concurrent.Async(
-                new org.xcore.plugin.concurrent.StorageExecutor(1), Runnable::run);
+                org.xcore.plugin.concurrent.RealStorageExecutor.create(), Runnable::run);
     }
 }

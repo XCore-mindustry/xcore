@@ -20,6 +20,7 @@ import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.xcore.plugin.concurrent.Async;
+import org.xcore.plugin.concurrent.RealStorageExecutor;
 import org.xcore.plugin.concurrent.StorageExecutor;
 import org.xcore.plugin.config.TomlSecretsConfig;
 import org.xcore.plugin.database.repository.BanDataRepository;
@@ -76,7 +77,7 @@ class BanCheckIntegrationTest {
         database.getCollection("players").insertOne(new Document("uuid", "uuid-1").append("pid", 567));
         var bundle = new Bundle(Locale.ENGLISH);
         bundle.addSource(new Fi("src/main/resources/bundles"));
-        storage = new StorageExecutor(2);
+        storage = RealStorageExecutor.create();
         check = new BanCheck(repository, bundle, config, new Async(storage, Runnable::run));
     }
 

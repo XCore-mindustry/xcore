@@ -7,6 +7,7 @@ import org.junit.jupiter.api.*;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
+import org.xcore.plugin.concurrent.RealStorageExecutor;
 import org.xcore.plugin.concurrent.StorageExecutor;
 import org.xcore.plugin.config.*;
 import org.xcore.plugin.database.MongoTransactions;
@@ -39,7 +40,7 @@ class PlayerTotalsStoreIntegrationTest {
         new V8__CreatePlayerTotals().up(db);
         db.getCollection("games_v2").createIndex(new Document("match_id", 1), new com.mongodb.client.model.IndexOptions().unique(true).sparse(true));
         var config = new TomlXcoreConfig(); config.statistics.enabled = true;
-        storage = new StorageExecutor(4);
+        storage = RealStorageExecutor.create();
         store = new PlayerTotalsStore(db, new MongoTransactions(client), storage, config, new TomlSecretsConfig());
     }
     @AfterEach void stopStorage() { storage.shutdown(); }

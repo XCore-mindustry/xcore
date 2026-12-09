@@ -1,37 +1,27 @@
 package org.xcore.plugin.cases;
 
 import io.avaje.inject.PreDestroy;
-import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
+import lombok.RequiredArgsConstructor;
 import org.xcore.plugin.concurrent.GameThread;
 import org.xcore.plugin.config.TomlSecretsConfig;
 import org.xcore.plugin.model.PlayerPids;
 import org.xcore.plugin.session.Session;
 import org.xcore.plugin.startup.ShutdownOrder;
 
+import java.time.Clock;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.function.LongSupplier;
 
 @Singleton
+@RequiredArgsConstructor
 public class RecentPlayers {
     static final int CAPACITY = 512;
     private final CasesFeature feature;
     private final TomlSecretsConfig secrets;
-    private final LongSupplier clock;
+    private final Clock clock;
     private final LinkedHashMap<String, LeftPlayer> players = new LinkedHashMap<>();
     private volatile boolean stopped;
-
-    @Inject
-    public RecentPlayers(CasesFeature feature, TomlSecretsConfig secrets) {
-        this(feature, secrets, System::currentTimeMillis);
-    }
-
-    RecentPlayers(CasesFeature feature, TomlSecretsConfig secrets, LongSupplier clock) {
-        this.feature = feature;
-        this.secrets = secrets;
-        this.clock = clock;
-    }
 
     /** Call before logout removes the active session, while staff permissions still apply. */
     public synchronized void left(Session session, boolean staff) {
@@ -47,7 +37,7 @@ public class RecentPlayers {
         players.remove(uuid);
         if (players.size() == CAPACITY) players.remove(players.keySet().iterator().next());
         players.put(uuid, new LeftPlayer(new ReportTarget(uuid, PlayerPids.orNull(pid),
-                CaseText.name(name), false, clock.getAsLong()), address, staff));
+                CaseText.name(name), false, clock.millis()), address, staff));
     }
 
     public synchronized void joined(String uuid) {
@@ -75,7 +65,7 @@ public class RecentPlayers {
     }
 
     private void prune() {
-        long since = clock.getAsLong() - secrets.cases.reports.recentLeaverMinutes * 60_000L;
+        long since = clock.millis() - secrets.cases.reports.recentLeaverMinutes * 60_000L;
         players.values().removeIf(value -> value.target().leftAt() <= since);
     }
 

@@ -11,7 +11,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.xcore.plugin.concurrent.Async;
-import org.xcore.plugin.concurrent.StorageExecutor;
+import org.xcore.plugin.concurrent.RealStorageExecutor;
 import org.xcore.plugin.config.TomlXcoreConfig;
 import org.xcore.plugin.database.repository.PlayerDataRepository;
 import org.xcore.plugin.integration.PlayerDisplayRefreshService;
@@ -84,7 +84,7 @@ class MiniPvPRatingSettlerTest {
                 displayRefresh,
                 gameDataService,
                 // Storage work runs on real threads; the "game thread" continuation runs inline.
-                new Async(new StorageExecutor(4), Runnable::run)
+                new Async(RealStorageExecutor.create(), Runnable::run)
         );
     }
 

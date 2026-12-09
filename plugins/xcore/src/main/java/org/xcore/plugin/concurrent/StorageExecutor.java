@@ -1,9 +1,7 @@
 package org.xcore.plugin.concurrent;
 
 import io.avaje.inject.PreDestroy;
-import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
-import org.jspecify.annotations.Nullable;
 import org.xcore.plugin.metrics.Counter;
 import org.xcore.plugin.metrics.Gauge;
 import org.xcore.plugin.metrics.Histogram;
@@ -29,46 +27,18 @@ import java.util.concurrent.TimeUnit;
  */
 @Singleton
 public class StorageExecutor {
-    public static final int DEFAULT_MAX_CONCURRENT_TASKS = 64;
+    static final int MAX_CONCURRENT_TASKS = 64;
 
-    private final ExecutorService executor;
-    private final Semaphore permits;
-    private final int maxConcurrentTasks;
-
-    @Nullable
+    private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
+    private final Semaphore permits = new Semaphore(MAX_CONCURRENT_TASKS);
     private final Gauge activeTasksGauge;
-    @Nullable
     private final Counter rejectedTasksCounter;
-    @Nullable
     private final Histogram taskDurationHistogram;
 
-    @Inject
-    public StorageExecutor(@Nullable MetricsService metricsService) {
-        this(DEFAULT_MAX_CONCURRENT_TASKS, metricsService);
-    }
-
-    public StorageExecutor(int maxConcurrentTasks) {
-        this(maxConcurrentTasks, null);
-    }
-
-    public StorageExecutor(int maxConcurrentTasks, @Nullable MetricsService metricsService) {
-        if (maxConcurrentTasks < 1) {
-            throw new IllegalArgumentException("maxConcurrentTasks must be positive");
-        }
-
-        this.executor = Executors.newVirtualThreadPerTaskExecutor();
-        this.permits = new Semaphore(maxConcurrentTasks);
-        this.maxConcurrentTasks = maxConcurrentTasks;
-
-        if (metricsService != null) {
-            this.activeTasksGauge = metricsService.gauge(XcoreMetrics.STORAGE_TASKS_ACTIVE);
-            this.rejectedTasksCounter = metricsService.counter(XcoreMetrics.STORAGE_TASKS_REJECTED_TOTAL);
-            this.taskDurationHistogram = metricsService.histogram(XcoreMetrics.STORAGE_TASK_DURATION_SECONDS);
-        } else {
-            this.activeTasksGauge = null;
-            this.rejectedTasksCounter = null;
-            this.taskDurationHistogram = null;
-        }
+    public StorageExecutor(MetricsService metricsService) {
+        this.activeTasksGauge = metricsService.gauge(XcoreMetrics.STORAGE_TASKS_ACTIVE);
+        this.rejectedTasksCounter = metricsService.counter(XcoreMetrics.STORAGE_TASKS_REJECTED_TOTAL);
+        this.taskDurationHistogram = metricsService.histogram(XcoreMetrics.STORAGE_TASK_DURATION_SECONDS);
     }
 
     /**
@@ -126,7 +96,7 @@ public class StorageExecutor {
 
     /** Number of tasks currently occupying storage permits. */
     public int activeTasks() {
-        return maxConcurrentTasks - permits.availablePermits();
+        return MAX_CONCURRENT_TASKS - permits.availablePermits();
     }
 
     /** Number of task slots currently available. */
@@ -135,21 +105,15 @@ public class StorageExecutor {
     }
 
     private void reportActive() {
-        if (activeTasksGauge != null) {
-            activeTasksGauge.set(activeTasks());
-        }
+        activeTasksGauge.set(activeTasks());
     }
 
     private void incrementRejected() {
-        if (rejectedTasksCounter != null) {
-            rejectedTasksCounter.increment();
-        }
+        rejectedTasksCounter.increment();
     }
 
     private void observeDuration(long startedAtNanos) {
-        if (taskDurationHistogram != null) {
-            taskDurationHistogram.observe((System.nanoTime() - startedAtNanos) / 1_000_000_000d);
-        }
+        taskDurationHistogram.observe((System.nanoTime() - startedAtNanos) / 1_000_000_000d);
     }
 
     /**

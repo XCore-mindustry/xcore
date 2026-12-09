@@ -23,9 +23,6 @@ class ArchitectureRulesTest {
 
     /** Beans that still have test-only constructors. Do not add to this list. */
     private static final Set<String> MULTI_CONSTRUCTOR_BEANS = Set.of(
-            "org.xcore.plugin.cases.RecentChatBuffer",
-            "org.xcore.plugin.cases.RecentPlayers",
-            "org.xcore.plugin.cases.ReportRateLimiter",
             "org.xcore.plugin.chat.ChatDeliveryService",
             "org.xcore.plugin.command.controller.client.AuthController",
             "org.xcore.plugin.command.controller.client.BroadcastController",
@@ -36,8 +33,6 @@ class ArchitectureRulesTest {
             "org.xcore.plugin.command.controller.client.TeleportController",
             "org.xcore.plugin.command.controller.server.DataController",
             "org.xcore.plugin.command.controller.server.MaintainController",
-            "org.xcore.plugin.concurrent.Async",
-            "org.xcore.plugin.concurrent.StorageExecutor",
             "org.xcore.plugin.database.migration.MigrationService",
             "org.xcore.plugin.database.repository.AuditRecordRepository",
             "org.xcore.plugin.database.repository.BanDataRepository",
@@ -54,9 +49,6 @@ class ArchitectureRulesTest {
             "org.xcore.plugin.event.transport.MapTransportHandler",
             "org.xcore.plugin.integration.AdminModIntegration",
             "org.xcore.plugin.localization.GoogleTranslationProvider",
-            "org.xcore.plugin.localization.SessionLocaleResolver",
-            "org.xcore.plugin.localization.TranslatorLanguagesProvider",
-            "org.xcore.plugin.metrics.MainThreadMetricSampler",
             "org.xcore.plugin.permission.PermissionService",
             "org.xcore.plugin.permission.PermissionSessions",
             "org.xcore.plugin.permission.grant.MongoGrantStore",
@@ -78,9 +70,6 @@ class ArchitectureRulesTest {
             "org.xcore.plugin.service.stats.PlayerTotalsStore",
             "org.xcore.plugin.session.ObserverService",
             "org.xcore.plugin.session.SessionService",
-            "org.xcore.plugin.translation.TranslationAdmission",
-            "org.xcore.plugin.translation.TranslationMemoryCache",
-            "org.xcore.plugin.ui.XcoreImageService",
             "org.xcore.plugin.ui.menu.BanMenu",
             "org.xcore.plugin.ui.menu.EventMenu",
             "org.xcore.plugin.ui.menu.MapMenu",

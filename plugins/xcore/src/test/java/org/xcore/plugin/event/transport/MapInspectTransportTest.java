@@ -50,7 +50,7 @@ class MapInspectTransportTest {
     void start() {
         GameThread.setGameThreadOverride(Thread.currentThread());
         config.server.name = "survival";
-        storage = new StorageExecutor(8);
+        storage = RealStorageExecutor.create();
         handler = new MapTransportHandler(network, config, mock(MapService.class), mock(MapDataRepository.class),
                 new Async(storage, main::add), mock(MapUploadRepository.class), service);
         doAnswer(invocation -> { listener.set(invocation.getArgument(1)); return null; }).when(network).subscribe(eq(MapsInspectRequestV1.class), any());

@@ -16,6 +16,7 @@ import org.mockito.ArgumentCaptor;
 import org.xcore.plugin.config.TomlXcoreConfig;
 import org.xcore.plugin.concurrent.Async;
 import org.xcore.plugin.concurrent.InlineStorageExecutor;
+import org.xcore.plugin.concurrent.RealStorageExecutor;
 import org.xcore.plugin.concurrent.StorageExecutor;
 import org.xcore.plugin.database.repository.MapDataRepository;
 import org.xcore.plugin.service.MapService;
@@ -58,7 +59,7 @@ class MapTransportHandlerTest {
     void setUp() {
         originalMaps = Vars.maps;
         originalState = Vars.state;
-        async = new Async(new StorageExecutor(4), Runnable::run);
+        async = new Async(RealStorageExecutor.create(), Runnable::run);
     }
 
     @AfterEach
