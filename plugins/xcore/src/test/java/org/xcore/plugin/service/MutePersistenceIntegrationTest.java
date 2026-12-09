@@ -11,11 +11,11 @@ import org.junit.jupiter.api.Test;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
-import org.xcore.plugin.config.TomlSecretsConfig;
 import org.xcore.plugin.config.TomlXcoreConfig;
 import org.xcore.plugin.database.repository.BanDataRepository;
 import org.xcore.plugin.database.repository.GameDataRepository;
 import org.xcore.plugin.database.repository.MuteDataRepository;
+import org.xcore.plugin.database.repository.MuteDataRepositoryFixture;
 import org.xcore.plugin.database.repository.PlayerDataRepository;
 import org.xcore.plugin.permission.grant.InMemoryGrantStore;
 import org.xcore.plugin.model.AuditAction;
@@ -75,7 +75,9 @@ class MutePersistenceIntegrationTest {
         database = client.getDatabase("mute_persistence").withCodecRegistry(fromRegistries(
                 getDefaultCodecRegistry(), fromProviders(org.bson.codecs.pojo.PojoCodecProvider.builder().automatic(true).build())));
         database.drop();
-        mutes = new MuteDataRepository(database, new TomlSecretsConfig());
+        var fixture = new MuteDataRepositoryFixture();
+        fixture.database = database;
+        mutes = fixture.build();
         find = mock(FindService.class);
         sessions = mock(SessionService.class);
     }

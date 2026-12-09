@@ -12,12 +12,14 @@ import org.junit.jupiter.api.Test;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
-import org.xcore.plugin.config.TomlSecretsConfig;
 import org.xcore.plugin.database.migration.V7__AssignBanIds;
 import org.xcore.plugin.database.repository.BanDataRepository;
-import org.xcore.plugin.database.repository.MapDataRepository;
+import org.xcore.plugin.database.repository.BanDataRepositoryFixture;
+import org.xcore.plugin.database.repository.MapDataRepositoryFixture;
 import org.xcore.plugin.database.repository.MuteDataRepository;
+import org.xcore.plugin.database.repository.MuteDataRepositoryFixture;
 import org.xcore.plugin.database.repository.PlayerDataRepository;
+import org.xcore.plugin.database.repository.PlayerDataRepositoryFixture;
 import org.xcore.plugin.model.BanData;
 import org.xcore.plugin.model.MuteData;
 import org.xcore.plugin.model.PlayerData;
@@ -53,10 +55,15 @@ class StorageRepositoryContractIntegrationTest {
     void setUp() {
         database = client.getDatabase("storage_contract").withCodecRegistry(StorageContract.CODECS);
         database.drop();
-        var config = new TomlSecretsConfig();
-        players = new PlayerDataRepository(database, config);
-        bans = new BanDataRepository(database, config);
-        mutes = new MuteDataRepository(database, config);
+        var playerRepository = new PlayerDataRepositoryFixture();
+        playerRepository.database = database;
+        players = playerRepository.build();
+        var banRepository = new BanDataRepositoryFixture();
+        banRepository.database = database;
+        bans = banRepository.build();
+        var muteRepository = new MuteDataRepositoryFixture();
+        muteRepository.database = database;
+        mutes = muteRepository.build();
     }
 
     @Test
@@ -127,7 +134,9 @@ class StorageRepositoryContractIntegrationTest {
         new V7__AssignBanIds().up(database);
         mutes.save(MuteData.builder().uuid("uuid-written").name("Written").adminName("Mod").reason("r")
                 .expireDate(Instant.parse("2026-06-01T00:00:00Z")).build());
-        new MapDataRepository(database, new TomlSecretsConfig()).checkMapDecay();
+        var maps = new MapDataRepositoryFixture();
+        maps.database = database;
+        maps.build().checkMapDecay();
         assertThat(database.getCollection("counters").find(new Document("_id", "last_map_decay")).first()).isNotNull();
 
         for (var collection : List.of("players", "bans", "mutes", "counters")) {

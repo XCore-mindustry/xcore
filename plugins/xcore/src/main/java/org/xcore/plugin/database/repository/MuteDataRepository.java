@@ -25,10 +25,6 @@ public class MuteDataRepository extends DataRepository<MuteData> {
         super(database, reactiveMongoStore, "mutes", MuteData.class, secretsConfig);
     }
 
-    public MuteDataRepository(MongoDatabase database, TomlSecretsConfig secretsConfig) {
-        this(database, null, secretsConfig);
-    }
-
     /** The account merge's copy of a mute (see {@link #transferPunishment}). Returns whether a mute was copied. */
     public boolean transferForMerge(@Nullable ClientSession session, PunishmentTransfer transfer) {
         return transferPunishment(session, transfer, copy -> {}) != null;
@@ -48,10 +44,6 @@ public class MuteDataRepository extends DataRepository<MuteData> {
 
     public CompletionStage<MuteData> findByUuidAsync(String uuid) {
         if (uuid == null) return CompletableFuture.completedFuture(null);
-        if (reactiveCollection == null) {
-            return CompletableFuture.failedFuture(new IllegalStateException(
-                    "Reactive MongoDB store is required for findByUuidAsync"));
-        }
         return MongoAsync.first(reactiveCollection.find(eq("uuid", uuid)));
     }
 
@@ -85,10 +77,6 @@ public class MuteDataRepository extends DataRepository<MuteData> {
             Log.warn("[XCore-DB] Database is in Read-Only mode. Save ignored for @", data.getClass().getSimpleName());
             return CompletableFuture.completedFuture(false);
         }
-        if (reactiveCollection == null) {
-            return CompletableFuture.failedFuture(new IllegalStateException(
-                    "Reactive MongoDB store is required for saveAsync"));
-        }
         return MongoAsync.first(reactiveCollection.replaceOne(eq("uuid", data.uuid), data, new ReplaceOptions().upsert(true)))
                 .thenApply(res -> true);
     }
@@ -103,10 +91,6 @@ public class MuteDataRepository extends DataRepository<MuteData> {
     public CompletionStage<Boolean> deleteAsync(String uuid) {
         if (uuid == null) {
             return CompletableFuture.completedFuture(false);
-        }
-        if (reactiveCollection == null) {
-            return CompletableFuture.failedFuture(new IllegalStateException(
-                    "Reactive MongoDB store is required for deleteAsync"));
         }
         return MongoAsync.first(reactiveCollection.deleteOne(eq("uuid", uuid)))
                 .thenApply(res -> res != null && res.getDeletedCount() > 0);

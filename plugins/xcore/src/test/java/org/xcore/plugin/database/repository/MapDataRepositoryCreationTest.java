@@ -3,6 +3,7 @@ package org.xcore.plugin.database.repository;
 import com.mongodb.client.MongoDatabase;
 import org.junit.jupiter.api.Test;
 import org.xcore.plugin.config.TomlSecretsConfig;
+import org.xcore.plugin.database.ReactiveMongoStore;
 import org.xcore.plugin.model.MapData;
 
 import java.util.List;
@@ -57,7 +58,8 @@ class MapDataRepositoryCreationTest {
         private final CountDownLatch looking = new CountDownLatch(2);
 
         SlowLookupRepository() {
-            super(mock(MongoDatabase.class, RETURNS_DEEP_STUBS), new TomlSecretsConfig());
+            super(mock(MongoDatabase.class, RETURNS_DEEP_STUBS), mock(ReactiveMongoStore.class, RETURNS_DEEP_STUBS),
+                    new TomlSecretsConfig());
         }
 
         @Override

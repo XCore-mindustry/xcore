@@ -32,13 +32,6 @@ public class MapDataRepository extends DataRepository<MapData> {
 
 
     /**
-     * Whether a map file is installed on this server. A record stored under one file name
-     * belongs to that file while it is installed: another file with the same map name and
-     * author does not share its statistics (map-updates-design-spec.md, stage 3).
-     */
-    private Predicate<String> installedFile = this::customMapInstalled;
-
-    /**
      * The custom map files the engine loaded, as of its last reload; {@code null} until the
      * first one. Kept in memory so that lookups running on database driver threads do not
      * touch the disk.
@@ -59,20 +52,16 @@ public class MapDataRepository extends DataRepository<MapData> {
         collection.createIndex(new Document("played_times_year", 1));
     }
 
-    public MapDataRepository(MongoDatabase database, TomlSecretsConfig secretsConfig) {
-        this(database, null, secretsConfig);
-    }
-
-    /** For tests: what counts as an installed file. */
-    void installedFiles(Predicate<String> installed) {
-        this.installedFile = installed == null ? this::customMapInstalled : installed;
-    }
-
     /** Called on the game thread after every map reload with the custom map files loaded. */
     public void installedCustomMaps(java.util.Collection<String> fileNames) {
         this.installedCustomMaps = java.util.Set.copyOf(fileNames);
     }
 
+    /**
+     * Whether a map file is installed on this server. A record stored under one file name
+     * belongs to that file while it is installed: another file with the same map name and
+     * author does not share its statistics (map-updates-design-spec.md, stage 3).
+     */
     boolean customMapInstalled(String fileName) {
         if (fileName == null || fileName.isBlank()) return false;
         var loaded = installedCustomMaps;
@@ -140,7 +129,7 @@ public class MapDataRepository extends DataRepository<MapData> {
                 eq("name", name),
                 eq("author", author),
                 eq("game_mode", gameMode)
-        )).limit(10).into(new ArrayList<>()), fileName, installedFile);
+        )).limit(10).into(new ArrayList<>()), fileName, this::customMapInstalled);
         if (!exact.isEmpty()) return Optional.of(exact.getFirst());
 
         String plainName = Strings.stripColors(name);
@@ -149,7 +138,7 @@ public class MapDataRepository extends DataRepository<MapData> {
                 regex("name", "^" + Pattern.quote(plainName) + "$", "i"),
                 regex("author", "^" + Pattern.quote(plainAuthor) + "$", "i"),
                 regex("game_mode", "^" + Pattern.quote(gameMode) + "$", "i")
-        )).limit(10).into(new ArrayList<>()), fileName, installedFile);
+        )).limit(10).into(new ArrayList<>()), fileName, this::customMapInstalled);
         return matches.size() == 1 ? Optional.of(matches.getFirst()) : Optional.empty();
     }
 
@@ -217,10 +206,6 @@ public class MapDataRepository extends DataRepository<MapData> {
     }
 
     public java.util.concurrent.CompletionStage<List<MapData>> findAllAsync() {
-        if (reactiveCollection == null) {
-            return java.util.concurrent.CompletableFuture.failedFuture(
-                    new IllegalStateException("Reactive MongoDB store is required for findAllAsync"));
-        }
         return MongoAsync.list(reactiveCollection.find());
     }
 
@@ -229,10 +214,6 @@ public class MapDataRepository extends DataRepository<MapData> {
             String name, String fileName, String author, String gameMode) {
         if (fileName == null || fileName.isBlank() || gameMode == null || gameMode.isBlank()) {
             return java.util.concurrent.CompletableFuture.completedFuture(null);
-        }
-        if (reactiveCollection == null) {
-            return java.util.concurrent.CompletableFuture.failedFuture(
-                    new IllegalStateException("Reactive MongoDB store is required for map resolution"));
         }
         String cleanName = name != null ? Strings.stripColors(name) : "";
         String cleanAuthor = author != null ? Strings.stripColors(author) : "";
@@ -251,7 +232,7 @@ public class MapDataRepository extends DataRepository<MapData> {
                             and(regex("name", "^" + Pattern.quote(cleanName) + "$", "i"),
                                     regex("author", "^" + Pattern.quote(cleanAuthor) + "$", "i"))))).limit(10))
                     .thenCompose(found -> {
-                        var matches = usableAliases(found, fileName, installedFile);
+                        var matches = usableAliases(found, fileName, this::customMapInstalled);
                         if (!matches.isEmpty()) {
                             if (matches.size() == 1) return java.util.concurrent.CompletableFuture.completedFuture(matches.getFirst());
                             var sorted = new java.util.ArrayList<>(matches);
@@ -291,10 +272,6 @@ public class MapDataRepository extends DataRepository<MapData> {
         if (id == null || fileName == null || hash == null || isReadOnly()) {
             return java.util.concurrent.CompletableFuture.completedFuture(false);
         }
-        if (reactiveCollection == null) {
-            return java.util.concurrent.CompletableFuture.failedFuture(
-                    new IllegalStateException("Reactive MongoDB store is required for content hash updates"));
-        }
         return MongoAsync.first(reactiveCollection.updateOne(
                 and(eq("_id", id), eq("file_name", fileName), eq("content_hash", null)),
                 Updates.set("content_hash", hash.asHex())))
@@ -318,10 +295,6 @@ public class MapDataRepository extends DataRepository<MapData> {
             ObjectId id, int reputationDelta, double popularityDelta, int likeDelta, int dislikeDelta) {
         if (id == null || isReadOnly()) {
             return java.util.concurrent.CompletableFuture.completedFuture(false);
-        }
-        if (reactiveCollection == null) {
-            return java.util.concurrent.CompletableFuture.failedFuture(new IllegalStateException(
-                    "Reactive MongoDB store is required for applyVoteAsync"));
         }
         return MongoAsync.first(reactiveCollection.updateOne(
                 eq("_id", id),

@@ -16,8 +16,7 @@ import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.xcore.plugin.config.TomlSecretsConfig;
-import org.xcore.plugin.config.TomlXcoreConfig;
-import org.xcore.plugin.database.repository.AuditRecordRepository;
+import org.xcore.plugin.database.repository.AuditRecordRepositoryFixture;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -95,7 +94,9 @@ class V7__AssignBanIdsIntegrationTest {
         database.getCollection("bans").createIndex(new Document("ban_id", 1),
                 new com.mongodb.client.model.IndexOptions().unique(true)
                         .partialFilterExpression(new Document("ban_id", new Document("$type", "int"))));
-        new AuditRecordRepository(database, new TomlSecretsConfig());
+        var audit = new AuditRecordRepositoryFixture();
+        audit.database = database;
+        audit.build();
 
         var banIndex = database.getCollection("bans").listIndexes().into(new ArrayList<>()).stream()
                 .filter(index -> "ban_id_1".equals(index.getString("name"))).findFirst().orElseThrow();
@@ -177,7 +178,11 @@ class V7__AssignBanIdsIntegrationTest {
     void runsThroughTheExistingMigrationLockAndVersionRegistration() {
         var config = new TomlSecretsConfig();
         config.database.migrationEnabled = true;
-        var service = new MigrationService(database, config, new TomlXcoreConfig(), List.of(migration));
+        var fixture = new MigrationServiceFixture();
+        fixture.database = database;
+        fixture.secrets = config;
+        fixture.migrations = List.of(migration);
+        var service = fixture.build();
 
         assertThat(service.run()).isTrue();
         assertThat(service.run()).isTrue();

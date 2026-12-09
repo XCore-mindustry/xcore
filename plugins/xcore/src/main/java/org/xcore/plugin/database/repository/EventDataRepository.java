@@ -36,10 +36,6 @@ public class EventDataRepository extends DataRepository<EventData> {
         collection.createIndex(new Document("is_temporary", -1));
     }
 
-    public EventDataRepository(MongoDatabase database, TomlSecretsConfig secretsConfig) {
-        this(database, null, secretsConfig);
-    }
-
     public Optional<EventData> find(String name, ObjectId author, ObjectId map) {
         return Optional.ofNullable(
             collection.find(and(

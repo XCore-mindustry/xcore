@@ -31,7 +31,6 @@ import org.xcore.plugin.metrics.Tags;
 import org.xcore.plugin.metrics.XcoreMetrics;
 import org.xcore.plugin.model.AggregatedPlayerStats;
 import org.xcore.plugin.config.TomlSecretsConfig;
-import org.xcore.plugin.database.MongoAsync;
 import org.xcore.plugin.database.ReactiveMongoStore;
 import org.xcore.plugin.model.GameData;
 import org.xcore.plugin.model.ModeStatsSummary;
@@ -78,21 +77,17 @@ public class GameDataRepository extends DataRepository<GameData> {
     /** Completed on shutdown: a write waiting for its retry delay tries again at once. */
     private final CompletableFuture<Void> draining = new CompletableFuture<>();
 
-    private PlayerTotalsStore totalsStore;
-    private StorageExecutor storage;
-    private @Nullable MetricsService metrics;
+    private final PlayerTotalsStore totalsStore;
+    private final StorageExecutor storage;
+    private final @Nullable MetricsService metrics;
 
     @Inject
     public GameDataRepository(MongoDatabase database, ReactiveMongoStore reactiveMongoStore, TomlSecretsConfig secretsConfig,
                               PlayerTotalsStore totalsStore, StorageExecutor storage, @Nullable MetricsService metrics) {
-        this(database, reactiveMongoStore, secretsConfig);
+        super(database, reactiveMongoStore, COLLECTION_NAME, GameData.class, secretsConfig);
         this.totalsStore = totalsStore;
         this.storage = storage;
         this.metrics = metrics;
-    }
-
-    public GameDataRepository(MongoDatabase database, ReactiveMongoStore reactiveMongoStore, TomlSecretsConfig secretsConfig) {
-        super(database, reactiveMongoStore, COLLECTION_NAME, GameData.class, secretsConfig);
 
         collection.createIndex(new Document("map", 1));
         collection.createIndex(new Document("event", 1));
@@ -102,15 +97,11 @@ public class GameDataRepository extends DataRepository<GameData> {
         collection.createIndex(new Document("match_id", 1), new IndexOptions().unique(true).sparse(true));
     }
 
-    public GameDataRepository(MongoDatabase database, TomlSecretsConfig secretsConfig) {
-        this(database, null, secretsConfig);
-    }
-
     /** Saves a match once, returning false when the match ID was already stored. */
     public boolean saveOnce(GameData game) {
         if (game == null || game.matchId == null || game.matchId.isBlank()) return false;
         if (isReadOnly()) return false;
-        if (totalsStore != null && totalsStore.enabled()) return totalsStore.write(snapshot(game));
+        if (totalsStore.enabled()) return totalsStore.write(snapshot(game));
         try {
             collection.insertOne(game);
             return true;
@@ -159,41 +150,22 @@ public class GameDataRepository extends DataRepository<GameData> {
         if (game == null || game.matchId == null || game.matchId.isBlank() || isReadOnly()) {
             return CompletableFuture.completedFuture(false);
         }
-        if (storage != null) {
-            // Registered before anything else, so a drain running meanwhile cannot miss it.
-            var write = new CompletableFuture<Boolean>();
-            pending.add(write);
-            write.whenComplete((stored, error) -> pending.remove(write));
-            Document snapshot;
-            try {
-                snapshot = snapshot(game);
-            } catch (RuntimeException error) {
-                write.completeExceptionally(error);
-                return write;
-            }
-            store(snapshot, 0).whenComplete((stored, error) -> {
-                if (error != null) write.completeExceptionally(error);
-                else write.complete(stored);
-            });
+        // Registered before anything else, so a drain running meanwhile cannot miss it.
+        var write = new CompletableFuture<Boolean>();
+        pending.add(write);
+        write.whenComplete((stored, error) -> pending.remove(write));
+        Document snapshot;
+        try {
+            snapshot = snapshot(game);
+        } catch (RuntimeException error) {
+            write.completeExceptionally(error);
             return write;
         }
-        if (reactiveCollection == null) {
-            return CompletableFuture.failedFuture(new IllegalStateException(
-                    "Reactive MongoDB store is required for saveOnceAsync"));
-        }
-
-        return MongoAsync.first(reactiveCollection.insertOne(game))
-                .thenApply(ignored -> true)
-                .exceptionally(error -> {
-                    Throwable cause = unwrap(error);
-                    if (cause instanceof MongoWriteException duplicate) {
-                        var writeError = duplicate.getError();
-                        if (writeError != null && (writeError.getCode() == 11000 || writeError.getCode() == 11001)) {
-                            return false;
-                        }
-                    }
-                    throw new CompletionException(cause);
-                });
+        store(snapshot, 0).whenComplete((stored, error) -> {
+            if (error != null) write.completeExceptionally(error);
+            else write.complete(stored);
+        });
+        return write;
     }
 
     /** Replaying the same snapshot is safe: match_id and payload_hash turn an already committed write into a duplicate. */
@@ -273,7 +245,7 @@ public class GameDataRepository extends DataRepository<GameData> {
     }
 
     public AggregatedPlayerStats aggregatePlayerStats(String uuid) {
-        if (totalsStore != null && totalsStore.readsEnabled()) {
+        if (totalsStore.readsEnabled()) {
             return PlayerTotalsView.overview(totalsStore.read(uuid)).overall();
         }
         if (uuid == null || uuid.isBlank()) {
@@ -318,7 +290,7 @@ public class GameDataRepository extends DataRepository<GameData> {
     }
 
     public PlayerStatsOverview aggregatePlayerStatsOverview(String uuid) {
-        if (totalsStore != null && totalsStore.readsEnabled()) {
+        if (totalsStore.readsEnabled()) {
             var totals = totalsStore.read(uuid);
             return PlayerTotalsView.overview(totals, recentMapNames(totals));
         }
@@ -419,7 +391,7 @@ public class GameDataRepository extends DataRepository<GameData> {
 
     /** Throws when the merge would make a redirect cycle; call it before the merge writes anything. */
     public void checkMerge(@Nullable ClientSession session, String oldUuid, String newUuid) {
-        if (totalsStore != null) totalsStore.checkMerge(session, oldUuid, newUuid);
+        totalsStore.checkMerge(session, oldUuid, newUuid);
     }
 
     public long reassignPlayerMatches(String oldUuid, String newUuid) {
@@ -430,7 +402,7 @@ public class GameDataRepository extends DataRepository<GameData> {
         if (oldUuid == null || newUuid == null || oldUuid.isBlank() || newUuid.isBlank() || oldUuid.equals(newUuid) || isReadOnly()) {
             return 0;
         }
-        if (totalsStore != null) totalsStore.merge(session, oldUuid, newUuid);
+        totalsStore.merge(session, oldUuid, newUuid);
         var filter = Filters.eq("player_stats.uuid", oldUuid);
         var update = Updates.set("player_stats.$[elem].uuid", newUuid);
         var options = new UpdateOptions().arrayFilters(List.of(Filters.eq("elem.uuid", oldUuid)));
