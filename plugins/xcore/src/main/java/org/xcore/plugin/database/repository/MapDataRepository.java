@@ -307,15 +307,6 @@ public class MapDataRepository extends DataRepository<MapData> {
                 ))).thenApply(result -> result != null && result.getMatchedCount() > 0);
     }
 
-    public boolean applyVote(ObjectId id, int reputationDelta, double popularityDelta, int likeDelta, int dislikeDelta) {
-        return updateById(id, Updates.combine(
-                Updates.inc("reputation", reputationDelta),
-                Updates.inc("popularity", popularityDelta),
-                Updates.inc("like", likeDelta),
-                Updates.inc("dislike", dislikeDelta)
-        ));
-    }
-
     public boolean markSkip(ObjectId id) {
         return updateById(id, Updates.combine(
                 Updates.inc("popularity", -1.0),

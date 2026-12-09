@@ -9,7 +9,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
-import org.xcore.plugin.database.repository.AdminDataRepository;
 import org.xcore.plugin.database.repository.PlayerDataRepository;
 import org.xcore.plugin.model.PlayerData;
 import org.xcore.plugin.model.enums.AuthResultStatus;
@@ -66,7 +65,7 @@ class SecurityTransportHandlerTest {
             world = new RolesWorld(name, clock, store, false);
             StaffCredentials credentials = new StaffCredentials(players, world.grants);
             handler = new SecurityTransportHandler(network, world.roles, world.grants, world.sessions, credentials, players);
-            auth = new AdminAuthService(mock(AdminDataRepository.class), world.sessionService,
+            auth = new AdminAuthService(mock(PlayerDataRepository.class), world.sessionService,
                     mock(PlayerDisplayService.class), mock(AuthStatusBroadcaster.class), world.staff);
             // What one server posts, every server hears - the sender included.
             doAnswer(call -> {

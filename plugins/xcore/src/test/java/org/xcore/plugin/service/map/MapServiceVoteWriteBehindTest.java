@@ -58,7 +58,6 @@ class MapServiceVoteWriteBehindTest {
         assertThat(map.reputation).isPositive();
         assertThat(session.data.mapVotes).containsEntry(map.id.toString(), true);
         // ...while persistence is dispatched reactively.
-        verify(mapRepository, never()).applyVote(any(), anyInt(), anyDouble(), anyInt(), anyInt());
         verify(mapRepository).applyVoteAsync(eq(map.id), anyInt(), anyDouble(), anyInt(), anyInt());
     }
 

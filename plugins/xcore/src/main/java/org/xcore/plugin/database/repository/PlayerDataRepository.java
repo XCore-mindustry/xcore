@@ -472,10 +472,6 @@ public class PlayerDataRepository extends DataRepository<PlayerData> {
         return updateByUuidAsync(uuid, Updates.addToSet("unlocked_badges", badgeId));
     }
 
-    public boolean removeUnlockedBadge(String uuid, String badgeId) {
-        return updateByUuid(uuid, Updates.pull("unlocked_badges", badgeId));
-    }
-
     public java.util.concurrent.CompletionStage<Boolean> removeUnlockedBadgeAsync(String uuid, String badgeId) {
         return updateByUuidAsync(uuid, Updates.pull("unlocked_badges", badgeId));
     }
@@ -563,10 +559,6 @@ public class PlayerDataRepository extends DataRepository<PlayerData> {
 
     public long count(Map<String, StatusEnum> filters) {
         return collection.countDocuments(getQuery(filters));
-    }
-
-    public long deleteBots() {
-        return collection.deleteMany(lt("total_play_time", 2)).getDeletedCount();
     }
 
     public java.util.concurrent.CompletionStage<Long> deleteBotsAsync() {

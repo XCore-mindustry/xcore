@@ -3,7 +3,7 @@ package org.xcore.plugin.service;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import mindustry.gen.Player;
-import org.xcore.plugin.database.repository.AdminDataRepository;
+import org.xcore.plugin.database.repository.PlayerDataRepository;
 import org.xcore.protocol.packet.auth.AuthStatusPacket;
 import org.xcore.plugin.model.PlayerData;
 import org.xcore.plugin.model.enums.AuthResultStatus;
@@ -33,7 +33,7 @@ public class AdminAuthService {
     public static final int MIN_PASSWORD_LENGTH = 8;
     public static final long TOKEN_TTL_MILLIS = 60L * 24 * 3600 * 1000L; // 60 days
 
-    private final AdminDataRepository adminDataRepository;
+    private final PlayerDataRepository playerDataRepository;
     private final SessionService sessionService;
     private final PlayerDisplayService playerDisplayService;
     private final AuthStatusBroadcaster authStatusBroadcaster;
@@ -63,12 +63,12 @@ public class AdminAuthService {
     }
 
     @Inject
-    public AdminAuthService(AdminDataRepository adminDataRepository,
+    public AdminAuthService(PlayerDataRepository playerDataRepository,
                             SessionService sessionService,
                             PlayerDisplayService playerDisplayService,
                             AuthStatusBroadcaster authStatusBroadcaster,
                             StaffAccess staffAccess) {
-        this.adminDataRepository = adminDataRepository;
+        this.playerDataRepository = playerDataRepository;
         this.sessionService = sessionService;
         this.playerDisplayService = playerDisplayService;
         this.authStatusBroadcaster = authStatusBroadcaster;
@@ -325,7 +325,7 @@ public class AdminAuthService {
                 String tokenHash = hashToken(mintedToken);
                 long expiresAt = System.currentTimeMillis() + TOKEN_TTL_MILLIS;
                 data.addDeviceToken(tokenHash, expiresAt);
-                adminDataRepository.save(data);
+                playerDataRepository.save(data);
             }
 
             return new AuthResult(
@@ -342,7 +342,7 @@ public class AdminAuthService {
         AuthResult result = resumeWithToken(player, token);
         if (result.isSuccess()) {
             // Save in case expired tokens got purged during hasDeviceToken
-            adminDataRepository.save(sessionService.get(player.uuid()).data);
+            playerDataRepository.save(sessionService.get(player.uuid()).data);
         }
         return result;
     }
@@ -398,7 +398,7 @@ public class AdminAuthService {
             if (tokenToRevoke != null && !tokenToRevoke.isBlank()) {
                 String tokenHash = hashToken(tokenToRevoke);
                 session.data.removeDeviceToken(tokenHash);
-                adminDataRepository.save(session.data);
+                playerDataRepository.save(session.data);
             }
         }
 
@@ -419,7 +419,7 @@ public class AdminAuthService {
         Session session = sessionService.get(player.uuid());
         if (session != null && session.data != null) {
             session.data.clearDeviceTokens();
-            adminDataRepository.save(session.data);
+            playerDataRepository.save(session.data);
         }
 
         dropAdmin(player, session);
