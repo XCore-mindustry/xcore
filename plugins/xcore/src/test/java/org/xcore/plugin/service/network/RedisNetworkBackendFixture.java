@@ -11,7 +11,7 @@ final class RedisNetworkBackendFixture {
     static RedisNetworkBackend create(TomlXcoreConfig config) {
         Gson gson = RedisNetworkBackend.createRedisGson();
         var health = new RedisTransportHealth();
-        return new RedisNetworkBackend(config, gson, new RedisStreamRouter(), new RedisStreamSupport(config),
+        return new RedisNetworkBackend(config, gson, new RedisProtocolRouteAdapter(), new RedisStreamSupport(config),
                 new RedisRpcTracker(gson), new RedisConnectionManager(config, health), health);
     }
 }

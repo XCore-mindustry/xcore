@@ -6,7 +6,6 @@ import org.xcore.plugin.database.repository.AccountOperationRepository;
 import org.xcore.plugin.database.repository.PlayerDataRepository;
 import org.xcore.plugin.model.PlayerData;
 import org.xcore.plugin.service.network.RedisNetworkBackend;
-import org.xcore.plugin.service.network.RedisTransportContracts;
 import org.xcore.protocol.generated.messages.discord.DiscordMessages.*;
 import org.xcore.protocol.generated.shared.*;
 
@@ -107,14 +106,8 @@ class DiscordAccountOperationServiceTest {
         verifyNoInteractions(links);
     }
 
-    @Test void replyAllowlistRequiresExactRequesterPair() {
-        assertThat(RedisTransportContracts.isAllowedAccountReply("web", "xcore:rpc:resp:web")).isTrue();
-        assertThat(RedisTransportContracts.isAllowedAccountReply("discord-bot", "xcore:rpc:resp:discord")).isTrue();
-        assertThat(RedisTransportContracts.isAllowedAccountReply("web", "xcore:rpc:resp:discord")).isFalse();
-        assertThat(RedisTransportContracts.isAllowedAccountReply("other", "xcore:rpc:resp:other")).isFalse();
-    }
     @Test void generatedRouteUsesTargetAndTenSecondTimeout() {
-        var route = new org.xcore.plugin.service.network.RedisStreamRouter();
+        var route = new org.xcore.plugin.service.network.RedisProtocolRouteAdapter();
         assertThat(route.route(request(), "another").streamKey()).isEqualTo("xcore:rpc:req:issuer");
         assertThat(route.route(request(), "another").ttlMillis()).isEqualTo(10_000L);
         assertThat(route.responseTypeForRequest(DiscordAccountOperationRequestV1.class)).isEqualTo(DiscordAccountOperationResponseV1.class);

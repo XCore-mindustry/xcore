@@ -49,7 +49,7 @@ public final class RedisNetworkBackend {
     }
     private final TomlXcoreConfig config;
     private final Gson gson;
-    private final RedisStreamRouter router;
+    private final RedisProtocolRouteAdapter router;
     private final RedisEnvelopeFactory envelopeFactory;
     private final RedisStreamSupport streamSupport;
     private final RedisRpcTracker rpcTracker;
@@ -72,7 +72,7 @@ public final class RedisNetworkBackend {
     @Inject
     public RedisNetworkBackend(TomlXcoreConfig config,
                                @Named("redis") Gson gson,
-                               RedisStreamRouter router,
+                               RedisProtocolRouteAdapter router,
                                RedisStreamSupport streamSupport,
                                RedisRpcTracker rpcTracker,
                                RedisConnectionManager connectionManager,
@@ -96,6 +96,12 @@ public final class RedisNetworkBackend {
                                 ? null
                                 : Instant.parse(json.getAsString()))
                 .create();
+    }
+
+    /** Account operations answer only the web and the bot, each on its own reply stream. */
+    static boolean isAllowedAccountReply(String requester, String replyTo) {
+        return "web".equals(requester) && "xcore:rpc:resp:web".equals(replyTo)
+                || "discord-bot".equals(requester) && "xcore:rpc:resp:discord".equals(replyTo);
     }
 
     public void connect() {
@@ -556,7 +562,7 @@ public final class RedisNetworkBackend {
         }
 
         if (type == DiscordAccountOperationRequestV1.class
-                && !RedisTransportContracts.isAllowedAccountReply(message.getBody().get("requested_by"),
+                && !isAllowedAccountReply(message.getBody().get("requested_by"),
                         message.getBody().get("reply_to"))) return true;
 
         String idempotencyRedisKey = null;
