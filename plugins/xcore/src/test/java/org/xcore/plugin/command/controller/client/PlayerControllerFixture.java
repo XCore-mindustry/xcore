@@ -18,13 +18,14 @@ import static org.mockito.Mockito.mock;
  * and mocks for the rest. Async results run on the calling thread.
  */
 public final class PlayerControllerFixture {
-    public PlayerDataRepository repository = mock(PlayerDataRepository.class);
+    public SessionServiceFixture sessionFixture = new SessionServiceFixture();
+    public PlayerDataRepository repository = sessionFixture.players;
     public RedisObserverStateStore observerStore = mock(RedisObserverStateStore.class);
     public PlayerMenu menu = mock(PlayerMenu.class);
     public TopMenu topMenu = mock(TopMenu.class);
     public Async async = new Async(mock(StorageExecutor.class), Runnable::run);
     public LeaderboardService leaderboard = mock(LeaderboardService.class);
-    public SessionService sessions = SessionServiceFixture.with(repository);
+    public SessionService sessions = sessionFixture.build();
 
     public PlayerController build() {
         return new PlayerController(sessions, new ObserverService(sessions, observerStore, async),

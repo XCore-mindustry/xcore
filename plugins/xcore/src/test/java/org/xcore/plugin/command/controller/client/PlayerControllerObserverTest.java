@@ -47,7 +47,7 @@ class PlayerControllerObserverTest {
         when(session.observing()).thenReturn(false);
         when(session.locale()).thenReturn(localization);
 
-        sessionService.update(session);
+        fixture.sessionFixture.login(session);
 
         XCoreSender sender = mock(XCoreSender.class);
         when(sender.player()).thenReturn(player);
@@ -82,7 +82,7 @@ class PlayerControllerObserverTest {
         when(session.endObserving()).thenReturn(Team.sharded);
         when(session.locale()).thenReturn(localization);
 
-        sessionService.update(session);
+        fixture.sessionFixture.login(session);
 
         XCoreSender sender = mock(XCoreSender.class);
         when(sender.player()).thenReturn(player);
@@ -111,7 +111,7 @@ class PlayerControllerObserverTest {
         session.data = new PlayerData("uuid-1", true);
         when(session.observing()).thenReturn(true);
 
-        sessionService.update(session);
+        fixture.sessionFixture.login(session);
 
         XCoreSender sender = mock(XCoreSender.class);
         when(sender.player()).thenReturn(player);
@@ -140,7 +140,7 @@ class PlayerControllerObserverTest {
         session.data = new PlayerData("uuid-1", true);
         when(session.observing()).thenReturn(true);
 
-        sessionService.update(session);
+        fixture.sessionFixture.login(session);
 
         XCoreSender sender = mock(XCoreSender.class);
         when(sender.player()).thenReturn(player);
@@ -169,7 +169,7 @@ class PlayerControllerObserverTest {
         selfSession.player = selfPlayer;
         selfSession.data = new PlayerData("uuid-self", true);
         selfSession.data.pid = 1;
-        sessionService.update(selfSession);
+        fixture.sessionFixture.login(selfSession);
 
         Player otherPlayer = mock(Player.class);
         when(otherPlayer.uuid()).thenReturn("uuid-other");
@@ -177,7 +177,7 @@ class PlayerControllerObserverTest {
         otherSession.player = otherPlayer;
         otherSession.data = new PlayerData("uuid-other", true);
         otherSession.data.pid = 2;
-        sessionService.update(otherSession);
+        fixture.sessionFixture.login(otherSession);
 
         XCoreSender sender = mock(XCoreSender.class);
         when(sender.player()).thenReturn(selfPlayer);
@@ -219,7 +219,7 @@ class PlayerControllerObserverTest {
         selfSession.player = selfPlayer;
         selfSession.data = new PlayerData("uuid-self", true);
         selfSession.data.pid = 1;
-        sessionService.update(selfSession);
+        fixture.sessionFixture.login(selfSession);
 
         XCoreSender sender = mock(XCoreSender.class);
         when(sender.player()).thenReturn(selfPlayer);

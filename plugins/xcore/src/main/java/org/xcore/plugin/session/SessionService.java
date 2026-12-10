@@ -161,14 +161,6 @@ public class SessionService {
     }
 
     /**
-     * Registers player login - loads data from DB and caches it.
-     * <p>
-     * Should be called when player joins the server.
-     *
-     * @param player the player instance
-     * @return loaded PlayerData (newly created if player is new)
-     */
-    /**
      * Registers a session around data that has already been loaded and settled.
      *
      * <p>There is deliberately no {@code registerLogin(Player)} convenience overload: it
@@ -215,35 +207,6 @@ public class SessionService {
         }
 
         return data;
-    }
-
-    /**
-     * Updates cached player data.
-     * <p>
-     * If player is not in cache, adds them.
-     *
-     * @param data session data to cache
-     */
-    public void update(Session data) {
-        if (data != null && data.data != null && data.data.uuid != null) {
-            sessionCache.put(data.data.uuid, data);
-        } else {
-            PLog.warn("Attempted to update session with invalid data: @", data);
-        }
-    }
-
-    /**
-     * Updates cached player data.
-     * <p>
-     * If player is not in cache, adds them.
-     *
-     * @param data player data to cache
-     */
-    public boolean update(PlayerData data) {
-        var session = sessionCache.get(data.uuid);
-        if (session == null) return false;
-        session.data = data;
-        return true;
     }
 
     /**
@@ -308,12 +271,6 @@ public class SessionService {
                 });
     }
 
-    /**
-     * Reloads cache from currently online players.
-     * <p>
-     * Clears cache and rebuilds from Groups.player.
-     * Useful for manual cache refresh.
-     */
     /**
      * Rebuilds the session cache from the authoritative repository.
      *
@@ -397,15 +354,6 @@ public class SessionService {
      */
     public int getCachedCount() {
         return sessionCache.size;
-    }
-
-    /**
-     * Gets a snapshot of all cached player sessions.
-     *
-     * @return snapshot of all cached session entries
-     */
-    public Iterable<Session> getAllCached() {
-        return getAllCachedSnapshot();
     }
 
     public List<Session> getAllCachedSnapshot() {
@@ -524,11 +472,6 @@ public class SessionService {
                 () -> playerDataRepository.putEventVote(session.data.uuid, eventId, like));
     }
 
-    private PlayerData loadOrCreatePlayerData(Player player) {
-        var data = playerDataRepository.findByPlayer(player);
-        return data != null ? data : new PlayerData(player.uuid(), false);
-    }
-
     private Session createSession(Player player, PlayerData data) {
         Session session = sessionFactory.create(player, data);
         if (session != null) {
@@ -566,14 +509,6 @@ public class SessionService {
             if (filter != null && !filter.test(session)) continue;
             session.locale().send(key, args);
         }
-    }
-
-    public void broadcastToTeam(Team team, String key, Map<String, Object> args) {
-        if (team == null) {
-            return;
-        }
-
-        findByTeam(team).forEach(session -> session.locale().send(key, args));
     }
 
     private boolean hasOnlinePlayer(Session session) {

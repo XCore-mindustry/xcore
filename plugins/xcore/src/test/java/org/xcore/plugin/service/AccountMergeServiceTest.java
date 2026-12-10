@@ -139,13 +139,15 @@ class AccountMergeServiceTest {
         }
         PlayerData expectedBinding = targetLinked ? storedTarget : storedSource;
 
-        var onlineSessions = SessionServiceFixture.with(playerDataRepository);
+        var onlineSessionsFixture = new SessionServiceFixture();
+        onlineSessionsFixture.players = playerDataRepository;
+        var onlineSessions = onlineSessionsFixture.build();
         Session sourceSession = mock(Session.class);
         sourceSession.data = source;
-        onlineSessions.update(sourceSession);
+        onlineSessionsFixture.login(sourceSession);
         Session targetSession = mock(Session.class);
         targetSession.data = target;
-        onlineSessions.update(targetSession);
+        onlineSessionsFixture.login(targetSession);
         var onlineFixture = fixture();
         onlineFixture.sessions = onlineSessions;
         onlineFixture.find = new FindService(onlineSessions, null);

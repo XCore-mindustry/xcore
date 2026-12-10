@@ -30,7 +30,8 @@ class ObserverServiceTest {
     @Test
     @DisplayName("isObserving player returns true when cached session is observing")
     void isObserving_playerReturnsTrueWhenCachedSessionIsObserving() {
-        SessionService sessionService = new SessionServiceFixture().build();
+        var sessions = new SessionServiceFixture();
+        SessionService sessionService = sessions.build();
         ObserverService observerService = new ObserverService(sessionService, mock(RedisObserverStateStore.class), async);
         Session session = mock(Session.class);
         session.data = new org.xcore.plugin.model.PlayerData("uuid-1", true);
@@ -38,7 +39,7 @@ class ObserverServiceTest {
 
         when(player.uuid()).thenReturn("uuid-1");
         when(session.observing()).thenReturn(true);
-        sessionService.update(session);
+        sessions.login(session);
 
         boolean observing = observerService.isObserving(player);
 
@@ -48,7 +49,8 @@ class ObserverServiceTest {
     @Test
     @DisplayName("isObserving player returns false when player is derelict without observing session")
     void isObserving_playerReturnsFalseWhenPlayerIsDerelictWithoutObservingSession() {
-        SessionService sessionService = new SessionServiceFixture().build();
+        var sessions = new SessionServiceFixture();
+        SessionService sessionService = sessions.build();
         ObserverService observerService = new ObserverService(sessionService, mock(RedisObserverStateStore.class), async);
         Session session = mock(Session.class);
         session.data = new org.xcore.plugin.model.PlayerData("uuid-1", true);
@@ -57,7 +59,7 @@ class ObserverServiceTest {
         when(player.uuid()).thenReturn("uuid-1");
         when(player.team()).thenReturn(Team.derelict);
         when(session.observing()).thenReturn(false);
-        sessionService.update(session);
+        sessions.login(session);
 
         boolean observing = observerService.isObserving(player);
 
@@ -67,7 +69,8 @@ class ObserverServiceTest {
     @Test
     @DisplayName("enter marks session observing, stores return team, and derelicts player")
     void enter_marksSessionObservingStoresReturnTeamAndDerelictsPlayer() {
-        SessionService sessionService = new SessionServiceFixture().build();
+        var sessions = new SessionServiceFixture();
+        SessionService sessionService = sessions.build();
         RedisObserverStateStore observerStateStore = mock(RedisObserverStateStore.class);
         ObserverService observerService = new ObserverService(sessionService, observerStateStore, async);
         Session session = mock(Session.class);
@@ -173,7 +176,8 @@ class ObserverServiceTest {
     @Test
     @DisplayName("restore reapplies derelict observer state for observing player")
     void restore_reappliesDerelictObserverStateForObservingPlayer() {
-        SessionService sessionService = new SessionServiceFixture().build();
+        var sessions = new SessionServiceFixture();
+        SessionService sessionService = sessions.build();
         RedisObserverStateStore observerStateStore = mock(RedisObserverStateStore.class);
         ObserverService observerService = new ObserverService(sessionService, observerStateStore, async);
         Session session = mock(Session.class);
@@ -183,7 +187,7 @@ class ObserverServiceTest {
 
         when(player.uuid()).thenReturn("uuid-1");
         when(session.observing()).thenReturn(true);
-        sessionService.update(session);
+        sessions.login(session);
 
         observerService.restore(player);
 
@@ -195,7 +199,8 @@ class ObserverServiceTest {
     @Test
     @DisplayName("restore loads observer state from Redis when session is not yet observing")
     void restore_loadsObserverStateFromRedisWhenSessionIsNotYetObserving() {
-        SessionService sessionService = new SessionServiceFixture().build();
+        var sessions = new SessionServiceFixture();
+        SessionService sessionService = sessions.build();
         RedisObserverStateStore observerStateStore = mock(RedisObserverStateStore.class);
         ObserverService observerService = new ObserverService(sessionService, observerStateStore, async);
         Session session = mock(Session.class);
@@ -207,7 +212,7 @@ class ObserverServiceTest {
         when(observerStateStore.getAsync("uuid-1")).thenReturn(CompletableFuture.completedFuture(
                 new RedisObserverStateStore.CachedObserverState(Team.crux.id, System.currentTimeMillis())));
         when(observerStateStore.resolveReturnTeam(any())).thenReturn(Team.crux);
-        sessionService.update(session);
+        sessions.login(session);
 
         observerService.restore(player);
 
@@ -219,7 +224,8 @@ class ObserverServiceTest {
     @Test
     @DisplayName("restore does nothing when cached observer state is absent")
     void restore_doesNothingWhenCachedObserverStateIsAbsent() {
-        SessionService sessionService = new SessionServiceFixture().build();
+        var sessions = new SessionServiceFixture();
+        SessionService sessionService = sessions.build();
         RedisObserverStateStore observerStateStore = mock(RedisObserverStateStore.class);
         ObserverService observerService = new ObserverService(sessionService, observerStateStore, async);
         Session session = mock(Session.class);
@@ -229,7 +235,7 @@ class ObserverServiceTest {
 
         when(session.observing()).thenReturn(false);
         when(observerStateStore.getAsync("uuid-1")).thenReturn(CompletableFuture.completedFuture(null));
-        sessionService.update(session);
+        sessions.login(session);
 
         observerService.restore(player);
 
@@ -310,14 +316,15 @@ class ObserverServiceTest {
     @Test
     @DisplayName("resetObserverState clears session observer flag and cached restore state")
     void resetObserverState_clearsSessionObserverFlagAndCachedRestoreState() {
-        SessionService sessionService = new SessionServiceFixture().build();
+        var sessions = new SessionServiceFixture();
+        SessionService sessionService = sessions.build();
         RedisObserverStateStore observerStateStore = mock(RedisObserverStateStore.class);
         ObserverService observerService = new ObserverService(sessionService, observerStateStore, async);
         Session session = mock(Session.class);
         session.data = new org.xcore.plugin.model.PlayerData("uuid-1", true);
 
         when(session.observing()).thenReturn(true);
-        sessionService.update(session);
+        sessions.login(session);
 
         observerService.resetObserverState("uuid-1");
 
@@ -328,7 +335,8 @@ class ObserverServiceTest {
     @Test
     @DisplayName("resetObserverState clears cached restore state without session")
     void resetObserverState_clearsCachedRestoreStateWithoutSession() {
-        SessionService sessionService = new SessionServiceFixture().build();
+        var sessions = new SessionServiceFixture();
+        SessionService sessionService = sessions.build();
         RedisObserverStateStore observerStateStore = mock(RedisObserverStateStore.class);
         ObserverService observerService = new ObserverService(sessionService, observerStateStore, async);
 
@@ -347,7 +355,8 @@ class ObserverServiceTest {
     @Test
     @DisplayName("enter kills existing unit when present and sets deathTimer to 0")
     void enter_killsExistingUnitWhenPresentAndSetsDeathTimer() {
-        SessionService sessionService = new SessionServiceFixture().build();
+        var sessions = new SessionServiceFixture();
+        SessionService sessionService = sessions.build();
         RedisObserverStateStore observerStateStore = mock(RedisObserverStateStore.class);
         ObserverService observerService = new ObserverService(sessionService, observerStateStore, async);
         Session session = mock(Session.class);
