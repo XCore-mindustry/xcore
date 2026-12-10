@@ -497,6 +497,25 @@ class MapUiControllerTest {
     }
 
     @Test
+    @DisplayName("ToggleReputation moves a like to a dislike, and a second press takes the dislike back")
+    void update_toggleReputation_switchesAndRevokes() {
+        MapUiController controller = controller();
+        MapUiModel liked = createTestDetailsModel("map-1").withReputation(true, 35, 14, 2, 88);
+
+        MapUiModel disliked = controller.update(liked, new MapUiEvent.ToggleReputation(false), null).model();
+        assertThat(disliked.playerVote()).isFalse();
+        assertThat(disliked.likes()).isEqualTo(13);
+        assertThat(disliked.dislikes()).isEqualTo(3);
+        assertThat(disliked.reputation()).isEqualTo(33);
+
+        MapUiModel revoked = controller.update(disliked, new MapUiEvent.ToggleReputation(false), null).model();
+        assertThat(revoked.playerVote()).isNull();
+        assertThat(revoked.likes()).isEqualTo(13);
+        assertThat(revoked.dislikes()).isEqualTo(2);
+        assertThat(revoked.reputation()).isEqualTo(34);
+    }
+
+    @Test
     @DisplayName("update on ToggleReputation is a no-op when resolvedDetails is null")
     void update_toggleReputation_guardsAgainstNullResolvedDetails() {
         MapUiController controller = controller();

@@ -5,6 +5,7 @@ import lombok.RequiredArgsConstructor;
 import mindustry.maps.Map;
 import mindustry.ui.builder.MenuResult;
 import org.bson.types.ObjectId;
+import org.jspecify.annotations.Nullable;
 import org.xcore.plugin.common.PLog;
 import org.xcore.plugin.concurrent.MainThreadDispatcher;
 import org.xcore.plugin.database.repository.MapDataRepository;
@@ -103,22 +104,9 @@ public class MapUiController implements UiController<MapUiModel, MapUiEvent> {
                         : UpdateResult.of(model);
             }
             // --- Browser Search & Pagination ---
-            case MapUiEvent.SearchChanged(var query) -> {
-                MapUiModel updated = filterAndPaginate(model.withSearchQuery(query), 1);
-                yield UpdateResult.patch(updated, Screen.slots(SLOT_MAP_TABLE));
-            }
-            case MapUiEvent.NextPage() -> {
-                MapUiModel updated = filterAndPaginate(model, model.page() + 1);
-                yield UpdateResult.patch(updated, Screen.slots(SLOT_MAP_TABLE));
-            }
-            case MapUiEvent.PrevPage() -> {
-                MapUiModel updated = filterAndPaginate(model, model.page() - 1);
-                yield UpdateResult.patch(updated, Screen.slots(SLOT_MAP_TABLE));
-            }
-            case MapUiEvent.ChangePage(int newPage) -> {
-                MapUiModel updated = filterAndPaginate(model, newPage);
-                yield UpdateResult.patch(updated, Screen.slots(SLOT_MAP_TABLE));
-            }
+            case MapUiEvent.SearchChanged(var query) -> showPage(model.withSearchQuery(query), 1);
+            case MapUiEvent.NextPage() -> showPage(model, model.page() + 1);
+            case MapUiEvent.PrevPage() -> showPage(model, model.page() - 1);
 
             // --- Navigation: Browser -> Details ---
             case MapUiEvent.OpenMapDetails(var mapId) -> {
@@ -140,14 +128,8 @@ public class MapUiController implements UiController<MapUiModel, MapUiEvent> {
             }
 
             // --- Async Preview Callbacks ---
-            case MapUiEvent.PreviewReady(var mapId, var region) -> {
-                if (!isSameMap(mapId, model.selectedMapId())) yield UpdateResult.of(model);
-                yield UpdateResult.patch(model.withPreview(region, false), Screen.slots(SLOT_PREVIEW));
-            }
-            case MapUiEvent.PreviewFailed(var mapId) -> {
-                if (!isSameMap(mapId, model.selectedMapId())) yield UpdateResult.of(model);
-                yield UpdateResult.patch(model.withPreview(null, false), Screen.slots(SLOT_PREVIEW));
-            }
+            case MapUiEvent.PreviewReady(var mapId, var region) -> showPreview(model, mapId, region);
+            case MapUiEvent.PreviewFailed(var mapId) -> showPreview(model, mapId, null);
 
             // --- Optimistic Reputation (Like / Dislike) ---
             case MapUiEvent.ToggleReputation(boolean like) -> {
@@ -160,16 +142,8 @@ public class MapUiController implements UiController<MapUiModel, MapUiEvent> {
                 boolean isRevoking = (current != null && current == like);
                 Boolean next = isRevoking ? null : like;
 
-                int likeDelta = 0;
-                int dislikeDelta = 0;
-                if (current == null) {
-                    if (like) likeDelta = 1; else dislikeDelta = 1;
-                } else if (isRevoking) {
-                    if (like) likeDelta = -1; else dislikeDelta = -1;
-                } else {
-                    if (like) { likeDelta = 1; dislikeDelta = -1; }
-                    else { likeDelta = -1; dislikeDelta = 1; }
-                }
+                int likeDelta = (Boolean.TRUE.equals(next) ? 1 : 0) - (Boolean.TRUE.equals(current) ? 1 : 0);
+                int dislikeDelta = (Boolean.FALSE.equals(next) ? 1 : 0) - (Boolean.FALSE.equals(current) ? 1 : 0);
 
                 int newLikes = Math.max(0, model.likes() + likeDelta);
                 int newDislikes = Math.max(0, model.dislikes() + dislikeDelta);
@@ -200,10 +174,7 @@ public class MapUiController implements UiController<MapUiModel, MapUiEvent> {
 
             // --- Player Trigger RTV ---
             case MapUiEvent.TriggerRtv() -> {
-                Map mindustryMap = findMindustryMap(model.selectedMapId(), model.resolvedDetails());
-                if (mindustryMap != null && session.player != null) {
-                    skipVotes.startRtvSession(session.player, mindustryMap, true, false);
-                }
+                startRtv(model, false);
                 yield UpdateResult.patch(model.withRtvStatus(true, 1, 1, 30), Screen.slots(SLOT_RTV));
             }
 
@@ -214,20 +185,15 @@ public class MapUiController implements UiController<MapUiModel, MapUiEvent> {
                 }
                 long now = System.currentTimeMillis();
                 if (model.adminForceConfirming() && now < model.adminConfirmExpireMillis()) {
-                    Map mindustryMap = findMindustryMap(model.selectedMapId(), model.resolvedDetails());
-                    if (mindustryMap != null && session.player != null) {
-                        skipVotes.startRtvSession(session.player, mindustryMap, true, true);
-                    }
+                    startRtv(model, true);
                     yield UpdateResult.close(model);
                 } else {
                     MapUiModel confirming = model.withAdminConfirm(true, now + 3000L);
                     yield UpdateResult.patch(confirming, Screen.slots(SLOT_RTV));
                 }
             }
-            case MapUiEvent.AdminCancelForceRtv() ->
-                UpdateResult.patch(model.withAdminConfirm(false, 0L), Screen.slots(SLOT_RTV));
 
-            // --- Close ---
+            // --- Event for the map ---
             case MapUiEvent.CreateEvent() -> {
                 if (eventCreator == null || model.mode() != MapUiModel.ViewMode.DETAILS) {
                     yield UpdateResult.of(model);
@@ -272,13 +238,29 @@ public class MapUiController implements UiController<MapUiModel, MapUiEvent> {
             .on("action:dislike", () -> new MapUiEvent.ToggleReputation(false))
             .on("action:rtv", MapUiEvent.TriggerRtv::new)
             .on("action:admin_rtv", MapUiEvent.AdminForceRtvClick::new)
-            .on("action:admin_rtv_cancel", MapUiEvent.AdminCancelForceRtv::new)
             .on("action:create_event", MapUiEvent.CreateEvent::new)
             .on("action:close", MapUiEvent.Close::new);
 
     @Override
     public MapUiEvent parseEvent(MenuResult result) {
         return ACTIONS.parse(result);
+    }
+
+    private UpdateResult<MapUiModel> showPage(MapUiModel model, int page) {
+        return UpdateResult.patch(filterAndPaginate(model, page), Screen.slots(SLOT_MAP_TABLE));
+    }
+
+    private UpdateResult<MapUiModel> showPreview(MapUiModel model, String mapId, @Nullable String region) {
+        if (!isSameMap(mapId, model.selectedMapId())) return UpdateResult.of(model);
+        return UpdateResult.patch(model.withPreview(region, false), Screen.slots(SLOT_PREVIEW));
+    }
+
+    /** Starts the vote to play the map on screen; {@code force} changes the map without one. */
+    private void startRtv(MapUiModel model, boolean force) {
+        Map mindustryMap = findMindustryMap(model.selectedMapId(), model.resolvedDetails());
+        if (mindustryMap != null && session.player != null) {
+            skipVotes.startRtvSession(session.player, mindustryMap, true, force);
+        }
     }
 
     /** The player closed the dialog: it no longer follows the vote of the map it showed. */
@@ -292,44 +274,25 @@ public class MapUiController implements UiController<MapUiModel, MapUiEvent> {
     // ==================================================================
 
     public MapUiModel createInitialBrowserModel(int initialPage) {
-        String uuid = session.player != null ? session.player.uuid() : "";
-        boolean admin = session.has(PermissionNodes.MAPS_FORCE_RTV);
-
-        MapUiModel base = new MapUiModel(
-                MapUiModel.ViewMode.BROWSER,
-                uuid,
-                admin,
-                "",
-                initialPage,
-                1,
-                List.of(),
-                0,
-                "", "", "", "", 0, 0, "", false,
-                0, 0, "", "", "", "",
-                0, 0.0, 0.0, 0, 0, 0, null,
-                false, null,
-                false, 0, 0, 0,
-                false, 0L,
-                null
-        );
-        return filterAndPaginate(base, initialPage);
+        return filterAndPaginate(blank(MapUiModel.ViewMode.BROWSER, initialPage, "", null), initialPage);
     }
 
     public MapUiModel createInitialDetailsModel(MapData mapData) {
-        String uuid = session.player != null ? session.player.uuid() : "";
-        boolean admin = session.has(PermissionNodes.MAPS_FORCE_RTV);
-
         Map mindustryMap = mapService.findPersistedMap(mapData);
         String mapId = mindustryMap != null
                 ? (mindustryMap.file != null ? mindustryMap.file.name() : mindustryMap.plainName())
                 : (mapData != null && mapData.id != null ? mapData.id.toHexString() : "");
+        return loadDetailsModel(blank(MapUiModel.ViewMode.DETAILS, 1, mapId, mapData), mapId, mapData);
+    }
 
-        MapUiModel base = new MapUiModel(
-                MapUiModel.ViewMode.DETAILS,
-                uuid,
-                admin,
+    /** The dialog of this player before anything is loaded into it. */
+    private MapUiModel blank(MapUiModel.ViewMode mode, int page, String mapId, @Nullable MapData mapData) {
+        return new MapUiModel(
+                mode,
+                session.player != null ? session.player.uuid() : "",
+                session.has(PermissionNodes.MAPS_FORCE_RTV),
                 "",
-                1,
+                page,
                 1,
                 List.of(),
                 0,
@@ -342,7 +305,6 @@ public class MapUiController implements UiController<MapUiModel, MapUiEvent> {
                 false, 0L,
                 mapData
         );
-        return loadDetailsModel(base, mapId, mapData);
     }
 
     public MapUiModel filterAndPaginate(MapUiModel model, int targetPage) {

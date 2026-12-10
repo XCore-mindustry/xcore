@@ -9,7 +9,6 @@ public sealed interface MapUiEvent {
     record SearchChanged(String query) implements MapUiEvent {}
     record NextPage() implements MapUiEvent {}
     record PrevPage() implements MapUiEvent {}
-    record ChangePage(int newPage) implements MapUiEvent {}
     record OpenMapDetails(String mapId) implements MapUiEvent {}
 
     // --- Details Actions ---
@@ -17,7 +16,6 @@ public sealed interface MapUiEvent {
     record ToggleReputation(boolean like) implements MapUiEvent {}
     record TriggerRtv() implements MapUiEvent {}
     record AdminForceRtvClick() implements MapUiEvent {}
-    record AdminCancelForceRtv() implements MapUiEvent {}
     /** Starts an event for the map on screen; offered only where events are held. */
     record CreateEvent() implements MapUiEvent {}
 
