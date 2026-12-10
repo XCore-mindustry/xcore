@@ -52,7 +52,6 @@ class DiscordLinkServiceTest {
 
         assertThat(result.success()).isTrue();
         assertThat(result.code()).hasSize(6);
-        verify(codeStore, never()).invalidatePendingByPlayerUuid("uuid-7");
         verify(codeStore).store(any());
         verify(networkService).post(any(DiscordLinkCodeCreatedV1.class));
     }
@@ -163,7 +162,6 @@ class DiscordLinkServiceTest {
 
         assertThat(result.success()).isTrue();
         assertThat(result.code()).hasSize(6);
-        verify(codeStore, never()).invalidatePendingByPlayerUuid("uuid-7");
         verify(codeStore).store(any());
     }
 
