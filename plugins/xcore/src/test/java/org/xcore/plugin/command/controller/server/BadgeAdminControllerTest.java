@@ -54,7 +54,7 @@ class BadgeAdminControllerTest {
         verify(network).post(eventCaptor.capture());
         verify(playerDisplayService).refresh(session);
         verify(playerDataRepository).replaceUnlockedBadges("uuid-1", java.util.Set.of("translator"));
-        verify(playerDataRepository).setActiveBadge("uuid-1", "");
+        verify(playerDataRepository).setActiveBadgeAsync("uuid-1", "");
 
         assertThat(eventCaptor.getValue().playerUuid()).isEqualTo("uuid-1");
         assertThat(eventCaptor.getValue().activeBadge()).isEmpty();

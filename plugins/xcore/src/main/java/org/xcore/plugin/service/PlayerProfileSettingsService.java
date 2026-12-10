@@ -91,7 +91,7 @@ public class PlayerProfileSettingsService {
                     data.username = username;
                     data.canChangeUsername = false;
                 },
-                data -> playerDataRepository.updateUsername(data.uuid, username, false),
+                data -> playerDataRepository.updateUsernameAsync(data.uuid, username, false),
                 null,
                 false,
                 false);
@@ -117,7 +117,7 @@ public class PlayerProfileSettingsService {
     public void updateCustomNickname(PlayerData targetData, String customNickname, boolean refreshDisplay, boolean sync) {
         mutate(targetData,
                 data -> data.customNickname = customNickname,
-                data -> playerDataRepository.updateCustomNickname(data.uuid, customNickname),
+                data -> playerDataRepository.updateCustomNicknameAsync(data.uuid, customNickname),
                 data -> new PlayerCustomNicknameChangedCommandV1(data.uuid, data.customNickname, config.server.name),
                 refreshDisplay,
                 sync);
@@ -126,7 +126,7 @@ public class PlayerProfileSettingsService {
     public void updateDescription(PlayerData targetData, String description) {
         mutate(targetData,
                 data -> data.description = description,
-                data -> playerDataRepository.updateDescription(data.uuid, description),
+                data -> playerDataRepository.updateDescriptionAsync(data.uuid, description),
                 null,
                 false,
                 false);
@@ -135,7 +135,7 @@ public class PlayerProfileSettingsService {
     public void updateLeaderboard(PlayerData targetData, boolean leaderboard) {
         mutate(targetData,
                 data -> data.leaderboard = leaderboard,
-                data -> playerDataRepository.updateLeaderboard(data.uuid, leaderboard),
+                data -> playerDataRepository.updateLeaderboardAsync(data.uuid, leaderboard),
                 null,
                 false,
                 false);
@@ -150,7 +150,7 @@ public class PlayerProfileSettingsService {
 
         mutate(targetData,
                 data -> data.language = language,
-                data -> playerDataRepository.updateLanguage(data.uuid, language),
+                data -> playerDataRepository.updateLanguageAsync(data.uuid, language),
                 null,
                 false,
                 false);
@@ -165,7 +165,7 @@ public class PlayerProfileSettingsService {
 
         mutate(targetData,
                 data -> data.translatorLanguage = language,
-                data -> playerDataRepository.updateTranslatorLanguage(data.uuid, language),
+                data -> playerDataRepository.updateTranslatorLanguageAsync(data.uuid, language),
                 null,
                 false,
                 false);
@@ -180,7 +180,7 @@ public class PlayerProfileSettingsService {
 
         mutate(targetData,
                 data -> data.globalChatVisible = visible,
-                data -> playerDataRepository.updateGlobalChatVisible(data.uuid, visible),
+                data -> playerDataRepository.updateGlobalChatVisibleAsync(data.uuid, visible),
                 null,
                 false,
                 false);
@@ -195,7 +195,7 @@ public class PlayerProfileSettingsService {
 
         mutate(targetData,
                 data -> data.discordRelayVisible = visible,
-                data -> playerDataRepository.updateDiscordRelayVisible(data.uuid, visible),
+                data -> playerDataRepository.updateDiscordRelayVisibleAsync(data.uuid, visible),
                 null,
                 false,
                 false);
@@ -204,7 +204,7 @@ public class PlayerProfileSettingsService {
     public void updateActiveBadge(PlayerData targetData, String badgeId, boolean refreshDisplay, boolean sync) {
         mutate(targetData,
                 data -> data.activeBadge = badgeId,
-                data -> playerDataRepository.setActiveBadge(data.uuid, badgeId),
+                data -> playerDataRepository.setActiveBadgeAsync(data.uuid, badgeId),
                 data -> new PlayerActiveBadgeChangedCommandV1(data.uuid, data.activeBadge, config.server.name),
                 refreshDisplay,
                 sync);
@@ -213,7 +213,7 @@ public class PlayerProfileSettingsService {
     public void updateBadgeSymbolColorMode(PlayerData targetData, String mode, boolean refreshDisplay, boolean sync) {
         mutate(targetData,
                 data -> data.badgeSymbolColorMode = mode,
-                data -> playerDataRepository.updateBadgeSymbolColorMode(data.uuid, mode),
+                data -> playerDataRepository.updateBadgeSymbolColorModeAsync(data.uuid, mode),
                 data -> new PlayerBadgeSymbolColorModeChangedCommandV1(data.uuid, data.badgeSymbolColorMode, config.server.name),
                 refreshDisplay,
                 sync);

@@ -181,9 +181,9 @@ class LocalizationUserLanguageTest {
         player.locale = clientLocale;
 
         PlayerDataRepository repository = mock(PlayerDataRepository.class);
-        when(repository.updateLanguage("uuid-1", "ru")).thenReturn(true);
-        when(repository.updateLanguage("uuid-1", "auto")).thenReturn(true);
-        when(repository.updateLanguage("uuid-1", savedLanguage)).thenReturn(true);
+        when(repository.updateLanguageAsync("uuid-1", "ru")).thenReturn(java.util.concurrent.CompletableFuture.completedFuture(true));
+        when(repository.updateLanguageAsync("uuid-1", "auto")).thenReturn(java.util.concurrent.CompletableFuture.completedFuture(true));
+        when(repository.updateLanguageAsync("uuid-1", savedLanguage)).thenReturn(java.util.concurrent.CompletableFuture.completedFuture(true));
 
         PlayerData data = PlayerData.builder()
                 .uuid("uuid-1")

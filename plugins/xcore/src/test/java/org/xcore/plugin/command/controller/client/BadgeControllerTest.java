@@ -44,7 +44,7 @@ class BadgeControllerTest {
         doAnswer(invocation -> {
             Session target = invocation.getArgument(0);
             target.data.activeBadge = invocation.getArgument(1);
-            return true;
+            return null;
         }).when(sessionService).setActiveBadge(any(Session.class), anyString());
 
         PlayerMenu playerMenu = mock(PlayerMenu.class);

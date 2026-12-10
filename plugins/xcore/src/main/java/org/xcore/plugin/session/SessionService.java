@@ -451,16 +451,6 @@ public class SessionService {
                 .forEach(consumer);
     }
 
-    public boolean incrementPlayTime(Session session, int delta) {
-        boolean updated = mutateSession(session,
-                data -> data.totalPlayTime += delta,
-                () -> playerDataRepository.incrementPlayTime(session.data.uuid, delta));
-        if (updated) {
-            invalidateLeaderboardCache();
-        }
-        return updated;
-    }
-
     public CompletionStage<Boolean> incrementPlayTimeAsync(Session session, int delta) {
         if (!hasData(session)) {
             return CompletableFuture.completedFuture(false);
@@ -468,37 +458,15 @@ public class SessionService {
 
         // Optimistic update is applied inside the async callback only on confirmed success,
         // so a racing callback or DB failure can never double-increment the counter.
-        var stage = playerDataRepository.incrementPlayTimeAsync(session.data.uuid, delta);
-        if (stage != null) {
-            return stage.thenApply(updated -> {
-                if (Boolean.TRUE.equals(updated)) {
-                    org.xcore.plugin.concurrent.MainThreadDispatcher.mindustry().execute(() -> {
-                        session.data.totalPlayTime += delta;
-                        invalidateLeaderboardCache();
-                    });
-                }
-                return updated;
-            });
-        }
-        boolean updated = playerDataRepository.incrementPlayTime(session.data.uuid, delta);
-        if (updated) {
-            session.data.totalPlayTime += delta;
-            invalidateLeaderboardCache();
-        }
-        return CompletableFuture.completedFuture(updated);
-    }
-
-    public boolean updateIp(Session session, String ip) {
-        return mutateSession(session,
-                data -> data.ip = ip,
-                () -> playerDataRepository.updateIp(session.data.uuid, ip));
-    }
-
-    public boolean updateConnectionData(Session session, String ip, String nickname) {
-        return mutateSession(session, data -> {
-            data.ip = ip;
-            data.nickname = nickname;
-        }, () -> playerDataRepository.updateConnectionData(session.data.uuid, ip, nickname));
+        return playerDataRepository.incrementPlayTimeAsync(session.data.uuid, delta).thenApply(updated -> {
+            if (Boolean.TRUE.equals(updated)) {
+                org.xcore.plugin.concurrent.MainThreadDispatcher.mindustry().execute(() -> {
+                    session.data.totalPlayTime += delta;
+                    invalidateLeaderboardCache();
+                });
+            }
+            return updated;
+        });
     }
 
     /**
@@ -532,58 +500,28 @@ public class SessionService {
         return persisted;
     }
 
-    public boolean updateLeaderboard(Session session, boolean leaderboard) {
-        return mutateSession(session,
-                data -> data.leaderboard = leaderboard,
-                () -> playerDataRepository.updateLeaderboard(session.data.uuid, leaderboard));
+    public void updateLeaderboard(Session session, boolean leaderboard) {
+        if (!hasData(session)) return;
+        session.data.leaderboard = leaderboard;
+        playerDataRepository.updateLeaderboardAsync(session.data.uuid, leaderboard);
     }
 
-    public boolean updateGlobalChatVisible(Session session, boolean visible) {
-        return mutateSession(session,
-                data -> data.globalChatVisible = visible,
-                () -> playerDataRepository.updateGlobalChatVisible(session.data.uuid, visible));
+    public void setActiveBadge(Session session, String badgeId) {
+        if (!hasData(session)) return;
+        session.data.activeBadge = badgeId;
+        playerDataRepository.setActiveBadgeAsync(session.data.uuid, badgeId);
     }
 
-    public boolean updateDiscordRelayVisible(Session session, boolean visible) {
-        return mutateSession(session,
-                data -> data.discordRelayVisible = visible,
-                () -> playerDataRepository.updateDiscordRelayVisible(session.data.uuid, visible));
+    public void addBlockedPrivateUuid(Session session, String blockedUuid) {
+        if (!hasData(session)) return;
+        session.data.blockedPrivateUuids.add(blockedUuid);
+        playerDataRepository.addBlockedPrivateUuidAsync(session.data.uuid, blockedUuid);
     }
 
-    public boolean updateCustomNickname(Session session, String customNickname) {
-        return mutateSession(session,
-                data -> data.customNickname = customNickname,
-                () -> playerDataRepository.updateCustomNickname(session.data.uuid, customNickname));
-    }
-
-    public boolean updateDescription(Session session, String description) {
-        return mutateSession(session,
-                data -> data.description = description,
-                () -> playerDataRepository.updateDescription(session.data.uuid, description));
-    }
-
-    public boolean setActiveBadge(Session session, String badgeId) {
-        return mutateSession(session,
-                data -> data.activeBadge = badgeId,
-                () -> playerDataRepository.setActiveBadge(session.data.uuid, badgeId));
-    }
-
-    public boolean updateBadgeSymbolColorMode(Session session, String mode) {
-        return mutateSession(session,
-                data -> data.badgeSymbolColorMode = mode,
-                () -> playerDataRepository.updateBadgeSymbolColorMode(session.data.uuid, mode));
-    }
-
-    public boolean addBlockedPrivateUuid(Session session, String blockedUuid) {
-        return mutateSession(session,
-                data -> data.blockedPrivateUuids.add(blockedUuid),
-                () -> playerDataRepository.addBlockedPrivateUuid(session.data.uuid, blockedUuid));
-    }
-
-    public boolean removeBlockedPrivateUuid(Session session, String blockedUuid) {
-        return mutateSession(session,
-                data -> data.blockedPrivateUuids.remove(blockedUuid),
-                () -> playerDataRepository.removeBlockedPrivateUuid(session.data.uuid, blockedUuid));
+    public void removeBlockedPrivateUuid(Session session, String blockedUuid) {
+        if (!hasData(session)) return;
+        session.data.blockedPrivateUuids.remove(blockedUuid);
+        playerDataRepository.removeBlockedPrivateUuidAsync(session.data.uuid, blockedUuid);
     }
 
     public boolean putMapVote(Session session, String mapId, boolean like) {
