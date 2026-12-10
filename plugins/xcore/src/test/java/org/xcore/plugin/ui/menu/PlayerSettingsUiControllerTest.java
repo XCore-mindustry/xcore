@@ -114,9 +114,14 @@ class PlayerSettingsUiControllerTest {
 
     /** A controller that renders with the real texts of {@code language}. */
     private PlayerSettingsUiController translated(String language) {
+        Session session = translatedSession(language);
+        return new PlayerSettingsUiController(null, null, session, session.data);
+    }
+
+    private Session translatedSession(String language) {
         Session session = createTestSession("uuid-1", false);
         session.localization = new Localization(realBundle, LocaleCodes.parse(language));
-        return new PlayerSettingsUiController(null, null, session, session.data);
+        return session;
     }
 
     /** Every tab, the badges both filtered and not, each with a feedback line on top. */
@@ -247,9 +252,9 @@ class PlayerSettingsUiControllerTest {
     @DisplayName("nothing in the dialog is left to find its own width")
     void nothingIsLeftToFindItsOwnWidth(String language) {
         for (PlayerSettingsUiController.SettingsModel model : everyPage(language)) {
-            PlayerSettingsUiController controller = translated(language);
+            var view = new PlayerSettingsView(translatedSession(language));
             for (Screen screen : Screen.ALL) {
-                LayoutAssert.assertLaidOut(controller.window(model, screen), screen);
+                LayoutAssert.assertLaidOut(view.window(model, screen), screen);
             }
         }
     }
@@ -639,13 +644,13 @@ class PlayerSettingsUiControllerTest {
     @DisplayName("the username is a field while it can be changed and a line of text once it is settled")
     void window_showsTheUsernameAsItCanBeChanged() {
         Session session = createTestSession("uuid-1", false);
-        PlayerSettingsUiController controller = new PlayerSettingsUiController(null, null, session, session.data);
+        var view = new PlayerSettingsView(session);
         PlayerSettingsUiController.SettingsModel model = PlayerSettingsUiController.createModel(session, session.data);
 
-        String settled = LayoutAssert.dsl(controller.window(model.withUsername("steve"), Screen.NARROW));
+        String settled = LayoutAssert.dsl(view.window(model.withUsername("steve"), Screen.NARROW));
         assertThat(settled).doesNotContain("field_username");
 
-        String open = LayoutAssert.dsl(controller.window(model.withCanChangeUsername(true), Screen.NARROW));
+        String open = LayoutAssert.dsl(view.window(model.withCanChangeUsername(true), Screen.NARROW));
         assertThat(open).contains("field_username");
         for (IdentityDisplayMode mode : IdentityDisplayMode.values()) {
             assertThat(open).contains("action:identity_mode:" + mode.name().toLowerCase(Locale.ROOT));
