@@ -5,7 +5,6 @@ import arc.util.Log;
 import jakarta.inject.Singleton;
 import lombok.RequiredArgsConstructor;
 import mindustry.maps.Map;
-import org.xcore.protocol.generated.messages.maps.MapsMessages.MapsListRequestV1;
 import org.xcore.protocol.generated.messages.maps.MapsMessages.MapsLoadCommandV1;
 import org.xcore.protocol.generated.messages.maps.MapsMessages.MapsRemoveRequestV1;
 import org.xcore.protocol.generated.messages.maps.MapsMessages.MapsRestoreRequestV1;
@@ -15,7 +14,6 @@ import org.xcore.protocol.generated.messages.maps.MapsMessages.MapsTrashListResp
 import org.xcore.protocol.generated.messages.maps.MapsRemoveResponseV1Status;
 import org.xcore.protocol.generated.messages.maps.MapsRestoreResponseV1Status;
 import org.xcore.protocol.generated.shared.MapFileSourceV1;
-import org.xcore.protocol.generated.shared.MapEntryV1;
 import org.xcore.protocol.generated.shared.MapUploadResultV1;
 import org.xcore.protocol.generated.shared.MapUploadResultV1Status;
 import org.xcore.protocol.generated.messages.maps.MapsMessages.MapsUploadRequestV1;
@@ -24,7 +22,6 @@ import org.xcore.plugin.database.repository.MapUploadRepository;
 import org.xcore.plugin.config.TomlXcoreConfig;
 import org.xcore.plugin.concurrent.Async;
 import org.xcore.plugin.database.repository.MapDataRepository;
-import org.xcore.plugin.model.MapData;
 import org.xcore.plugin.model.MapDiscordUpload;
 import org.xcore.plugin.map.domain.MapContentHash;
 import org.xcore.plugin.security.MapFileNameSanitizer;
@@ -32,9 +29,7 @@ import org.xcore.plugin.service.MapService;
 import org.xcore.plugin.service.NetworkService;
 import org.xcore.plugin.service.network.MapsProtocolMapper;
 import org.xcore.plugin.service.map.MapCatalogService;
-import org.xcore.plugin.service.map.MapInspectionService;
 import org.xcore.plugin.service.map.MapTrash;
-import org.xcore.protocol.generated.messages.maps.MapsMessages.MapsInspectRequestV1;
 
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
@@ -46,7 +41,6 @@ import java.util.concurrent.CompletionStage;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.concurrent.TimeUnit;
 
 import static mindustry.Vars.customMapDirectory;
 import static mindustry.Vars.maps;
@@ -54,6 +48,7 @@ import static mindustry.Vars.state;
 import static org.xcore.plugin.common.PLog.err;
 import static org.xcore.plugin.common.PLog.info;
 
+/** Changes the installed map files for the bot: maps.upload, maps.load, maps.remove, the map trash and maps.restore. */
 @Singleton
 @RequiredArgsConstructor
 public class MapTransportHandler {
@@ -65,11 +60,8 @@ public class MapTransportHandler {
     private final MapDataRepository mapDataRepository;
     private final Async async;
     private final MapUploadRepository uploadRepository;
-    private final MapInspectionService inspection;
     private final MapTrash trash;
     private final org.xcore.plugin.service.map.MapEntities entities;
-    private final AtomicInteger inspectionsInFlight = new AtomicInteger();
-    private static final int MAX_INSPECTIONS = 4;
     private final Object[] fileLocks = java.util.stream.IntStream.range(0, 64).mapToObj(i -> new Object()).toArray();
     private final ConcurrentHashMap<String, DownloadedMap> installations = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, Integer> activeUploads = new ConcurrentHashMap<>();
@@ -79,11 +71,6 @@ public class MapTransportHandler {
 
     /** What an upload replaced: the earlier file's hash, and where it was kept. */
     private record Replaced(String contentHash, String trashId) {}
-
-    /** A map plus the identity fields read from the engine, captured on the game thread. */
-    private record MapIdentity(Map map, String fileName, String plainName, String author, MapDiscordUpload upload,
-                               String contentHash) {
-    }
 
     private record DownloadedMap(String hash, long sequence) {}
 
@@ -115,87 +102,7 @@ public class MapTransportHandler {
         return write;
     }
 
-    /** Each file's record with the ratings of its whole map (all revisions and modes), when known. */
-    private List<MapData> withMapTotals(List<MapIdentity> snapshot, List<MapData> persisted, String mode) {
-        java.util.Map<String, org.xcore.plugin.service.map.MapEntities.Totals> totals;
-        try {
-            totals = entities.totals(snapshot.stream().map(MapIdentity::fileName).toList());
-        } catch (RuntimeException failure) {
-            Log.err("[Maps] Map totals lookup failed; listing each file's own record", failure);
-            return persisted;
-        }
-        List<MapData> shown = new ArrayList<>(persisted.size());
-        for (int i = 0; i < snapshot.size(); i++) {
-            String fileName = snapshot.get(i).fileName();
-            var map = org.xcore.plugin.map.domain.MapKeys.named(fileName)
-                    ? totals.get(org.xcore.plugin.map.domain.MapKeys.lower(fileName)) : null;
-            shown.add(org.xcore.plugin.service.map.MapEntities.withTotals(persisted.get(i), map, fileName, mode));
-        }
-        return shown;
-    }
-
     public void registerListeners() {
-        network.subscribe(MapsInspectRequestV1.class, this::inspect);
-        // The map registry, the active ruleset and the engine's Map objects are all game
-        // state, and NetworkService.subscribe invokes this on a redis-sub-* virtual thread.
-        // The per-map repository lookups are MongoDB round trips, so only those run off
-        // the game thread: the engine reads are snapshotted first and the protocol entries
-        // are built last, both on the game thread.
-        network.subscribe(MapsListRequestV1.class, request -> async.main(() -> {
-            if (!request.server().equals(config.server.name)) return;
-
-            String currentGameMode = state.rules.mode().name();
-            var customMaps = maps.customMaps();
-            var hashes = catalog.contentHashes();
-            List<MapIdentity> snapshot = new ArrayList<>(customMaps.size);
-            for (int i = 0; i < customMaps.size; i++) {
-                Map map = customMaps.get(i);
-                snapshot.add(new MapIdentity(map, map.file.name(), map.plainName(), map.author(), catalog.discordUploadFor(map),
-                        hashes.get(map.file.name())));
-            }
-
-            async.supply(() -> {
-                    List<MapData> persisted = new ArrayList<>(snapshot.size());
-                    for (MapIdentity identity : snapshot) {
-                        // One unreachable map must not cost the peer the whole list. A map
-                        // with no persisted record already serialises as a null MapData, so
-                        // a failed lookup produces the same answer a missing one does.
-                        try {
-                            MapData data = mapDataRepository
-                                    .findByFileName(identity.fileName(), currentGameMode)
-                                    .or(() -> mapDataRepository.find(identity.plainName(), identity.author(),
-                                            currentGameMode, identity.fileName()))
-                                    .orElse(null);
-                            persisted.add(data);
-                        } catch (RuntimeException lookupFailure) {
-                            Log.err("[Maps] Lookup failed for map '@'; replying without its metadata",
-                                    identity.plainName(), lookupFailure);
-                            persisted.add(null);
-                        }
-                    }
-                    return withMapTotals(snapshot, persisted, currentGameMode);
-                })
-                .thenMain((persisted, error) -> {
-                    // thenMain completes exceptionally on a storage failure or a dispatch
-                    // failure, and nobody observes that future. Swallowing it here would
-                    // leave the peer waiting out its timeout with no answer and nothing in
-                    // the log, which is the failure mode this handler is supposed to avoid.
-                    // Fall back to entries built from the engine snapshot alone.
-                    if (error != null) {
-                        Log.err("[Maps] Map list lookup failed; replying with engine data only", error);
-                        persisted = java.util.Collections.nCopies(snapshot.size(), (MapData) null);
-                    }
-                    List<MapEntryV1> mapsList = new ArrayList<>(snapshot.size());
-                    for (int i = 0; i < snapshot.size(); i++) {
-                        MapIdentity identity = snapshot.get(i);
-                        mapsList.add(MapsProtocolMapper.toMapEntry(identity.map(), currentGameMode,
-                                persisted.get(i), identity.upload(), identity.contentHash()));
-                    }
-                    network.respond(request,
-                            MapsProtocolMapper.toMapsListResponse(request.server(), mapsList));
-                });
-        }));
-
         network.subscribe(MapsRemoveRequestV1.class, request -> async.main(() -> {
             if (!request.server().equals(config.server.name)) return;
 
@@ -264,49 +171,6 @@ public class MapTransportHandler {
         });
     }
 
-    /** Redis callbacks are workers; registry capture is the only game-thread step. */
-    void inspect(MapsInspectRequestV1 request) {
-        if (!config.server.name.equals(request.server())) return;
-        if (inspectionsInFlight.incrementAndGet() > MAX_INSPECTIONS) {
-            inspectionsInFlight.decrementAndGet();
-            network.respondError(request, "REJECTED", "Map inspection is busy");
-            return;
-        }
-        var started = new AtomicBoolean();
-        async.supply(() -> {
-            started.set(true);
-            try {
-                var captured = new CompletableFuture<MapInspectionService.Context>();
-                async.main(() -> {
-                    if (captured.isDone()) return;
-                    try { captured.complete(inspection.capture()); }
-                    catch (RuntimeException error) { captured.completeExceptionally(error); }
-                });
-                MapInspectionService.Context context;
-                try { context = captured.get(5, TimeUnit.SECONDS); }
-                catch (Exception error) {
-                    captured.cancel(false);
-                    if (error instanceof InterruptedException) Thread.currentThread().interrupt();
-                    network.respondError(request, "FAILED", "Map inspection registry could not be captured");
-                    return null;
-                }
-                var result = inspection.inspect(request.file(), request.profile(), context);
-                network.respond(request, MapsProtocolMapper.toInspectResponse(request.server(), result));
-            } catch (RuntimeException error) {
-                Log.warn("Map inspection failed: @", error.toString());
-                try { network.respondError(request, "FAILED", "Map inspection failed"); }
-                catch (RuntimeException publishError) { Log.warn("Could not publish map inspection error: @", publishError.toString()); }
-            } finally { inspectionsInFlight.decrementAndGet(); }
-            return null;
-        }).future().whenComplete((ignored, error) -> {
-            // A rejected task never entered the worker. This continuation stays on its Redis caller.
-            if (error != null && !started.get()) {
-                inspectionsInFlight.decrementAndGet();
-                network.respondError(request, "REJECTED", "Map inspection storage is busy");
-            }
-        });
-    }
-
     private void uploadFiles(List<MapFileSourceV1> files, Consumer<List<MapUploadResultV1>> reply) {
         var results = new ConcurrentHashMap<String, MapUploadResultV1>();
         List<MapFileSourceV1> accepted = new ArrayList<>();
@@ -351,7 +215,6 @@ public class MapTransportHandler {
                         respond.run();
                         return;
                     }
-                    if (catalogReady == null) catalogReady = CompletableFuture.completedFuture(null);
                 }
                 final var ready = catalogReady;
                 var writes = new ArrayList<CompletableFuture<?>>();
@@ -387,10 +250,8 @@ public class MapTransportHandler {
                 }
                 CompletableFuture.allOf(writes.toArray(CompletableFuture[]::new))
                         .thenCompose(ignored -> ready)
-                        .thenCompose(ignored -> {
-                            var refresh = catalog.refreshAttribution();
-                            return refresh == null ? CompletableFuture.completedFuture(null) : refresh;
-                        }).whenComplete((ignored, error) -> async.main(respond));
+                        .thenCompose(ignored -> catalog.refreshAttribution())
+                        .whenComplete((ignored, error) -> async.main(respond));
             });
         };
         for (var file : accepted) {
@@ -406,9 +267,7 @@ public class MapTransportHandler {
                         try {
                             byte[] bytes = response.getResult();
                             String hash = MapContentHash.digest(new java.io.ByteArrayInputStream(bytes)).asHex();
-                            // Fixed stripes bound memory and keep disk I/O outside ConcurrentHashMap.compute.
-                            Object lock = fileLocks[(file.fileName().hashCode() & 0x7fffffff) % fileLocks.length];
-                            synchronized (lock) {
+                            synchronized (lockFor(file.fileName())) {
                                 var target = customMapDirectory.child(file.fileName());
                                 byte[] current = target.exists() ? target.readBytes() : null;
                                 String existing = current == null ? null : MapContentHash.ofContent(current).asHex();
@@ -444,6 +303,11 @@ public class MapTransportHandler {
         }
     }
 
+    /** Fixed stripes bound memory and keep disk I/O outside ConcurrentHashMap.compute. */
+    private Object lockFor(String fileName) {
+        return fileLocks[(fileName.hashCode() & 0x7fffffff) % fileLocks.length];
+    }
+
     private static MapUploadResultV1 outcome(String fileName, MapUploadResultV1Status status, String detail) {
         return new MapUploadResultV1(fileName, status, detail, null, null, null);
     }
@@ -468,8 +332,7 @@ public class MapTransportHandler {
             catch (IllegalArgumentException unsafe) { return restoreAnswer(request, MapsRestoreResponseV1Status.FAILED, null, null, "Unsafe filename"); }
             byte[] bytes = trash.bytes(entry).orElse(null);
             if (bytes == null) return restoreAnswer(request, MapsRestoreResponseV1Status.FAILED, null, null, "The kept copy is damaged");
-            Object lock = fileLocks[(target.hashCode() & 0x7fffffff) % fileLocks.length];
-            synchronized (lock) {
+            synchronized (lockFor(target)) {
                 var file = customMapDirectory.child(target);
                 if (file.exists()) return restoreAnswer(request, MapsRestoreResponseV1Status.CONFLICT, target, null, target + " is taken");
                 file.writeBytes(bytes, false);
@@ -487,7 +350,7 @@ public class MapTransportHandler {
         });
     }
 
-    private Object restoreAnswer(MapsRestoreRequestV1 request, MapsRestoreResponseV1Status status, String fileName,
+    private MapsRestoreResponseV1 restoreAnswer(MapsRestoreRequestV1 request, MapsRestoreResponseV1Status status, String fileName,
                                  String hash, String detail) {
         return new MapsRestoreResponseV1(request.server(), request.trashId(), status, fileName, hash, detail);
     }
@@ -498,10 +361,9 @@ public class MapTransportHandler {
         try {
             maps.reload();
             catalogReady = catalog.rebuildIdentityCatalogAsync();
-            if (catalogReady == null) catalogReady = CompletableFuture.completedFuture(null);
         } catch (RuntimeException reloadFailure) {
             Log.err("[Maps] Map registry reload failed after a restore", reloadFailure);
-            network.respond(request, (MapsRestoreResponseV1) restoreAnswer(request, MapsRestoreResponseV1Status.FAILED,
+            network.respond(request, restoreAnswer(request, MapsRestoreResponseV1Status.FAILED,
                     restored.fileName(), entry.contentHash(), "Map registry reload failed"));
             return;
         }
@@ -509,11 +371,10 @@ public class MapTransportHandler {
         if (installed == null) {
             // The engine did not load the file back. Take it out again, so the name stays free for
             // another try, and keep the copy in the trash, so nothing is lost.
-            Object lock = fileLocks[(restored.fileName().hashCode() & 0x7fffffff) % fileLocks.length];
-            synchronized (lock) {
+            synchronized (lockFor(restored.fileName())) {
                 customMapDirectory.child(restored.fileName()).delete();
             }
-            network.respond(request, (MapsRestoreResponseV1) restoreAnswer(request, MapsRestoreResponseV1Status.FAILED,
+            network.respond(request, restoreAnswer(request, MapsRestoreResponseV1Status.FAILED,
                     restored.fileName(), entry.contentHash(), "The server could not read the restored map"));
             return;
         }
@@ -525,7 +386,7 @@ public class MapTransportHandler {
         final var ready = catalogReady;
         attribution.thenCompose(ignored -> ready).whenComplete((ignored, error) -> {
             async.supply(() -> { trash.forget(entry.trashId()); return null; });
-            network.respond(request, (MapsRestoreResponseV1) restoreAnswer(request, MapsRestoreResponseV1Status.RESTORED,
+            network.respond(request, restoreAnswer(request, MapsRestoreResponseV1Status.RESTORED,
                     restored.fileName(), entry.contentHash(), null));
             info("Restored map @", restored.fileName());
         });

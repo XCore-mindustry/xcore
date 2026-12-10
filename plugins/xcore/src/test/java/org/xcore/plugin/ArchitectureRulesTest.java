@@ -25,7 +25,6 @@ class ArchitectureRulesTest {
             "org/xcore/plugin/config/TomlSecretsConfig.java",
             "org/xcore/plugin/config/TomlXcoreConfig.java",
             "org/xcore/plugin/database/repository/PlayerDataRepository.java",
-            "org/xcore/plugin/event/transport/MapTransportHandler.java",
             "org/xcore/plugin/rating/season/SeasonLifecycleService.java",
             "org/xcore/plugin/service/AccountMergeService.java",
             "org/xcore/plugin/service/moderation/ModerationService.java",

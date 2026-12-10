@@ -16,6 +16,8 @@ import org.xcore.plugin.event.transport.CasesTransportHandler;
 import org.xcore.plugin.event.transport.ChatTransportHandler;
 import org.xcore.plugin.event.transport.DiscordLinkTransportHandler;
 import org.xcore.plugin.event.transport.MapImageTransportHandler;
+import org.xcore.plugin.event.transport.MapInspectTransportHandler;
+import org.xcore.plugin.event.transport.MapListTransportHandler;
 import org.xcore.plugin.event.transport.MapTransportHandler;
 import org.xcore.plugin.event.transport.ModerationTransportHandler;
 import org.xcore.plugin.event.transport.RatingTransportHandler;
@@ -44,6 +46,8 @@ public class TransportService {
     private final DiscordLinkTransportHandler discordLinkTransportHandler;
     private final ModerationTransportHandler moderationTransportHandler;
     private final MapTransportHandler mapTransportHandler;
+    private final MapListTransportHandler mapListTransportHandler;
+    private final MapInspectTransportHandler mapInspectTransportHandler;
     private final RatingTransportHandler ratingTransportHandler;
     private final SecurityTransportHandler securityTransportHandler;
     private final NetworkService network;
@@ -124,6 +128,8 @@ public class TransportService {
         discordLinkTransportHandler.registerListeners();
         moderationTransportHandler.registerListeners();
         mapTransportHandler.registerListeners();
+        mapListTransportHandler.registerListeners();
+        mapInspectTransportHandler.registerListeners();
         ratingTransportHandler.registerListeners();
         securityTransportHandler.registerListeners();
         casesTransportHandler.registerListeners();

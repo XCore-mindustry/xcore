@@ -42,11 +42,11 @@ class MapInspectTransportTest {
     private final BlockingQueue<Object> replies = new LinkedBlockingQueue<>();
     private final AtomicReference<Cons<MapsInspectRequestV1>> listener = new AtomicReference<>();
     private StorageExecutor storage;
-    private MapTransportHandler handler;
+    private MapInspectTransportHandler handler;
     private final MapInspectionService.Context context = new MapInspectionService.Context(MsavFixture.registry(), MsavFixture.settings());
 
-    private MapTransportHandler handler(Async async, MapInspectionService inspection) {
-        var fixture = new MapTransportHandlerFixture();
+    private MapInspectTransportHandler handler(Async async, MapInspectionService inspection) {
+        var fixture = new MapInspectTransportHandlerFixture();
         fixture.network = network;
         fixture.config = config;
         fixture.async = async;
