@@ -32,10 +32,6 @@ class MapReputationServiceTest {
         session.data.mapVotes = new HashMap<>();
         session.localization = mock(org.xcore.plugin.localization.Localization.class);
         when(sessionService.get(anyString())).thenReturn(session);
-        doAnswer(inv -> {
-            session.data.mapVotes.put(inv.getArgument(1), inv.getArgument(2));
-            return true;
-        }).when(sessionService).putMapVote(any(), any(), anyBoolean());
 
         var map = new MapData("Arena", "arena.msav", "Author", "survival");
         map.id = new ObjectId();
@@ -54,6 +50,7 @@ class MapReputationServiceTest {
         assertThat(map.like).isEqualTo(1);
         assertThat(map.reputation).isPositive();
         assertThat(session.data.mapVotes).containsEntry(map.id.toString(), true);
+        verify(fixture.players).putMapVote("voter", map.id.toString(), true);
         // ...while persistence is dispatched reactively.
         verify(mapRepository).applyVoteAsync(eq(map.id), anyInt(), anyDouble(), anyInt(), anyInt());
     }

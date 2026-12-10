@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 import org.xcore.protocol.generated.messages.chat.ChatMessages.ChatPrivateV1;
 import org.xcore.plugin.config.TomlSecretsConfig;
 import org.xcore.plugin.config.TomlXcoreConfig;
+import org.xcore.plugin.database.repository.PlayerDataRepository;
 import org.xcore.plugin.database.repository.PrivateMessageRepository;
 import org.xcore.plugin.localization.Localization;
 import org.xcore.plugin.model.PlayerData;
@@ -33,6 +34,7 @@ class PrivateMessageServiceTest {
     private PrivateMessageService privateMessageService;
     private PrivateMessageRepository privateMessageRepository;
     private SessionService sessionService;
+    private FindService find;
     private SecurityService securityService;
     private NetworkService networkService;
 
@@ -43,6 +45,8 @@ class PrivateMessageServiceTest {
                 .forTesting()
                 .mock(PrivateMessageRepository.class)
                 .mock(SessionService.class)
+                .mock(FindService.class)
+                .mock(PlayerDataRepository.class)
                 .mock(SecurityService.class)
                 .mock(NetworkService.class)
                 .build();
@@ -50,6 +54,7 @@ class PrivateMessageServiceTest {
         privateMessageService = scope.get(PrivateMessageService.class);
         privateMessageRepository = scope.get(PrivateMessageRepository.class);
         sessionService = scope.get(SessionService.class);
+        find = scope.get(FindService.class);
         securityService = scope.get(SecurityService.class);
         networkService = scope.get(NetworkService.class);
     }
@@ -66,7 +71,7 @@ class PrivateMessageServiceTest {
         PlayerData target = PlayerData.builder().uuid("target-uuid").pid(42).nickname("Target").blockedPrivateUuids(new HashSet<>()).build();
 
         when(securityService.checkAndNotifyMuted(sender.player)).thenReturn(false);
-        when(sessionService.getOrLoadFromDb(42)).thenReturn(target);
+        when(find.getOrLoadFromDb(42)).thenReturn(target);
         when(privateMessageRepository.countUnread("target-uuid")).thenReturn(0L);
         when(privateMessageRepository.save(any(PrivateMessage.class))).thenReturn(true);
         when(sessionService.get("target-uuid")).thenReturn(null);
@@ -90,7 +95,7 @@ class PrivateMessageServiceTest {
         PlayerData target = PlayerData.builder().uuid("same-uuid").pid(5).nickname("Sender").blockedPrivateUuids(new HashSet<>()).build();
 
         when(securityService.checkAndNotifyMuted(sender.player)).thenReturn(false);
-        when(sessionService.getOrLoadFromDb(5)).thenReturn(target);
+        when(find.getOrLoadFromDb(5)).thenReturn(target);
 
         boolean result = privateMessageService.send(sender, 5, "hello");
 
@@ -108,7 +113,7 @@ class PrivateMessageServiceTest {
         PlayerData target = PlayerData.builder().uuid("target-uuid").pid(6).nickname("Target").blockedPrivateUuids(blocked).build();
 
         when(securityService.checkAndNotifyMuted(sender.player)).thenReturn(false);
-        when(sessionService.getOrLoadFromDb(6)).thenReturn(target);
+        when(find.getOrLoadFromDb(6)).thenReturn(target);
 
         boolean result = privateMessageService.send(sender, 6, "hello");
 
@@ -124,7 +129,7 @@ class PrivateMessageServiceTest {
         PlayerData target = PlayerData.builder().uuid("target-uuid").pid(42).nickname("Target").blockedPrivateUuids(new HashSet<>()).build();
 
         when(securityService.checkAndNotifyMuted(sender.player)).thenReturn(false);
-        when(sessionService.getOrLoadFromDb(42)).thenReturn(target);
+        when(find.getOrLoadFromDb(42)).thenReturn(target);
         when(privateMessageRepository.countUnread("target-uuid")).thenReturn(0L);
         when(privateMessageRepository.save(any(PrivateMessage.class))).thenReturn(false);
 
@@ -144,7 +149,7 @@ class PrivateMessageServiceTest {
         PlayerData target = PlayerData.builder().uuid("target-uuid").pid(42).nickname("Target").blockedPrivateUuids(new HashSet<>()).build();
 
         when(securityService.checkAndNotifyMuted(sender.player)).thenReturn(false);
-        when(sessionService.getOrLoadFromDb(42)).thenReturn(target);
+        when(find.getOrLoadFromDb(42)).thenReturn(target);
         when(privateMessageRepository.countUnread("target-uuid")).thenReturn(0L);
         when(privateMessageRepository.save(any(PrivateMessage.class))).thenReturn(true);
         when(sessionService.get("target-uuid")).thenReturn(recipient);
@@ -173,7 +178,7 @@ class PrivateMessageServiceTest {
         when(privateMessageRepository.findLatestConversationMessage("sender-uuid")).thenReturn(latest);
         when(sessionService.getOrLoadFromDb("other-uuid")).thenReturn(target);
         when(securityService.checkAndNotifyMuted(sender.player)).thenReturn(false);
-        when(sessionService.getOrLoadFromDb(88)).thenReturn(target);
+        when(find.getOrLoadFromDb(88)).thenReturn(target);
         when(privateMessageRepository.countUnread("other-uuid")).thenReturn(0L);
         when(privateMessageRepository.save(any(PrivateMessage.class))).thenReturn(true);
         when(sessionService.get("other-uuid")).thenReturn(null);
@@ -191,19 +196,7 @@ class PrivateMessageServiceTest {
         Session sender = mockSession("sender-uuid", 10, "Sender");
         PlayerData target = PlayerData.builder().uuid("target-uuid").pid(7).nickname("Target").build();
 
-        when(sessionService.getOrLoadFromDb(7)).thenReturn(target);
-        doAnswer(invocation -> {
-            Session session = invocation.getArgument(0);
-            String blockedUuid = invocation.getArgument(1);
-            session.data.blockedPrivateUuids.add(blockedUuid);
-            return null;
-        }).when(sessionService).addBlockedPrivateUuid(same(sender), eq("target-uuid"));
-        doAnswer(invocation -> {
-            Session session = invocation.getArgument(0);
-            String blockedUuid = invocation.getArgument(1);
-            session.data.blockedPrivateUuids.remove(blockedUuid);
-            return null;
-        }).when(sessionService).removeBlockedPrivateUuid(same(sender), eq("target-uuid"));
+        when(find.getOrLoadFromDb(7)).thenReturn(target);
 
         boolean blocked = privateMessageService.block(sender, 7);
         boolean unblocked = privateMessageService.unblock(sender, 7);
@@ -211,6 +204,9 @@ class PrivateMessageServiceTest {
         assertThat(blocked).isTrue();
         assertThat(unblocked).isTrue();
         assertThat(sender.data.blockedPrivateUuids).doesNotContain("target-uuid");
+        var players = scope.get(PlayerDataRepository.class);
+        verify(players).addBlockedPrivateUuidAsync("sender-uuid", "target-uuid");
+        verify(players).removeBlockedPrivateUuidAsync("sender-uuid", "target-uuid");
         verify(sender.locale()).send(eq("private-message-block-success"), anyMap());
         verify(sender.locale()).send(eq("private-message-unblock-success"), anyMap());
     }
@@ -299,6 +295,8 @@ class PrivateMessageServiceTest {
                 builder.register(new PrivateMessageService(
                         builder.get(PrivateMessageRepository.class),
                         builder.get(SessionService.class),
+                        builder.get(FindService.class),
+                        builder.get(PlayerDataRepository.class),
                         builder.get(SecurityService.class),
                         builder.get(NetworkService.class),
                         builder.get(TomlXcoreConfig.class),

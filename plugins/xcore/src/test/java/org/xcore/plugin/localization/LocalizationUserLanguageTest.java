@@ -60,7 +60,7 @@ class LocalizationUserLanguageTest {
     void updatedLanguageIsUsedForFormatting() {
         Session session = session("en", "auto");
 
-        session.updateLanguage("ru");
+        session.data.language = "ru";
 
         assertThat(session.data.language).isEqualTo("ru");
         assertThat(session.locale().format("close")).isEqualTo("[scarlet]Закрыть");

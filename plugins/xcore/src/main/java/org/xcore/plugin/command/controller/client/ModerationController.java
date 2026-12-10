@@ -180,7 +180,7 @@ public class ModerationController implements CloudClientController {
             return;
         }
 
-        async.onMain(sessionService.resolvePlayerDataAsync(target), (targetData, error) -> {
+        async.onMain(find.resolvePlayerDataAsync(target), (targetData, error) -> {
             if (sessionService.get(session.data.uuid) != session) return;
             if (error != null) {
                 PLog.err("audit lookup of '" + target + "' failed", error);
@@ -195,7 +195,7 @@ public class ModerationController implements CloudClientController {
 
     /** Resolves once, so the action uses the same player the hierarchy authorized. */
     private void guarded(Session actor, String target, String node, Consumer<PlayerData> action) {
-        async.onMain(sessionService.resolvePlayerDataAsync(target), (data, error) -> {
+        async.onMain(find.resolvePlayerDataAsync(target), (data, error) -> {
             if (sessionService.get(actor.data.uuid) != actor) return;
             if (error != null) {
                 PLog.err("Moderation lookup of '" + target + "' failed", error);

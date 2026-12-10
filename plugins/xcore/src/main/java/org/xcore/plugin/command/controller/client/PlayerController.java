@@ -15,7 +15,9 @@ import org.xcore.plugin.concurrent.Async;
 import org.xcore.plugin.model.PlayerData;
 import org.xcore.plugin.model.PlayerPids;
 import org.xcore.plugin.permission.PermissionNodes;
+import org.xcore.plugin.service.FindService;
 import org.xcore.plugin.service.LeaderboardService;
+import org.xcore.plugin.service.PlayerProfileSettingsService;
 import org.xcore.plugin.session.ObserverService;
 import org.xcore.plugin.session.Session;
 import org.xcore.plugin.session.SessionService;
@@ -32,11 +34,13 @@ import static com.ospx.flubundle.Bundle.args;
 public class PlayerController implements CloudClientController {
 
     private final SessionService sessionService;
+    private final FindService find;
     private final ObserverService observerService;
     private final PlayerMenu menu;
     private final TopMenu topMenu;
     private final Async async;
     private final LeaderboardService leaderboardService;
+    private final PlayerProfileSettingsService profileSettings;
 
     @Command("player|stats|me|player-statistics [target]")
     public void player(XCoreSender sender, @Argument("target") String target) {
@@ -70,7 +74,7 @@ public class PlayerController implements CloudClientController {
 
         Integer pid = PlayerPids.parse(target);
         if (pid != null) {
-            Session targetOnline = sessionService.findOnlineByPid(pid);
+            Session targetOnline = find.findOnlineByPid(pid);
             if (targetOnline != null && targetOnline.data != null) {
                 openAction.accept(player, targetOnline.data);
                 return;
@@ -78,13 +82,13 @@ public class PlayerController implements CloudClientController {
         }
 
         String userCandidate = target.startsWith("@") ? target.substring(1) : target;
-        Session targetOnlineUser = sessionService.findOnlineByUsername(userCandidate);
+        Session targetOnlineUser = find.findOnlineByUsername(userCandidate);
         if (targetOnlineUser != null && targetOnlineUser.data != null) {
             openAction.accept(player, targetOnlineUser.data);
             return;
         }
 
-        fetchAndOpen(player, sessionService.resolvePlayerDataAsync(target), openAction);
+        fetchAndOpen(player, find.resolvePlayerDataAsync(target), openAction);
     }
 
     private void fetchAndOpen(Player player, CompletionStage<PlayerData> stage, BiConsumer<Player, PlayerData> openAction) {
@@ -132,7 +136,7 @@ public class PlayerController implements CloudClientController {
         if (pid == null) {
             targetSession = sessionService.get(sender.player().uuid());
         } else {
-            targetSession = sessionService.findOnlineByPid(pid);
+            targetSession = find.findOnlineByPid(pid);
         }
 
         if (targetSession == null || targetSession.player == null) {
@@ -150,7 +154,7 @@ public class PlayerController implements CloudClientController {
             return;
         }
 
-        session.data.leaderboard = !session.data.leaderboard;
+        profileSettings.updateLeaderboard(session.data, !session.data.leaderboard);
         if (!session.data.leaderboard) {
             leaderboardService.hide(sender.player());
         }
@@ -158,8 +162,6 @@ public class PlayerController implements CloudClientController {
         sender.send("commands-lb-success", args(
                 "leaderboardEnabled", String.valueOf(session.data.leaderboard)
         ));
-
-        sessionService.updateLeaderboard(session, session.data.leaderboard);
     }
 
     @Command("top")

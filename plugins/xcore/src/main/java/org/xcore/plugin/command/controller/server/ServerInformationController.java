@@ -12,6 +12,7 @@ import org.incendo.cloud.annotations.CommandDescription;
 import org.xcore.plugin.cloud.XCoreSender;
 import org.xcore.plugin.command.controller.CloudServerController;
 import org.xcore.plugin.model.PlayerData;
+import org.xcore.plugin.service.FindService;
 import org.xcore.plugin.session.SessionService;
 
 import static mindustry.Vars.netServer;
@@ -20,10 +21,13 @@ import static mindustry.Vars.netServer;
 public class ServerInformationController implements CloudServerController {
 
     private final SessionService sessionService;
+    private final FindService find;
 
     @Inject
-    public ServerInformationController(SessionService sessionService) {
+    public ServerInformationController(SessionService sessionService,
+                                       FindService find) {
         this.sessionService = sessionService;
+        this.find = find;
     }
 
     @Command("players")
@@ -51,7 +55,7 @@ public class ServerInformationController implements CloudServerController {
     public void info(XCoreSender sender, @Argument("query") String q) {
 
         // Спочатку шукаємо за резолвером (username, pid, uuid)
-        PlayerData data = sessionService.resolvePlayerData(q);
+        PlayerData data = find.resolvePlayerData(q);
         PlayerInfo directInfo = (data != null && data.uuid != null) ? netServer.admins.getInfoOptional(data.uuid) : null;
 
         // Ініціалізуємо set ОДИН раз (тепер він effectively final і лямбда не лається)

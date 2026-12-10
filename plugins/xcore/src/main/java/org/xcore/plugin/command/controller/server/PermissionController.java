@@ -36,6 +36,7 @@ import org.xcore.plugin.permission.role.PermissionRoles;
 import org.xcore.plugin.permission.role.PermissionSet;
 import org.xcore.plugin.permission.role.RoleDefinition;
 import org.xcore.plugin.service.AdminAuthService;
+import org.xcore.plugin.service.FindService;
 import org.xcore.plugin.service.TimeService;
 import org.xcore.plugin.session.Session;
 import org.xcore.plugin.session.SessionService;
@@ -68,6 +69,7 @@ public class PermissionController implements CloudServerController {
     private final StaffCredentials credentials;
     private final PlayerDataRepository players;
     private final SessionService sessions;
+    private final FindService find;
     private final TimeService time;
     private final Async async;
     private final StaffEnrollments enrollments;
@@ -81,6 +83,7 @@ public class PermissionController implements CloudServerController {
                                 StaffCredentials credentials,
                                 PlayerDataRepository players,
                                 SessionService sessions,
+                                FindService find,
                                 TimeService time,
                                 Async async,
                                 StaffEnrollments enrollments,
@@ -92,6 +95,7 @@ public class PermissionController implements CloudServerController {
         this.credentials = credentials;
         this.players = players;
         this.sessions = sessions;
+        this.find = find;
         this.time = time;
         this.async = async;
         this.enrollments = enrollments;
@@ -349,7 +353,7 @@ public class PermissionController implements CloudServerController {
      * several matches are refused rather than the first one taken.
      */
     private PlayerData resolve(String text) {
-        PlayerData exact = sessions.resolvePlayerData(text);
+        PlayerData exact = find.resolvePlayerData(text);
         if (exact != null) {
             return exact;
         }

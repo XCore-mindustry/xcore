@@ -11,6 +11,7 @@ import org.xcore.plugin.config.TomlXcoreConfig;
 import org.xcore.plugin.database.repository.PlayerDataRepository;
 import org.xcore.plugin.model.PlayerData;
 import org.xcore.plugin.player.Badge;
+import org.xcore.plugin.service.FindService;
 import org.xcore.plugin.service.NetworkService;
 import org.xcore.plugin.service.PlayerDisplayService;
 import org.xcore.plugin.session.Session;
@@ -26,6 +27,7 @@ import java.util.stream.Collectors;
 public class BadgeAdminController implements CloudServerController {
 
     private final SessionService sessionService;
+    private final FindService find;
     private final NetworkService network;
     private final PlayerDisplayService playerDisplayService;
     private final PlayerDataRepository playerDataRepository;
@@ -33,11 +35,13 @@ public class BadgeAdminController implements CloudServerController {
 
     @Inject
     public BadgeAdminController(SessionService sessionService,
+                                FindService find,
                                 NetworkService network,
                                 PlayerDisplayService playerDisplayService,
                                 PlayerDataRepository playerDataRepository,
                                 TomlXcoreConfig config) {
         this.sessionService = sessionService;
+        this.find = find;
         this.network = network;
         this.playerDisplayService = playerDisplayService;
         this.playerDataRepository = playerDataRepository;
@@ -158,6 +162,6 @@ public class BadgeAdminController implements CloudServerController {
             }
         }
 
-        return sessionService.resolvePlayerData(cleanRef);
+        return find.resolvePlayerData(cleanRef);
     }
 }

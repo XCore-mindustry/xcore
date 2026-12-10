@@ -38,6 +38,8 @@ class ModerationControllerTest {
     private ModerationController controller;
     private Session admin;
 
+    private final FindService find = mock(FindService.class);
+
     @BeforeEach
     void setUp() {
         world.grants.addRole(RolesWorld.data("admin"), "admin", null, null, "r", Actor.LOCAL_CONSOLE);
@@ -49,7 +51,7 @@ class ModerationControllerTest {
         when(sender.actor()).thenReturn(new Actor.PlayerActor("admin", admin));
         var async = new Async(storage.executor(), world.main::execute);
         var hierarchy = new TargetHierarchy(world.permissions, world.grants, () -> world.sessionService, async);
-        controller = new ModerationController(moderation, mock(FindService.class), world.sessionService,
+        controller = new ModerationController(moderation, find, world.sessionService,
                 mock(AuditHistoryMenu.class), hierarchy, async);
     }
 
@@ -57,7 +59,7 @@ class ModerationControllerTest {
     void actionUsesThePlayerWhoseHierarchyWasChecked() {
         var target = RolesWorld.data("player");
         var lookup = new CompletableFuture<PlayerData>();
-        when(world.sessionService.resolvePlayerDataAsync("name")).thenReturn(lookup);
+        when(find.resolvePlayerDataAsync("name")).thenReturn(lookup);
         when(moderation.mute(any(), any(), any(), any())).thenAnswer(call -> {
             assertThat(call.<Callable<?>>getArgument(0).call()).isSameAs(target);
             return CompletableFuture.completedFuture(ModerationResult.success(MuteData.builder().uuid("player").name("Player").build()));
@@ -67,17 +69,17 @@ class ModerationControllerTest {
         verifyNoInteractions(moderation);
         lookup.complete(target);
         // A second lookup would now point at a peer the actor may not moderate.
-        when(world.sessionService.resolvePlayerDataAsync("name")).thenReturn(completedFuture(RolesWorld.data("other-admin")));
+        when(find.resolvePlayerDataAsync("name")).thenReturn(completedFuture(RolesWorld.data("other-admin")));
         settle();
 
-        verify(world.sessionService, times(1)).resolvePlayerDataAsync("name");
+        verify(find, times(1)).resolvePlayerDataAsync("name");
         verify(moderation).mute(any(), any(), eq("spam"), eq(Duration.ofHours(1)));
         verify(locale).send(eq("commands-mute-success"), anyMap());
     }
 
     @Test
     void peerAdminIsDeniedBeforeMutation() {
-        when(world.sessionService.resolvePlayerDataAsync("name")).thenReturn(completedFuture(RolesWorld.data("other-admin")));
+        when(find.resolvePlayerDataAsync("name")).thenReturn(completedFuture(RolesWorld.data("other-admin")));
 
         controller.mute(sender, "name", Duration.ofHours(1), "spam");
         settle();
@@ -88,7 +90,7 @@ class ModerationControllerTest {
 
     @Test
     void leavingDuringLookupPreventsMutation() {
-        when(world.sessionService.resolvePlayerDataAsync("name")).thenReturn(completedFuture(RolesWorld.data("player")));
+        when(find.resolvePlayerDataAsync("name")).thenReturn(completedFuture(RolesWorld.data("player")));
 
         controller.mute(sender, "name", Duration.ofHours(1), "spam");
         world.leave("admin");
@@ -100,7 +102,7 @@ class ModerationControllerTest {
 
     @Test
     void losingPermissionDuringLookupPreventsMutation() {
-        when(world.sessionService.resolvePlayerDataAsync("name")).thenReturn(completedFuture(RolesWorld.data("player")));
+        when(find.resolvePlayerDataAsync("name")).thenReturn(completedFuture(RolesWorld.data("player")));
 
         controller.mute(sender, "name", Duration.ofHours(1), "spam");
         world.staff.logOut(admin);
@@ -112,7 +114,7 @@ class ModerationControllerTest {
 
     @Test
     void lookupFailureReportsAnErrorWithoutMutation() {
-        when(world.sessionService.resolvePlayerDataAsync("name")).thenReturn(failedFuture(new IllegalStateException("mongo down")));
+        when(find.resolvePlayerDataAsync("name")).thenReturn(failedFuture(new IllegalStateException("mongo down")));
 
         controller.mute(sender, "name", Duration.ofHours(1), "spam");
         storage.runAll();
@@ -125,7 +127,7 @@ class ModerationControllerTest {
 
     @Test
     void mutationFailureIsReportedOnTheGameThread() {
-        when(world.sessionService.resolvePlayerDataAsync("name")).thenReturn(completedFuture(RolesWorld.data("player")));
+        when(find.resolvePlayerDataAsync("name")).thenReturn(completedFuture(RolesWorld.data("player")));
         var result = new CompletableFuture<ModerationResult<MuteData>>();
         when(moderation.mute(any(), any(), any(), any())).thenReturn(result);
         controller.mute(sender, "name", Duration.ofHours(1), "spam");

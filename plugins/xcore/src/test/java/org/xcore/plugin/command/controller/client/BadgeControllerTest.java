@@ -12,6 +12,7 @@ import org.xcore.plugin.database.repository.PlayerDataRepository;
 import org.xcore.plugin.model.PlayerData;
 import org.xcore.plugin.service.NetworkService;
 import org.xcore.plugin.service.PlayerDisplayService;
+import org.xcore.plugin.service.PlayerProfileSettingsService;
 import org.xcore.plugin.session.Session;
 import org.xcore.plugin.session.SessionService;
 import org.xcore.plugin.ui.MenuService;
@@ -26,7 +27,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -41,16 +41,13 @@ class BadgeControllerTest {
         Session session = session("uuid-1", "translator");
         SessionService sessionService = mock(SessionService.class);
         when(sessionService.get("uuid-1")).thenReturn(session);
-        doAnswer(invocation -> {
-            Session target = invocation.getArgument(0);
-            target.data.activeBadge = invocation.getArgument(1);
-            return null;
-        }).when(sessionService).setActiveBadge(any(Session.class), anyString());
+        PlayerDataRepository players = mock(PlayerDataRepository.class);
 
         PlayerMenu playerMenu = mock(PlayerMenu.class);
         PlayerDisplayService playerDisplayService = mock(PlayerDisplayService.class);
         NetworkService network = mock(NetworkService.class);
-        BadgeController controller = new BadgeController(config, sessionService, playerMenu, playerDisplayService, network);
+        var profileSettings = new PlayerProfileSettingsService(sessionService, players, playerDisplayService, network, config);
+        BadgeController controller = new BadgeController(sessionService, playerMenu, profileSettings);
 
         XCoreSender sender = mock(XCoreSender.class);
         when(sender.player()).thenReturn(session.player);
@@ -60,6 +57,7 @@ class BadgeControllerTest {
         ArgumentCaptor<PlayerActiveBadgeChangedCommandV1> eventCaptor = ArgumentCaptor.forClass(PlayerActiveBadgeChangedCommandV1.class);
         verify(network).post(eventCaptor.capture());
         verify(playerDisplayService).refresh(session);
+        verify(players).setActiveBadgeAsync("uuid-1", "");
         assertThat(eventCaptor.getValue().playerUuid()).isEqualTo("uuid-1");
         assertThat(eventCaptor.getValue().activeBadge()).isEmpty();
         assertThat(eventCaptor.getValue().server()).isEqualTo("mini-pvp");

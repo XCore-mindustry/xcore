@@ -23,6 +23,7 @@ import org.xcore.plugin.database.repository.MuteDataRepository;
 import org.xcore.plugin.database.repository.PunishmentTransfer;
 import org.xcore.plugin.database.repository.PlayerDataRepository;
 import org.xcore.plugin.gamemode.hexed.HexedRanks;
+import org.xcore.plugin.localization.TranslatorLanguagesProvider;
 import org.xcore.plugin.model.*;
 import org.xcore.plugin.rating.ladder.LadderService;
 import org.xcore.plugin.service.moderation.AuditService;
@@ -139,16 +140,18 @@ class AccountMergeServiceTest {
         }
         PlayerData expectedBinding = targetLinked ? storedTarget : storedSource;
 
-        var onlineSessions = SessionServiceFixture.with(playerDataRepository);
+        var onlineSessionsFixture = new SessionServiceFixture();
+        onlineSessionsFixture.players = playerDataRepository;
+        var onlineSessions = onlineSessionsFixture.build();
         Session sourceSession = mock(Session.class);
         sourceSession.data = source;
-        onlineSessions.update(sourceSession);
+        onlineSessionsFixture.login(sourceSession);
         Session targetSession = mock(Session.class);
         targetSession.data = target;
-        onlineSessions.update(targetSession);
+        onlineSessionsFixture.login(targetSession);
         var onlineFixture = fixture();
         onlineFixture.sessions = onlineSessions;
-        onlineFixture.find = new FindService(onlineSessions, null);
+        onlineFixture.find = new FindService(onlineSessions, playerDataRepository, mock(TranslatorLanguagesProvider.class));
         var onlineService = onlineFixture.build();
         when(playerDataRepository.saveMergedPlayer(isNull(), any(PlayerData.class), any(PlayerData.class)))
                 .thenAnswer(invocation -> {

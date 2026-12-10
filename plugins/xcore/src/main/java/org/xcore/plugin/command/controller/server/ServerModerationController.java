@@ -19,7 +19,7 @@ import org.xcore.plugin.model.PlayerData;
 import org.xcore.plugin.service.moderation.ModerationActor;
 import org.xcore.plugin.service.moderation.ModerationResult;
 import org.xcore.plugin.service.moderation.ModerationService;
-import org.xcore.plugin.session.SessionService;
+import org.xcore.plugin.service.FindService;
 
 import java.time.Duration;
 import java.time.ZoneId;
@@ -38,7 +38,7 @@ public class ServerModerationController implements CloudServerController {
 
     private final ModerationService moderationService;
     private final BanDataRepository banDataRepository;
-    private final SessionService sessionService;
+    private final FindService find;
     private final Async async;
 
     @DenySelectors
@@ -50,7 +50,7 @@ public class ServerModerationController implements CloudServerController {
                         @Argument(value = "reason", description = "Reason for the ban") @Greedy String reason) {
 
         var actor = ModerationActor.of(sender.actor());
-        async.onMain(sessionService.resolvePlayerDataAsync(arg), (targetData, error) -> {
+        async.onMain(find.resolvePlayerDataAsync(arg), (targetData, error) -> {
             if (error != null) {
                 Log.err("Ban failed");
                 Log.err(error);
@@ -94,11 +94,11 @@ public class ServerModerationController implements CloudServerController {
         CompletionStage<String> targetUuid = switch (kind) {
             case "uuid", "uid" -> CompletableFuture.completedFuture(value);
             case "ip" -> CompletableFuture.completedFuture(null);
-            case "id", "pid" -> sessionService.resolvePlayerDataAsync(value.startsWith("#") ? value : "#" + value)
+            case "id", "pid" -> find.resolvePlayerDataAsync(value.startsWith("#") ? value : "#" + value)
                     .thenApply(ServerModerationController::uuidOf);
-            case "user", "username" -> sessionService.resolvePlayerDataAsync(value.startsWith("@") ? value : "@" + value)
+            case "user", "username" -> find.resolvePlayerDataAsync(value.startsWith("@") ? value : "@" + value)
                     .thenApply(ServerModerationController::uuidOf);
-            default -> sessionService.resolvePlayerDataAsync(value).thenApply(ServerModerationController::uuidOf);
+            default -> find.resolvePlayerDataAsync(value).thenApply(ServerModerationController::uuidOf);
         };
         var unban = targetUuid.thenCompose(uuid -> moderationService.unbanUuidOrIp(uuid, ip, actor));
         async.onMain(unban, (result, error) -> {
@@ -166,7 +166,7 @@ public class ServerModerationController implements CloudServerController {
                      @Argument(value = "reason", description = "Reason for the mute") @Greedy String reason) {
 
         var actor = ModerationActor.of(sender.actor());
-        log(sessionService.resolvePlayerDataAsync(target)
+        log(find.resolvePlayerDataAsync(target)
                         .thenCompose(data -> moderationService.mute(() -> data, actor, reason, period)),
                 "Mute failed", mute -> Log.info("Muted @ for @ minutes.", mute.name, period.toMinutes()));
     }
@@ -178,7 +178,7 @@ public class ServerModerationController implements CloudServerController {
                        @Argument(value = "target", description = "Player @Username/#ID/UUID") String target) {
 
         var actor = ModerationActor.of(sender.actor());
-        log(sessionService.resolvePlayerDataAsync(target).thenCompose(data -> moderationService.unmute(() -> data, actor)),
+        log(find.resolvePlayerDataAsync(target).thenCompose(data -> moderationService.unmute(() -> data, actor)),
                 "Unmute failed", data -> Log.info("Unmuted @", data.nickname));
     }
 

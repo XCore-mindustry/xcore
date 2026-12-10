@@ -13,7 +13,6 @@ import org.xcore.plugin.concurrent.Async;
 import org.xcore.plugin.concurrent.GameThread;
 import org.xcore.plugin.database.repository.PlayerDataRepository;
 import org.xcore.plugin.model.PlayerData;
-import org.xcore.plugin.model.PlayerPids;
 import org.xcore.plugin.permission.PermissionService;
 import org.xcore.plugin.service.TopMenuCacheService;
 
@@ -23,7 +22,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
-import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
@@ -111,64 +109,6 @@ public class SessionService {
     }
 
     /**
-     * Finds an active online session by player internal ID (pid).
-     * Strictly in-memory; returns null if the player is not currently online.
-     *
-     * @param pid internal player ID
-     * @return active Session, or null if not online
-     */
-    public Session findOnlineByPid(int pid) {
-        if (!PlayerPids.isAssigned(pid)) return null;
-        for (var session : getAllCachedSnapshot()) {
-            if (session.data != null && session.data.pid == pid) {
-                return session;
-            }
-        }
-        return null;
-    }
-
-    /**
-     * Gets cached player data by internal player ID.
-     * <p>
-     * Note: This performs a linear search through the cache.
-     * Use sparingly for performance reasons.
-     *
-     * @param pid internal player ID
-     * @return PlayerData from cache or database, or null if not found
-     */
-    public PlayerData getOrLoadFromDb(int pid) {
-        if (!PlayerPids.isAssigned(pid)) return null;
-        Session online = findOnlineByPid(pid);
-        if (online != null && online.data != null) {
-            return online.data;
-        }
-
-        return playerDataRepository.findByPid(pid);
-    }
-
-    /**
-     * Asynchronously gets player data by internal player ID with in-memory cache check.
-     */
-    public CompletionStage<PlayerData> getOrLoadFromDbAsync(int pid) {
-        if (!PlayerPids.isAssigned(pid)) {
-            return CompletableFuture.completedFuture(null);
-        }
-        Session online = findOnlineByPid(pid);
-        if (online != null && online.data != null) {
-            return CompletableFuture.completedFuture(online.data);
-        }
-        return playerDataRepository.findByPidAsync(pid);
-    }
-
-    /**
-     * Registers player login - loads data from DB and caches it.
-     * <p>
-     * Should be called when player joins the server.
-     *
-     * @param player the player instance
-     * @return loaded PlayerData (newly created if player is new)
-     */
-    /**
      * Registers a session around data that has already been loaded and settled.
      *
      * <p>There is deliberately no {@code registerLogin(Player)} convenience overload: it
@@ -215,35 +155,6 @@ public class SessionService {
         }
 
         return data;
-    }
-
-    /**
-     * Updates cached player data.
-     * <p>
-     * If player is not in cache, adds them.
-     *
-     * @param data session data to cache
-     */
-    public void update(Session data) {
-        if (data != null && data.data != null && data.data.uuid != null) {
-            sessionCache.put(data.data.uuid, data);
-        } else {
-            PLog.warn("Attempted to update session with invalid data: @", data);
-        }
-    }
-
-    /**
-     * Updates cached player data.
-     * <p>
-     * If player is not in cache, adds them.
-     *
-     * @param data player data to cache
-     */
-    public boolean update(PlayerData data) {
-        var session = sessionCache.get(data.uuid);
-        if (session == null) return false;
-        session.data = data;
-        return true;
     }
 
     /**
@@ -308,12 +219,6 @@ public class SessionService {
                 });
     }
 
-    /**
-     * Reloads cache from currently online players.
-     * <p>
-     * Clears cache and rebuilds from Groups.player.
-     * Useful for manual cache refresh.
-     */
     /**
      * Rebuilds the session cache from the authoritative repository.
      *
@@ -399,15 +304,6 @@ public class SessionService {
         return sessionCache.size;
     }
 
-    /**
-     * Gets a snapshot of all cached player sessions.
-     *
-     * @return snapshot of all cached session entries
-     */
-    public Iterable<Session> getAllCached() {
-        return getAllCachedSnapshot();
-    }
-
     public List<Session> getAllCachedSnapshot() {
         var sessions = new ArrayList<Session>(sessionCache.size);
         for (var session : sessionCache.values()) {
@@ -461,9 +357,8 @@ public class SessionService {
      * Applies the join-time ip/nickname to data that is not published yet, then persists.
      *
      * <p>Storage phase only. Because the {@code PlayerData} is still private to the caller,
-     * mutating it here cannot race a gameplay write; a session-scoped caller must go
-     * through {@link #updateConnectionData(Session, String, String)} instead, because there
-     * the cached record is shared with the game thread.
+     * mutating it here cannot race a gameplay write. Do not call it with a registered
+     * session's data: that record is shared with the game thread.
      */
     public boolean updateConnectionData(PlayerData data, String ip, String nickname) {
         if (data == null) {
@@ -488,47 +383,6 @@ public class SessionService {
         return persisted;
     }
 
-    public void updateLeaderboard(Session session, boolean leaderboard) {
-        if (!hasData(session)) return;
-        session.data.leaderboard = leaderboard;
-        playerDataRepository.updateLeaderboardAsync(session.data.uuid, leaderboard);
-    }
-
-    public void setActiveBadge(Session session, String badgeId) {
-        if (!hasData(session)) return;
-        session.data.activeBadge = badgeId;
-        playerDataRepository.setActiveBadgeAsync(session.data.uuid, badgeId);
-    }
-
-    public void addBlockedPrivateUuid(Session session, String blockedUuid) {
-        if (!hasData(session)) return;
-        session.data.blockedPrivateUuids.add(blockedUuid);
-        playerDataRepository.addBlockedPrivateUuidAsync(session.data.uuid, blockedUuid);
-    }
-
-    public void removeBlockedPrivateUuid(Session session, String blockedUuid) {
-        if (!hasData(session)) return;
-        session.data.blockedPrivateUuids.remove(blockedUuid);
-        playerDataRepository.removeBlockedPrivateUuidAsync(session.data.uuid, blockedUuid);
-    }
-
-    public boolean putMapVote(Session session, String mapId, boolean like) {
-        return mutateSession(session,
-                data -> data.mapVotes.put(mapId, like),
-                () -> playerDataRepository.putMapVote(session.data.uuid, mapId, like));
-    }
-
-    public boolean putEventVote(Session session, String eventId, boolean like) {
-        return mutateSession(session,
-                data -> data.eventVotes.put(eventId, like),
-                () -> playerDataRepository.putEventVote(session.data.uuid, eventId, like));
-    }
-
-    private PlayerData loadOrCreatePlayerData(Player player) {
-        var data = playerDataRepository.findByPlayer(player);
-        return data != null ? data : new PlayerData(player.uuid(), false);
-    }
-
     private Session createSession(Player player, PlayerData data) {
         Session session = sessionFactory.create(player, data);
         if (session != null) {
@@ -539,15 +393,6 @@ public class SessionService {
 
     private boolean hasData(Session session) {
         return session != null && session.data != null;
-    }
-
-    private boolean mutateSession(Session session, Consumer<PlayerData> mutation, BooleanSupplier persistence) {
-        if (!hasData(session)) {
-            return false;
-        }
-
-        mutation.accept(session.data);
-        return persistence.getAsBoolean();
     }
 
     public void broadcast(String key, Map<String, Object> args) {
@@ -568,97 +413,11 @@ public class SessionService {
         }
     }
 
-    public void broadcastToTeam(Team team, String key, Map<String, Object> args) {
-        if (team == null) {
-            return;
-        }
-
-        findByTeam(team).forEach(session -> session.locale().send(key, args));
-    }
-
     private boolean hasOnlinePlayer(Session session) {
         return hasData(session) && session.player != null;
     }
 
     private void invalidateLeaderboardCache() {
         topMenuCacheService.invalidateAllAsync();
-    }
-
-    /**
-     * Знаходить онлайн-сесію за юзернеймом у кеші пам'яті.
-     */
-    public Session findOnlineByUsername(String username) {
-        if (username == null || username.isBlank()) return null;
-        for (var session : getAllCachedSnapshot()) {
-            if (session.data != null && username.equalsIgnoreCase(session.data.username)) {
-                return session;
-            }
-        }
-        return null;
-    }
-
-    /**
-     * Універсальний пошук гравця за будь-яким ідентифікатором:
-     * #12 / 12 (PID), @username / username, UUID.
-     * Спочатку перевіряє швидкий кеш онлайну, потім звертається до MongoDB.
-     */
-    public PlayerData resolvePlayerData(String target) {
-        if (target == null || target.isBlank()) {
-            return null;
-        }
-        target = target.trim();
-
-        if (target.startsWith("@") && target.length() > 1) {
-            String name = target.substring(1);
-            Session online = findOnlineByUsername(name);
-            if (online != null && online.data != null) return online.data;
-            return playerDataRepository.findByUsername(name);
-        }
-
-        Integer pid = PlayerPids.parse(target);
-        if (pid != null) {
-            PlayerData data = getOrLoadFromDb(pid);
-            if (data != null) return data;
-        }
-
-        Session online = findOnlineByUsername(target);
-        if (online != null && online.data != null) return online.data;
-        PlayerData byUser = playerDataRepository.findByUsername(target);
-        if (byUser != null) return byUser;
-
-        return getOrLoadFromDb(target);
-    }
-
-    /** Looks up the in-memory session cache on the calling game thread before starting storage I/O. */
-    public CompletionStage<PlayerData> resolvePlayerDataAsync(String target) {
-        if (target == null || target.isBlank()) {
-            return CompletableFuture.completedFuture(null);
-        }
-        String cleanTarget = target.trim();
-        boolean usernameOnly = cleanTarget.startsWith("@") && cleanTarget.length() > 1;
-        String username = usernameOnly ? cleanTarget.substring(1) : cleanTarget;
-        Session online = findOnlineByUsername(username);
-        PlayerData cachedByUsername = online != null ? online.data : null;
-
-        if (usernameOnly) {
-            return cachedByUsername != null ? CompletableFuture.completedFuture(cachedByUsername)
-                    : playerDataRepository.findByUsernameAsync(username);
-        }
-
-        Session exact = sessionCache.get(cleanTarget);
-        PlayerData cachedByUuid = exact != null ? exact.data : null;
-        Integer pid = PlayerPids.parse(cleanTarget);
-        var byPid = pid != null ? getOrLoadFromDbAsync(pid) : CompletableFuture.<PlayerData>completedFuture(null);
-        return byPid.thenCompose(data -> {
-            if (data != null || cachedByUsername != null) {
-                return CompletableFuture.completedFuture(data != null ? data : cachedByUsername);
-            }
-            return playerDataRepository.findByUsernameAsync(username).thenCompose(named -> {
-                if (named != null || cachedByUuid != null) {
-                    return CompletableFuture.completedFuture(named != null ? named : cachedByUuid);
-                }
-                return playerDataRepository.findByUuidAsync(cleanTarget);
-            });
-        });
     }
 }

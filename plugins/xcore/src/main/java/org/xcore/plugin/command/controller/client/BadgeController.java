@@ -1,43 +1,26 @@
 package org.xcore.plugin.command.controller.client;
 
-import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
+import lombok.RequiredArgsConstructor;
 import org.incendo.cloud.annotations.Argument;
 import org.incendo.cloud.annotations.Command;
 import org.xcore.plugin.cloud.XCoreSender;
 import org.xcore.plugin.command.controller.CloudClientController;
-import org.xcore.plugin.config.TomlXcoreConfig;
 import org.xcore.plugin.player.Badge;
-import org.xcore.plugin.service.NetworkService;
-import org.xcore.plugin.service.PlayerDisplayService;
+import org.xcore.plugin.service.PlayerProfileSettingsService;
 import org.xcore.plugin.session.Session;
 import org.xcore.plugin.session.SessionService;
 import org.xcore.plugin.ui.menu.PlayerMenu;
-import org.xcore.protocol.generated.messages.identity.IdentityMessages.PlayerActiveBadgeChangedCommandV1;
 
 import static com.ospx.flubundle.Bundle.args;
 
 @Singleton
+@RequiredArgsConstructor
 public class BadgeController implements CloudClientController {
 
     private final SessionService sessionService;
     private final PlayerMenu playerMenu;
-    private final PlayerDisplayService playerDisplayService;
-    private final NetworkService network;
-    private final TomlXcoreConfig config;
-
-    @Inject
-    public BadgeController(TomlXcoreConfig config,
-                           SessionService sessionService,
-                           PlayerMenu playerMenu,
-                           PlayerDisplayService playerDisplayService,
-                           NetworkService network) {
-        this.config = config;
-        this.sessionService = sessionService;
-        this.playerMenu = playerMenu;
-        this.playerDisplayService = playerDisplayService;
-        this.network = network;
-    }
+    private final PlayerProfileSettingsService profileSettings;
 
     @Command("badge")
     public void badge(XCoreSender sender) {
@@ -51,9 +34,7 @@ public class BadgeController implements CloudClientController {
         Session session = resolveSession(sender, sessionService);
         if (session == null || session.data == null) return;
 
-        sessionService.setActiveBadge(session, "");
-        playerDisplayService.refresh(session);
-        network.post(new PlayerActiveBadgeChangedCommandV1(session.data.uuid, session.data.activeBadge, config.server.name));
+        profileSettings.updateActiveBadge(session.data, "", true, true);
         session.locale().send("badge-clear-success", args());
     }
 
@@ -78,9 +59,7 @@ public class BadgeController implements CloudClientController {
             return;
         }
 
-        sessionService.setActiveBadge(session, badge.id());
-        playerDisplayService.refresh(session);
-        network.post(new PlayerActiveBadgeChangedCommandV1(session.data.uuid, session.data.activeBadge, config.server.name));
+        profileSettings.updateActiveBadge(session.data, badge.id(), true, true);
         session.locale().send("badge-set-success", args("badge", session.locale().t(badge.nameKey())));
     }
 }

@@ -49,9 +49,7 @@ import java.util.TreeSet;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
 
 /**
  * The console merge against the shared merge cases in protocol/storage/merges: seeded with a case's
@@ -152,8 +150,7 @@ class StorageMergeContractIntegrationTest {
         mutes.database = database;
         mutes.secrets = secrets;
         var sessions = mock(SessionService.class);
-        when(sessions.getOrLoadFromDb(anyInt())).thenAnswer(call -> players.findByPid(call.getArgument(0)));
-        var find = new FindService(sessions, mock(TranslatorLanguagesProvider.class));
+        var find = new FindService(sessions, players, mock(TranslatorLanguagesProvider.class));
         return new AccountMergeService(client, players, games, bans.build(),
                 mutes.build(), new MongoGrantStore(database, secrets), mock(AuditService.class), sessions,
                 mock(PlayerDisplayService.class), mock(NetworkService.class), find, mock(TopMenuCacheService.class),
