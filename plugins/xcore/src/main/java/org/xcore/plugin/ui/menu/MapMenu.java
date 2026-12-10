@@ -83,7 +83,7 @@ public class MapMenu extends Menu {
         session.clear();
 
         var controller = controller(session);
-        var initialModel = controller.createInitialBrowserModel(session, page);
+        var initialModel = controller.createInitialBrowserModel(page);
         var dialog = menuService.openUi(session, controller, initialModel, true);
         if (dialog != null) {
             dialog.run("summaries", controller.loadSummaries());
@@ -95,7 +95,7 @@ public class MapMenu extends Menu {
         session.clear();
 
         var controller = controller(session);
-        var initialModel = controller.createInitialDetailsModel(session, m);
+        var initialModel = controller.createInitialDetailsModel(m);
         var dialog = menuService.openUi(session, controller, initialModel, true);
         mapVoteObserverService.registerViewing(session.player.uuid(), initialModel.selectedMapId());
         if (dialog != null) {
@@ -105,7 +105,7 @@ public class MapMenu extends Menu {
 
     /** The maps menu of {@code session}; on the events server a map can be given an event from it. */
     private org.xcore.plugin.ui.menu.map.MapUiController controller(Session session) {
-        var controller = new org.xcore.plugin.ui.menu.map.MapUiController(mapService, skipVotes, reputation, catalog, mapDataRepository, mapPreviewService, mapVoteObserverService, session, hashService, summaryCache);
+        var controller = new org.xcore.plugin.ui.menu.map.MapUiController(mapService, skipVotes, reputation, catalog, mapDataRepository, mapPreviewService, mapVoteObserverService, hashService, summaryCache, session);
         if (config.server != null && "event".equals(config.server.name)) {
             controller.offerEvent(map -> eventMenu.get().createStart(getUuid(session), map));
         }

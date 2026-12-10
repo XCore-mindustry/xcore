@@ -50,6 +50,8 @@ class MapUiControllerTest {
     private MapDataRepository mapDataRepository;
     private MapPreviewService previewService;
     private MapVoteObserverService observerService;
+    private org.xcore.plugin.service.map.MapContentHashService hashService;
+    private org.xcore.plugin.service.map.MapSummaryCache summaryCache;
     private Session session;
     private GameState originalState;
 
@@ -66,6 +68,10 @@ class MapUiControllerTest {
         mapDataRepository = mock(MapDataRepository.class);
         previewService = mock(MapPreviewService.class);
         observerService = mock(MapVoteObserverService.class);
+        // Hashing never finishes, so nothing is written back.
+        hashService = mock(org.xcore.plugin.service.map.MapContentHashService.class);
+        when(hashService.hashAsync(any())).thenReturn(new java.util.concurrent.CompletableFuture<>());
+        summaryCache = new org.xcore.plugin.service.map.MapSummaryCache(mapDataRepository, java.time.Clock.systemUTC());
 
         PlayerData data = new PlayerData("test-uuid", true);
         data.mapVotes = new HashMap<>();
@@ -88,6 +94,11 @@ class MapUiControllerTest {
         session.permissions = RolesWorld.permissionsFor(session);
     }
 
+    private MapUiController controller() {
+        return new MapUiController(mapService, skipVotes, reputation, catalog, mapDataRepository, previewService,
+                observerService, hashService, summaryCache, session);
+    }
+
     @AfterEach
     void tearDown() {
         state = originalState;
@@ -108,10 +119,10 @@ class MapUiControllerTest {
         var tasks = new java.util.ArrayDeque<Runnable>();
         var executor = mock(org.xcore.plugin.concurrent.StorageExecutor.class, CALLS_REAL_METHODS);
         doAnswer(call -> { tasks.add(call.getArgument(0)); return null; }).when(executor).execute(any());
-        var hashService = new org.xcore.plugin.service.map.MapContentHashService(executor);
+        hashService = new org.xcore.plugin.service.map.MapContentHashService(executor);
         when(mapDataRepository.updateMapContentHashAsync(any(), anyString(), any()))
                 .thenReturn(java.util.concurrent.CompletableFuture.completedFuture(true));
-        var controller = new MapUiController(mapService, skipVotes, reputation, catalog, mapDataRepository, previewService, observerService, session, hashService);
+        var controller = controller();
         var resolve = MapUiController.class.getDeclaredMethod("resolveMapData", String.class);
         resolve.setAccessible(true);
 
@@ -131,7 +142,7 @@ class MapUiControllerTest {
         var map = new Map(new Fi("arena.msav"), 10, 10, StringMap.of("name", "Arena"), true);
         when(mapService.findMapByFileName("arena.msav")).thenReturn(map);
         session.player = mindustry.gen.Player.create();
-        var controller = new MapUiController(mapService, skipVotes, reputation, catalog, mapDataRepository, previewService, observerService, session);
+        var controller = controller();
         var dispatched = new java.util.ArrayList<MapUiEvent>();
         var open = new java.util.concurrent.atomic.AtomicBoolean(true);
         new org.xcore.ui.runtime.EffectRunner<MapUiEvent>(dispatched::add, open::get)
@@ -163,7 +174,7 @@ class MapUiControllerTest {
             public void close() {}
             public void post(Runnable task) { followUps.add(task); }
         };
-        var controller = new MapUiController(mapService, skipVotes, reputation, catalog, mapDataRepository, previewService, observerService, session);
+        var controller = controller();
         var ui = org.xcore.ui.runtime.UiSession.start(controller, createTestBrowserModel(), context,
                 mock(org.xcore.ui.runtime.UiSession.DeliveryGateway.class), LocalizerResolver.IDENTITY);
         session.setActiveUiSession(ui);
@@ -183,7 +194,7 @@ class MapUiControllerTest {
     @Test
     @DisplayName("a dialog the player closed stops following the vote of its map")
     void closedByPlayer_unregistersViewing() {
-        var controller = new MapUiController(mapService, skipVotes, reputation, catalog, mapDataRepository, previewService, observerService, session);
+        var controller = controller();
         var model = createTestBrowserModel();
 
         controller.closed(model);
@@ -194,7 +205,7 @@ class MapUiControllerTest {
     @Test
     void replacementCancelFromClientDoesNotCloseRealMapController() {
         var client = new org.xcore.testkit.ui.HeadlessMenuClient();
-        var controller = new MapUiController(mapService, skipVotes, reputation, catalog, mapDataRepository, previewService, observerService, session);
+        var controller = controller();
         int menuId = 7;
         var gateway = new org.xcore.ui.runtime.UiSession.DeliveryGateway() {
             public void show(String playerId, long token, mindustry.ui.builder.UiBuilder.NodeBuilder<?> body) {
@@ -287,7 +298,7 @@ class MapUiControllerTest {
     @Test
     @DisplayName("the browser is sent once per class of screens, each with a slot of its own")
     void render_browserMode_sendsOneWindowPerScreen() {
-        MapUiController controller = new MapUiController(mapService, skipVotes, reputation, catalog, mapDataRepository, previewService, observerService, session);
+        MapUiController controller = controller();
 
         String dsl = LayoutAssert.dsl(controller.render(createTestBrowserModel()));
 
@@ -305,7 +316,7 @@ class MapUiControllerTest {
     @DisplayName("the browser lists the maps as rows, marks the one being played, and turns pages")
     void window_browserListsMaps() {
         session.localization = LayoutAssert.localization("ru");
-        MapUiController controller = new MapUiController(mapService, skipVotes, reputation, catalog, mapDataRepository, previewService, observerService, session);
+        MapUiController controller = controller();
 
         VNode window = controller.window(createTestBrowserModel(), Screen.SMALL);
 
@@ -322,7 +333,7 @@ class MapUiControllerTest {
     @DisplayName("a search with no maps to show says so")
     void window_browserShowsEmptySearch() {
         session.localization = LayoutAssert.localization("ru");
-        MapUiController controller = new MapUiController(mapService, skipVotes, reputation, catalog, mapDataRepository, previewService, observerService, session);
+        MapUiController controller = controller();
         MapUiModel empty = createTestBrowserModel().withSearchQuery("zzz").withPagination(1, 1, List.of(), 2);
 
         VNode window = controller.window(empty, Screen.NARROW);
@@ -334,7 +345,7 @@ class MapUiControllerTest {
     @Test
     @DisplayName("the details are sent once per class of screens, with the slots that change on their own")
     void render_detailsMode_sendsOneWindowPerScreen() {
-        MapUiController controller = new MapUiController(mapService, skipVotes, reputation, catalog, mapDataRepository, previewService, observerService, session);
+        MapUiController controller = controller();
 
         String dsl = LayoutAssert.dsl(controller.render(createTestDetailsModel("map-1")));
 
@@ -352,7 +363,7 @@ class MapUiControllerTest {
     @DisplayName("the details show what is known of the map and offer the votes")
     void window_detailsShowTheMap() {
         session.localization = LayoutAssert.localization("ru");
-        MapUiController controller = new MapUiController(mapService, skipVotes, reputation, catalog, mapDataRepository, previewService, observerService, session);
+        MapUiController controller = controller();
 
         VNode window = controller.window(createTestDetailsModel("map-1"), Screen.SMALL);
 
@@ -373,7 +384,7 @@ class MapUiControllerTest {
         session.localization = LayoutAssert.localization("ru");
         var alias = new MapData("Arena", "other.msav", "Anuke", "survival");
         alias.discordUpload = new org.xcore.plugin.model.MapDiscordUpload("123", "Foreign Reviewer", 1791806400000L, "234", "Foreign Creator");
-        var controller = new MapUiController(mapService, skipVotes, reputation, catalog, mapDataRepository, previewService, observerService, session);
+        var controller = controller();
         var model = createTestDetailsModel("arena.msav").withResolvedDetails(alias);
         String text = LayoutAssert.allText(controller.window(model, Screen.WIDE));
         assertThat(text).doesNotContain("Foreign Reviewer", "Foreign Creator", "Добавил через Discord:", "Указанный автор:");
@@ -391,7 +402,7 @@ class MapUiControllerTest {
         var model = createTestDetailsModel("map-1").withResolvedDetails(data);
         for (String language : LayoutAssert.LANGUAGES) {
             session.localization = LayoutAssert.localization(language);
-            var controller = new MapUiController(mapService, skipVotes, reputation, catalog, mapDataRepository, previewService, observerService, session);
+            var controller = controller();
             for (Screen screen : Screen.ALL) {
                 var window = controller.window(model, screen);
                 LayoutAssert.assertLaidOut(window, screen);
@@ -400,7 +411,7 @@ class MapUiControllerTest {
             LayoutAssert.assertFitsPacket(controller.render(model), language + " Discord attribution");
         }
         session.localization = LayoutAssert.localization("ru");
-        var controller = new MapUiController(mapService, skipVotes, reputation, catalog, mapDataRepository, previewService, observerService, session);
+        var controller = controller();
         String text = LayoutAssert.allText(controller.window(model, Screen.WIDE));
         assertThat(text).contains("Автор из файла: Anuke", "Указанный автор:", "Добавил через Discord:");
         assertThat(text).doesNotContain("[scarlet]Reviewer");
@@ -410,7 +421,7 @@ class MapUiControllerTest {
     @DisplayName("a running vote shows how it stands, and an admin's second press is asked for")
     void window_detailsShowTheRunningVote() {
         session.localization = LayoutAssert.localization("ru");
-        MapUiController controller = new MapUiController(mapService, skipVotes, reputation, catalog, mapDataRepository, previewService, observerService, session);
+        MapUiController controller = controller();
         MapUiModel voting = createTestDetailsModel("map-1")
                 .withRtvStatus(true, 3, 5, 24)
                 .withAdminConfirm(true, Long.MAX_VALUE)
@@ -427,7 +438,7 @@ class MapUiControllerTest {
     @DisplayName("the votes cannot be given before the map's record is read, and there is no preview until it comes")
     void window_detailsWaitForTheRecord() {
         session.localization = LayoutAssert.localization("en");
-        MapUiController controller = new MapUiController(mapService, skipVotes, reputation, catalog, mapDataRepository, previewService, observerService, session);
+        MapUiController controller = controller();
         MapUiModel loading = createTestDetailsModel("map-1").withResolvedDetails(null).withPreview(null, true);
 
         VNode window = controller.window(loading, Screen.WIDE);
@@ -459,7 +470,7 @@ class MapUiControllerTest {
 
         for (String language : LayoutAssert.LANGUAGES) {
             session.localization = LayoutAssert.localization(language);
-            MapUiController controller = new MapUiController(mapService, skipVotes, reputation, catalog, mapDataRepository, previewService, observerService, session);
+            MapUiController controller = controller();
             for (MapUiModel model : List.of(browser, details, plain)) {
                 for (Screen screen : Screen.ALL) {
                     LayoutAssert.assertLaidOut(controller.window(model, screen), screen);
@@ -472,7 +483,7 @@ class MapUiControllerTest {
     @Test
     @DisplayName("update on ToggleReputation updates like count optimistically and patches slot_reputation")
     void update_toggleReputation_updatesOptimistically() {
-        MapUiController controller = new MapUiController(mapService, skipVotes, reputation, catalog, mapDataRepository, previewService, observerService, session);
+        MapUiController controller = controller();
         MapUiModel model = createTestDetailsModel("map-1");
 
         UpdateResult<MapUiModel> result = controller.update(
@@ -488,7 +499,7 @@ class MapUiControllerTest {
     @Test
     @DisplayName("update on ToggleReputation is a no-op when resolvedDetails is null")
     void update_toggleReputation_guardsAgainstNullResolvedDetails() {
-        MapUiController controller = new MapUiController(mapService, skipVotes, reputation, catalog, mapDataRepository, previewService, observerService, session);
+        MapUiController controller = controller();
         MapUiModel modelWithoutDetails = createTestDetailsModel("map-1").withResolvedDetails(null);
 
         UpdateResult<MapUiModel> result = controller.update(
@@ -503,7 +514,7 @@ class MapUiControllerTest {
     @Test
     @DisplayName("update on PreviewReady patches slot_preview with new texture region")
     void update_previewReady_patchesSlotPreview() {
-        MapUiController controller = new MapUiController(mapService, skipVotes, reputation, catalog, mapDataRepository, previewService, observerService, session);
+        MapUiController controller = controller();
         MapUiModel model = createTestDetailsModel("map-1").withPreview(null, true);
 
         UpdateResult<MapUiModel> result = controller.update(
@@ -518,7 +529,7 @@ class MapUiControllerTest {
     @Test
     @DisplayName("update on RtvVoteUpdated patches slot_rtv with live vote progress")
     void update_rtvVoteUpdated_patchesSlotRtv() {
-        MapUiController controller = new MapUiController(mapService, skipVotes, reputation, catalog, mapDataRepository, previewService, observerService, session);
+        MapUiController controller = controller();
         MapUiModel model = createTestDetailsModel("map-1");
 
         UpdateResult<MapUiModel> result = controller.update(
@@ -535,7 +546,7 @@ class MapUiControllerTest {
     @Test
     @DisplayName("update on AdminForceRtvClick triggers 2-click confirmation pattern")
     void update_adminForceRtv_twoClickConfirmation() {
-        MapUiController controller = new MapUiController(mapService, skipVotes, reputation, catalog, mapDataRepository, previewService, observerService, session);
+        MapUiController controller = controller();
         MapUiModel model = createTestDetailsModel("map-1");
         session.player = mindustry.gen.Player.create();
         session.player.admin = true;
@@ -562,7 +573,7 @@ class MapUiControllerTest {
     @Test
     @DisplayName("AdminForceRtvClick is refused once the viewer is no longer an admin, whatever the menu shows")
     void update_adminForceRtv_recheckedOnPress() {
-        MapUiController controller = new MapUiController(mapService, skipVotes, reputation, catalog, mapDataRepository, previewService, observerService, session);
+        MapUiController controller = controller();
         MapUiModel drawnForAdmin = createTestDetailsModel("map-1");
         session.player = mindustry.gen.Player.create();
         session.player.admin = false;
@@ -579,7 +590,7 @@ class MapUiControllerTest {
     @Test
     @DisplayName("parseEvent correctly routes actions from MenuResult")
     void parseEvent_routesActionsCorrectly() {
-        MapUiController controller = new MapUiController(null, null, null, null, null, null, null, null);
+        MapUiController controller = controller();
 
         MenuResult searchRes = new MenuResult("action:search");
         searchRes.values.put("field_search", "Rift");
@@ -624,10 +635,10 @@ class MapUiControllerTest {
         }
         when(mapService.getAvailableMaps()).thenReturn(mockMaps);
 
-        MapUiController controller = new MapUiController(mapService, skipVotes, reputation, catalog, mapDataRepository, previewService, observerService, session);
+        MapUiController controller = controller();
         assertThat(controller.mapsPerPage()).isEqualTo(10);
 
-        MapUiModel initial = controller.createInitialBrowserModel(session, 1);
+        MapUiModel initial = controller.createInitialBrowserModel(1);
         assertThat(initial.page()).isEqualTo(1);
         assertThat(initial.totalPages()).isEqualTo(3);
         assertThat(initial.totalMapsCount()).isEqualTo(25);
@@ -692,7 +703,7 @@ class MapUiControllerTest {
                 .thenReturn(pendingDetails);
 
         session.player = mindustry.gen.Player.create();
-        MapUiController controller = new MapUiController(mapService, skipVotes, reputation, catalog, mapDataRepository, previewService, observerService, session);
+        MapUiController controller = controller();
         MapUiModel browserModel = createTestBrowserModel();
 
         UpdateResult<MapUiModel> result = controller.update(browserModel, new MapUiEvent.OpenMapDetails("in_research_of_power.msav"), null);
@@ -748,7 +759,7 @@ class MapUiControllerTest {
                 .thenReturn(java.util.concurrent.CompletableFuture.completedFuture(null));
 
         session.player = mindustry.gen.Player.create();
-        MapUiController controller = new MapUiController(mapService, skipVotes, reputation, catalog, mapDataRepository, previewService, observerService, session);
+        MapUiController controller = controller();
 
         var detailsStage = controller.resolveMapData("unplayed.msav");
         MapData resolved = detailsStage.toCompletableFuture().join();
@@ -777,10 +788,9 @@ class MapUiControllerTest {
         when(mapService.getAvailableMaps()).thenReturn(arc.struct.Seq.with(engineMap));
         var pending = new java.util.concurrent.CompletableFuture<List<MapData>>();
         when(mapDataRepository.findAllAsync()).thenReturn(pending);
-        var cache = new org.xcore.plugin.service.map.MapSummaryCache(mapDataRepository, java.time.Clock.systemUTC());
-        cache.refresh();
-        var controller = new MapUiController(mapService, skipVotes, reputation, catalog, mapDataRepository, previewService, observerService, session, null, cache);
-        var initial = controller.createInitialBrowserModel(session, 1);
+        summaryCache.refresh();
+        var controller = controller();
+        var initial = controller.createInitialBrowserModel(1);
         assertThat(initial.displayedMaps().getFirst().likes()).isZero();
         // The browser reads only the summary cache, never Mongo directly.
         verify(mapDataRepository, never()).findAll();
@@ -813,10 +823,9 @@ class MapUiControllerTest {
                 .dislike(3)
                 .build();
         when(mapDataRepository.findAllAsync()).thenReturn(java.util.concurrent.CompletableFuture.completedFuture(List.of(stats)));
-        var cache = new org.xcore.plugin.service.map.MapSummaryCache(mapDataRepository, java.time.Clock.systemUTC());
-        cache.refresh().toCompletableFuture().join();
-        MapUiController controller = new MapUiController(mapService, skipVotes, reputation, catalog, mapDataRepository, previewService, observerService, session, null, cache);
-        MapUiModel browser = controller.createInitialBrowserModel(session, 1);
+        summaryCache.refresh().toCompletableFuture().join();
+        MapUiController controller = controller();
+        MapUiModel browser = controller.createInitialBrowserModel(1);
         // The browser reads only the summary cache, never Mongo directly.
         verify(mapDataRepository, never()).findAll();
 
