@@ -451,9 +451,8 @@ class ModerationServiceAvajeTest {
     @Test
     @DisplayName("mute fails when player is not found")
     void muteByIdPlayerNotFound() {
-        when(sessionService.getOrLoadFromDb(100)).thenReturn(null);
 
-        var result = moderationService.mute(() -> sessionService.getOrLoadFromDb(100), ModerationActor.of("admin", null), "reason", Duration.ofMinutes(30)).join();
+        var result = moderationService.mute(() -> null, ModerationActor.of("admin", null), "reason", Duration.ofMinutes(30)).join();
 
         assertThat(result.isSuccess()).isFalse();
         assertThat(result.getMessage()).contains("Player not found");
@@ -467,10 +466,9 @@ class ModerationServiceAvajeTest {
                 .uuid("uuid-3")
                 .nickname("Target")
                 .build();
-        when(sessionService.getOrLoadFromDb(7)).thenReturn(target);
         when(muteDataRepository.save(any())).thenReturn(true);
 
-        var result = moderationService.mute(() -> sessionService.getOrLoadFromDb(7), ModerationActor.of("remote-console@hub", null), null, Duration.ofMinutes(15)).join();
+        var result = moderationService.mute(() -> target, ModerationActor.of("remote-console@hub", null), null, Duration.ofMinutes(15)).join();
 
         assertThat(result.isSuccess()).isTrue();
         verify(auditService).append(argThat(command ->
@@ -514,12 +512,11 @@ class ModerationServiceAvajeTest {
                 .uuid("uuid-3")
                 .nickname("Target")
                 .build();
-        when(sessionService.getOrLoadFromDb(7)).thenReturn(target);
         when(muteDataRepository.save(any())).thenReturn(true);
         var duration = Duration.ofMinutes(15);
         var before = Instant.now();
 
-        var result = moderationService.mute(() -> sessionService.getOrLoadFromDb(7), ModerationActor.of("admin", "777"), null, duration).join();
+        var result = moderationService.mute(() -> target, ModerationActor.of("admin", "777"), null, duration).join();
 
         var after = Instant.now();
         assertThat(result.isSuccess()).isTrue();
@@ -561,10 +558,9 @@ class ModerationServiceAvajeTest {
                 .uuid("uuid-3")
                 .nickname("Target")
                 .build();
-        when(sessionService.getOrLoadFromDb(7)).thenReturn(target);
         when(muteDataRepository.save(any())).thenReturn(false);
 
-        var result = moderationService.mute(() -> sessionService.getOrLoadFromDb(7), ModerationActor.of("admin", null), null, Duration.ofMinutes(15)).join();
+        var result = moderationService.mute(() -> target, ModerationActor.of("admin", null), null, Duration.ofMinutes(15)).join();
 
         assertThat(result.isSuccess()).isFalse();
         assertThat(result.getMessage()).contains("Failed to save mute");
@@ -575,11 +571,10 @@ class ModerationServiceAvajeTest {
     @DisplayName("mute still succeeds when audit append fails after mute persistence")
     void muteByIdAuditFailureDoesNotFlipResultToFailure() {
         var target = PlayerData.builder().uuid("uuid-3").nickname("Target").build();
-        when(sessionService.getOrLoadFromDb(7)).thenReturn(target);
         when(muteDataRepository.save(any())).thenReturn(true);
         when(auditService.append(any())).thenReturn(org.xcore.plugin.model.AuditAppendResult.failure("boom"));
 
-        var result = moderationService.mute(() -> sessionService.getOrLoadFromDb(7), ModerationActor.of("admin", null), null, Duration.ofMinutes(15)).join();
+        var result = moderationService.mute(() -> target, ModerationActor.of("admin", null), null, Duration.ofMinutes(15)).join();
 
         assertThat(result.isSuccess()).isTrue();
         verify(network).post(argThat(event -> event instanceof ModerationMuteCreatedV1));
@@ -593,10 +588,9 @@ class ModerationServiceAvajeTest {
                 .uuid("uuid-4")
                 .nickname("Target2")
                 .build();
-        when(sessionService.getOrLoadFromDb(8)).thenReturn(target);
         when(muteDataRepository.delete("uuid-4")).thenReturn(true);
 
-        var result = moderationService.unmute(() -> sessionService.getOrLoadFromDb(8), ModerationActor.of("admin", "123")).join();
+        var result = moderationService.unmute(() -> target, ModerationActor.of("admin", "123")).join();
 
         assertThat(result.isSuccess()).isTrue();
         verify(network).post(argThat(event ->
@@ -614,11 +608,10 @@ class ModerationServiceAvajeTest {
     @DisplayName("unmute still succeeds when audit append fails after delete")
     void unmuteByIdAuditFailureDoesNotFlipResultToFailure() {
         var target = PlayerData.builder().uuid("uuid-4").nickname("Target2").build();
-        when(sessionService.getOrLoadFromDb(8)).thenReturn(target);
         when(muteDataRepository.delete("uuid-4")).thenReturn(true);
         when(auditService.append(any())).thenReturn(org.xcore.plugin.model.AuditAppendResult.failure("boom"));
 
-        var result = moderationService.unmute(() -> sessionService.getOrLoadFromDb(8), ModerationActor.of("admin", "123")).join();
+        var result = moderationService.unmute(() -> target, ModerationActor.of("admin", "123")).join();
 
         assertThat(result.isSuccess()).isTrue();
         verify(network, never()).post(argThat(event -> event instanceof ModerationAuditAppendedV1));
@@ -632,10 +625,9 @@ class ModerationServiceAvajeTest {
                 .uuid("uuid-4")
                 .nickname("Target2")
                 .build();
-        when(sessionService.getOrLoadFromDb(8)).thenReturn(target);
         when(muteDataRepository.delete("uuid-4")).thenReturn(false);
 
-        var result = moderationService.unmute(() -> sessionService.getOrLoadFromDb(8), ModerationActor.of("admin", "123")).join();
+        var result = moderationService.unmute(() -> target, ModerationActor.of("admin", "123")).join();
 
         assertThat(result.isSuccess()).isFalse();
         assertThat(result.getMessage()).contains("Failed to delete mute");

@@ -11,11 +11,11 @@ import org.xcore.plugin.config.TomlXcoreConfig;
 import org.xcore.plugin.database.repository.PlayerDataRepository;
 import org.xcore.protocol.generated.messages.server.ServerMessages.PlayerDataCacheReloadCommandV1;
 import org.xcore.protocol.generated.messages.server.ServerMessages.ServerCommandExecuteCommandV1;
+import org.xcore.plugin.service.FindService;
 import org.xcore.plugin.service.MapIdentityAuditService;
 import org.xcore.plugin.service.NetworkService;
 import org.xcore.plugin.service.TopMenuCacheService;
 import org.xcore.plugin.common.PluginState;
-import org.xcore.plugin.session.SessionService;
 
 import java.util.concurrent.CompletableFuture;
 
@@ -143,7 +143,6 @@ class MaintainControllerTest {
         var network = mock(NetworkService.class);
         var repository = mock(PlayerDataRepository.class);
         var pluginState = new PluginState();
-        var sessionService = mock(SessionService.class);
         var auditService = mock(MapIdentityAuditService.class);
         var topMenuCacheService = mock(TopMenuCacheService.class);
         var serverLocalConfig = new TomlXcoreConfig();
@@ -163,7 +162,7 @@ class MaintainControllerTest {
                 network,
                 repository,
                 pluginState,
-                sessionService,
+                mock(FindService.class),
                 auditService,
                 topMenuCacheService,
                 serverLocalConfig,
@@ -185,7 +184,7 @@ class MaintainControllerTest {
                 network,
                 mock(PlayerDataRepository.class),
                 new PluginState(),
-                mock(SessionService.class),
+                mock(FindService.class),
                 mock(MapIdentityAuditService.class),
                 mock(TopMenuCacheService.class),
                 serverLocalConfig,

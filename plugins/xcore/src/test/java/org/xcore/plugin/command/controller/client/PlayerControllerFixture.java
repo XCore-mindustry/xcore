@@ -3,6 +3,8 @@ package org.xcore.plugin.command.controller.client;
 import org.xcore.plugin.concurrent.Async;
 import org.xcore.plugin.concurrent.StorageExecutor;
 import org.xcore.plugin.database.repository.PlayerDataRepository;
+import org.xcore.plugin.localization.TranslatorLanguagesProvider;
+import org.xcore.plugin.service.FindService;
 import org.xcore.plugin.service.LeaderboardService;
 import org.xcore.plugin.service.PlayerProfileSettingsService;
 import org.xcore.plugin.service.network.RedisObserverStateStore;
@@ -28,9 +30,10 @@ public final class PlayerControllerFixture {
     public LeaderboardService leaderboard = mock(LeaderboardService.class);
     public PlayerProfileSettingsService profileSettings = mock(PlayerProfileSettingsService.class);
     public SessionService sessions = sessionFixture.build();
+    public FindService find = new FindService(sessions, repository, mock(TranslatorLanguagesProvider.class));
 
     public PlayerController build() {
-        return new PlayerController(sessions, new ObserverService(sessions, observerStore, async),
+        return new PlayerController(sessions, find, new ObserverService(sessions, observerStore, async),
                 menu, topMenu, async, leaderboard, profileSettings);
     }
 }

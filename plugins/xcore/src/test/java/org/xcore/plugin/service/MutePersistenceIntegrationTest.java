@@ -85,9 +85,8 @@ class MutePersistenceIntegrationTest {
     @Test
     void aMuteIssuedInGameRecordsThePlayersPid() {
         var target = player(42, "uuid-target", "Target");
-        when(sessions.getOrLoadFromDb(42)).thenReturn(target);
 
-        var result = moderation().mute(() -> sessions.getOrLoadFromDb(42), ModerationActor.of("Admin", null), "spam", Duration.ofMinutes(30)).join();
+        var result = moderation().mute(() -> target, ModerationActor.of("Admin", null), "spam", Duration.ofMinutes(30)).join();
 
         assertThat(result.isSuccess()).isTrue();
         assertThat(stored("uuid-target").get("pid")).isEqualTo(42);
@@ -97,9 +96,8 @@ class MutePersistenceIntegrationTest {
     void aMuteIssuedInGameReplacesTheCaseLinkOfTheMuteBeforeIt() {
         // The new mute is not the one the case was about; an appeal of it starts afresh.
         database.getCollection("mutes").insertOne(botMute("uuid-target", 42, 2103));
-        when(sessions.getOrLoadFromDb(42)).thenReturn(player(42, "uuid-target", "Target"));
 
-        moderation().mute(() -> sessions.getOrLoadFromDb(42), ModerationActor.of("Admin", null), "spam again", Duration.ofMinutes(30)).join();
+        moderation().mute(() -> player(42, "uuid-target", "Target"), ModerationActor.of("Admin", null), "spam again", Duration.ofMinutes(30)).join();
 
         var stored = stored("uuid-target");
         assertThat(stored.getString("reason")).isEqualTo("spam again");

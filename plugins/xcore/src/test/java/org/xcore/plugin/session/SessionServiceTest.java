@@ -7,12 +7,10 @@ import org.junit.jupiter.api.Test;
 import org.xcore.plugin.database.repository.PlayerDataRepository;
 import org.xcore.plugin.localization.Localization;
 import org.xcore.plugin.model.PlayerData;
-import org.xcore.plugin.model.PlayerPids;
 import org.xcore.plugin.service.TopMenuCacheService;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.CompletableFuture;
 
 import static com.ospx.flubundle.Bundle.args;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -22,42 +20,6 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class SessionServiceTest {
-
-    @Test
-    void asyncLookupFallsBackToUsernameWhenPidIsMissing() {
-        var repository = mock(PlayerDataRepository.class);
-        var missingPid = new CompletableFuture<PlayerData>();
-        var player = new PlayerData("uuid-player", true);
-        when(repository.findByPidAsync(123)).thenReturn(missingPid);
-        when(repository.findByUsernameAsync("123")).thenReturn(CompletableFuture.completedFuture(player));
-        var service = SessionServiceFixture.with(repository);
-
-        var result = service.resolvePlayerDataAsync("123").toCompletableFuture();
-
-        assertThat(result).isNotDone();
-        verify(repository, never()).findByUsernameAsync("123");
-        missingPid.complete(null);
-        assertThat(result).isCompletedWithValue(player);
-    }
-
-    @Test
-    void asyncLookupUsesTheUuidCacheValueCapturedBeforeStorage() {
-        var repository = mock(PlayerDataRepository.class);
-        var usernameLookup = new CompletableFuture<PlayerData>();
-        when(repository.findByUsernameAsync("uuid-player")).thenReturn(usernameLookup);
-        var fixture = new SessionServiceFixture();
-        fixture.players = repository;
-        var service = fixture.build();
-        var original = session("uuid-player", Team.sharded);
-        fixture.login(original);
-
-        var result = service.resolvePlayerDataAsync("uuid-player").toCompletableFuture();
-        fixture.login(session("uuid-player", Team.crux));
-        usernameLookup.complete(null);
-
-        assertThat(result).isCompletedWithValue(original.data);
-        verify(repository, never()).findByUuidAsync("uuid-player");
-    }
 
     @Test
     @DisplayName("incrementPlayTimeAsync invalidates top cache after persistence")
@@ -233,66 +195,34 @@ class SessionServiceTest {
     }
 
     @Test
-    @DisplayName("findOnlineByPid returns matching online session, including negative pids, and null when offline or unassigned")
-    void findOnlineByPid_returnsMatchingOnlineSessionAndNullWhenOfflineOrUnassigned() {
-        var fixture = new SessionServiceFixture();
-        SessionService service = fixture.build();
-
-        Session online = session("uuid-42", Team.sharded);
-        online.data.pid = 42;
-        fixture.login(online);
-        Session eventPlayer = session("uuid-event", Team.sharded);
-        eventPlayer.data.pid = -5;
-        fixture.login(eventPlayer);
-
-        assertThat(service.findOnlineByPid(42)).isSameAs(online);
-        assertThat(service.findOnlineByPid(-5)).isSameAs(eventPlayer);
-        assertThat(service.findOnlineByPid(999)).isNull();
-        assertThat(service.findOnlineByPid(-1)).isNull();
-        assertThat(service.findOnlineByPid(PlayerPids.NONE)).isNull();
-    }
-
-    @Test
-    @DisplayName("getOrLoadFromDbAsync resolves from cache first and falls back to async repository")
+    @DisplayName("getOrLoadFromDbAsync by uuid resolves from cache first and falls back to async repository")
     void getOrLoadFromDbAsync_resolvesFromCacheFirstAndFallsBackToRepository() throws Exception {
         PlayerDataRepository repository = mock(PlayerDataRepository.class);
         PlayerData offlineUuidPlayer = new PlayerData("uuid-offline", true);
-        PlayerData offlinePidPlayer = new PlayerData("uuid-offline-pid", true);
-        offlinePidPlayer.pid = 77;
 
         when(repository.findByUuidAsync("uuid-offline"))
                 .thenReturn(java.util.concurrent.CompletableFuture.completedFuture(offlineUuidPlayer));
-        when(repository.findByPidAsync(77))
-                .thenReturn(java.util.concurrent.CompletableFuture.completedFuture(offlinePidPlayer));
 
         var fixture = new SessionServiceFixture();
         fixture.players = repository;
         SessionService service = fixture.build();
 
         Session online = session("uuid-online", Team.sharded);
-        online.data.pid = 10;
         fixture.login(online);
 
         // Cached online lookups
         assertThat(service.getOrLoadFromDbAsync("uuid-online").toCompletableFuture().get())
                 .isSameAs(online.data);
-        assertThat(service.getOrLoadFromDbAsync(10).toCompletableFuture().get())
-                .isSameAs(online.data);
         verify(repository, never()).findByUuidAsync("uuid-online");
-        verify(repository, never()).findByPidAsync(10);
 
         // Offline lookups
         assertThat(service.getOrLoadFromDbAsync("uuid-offline").toCompletableFuture().get())
                 .isSameAs(offlineUuidPlayer);
-        assertThat(service.getOrLoadFromDbAsync(77).toCompletableFuture().get())
-                .isSameAs(offlinePidPlayer);
         verify(repository).findByUuidAsync("uuid-offline");
-        verify(repository).findByPidAsync(77);
 
         // Invalid inputs
         assertThat(service.getOrLoadFromDbAsync((String) null).toCompletableFuture().get()).isNull();
         assertThat(service.getOrLoadFromDbAsync("   ").toCompletableFuture().get()).isNull();
-        assertThat(service.getOrLoadFromDbAsync(PlayerPids.NONE).toCompletableFuture().get()).isNull();
     }
 
     private Session session(String uuid, Team team) {

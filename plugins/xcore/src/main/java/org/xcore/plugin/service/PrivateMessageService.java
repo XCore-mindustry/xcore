@@ -26,6 +26,7 @@ public class PrivateMessageService {
 
     private final PrivateMessageRepository privateMessageRepository;
     private final SessionService sessionService;
+    private final FindService find;
     private final PlayerDataRepository playerDataRepository;
     private final SecurityService securityService;
     private final NetworkService networkService;
@@ -35,6 +36,7 @@ public class PrivateMessageService {
     @Inject
     public PrivateMessageService(PrivateMessageRepository privateMessageRepository,
                                  SessionService sessionService,
+                                 FindService find,
                                  PlayerDataRepository playerDataRepository,
                                  SecurityService securityService,
                                  NetworkService networkService,
@@ -42,6 +44,7 @@ public class PrivateMessageService {
                                  TomlSecretsConfig secretsConfig) {
         this.privateMessageRepository = privateMessageRepository;
         this.sessionService = sessionService;
+        this.find = find;
         this.playerDataRepository = playerDataRepository;
         this.securityService = securityService;
         this.networkService = networkService;
@@ -122,7 +125,7 @@ public class PrivateMessageService {
     }
 
     public boolean sendByTarget(Session senderSession, String target, String rawMessage) {
-        PlayerData targetData = sessionService.resolvePlayerData(target);
+        PlayerData targetData = find.resolvePlayerData(target);
         if (targetData == null) {
             senderSession.locale().send("error-player-not-found", args());
             return false;
@@ -266,7 +269,7 @@ public class PrivateMessageService {
         }
 
         if (session.lastPrivateTargetPid != null) {
-            PlayerData fromSession = sessionService.getOrLoadFromDb(session.lastPrivateTargetPid);
+            PlayerData fromSession = find.getOrLoadFromDb(session.lastPrivateTargetPid);
             if (fromSession != null) {
                 return fromSession;
             }
@@ -320,7 +323,7 @@ public class PrivateMessageService {
     }
 
     private PlayerData resolveTargetByPid(int targetPid) {
-        PlayerData targetData = sessionService.getOrLoadFromDb(targetPid);
+        PlayerData targetData = find.getOrLoadFromDb(targetPid);
         if (targetData == null || targetData.uuid == null || targetData.uuid.isBlank()) {
             return null;
         }

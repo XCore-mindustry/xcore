@@ -29,6 +29,7 @@ import org.xcore.plugin.localization.Localization;
 import mindustry.net.NetConnection;
 import org.xcore.plugin.permission.grant.Grant;
 import org.xcore.plugin.permission.grant.PermissionMigration;
+import org.xcore.plugin.service.FindService;
 import org.xcore.plugin.service.TimeService;
 
 import java.time.Duration;
@@ -56,6 +57,7 @@ class PermissionControllerTest {
     private final StaffEnrollments enrollments = new StaffEnrollments(java.time.Clock.systemUTC());
     private final RemoteConsoleScope remote = new RemoteConsoleScope();
     private final List<String> errors = new ArrayList<>();
+    private final FindService find = mock(FindService.class);
     private MindustryCommandManager<XCoreSender> manager;
     private Log.LogHandler previousLogger;
 
@@ -69,7 +71,7 @@ class PermissionControllerTest {
         };
 
         PlayerData target = RolesWorld.data("uuid-1");
-        when(world.sessionService.resolvePlayerData("uuid-1")).thenReturn(target);
+        when(find.resolvePlayerData("uuid-1")).thenReturn(target);
 
         Async async = mock(Async.class);
         doAnswer(call -> {
@@ -89,7 +91,7 @@ class PermissionControllerTest {
         }).when(async).main(any());
         parser.parse(new PermissionController(world.roles, world.grants, world.sessions,
                 new PermissionMigration(players, world.grants, world.roles), credentials, players,
-                world.sessionService, new TimeService(), async, enrollments, world.staff));
+                world.sessionService, find, new TimeService(), async, enrollments, world.staff));
     }
 
     private void console(String line) {
@@ -164,7 +166,7 @@ class PermissionControllerTest {
         assertThat(grants()).isEmpty();
         verify(credentials, never()).resetPassword(any(), any());
         verify(players, never()).findDiscordRoleAdmins();
-        verify(world.sessionService).resolvePlayerData("uuid-1");
+        verify(find).resolvePlayerData("uuid-1");
     }
 
     @Test
@@ -178,7 +180,7 @@ class PermissionControllerTest {
     @Test
     @DisplayName("enroll sends a code to the online player's own connection, and refuses one already holding a password")
     void enroll() {
-        PlayerData target = world.sessionService.resolvePlayerData("uuid-1");
+        PlayerData target = find.resolvePlayerData("uuid-1");
         world.grants.addRole(target, "moderator", null, null, "r", Actor.LOCAL_CONSOLE);
 
         console("perm user uuid-1 enroll");
