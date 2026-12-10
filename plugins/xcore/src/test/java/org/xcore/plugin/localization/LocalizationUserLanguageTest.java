@@ -56,11 +56,11 @@ class LocalizationUserLanguageTest {
     }
 
     @Test
-    @DisplayName("setLocale persists normalized player language for subsequent formatting")
-    void setLocalePersistsNormalizedLanguage() {
+    @DisplayName("a saved player language is used for subsequent formatting")
+    void updatedLanguageIsUsedForFormatting() {
         Session session = session("en", "auto");
 
-        session.locale().setLocale("ru");
+        session.updateLanguage("ru");
 
         assertThat(session.data.language).isEqualTo("ru");
         assertThat(session.locale().format("close")).isEqualTo("[scarlet]Закрыть");

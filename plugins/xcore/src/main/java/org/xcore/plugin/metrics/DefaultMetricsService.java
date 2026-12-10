@@ -25,8 +25,6 @@ public final class DefaultMetricsService implements MetricsService {
     };
     private static final Histogram NOOP_HISTOGRAM = value -> {
     };
-    private static final Timer.Sample NOOP_TIMER = histogram -> {
-    };
 
     private final LocalMetricRegistry registry;
     private final boolean enabled;
@@ -74,19 +72,5 @@ public final class DefaultMetricsService implements MetricsService {
     @Override
     public void increment(CounterDef def, Tags tags) {
         counter(def, tags).increment();
-    }
-
-    @Override
-    public Timer.Sample startTimer() {
-        if (!enabled) {
-            return NOOP_TIMER;
-        }
-
-        long startedAt = System.nanoTime();
-        return histogram -> {
-            if (histogram != null) {
-                histogram.observe((System.nanoTime() - startedAt) / 1_000_000_000d);
-            }
-        };
     }
 }
