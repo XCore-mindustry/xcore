@@ -2,7 +2,7 @@ package org.xcore.plugin.rating.view;
 
 import org.xcore.plugin.localization.Localization;
 import org.xcore.plugin.rating.season.Season;
-import org.xcore.plugin.ui.menu.PlayerProfileUiController;
+import org.xcore.plugin.ui.kit.Texts;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -41,7 +41,7 @@ public final class SeasonText {
     public String remaining(Instant endsAt, Localization local) {
         long seconds = Math.max(0, endsAt.getEpochSecond() - clock.instant().getEpochSecond());
         int minutes = (int) Math.max(1, (seconds + 59) / 60);
-        return PlayerProfileUiController.formatDuration(minutes, local);
+        return Texts.formatDuration(minutes, local);
     }
 
     /** A calendar date in the time zone seasons are scheduled in. */

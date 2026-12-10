@@ -75,4 +75,14 @@ class TextsTest {
         assertThat(resolver.has("none")).isFalse();
         assertThat(resolver.locale()).isEqualTo(java.util.Locale.ENGLISH);
     }
+
+    @Test
+    @DisplayName("formatDuration formats days, hours, and minutes")
+    void formatDuration_formatsUnits() {
+        String formatted = Texts.formatDuration(24 * 60 + 2 * 60 + 5, (Localization) null);
+        assertThat(formatted).isEqualTo("1d 2h 5m");
+
+        String zero = Texts.formatDuration(0, (Localization) null);
+        assertThat(zero).isEqualTo("0m");
+    }
 }

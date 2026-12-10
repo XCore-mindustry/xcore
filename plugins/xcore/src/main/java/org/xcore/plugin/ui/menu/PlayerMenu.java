@@ -37,6 +37,7 @@ public class PlayerMenu extends Menu {
     private final AuditHistoryMenu auditHistoryMenu;
     private final ProfileSectionRegistry profileSections;
     private final Provider<MatchHistoryMenu> matchHistory;
+    private final PlayerProfileView profileView;
 
     @Inject
     public PlayerMenu(TomlSecretsConfig secretsConfig,
@@ -51,8 +52,10 @@ public class PlayerMenu extends Menu {
                       Async async,
                       ProfileSectionRegistry profileSections,
                       TargetHierarchy hierarchy,
-                      Provider<MatchHistoryMenu> matchHistory) {
+                      Provider<MatchHistoryMenu> matchHistory,
+                      PlayerProfileView profileView) {
         super(secretsConfig, sessionService);
+        this.profileView = profileView;
         this.matchHistory = matchHistory;
         this.hierarchy = hierarchy;
         this.profileSections = profileSections;
@@ -105,7 +108,7 @@ public class PlayerMenu extends Menu {
         }
 
         var controller = new PlayerProfileUiController(
-                this, auditHistoryMenu, sessionService, playerDisplayService, session, targetData
+                this, auditHistoryMenu, sessionService, playerDisplayService, profileView, session, targetData
         );
 
         var initialModel = controller.createInitialModel(tab, preloaded);

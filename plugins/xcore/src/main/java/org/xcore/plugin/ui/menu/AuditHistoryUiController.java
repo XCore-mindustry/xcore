@@ -17,6 +17,7 @@ import org.xcore.plugin.service.PlayerDisplayService;
 import org.xcore.plugin.service.moderation.AuditService;
 import org.xcore.plugin.session.Session;
 import org.xcore.plugin.session.SessionService;
+import org.xcore.plugin.ui.kit.Texts;
 import org.xcore.plugin.ui.kit.Accent;
 import org.xcore.plugin.ui.kit.Kit;
 import org.xcore.plugin.ui.kit.Screen;
@@ -584,7 +585,7 @@ public class AuditHistoryUiController implements UiController<AuditHistoryUiCont
             if (rec.details != null && rec.details.durationMs != null) {
                 long minutes = Math.max(1L, rec.details.durationMs / 60000L);
                 lines.add(field(local, "audit-menu-field-duration") + " [white]"
-                        + PlayerProfileUiController.formatDuration((int) minutes, local) + "[]");
+                        + Texts.formatDuration((int) minutes, local) + "[]");
             } else if (rec.action == AuditAction.BAN || rec.action == AuditAction.MUTE) {
                 lines.add(field(local, "audit-menu-field-duration") + " [scarlet]"
                         + t(local, "audit-menu-duration-permanent") + "[]");

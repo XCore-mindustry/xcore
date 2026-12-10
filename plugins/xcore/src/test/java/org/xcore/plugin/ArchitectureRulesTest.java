@@ -33,7 +33,6 @@ class ArchitectureRulesTest {
             "org/xcore/plugin/ui/kit/Kit.java",
             "org/xcore/plugin/ui/menu/AuditHistoryUiController.java",
             "org/xcore/plugin/ui/menu/MatchHistoryUiController.java",
-            "org/xcore/plugin/ui/menu/PlayerProfileUiController.java",
             "org/xcore/plugin/ui/menu/PlayerSettingsUiController.java",
             "org/xcore/plugin/ui/menu/TopUiController.java",
             "org/xcore/plugin/ui/menu/map/MapUiController.java"

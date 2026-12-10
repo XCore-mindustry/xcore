@@ -13,7 +13,7 @@ import org.xcore.plugin.localization.Localization;
 import org.xcore.plugin.rating.ladder.LadderDefinition;
 import org.xcore.plugin.session.Session;
 import org.xcore.plugin.session.SessionService;
-import org.xcore.plugin.ui.menu.PlayerProfileUiController;
+import org.xcore.plugin.ui.kit.Texts;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -118,7 +118,7 @@ public class SeasonAnnouncer implements SeasonObserver {
         locale.send("season-ending-soon", args(
                 "ladder", locale.format(ladder.displayNameKey()),
                 "number", season.number(),
-                "remaining", PlayerProfileUiController.formatDuration(minutes, locale)));
+                "remaining", Texts.formatDuration(minutes, locale)));
     }
 
     private static boolean reachable(Session session) {
