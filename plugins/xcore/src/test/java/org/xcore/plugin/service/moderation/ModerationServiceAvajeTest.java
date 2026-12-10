@@ -30,7 +30,6 @@ import org.xcore.plugin.model.AuditTarget;
 import org.xcore.plugin.model.BanData;
 import org.xcore.plugin.model.MuteData;
 import org.xcore.plugin.model.PlayerData;
-import org.xcore.plugin.service.FindService;
 import org.xcore.plugin.service.NetworkService;
 import org.xcore.plugin.service.TimeService;
 import org.xcore.plugin.session.SessionService;
@@ -61,7 +60,6 @@ class ModerationServiceAvajeTest {
     private MuteDataRepository muteDataRepository;
     private SessionService sessionService;
     private NetworkService network;
-    private FindService find;
     private TimeService time;
     private AuditService auditService;
     private TomlXcoreConfig config;
@@ -86,7 +84,6 @@ class ModerationServiceAvajeTest {
                 .mock(MuteDataRepository.class)
                 .mock(SessionService.class)
                 .mock(NetworkService.class)
-                .mock(FindService.class)
                 .mock(TimeService.class)
                 .mock(AuditService.class)
                 .build();
@@ -97,7 +94,6 @@ class ModerationServiceAvajeTest {
         muteDataRepository = scope.get(MuteDataRepository.class);
         sessionService = scope.get(SessionService.class);
         network = scope.get(NetworkService.class);
-        find = scope.get(FindService.class);
         time = scope.get(TimeService.class);
         auditService = scope.get(AuditService.class);
         config = scope.get(TomlXcoreConfig.class);
@@ -507,23 +503,6 @@ class ModerationServiceAvajeTest {
     }
 
     @Test
-    @DisplayName("A moderation command without an actor is refused instead of being run as the console")
-    void commandWithoutActor_isRefused() {
-        var duration = Duration.ofMinutes(15);
-
-        assertThat(moderationService.mute(new MuteCommand(7, null, null, null, null, "r", duration)).getMessage())
-                .contains(ModerationService.MISSING_ACTOR_MESSAGE);
-        assertThat(moderationService.ban(new BanCommand(7, null, null, null, null, "r", duration, true)).getMessage())
-                .contains(ModerationService.MISSING_ACTOR_MESSAGE);
-        assertThat(moderationService.unmute(new UnmuteCommand(7, null, null, null, null)).getMessage())
-                .contains(ModerationService.MISSING_ACTOR_MESSAGE);
-        assertThat(moderationService.unban(new UnbanCommand(7, null, null, null, null)).getMessage())
-                .contains(ModerationService.MISSING_ACTOR_MESSAGE);
-
-        verifyNoInteractions(muteDataRepository, banDataRepository, network, auditService);
-    }
-
-    @Test
     @DisplayName("muteById stores mute and posts event")
     void muteByIdSuccess() {
         var target = PlayerData.builder()
@@ -783,85 +762,6 @@ class ModerationServiceAvajeTest {
     }
 
     @Test
-    @DisplayName("findPlayerData delegates to FindService")
-    void findPlayerDataDelegation() {
-        var data = PlayerData.builder().uuid("uuid-5").nickname("Nick").build();
-        when(find.playerData("#12")).thenReturn(data);
-
-        var result = moderationService.findPlayerData("#12");
-
-        assertThat(result).isSameAs(data);
-        verify(find).playerData("#12");
-    }
-
-    @Test
-    @DisplayName("findPlayerData returns null when FindService returns null")
-    void findPlayerData_whenFindReturnsNull_returnsNull() {
-        when(find.playerData("unknown")).thenReturn(null);
-
-        var result = moderationService.findPlayerData("unknown");
-
-        assertThat(result).isNull();
-        verify(find).playerData("unknown");
-    }
-
-    @Test
-    @DisplayName("ban(BanCommand) delegates to banById when targetId is valid")
-    void banCommand_delegatesToBanById() {
-        when(playerDataRepository.findByPid(404)).thenReturn(null);
-
-        BanCommand cmd = BanCommand.byId(404, ModerationActor.of("admin", "123"), Duration.ofMinutes(10))
-                .reason("grief")
-                .build();
-        var result = moderationService.ban(cmd);
-
-        assertThat(result.isSuccess()).isFalse();
-        assertThat(result.getMessage()).contains("Player not found");
-        verify(playerDataRepository).findByPid(404);
-    }
-
-    @Test
-    @DisplayName("unban(UnbanCommand) delegates to unbanById when targetId is valid")
-    void unbanCommand_delegatesToUnbanById() {
-        when(playerDataRepository.findByPid(405)).thenReturn(null);
-
-        UnbanCommand cmd = UnbanCommand.byId(405, ModerationActor.of("admin", "123"));
-        var result = moderationService.unban(cmd);
-
-        assertThat(result.isSuccess()).isFalse();
-        assertThat(result.getMessage()).contains("Player not found");
-        verify(playerDataRepository).findByPid(405);
-    }
-
-    @Test
-    @DisplayName("mute(MuteCommand) delegates to muteById when targetId is valid")
-    void muteCommand_delegatesToMuteById() {
-        when(sessionService.getOrLoadFromDb(100)).thenReturn(null);
-
-        MuteCommand cmd = MuteCommand.byId(100, ModerationActor.of("admin", null), Duration.ofMinutes(30))
-                .reason("spam")
-                .build();
-        var result = moderationService.mute(cmd);
-
-        assertThat(result.isSuccess()).isFalse();
-        assertThat(result.getMessage()).contains("Player not found");
-        verify(sessionService).getOrLoadFromDb(100);
-    }
-
-    @Test
-    @DisplayName("unmute(UnmuteCommand) delegates to unmuteById when targetId is valid")
-    void unmuteCommand_delegatesToUnmuteById() {
-        when(sessionService.getOrLoadFromDb(8)).thenReturn(null);
-
-        UnmuteCommand cmd = UnmuteCommand.byId(8, ModerationActor.of("admin", "123"));
-        var result = moderationService.unmute(cmd);
-
-        assertThat(result.isSuccess()).isFalse();
-        assertThat(result.getMessage()).contains("Player not found");
-        verify(sessionService).getOrLoadFromDb(8);
-    }
-
-    @Test
     void newBanAndRebanHaveDistinctIdsAndPidInStorageAuditAndEvent() {
         var target = PlayerData.builder().pid(567).uuid("target").nickname("Target").build();
         when(playerDataRepository.findByPid(567)).thenReturn(target);
@@ -987,7 +887,6 @@ class ModerationServiceAvajeTest {
                         builder.get(MuteDataRepository.class),
                         builder.get(SessionService.class),
                         builder.get(NetworkService.class),
-                        builder.get(FindService.class),
                         builder.get(TimeService.class),
                         builder.get(AuditService.class),
                         builder.get(TomlXcoreConfig.class),

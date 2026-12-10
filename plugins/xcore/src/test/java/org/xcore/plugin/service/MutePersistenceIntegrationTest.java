@@ -135,7 +135,7 @@ class MutePersistenceIntegrationTest {
                 .occurredAt(Instant.now())
                 .build()));
         return new ModerationService(mock(PlayerDataRepository.class), mock(BanDataRepository.class), mutes, sessions,
-                mock(NetworkService.class), find, mock(TimeService.class), audit, config, () -> security);
+                mock(NetworkService.class), mock(TimeService.class), audit, config, () -> security);
     }
 
     private AccountMergeService merges(PlayerData... known) {

@@ -229,7 +229,6 @@ class BanDataRepositoryIntegrationTest {
                 org.mockito.Mockito.mock(MuteDataRepository.class),
                 org.mockito.Mockito.mock(org.xcore.plugin.session.SessionService.class),
                 org.mockito.Mockito.mock(org.xcore.plugin.service.NetworkService.class),
-                org.mockito.Mockito.mock(org.xcore.plugin.service.FindService.class),
                 org.mockito.Mockito.mock(org.xcore.plugin.service.TimeService.class), auditService,
                 new org.xcore.plugin.config.TomlXcoreConfig(),
                 () -> org.mockito.Mockito.mock(org.xcore.plugin.service.SecurityService.class));

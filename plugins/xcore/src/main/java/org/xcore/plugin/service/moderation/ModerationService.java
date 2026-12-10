@@ -22,7 +22,6 @@ import org.xcore.plugin.model.MuteData;
 import org.xcore.plugin.model.PlayerData;
 import org.xcore.plugin.model.PlayerPids;
 import org.xcore.plugin.permission.Actor;
-import org.xcore.plugin.service.FindService;
 import org.xcore.plugin.service.NetworkService;
 import org.xcore.plugin.service.SecurityService;
 import org.xcore.plugin.service.TimeService;
@@ -49,7 +48,6 @@ import static mindustry.Vars.netServer;
 @RequiredArgsConstructor
 public class ModerationService {
     public static final String PLAYER_NOT_FOUND_MESSAGE = "Player not found";
-    public static final String MISSING_ACTOR_MESSAGE = "Moderation actor is missing";
     public static final String BAN_NOT_FOUND_MESSAGE = "Ban not found";
     public static final String BAN_HAS_NO_IP_MESSAGE = "Ban has no IP";
     public static final String BAN_HAS_NO_UUID_MESSAGE = "Ban has no UUID";
@@ -72,87 +70,10 @@ public class ModerationService {
     private final MuteDataRepository muteDataRepository;
     private final SessionService sessionService;
     private final NetworkService network;
-    private final FindService find;
     private final TimeService time;
     private final AuditService auditService;
     private final TomlXcoreConfig config;
     private final jakarta.inject.Provider<SecurityService> securityService;
-
-    /**
-     * Executes a unified ban command.
-     */
-    public ModerationResult<BanData> ban(BanCommand command) {
-        if (command == null) {
-            return ModerationResult.failure("Invalid ban command");
-        }
-        ModerationActor actor = command.actor();
-        if (actor == null) {
-            return ModerationResult.failure(MISSING_ACTOR_MESSAGE);
-        }
-        if (PlayerPids.isAssigned(command.targetId())) {
-            return banById(command.targetId(), actor.name(), actor.discordId(),
-                    command.reason(), command.duration(), command.kickOnline());
-        }
-        return tempBanByUuidOrIp(command.targetUuid(), command.targetIp(), command.targetName(),
-                command.duration(), command.reason(), actor.name(), actor.discordId());
-    }
-
-    /**
-     * Executes a unified unban command.
-     */
-    public ModerationResult<PlayerData> unban(UnbanCommand command) {
-        if (command == null) {
-            return ModerationResult.failure("Invalid unban command");
-        }
-        ModerationActor actor = command.actor();
-        if (actor == null) {
-            return ModerationResult.failure(MISSING_ACTOR_MESSAGE);
-        }
-        if (PlayerPids.isAssigned(command.targetId())) {
-            return unbanById(command.targetId(), actor.name(), actor.discordId());
-        }
-        var res = tempUnban(command.targetUuid(), command.targetIp(), actor.name(), actor.discordId());
-        if (!res.isSuccess()) {
-            return ModerationResult.failure(res.getMessage().orElse("Failed to unban"));
-        }
-        return ModerationResult.success(res.getMessage().orElse("Unbanned"), null);
-    }
-
-    /**
-     * Executes a unified mute command.
-     */
-    public ModerationResult<MuteData> mute(MuteCommand command) {
-        if (command == null) {
-            return ModerationResult.failure("Invalid mute command");
-        }
-        ModerationActor actor = command.actor();
-        if (actor == null) {
-            return ModerationResult.failure(MISSING_ACTOR_MESSAGE);
-        }
-        Integer pid = resolveTargetPid(command.targetId(), command.targetUuid());
-        if (pid != null) {
-            return muteById(pid, actor.name(), actor.discordId(), command.reason(), command.duration());
-        }
-        return ModerationResult.failure(PLAYER_NOT_FOUND_MESSAGE);
-    }
-
-    /**
-     * Executes a unified unmute command.
-     */
-    public ModerationResult<PlayerData> unmute(UnmuteCommand command) {
-        if (command == null) {
-            return ModerationResult.failure("Invalid unmute command");
-        }
-        ModerationActor actor = command.actor();
-        if (actor == null) {
-            return ModerationResult.failure(MISSING_ACTOR_MESSAGE);
-        }
-        Integer pid = resolveTargetPid(command.targetId(), command.targetUuid());
-        if (pid != null) {
-            return unmuteById(pid, actor.name(), actor.discordId());
-        }
-        return ModerationResult.failure(PLAYER_NOT_FOUND_MESSAGE);
-    }
 
     /**
      * Знаходить PlayerData за будь-яким ідентифікатором:
@@ -185,19 +106,6 @@ public class ModerationService {
         return playerDataRepository.findByUuid(target);
     }
 
-    private Integer resolveTargetPid(int targetId, String targetUuid) {
-        if (PlayerPids.isAssigned(targetId)) {
-            return targetId;
-        }
-        if (targetUuid != null && !targetUuid.isBlank()) {
-            var target = sessionService.getOrLoadFromDb(targetUuid);
-            if (target != null) {
-                return target.pid;
-            }
-        }
-        return null;
-    }
-    
     public ModerationResult<BanData> banPlayer(PlayerData target, String adminName, String adminDiscordId, String reason, Duration duration, boolean kickOnline) {
         if (target == null) {
             return ModerationResult.failure(PLAYER_NOT_FOUND_MESSAGE);
@@ -515,10 +423,6 @@ public class ModerationService {
             return null;
         }
         return Duration.ofMillis(parsed.toEpochMilli());
-    }
-
-    public PlayerData findPlayerData(String uuidOrPid) {
-        return find.playerData(uuidOrPid);
     }
 
     private static String resolveReason(String reason) {
