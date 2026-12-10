@@ -2,42 +2,23 @@ package org.xcore.plugin.integration.profile;
 
 import arc.util.Log;
 import jakarta.inject.Singleton;
+import org.xcore.plugin.integration.ProviderRegistry;
 import org.xcore.plugin.model.PlayerData;
 
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
-import java.util.concurrent.CopyOnWriteArrayList;
 
 /** The profile sections registered by this server's modes. */
 @Singleton
 public class ProfileSectionRegistry {
 
-    private final CopyOnWriteArrayList<RegisteredProvider> providers = new CopyOnWriteArrayList<>();
-    private final Object lock = new Object();
-    private long nextOrder;
+    private final ProviderRegistry<ProfileSectionProvider> providers =
+            new ProviderRegistry<>(String::equals, "A profile section is already registered for id: ");
 
     public Registration register(ProfileSectionProvider provider) {
         Objects.requireNonNull(provider, "provider");
-        String id = Objects.requireNonNull(provider.id(), "provider.id()");
-        if (id.isBlank()) {
-            throw new IllegalArgumentException("provider.id() must not be blank");
-        }
-
-        RegisteredProvider registered;
-        synchronized (lock) {
-            for (RegisteredProvider existing : providers) {
-                if (existing.id().equals(id)) {
-                    throw new IllegalArgumentException("A profile section is already registered for id: " + id);
-                }
-            }
-            registered = new RegisteredProvider(provider, id, provider.priority(), nextOrder++);
-            providers.add(registered);
-            providers.sort(Comparator.comparingInt(RegisteredProvider::priority).reversed()
-                    .thenComparingLong(RegisteredProvider::order));
-        }
-        return new ProviderRegistration(registered);
+        return providers.register(provider, provider.id(), provider::priority)::unregister;
     }
 
     /**
@@ -49,7 +30,7 @@ public class ProfileSectionRegistry {
         if (target == null) {
             return views;
         }
-        for (RegisteredProvider registered : providers) {
+        for (var registered : providers.entries()) {
             try {
                 registered.provider().load(target).ifPresent(views::add);
             } catch (Exception e) {
@@ -63,26 +44,5 @@ public class ProfileSectionRegistry {
     public interface Registration extends AutoCloseable {
         @Override
         void close();
-    }
-
-    private final class ProviderRegistration implements Registration {
-        private final RegisteredProvider registered;
-        private boolean closed;
-
-        private ProviderRegistration(RegisteredProvider registered) {
-            this.registered = registered;
-        }
-
-        @Override
-        public void close() {
-            synchronized (lock) {
-                if (closed) return;
-                closed = true;
-                providers.remove(registered);
-            }
-        }
-    }
-
-    private record RegisteredProvider(ProfileSectionProvider provider, String id, int priority, long order) {
     }
 }
