@@ -357,9 +357,8 @@ public class SessionService {
      * Applies the join-time ip/nickname to data that is not published yet, then persists.
      *
      * <p>Storage phase only. Because the {@code PlayerData} is still private to the caller,
-     * mutating it here cannot race a gameplay write; a session-scoped caller must go
-     * through {@link #updateConnectionData(Session, String, String)} instead, because there
-     * the cached record is shared with the game thread.
+     * mutating it here cannot race a gameplay write. Do not call it with a registered
+     * session's data: that record is shared with the game thread.
      */
     public boolean updateConnectionData(PlayerData data, String ip, String nickname) {
         if (data == null) {
