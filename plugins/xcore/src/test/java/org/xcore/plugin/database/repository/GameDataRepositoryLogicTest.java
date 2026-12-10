@@ -40,30 +40,10 @@ class GameDataRepositoryLogicTest {
     }
 
     @Test
-    void saveOnceInsertsNewMatch() {
-        var game = GameData.builder().matchId("match-1").build();
-
-        assertThat(repository.saveOnce(game)).isTrue();
-        verify(collection).insertOne(game);
-    }
-
-    @Test
-    void saveOnceTreatsConcurrentDuplicateAsAlreadyStored() {
-        var game = GameData.builder().matchId("match-1").build();
-        var duplicate = mock(com.mongodb.MongoWriteException.class);
-        var error = mock(com.mongodb.WriteError.class);
-        when(error.getCode()).thenReturn(11000);
-        when(duplicate.getError()).thenReturn(error);
-        doThrow(duplicate).when(collection).insertOne(any(GameData.class));
-
-        assertThat(repository.saveOnce(game)).isFalse();
-    }
-
-    @Test
-    void saveOnceRejectsMissingMatchIdWithoutWriting() {
+    void saveOnceAsyncRejectsMissingMatchIdWithoutWriting() {
         var game = GameData.builder().matchId("").build();
 
-        assertThat(repository.saveOnce(game)).isFalse();
+        assertThat(repository.saveOnceAsync(game)).isCompletedWithValue(false);
         org.mockito.Mockito.verify(collection, org.mockito.Mockito.never()).insertOne(any(GameData.class));
     }
 

@@ -101,28 +101,6 @@ class SessionServiceTest {
     }
 
     @Test
-    @DisplayName("persistPlayer invalidates top cache after successful save")
-    void persistPlayer_invalidatesTopCacheAfterSuccessfulSave() {
-        PlayerDataRepository playerDataRepository = mock(PlayerDataRepository.class);
-        TopMenuCacheService topMenuCacheService = mock(TopMenuCacheService.class);
-        when(playerDataRepository.save(org.mockito.ArgumentMatchers.any(PlayerData.class))).thenReturn(true);
-
-        var fixture = new SessionServiceFixture();
-        fixture.players = playerDataRepository;
-        fixture.topMenuCache = topMenuCacheService;
-        SessionService service = fixture.build();
-
-        Session session = mock(Session.class);
-        session.data = new PlayerData("uuid-1", true);
-
-        boolean result = service.persistPlayer(session);
-
-        assertThat(result).isTrue();
-        verify(playerDataRepository).save(session.data);
-        verify(topMenuCacheService).invalidateAllAsync();
-    }
-
-    @Test
     @DisplayName("streamCached returns cached sessions")
     void streamCached_returnsCachedSessions() {
         SessionService service = new SessionServiceFixture().build();

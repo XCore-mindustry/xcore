@@ -246,18 +246,6 @@ public class SessionService {
         return true;
     }
 
-    public boolean persistPlayer(Session session) {
-        if (!hasData(session)) {
-            return false;
-        }
-
-        boolean persisted = playerDataRepository.save(session.data);
-        if (persisted) {
-            invalidateLeaderboardCache();
-        }
-        return persisted;
-    }
-
     /**
      * Flags the cached player data as online and persists the flag.
      * <p>
