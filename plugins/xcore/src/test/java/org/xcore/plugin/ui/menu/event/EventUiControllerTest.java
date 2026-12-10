@@ -32,6 +32,8 @@ import org.xcore.plugin.session.Session;
 import org.xcore.plugin.ui.MenuService;
 import org.xcore.plugin.ui.kit.LayoutAssert;
 import org.xcore.plugin.ui.kit.Screen;
+import org.xcore.plugin.ui.menu.EventMenu;
+import org.xcore.plugin.ui.menu.EventMenu.Stored;
 import org.xcore.plugin.ui.menu.event.EventUiEvent.EditorAction;
 import org.xcore.plugin.ui.menu.event.EventUiEvent.Fields;
 import org.xcore.plugin.ui.menu.event.EventUiModel.Catalog;
@@ -127,7 +129,7 @@ class EventUiControllerTest {
     // =========================================================================
 
     /** The server as the menu sees it, kept in memory. */
-    private static final class FakeBackend implements EventUiBackend {
+    private static final class FakeBackend extends EventMenu {
         final List<EventData> events = new ArrayList<>();
         final Map<ObjectId, MapData> storedMaps = new HashMap<>();
         final List<MapChoice> maps = new ArrayList<>();
@@ -144,6 +146,11 @@ class EventUiControllerTest {
         /** Storage is down: what it is asked for comes back empty. */
         boolean failing;
         int mapsPerPage = 10;
+
+        /** Every call the menu makes is answered here, so the services of EventMenu are never reached. */
+        FakeBackend() {
+            super(null, null, null, null, null, null, null, null, null, null, null, null);
+        }
 
         @Override
         public Catalog catalog(Tab tab, int page, Viewer viewer) {

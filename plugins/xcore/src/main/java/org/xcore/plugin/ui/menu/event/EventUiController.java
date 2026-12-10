@@ -23,6 +23,7 @@ import org.xcore.plugin.ui.kit.Accent;
 import org.xcore.plugin.ui.kit.Kit;
 import org.xcore.plugin.ui.kit.Screen;
 import org.xcore.plugin.ui.kit.TextWidth;
+import org.xcore.plugin.ui.menu.EventMenu;
 import org.xcore.plugin.ui.menu.event.EventUiEvent.EditorAction;
 import org.xcore.plugin.ui.menu.event.EventUiEvent.Fields;
 import org.xcore.plugin.ui.menu.event.EventUiModel.Catalog;
@@ -92,7 +93,7 @@ public class EventUiController implements UiController<EventUiModel, EventUiEven
     /** What an event without a description holds in storage. */
     private static final String NO_DESCRIPTION = "Unknown";
 
-    private final EventUiBackend backend;
+    private final EventMenu backend;
     private final Async async;
     private final Session session;
     private final Clock clock;
@@ -108,7 +109,7 @@ public class EventUiController implements UiController<EventUiModel, EventUiEven
     /** A save is on its way: a second press must not store the event twice. */
     private boolean saving;
 
-    public EventUiController(EventUiBackend backend, Async async, Session session, Clock clock) {
+    public EventUiController(EventMenu backend, Async async, Session session, Clock clock) {
         this.backend = Objects.requireNonNull(backend, "backend");
         this.async = async;
         this.session = session;
@@ -217,7 +218,7 @@ public class EventUiController implements UiController<EventUiModel, EventUiEven
     }
 
     /** {@code stored} as the viewer sees it: with their own vote, and the map's picture if the client has it. */
-    public Details details(EventUiBackend.Stored stored) {
+    public Details details(EventMenu.Stored stored) {
         EventData event = stored.event();
         Boolean own = session != null && session.data != null && session.data.eventVotes != null && event.id != null
                 ? session.data.eventVotes.get(event.id.toString()) : null;
