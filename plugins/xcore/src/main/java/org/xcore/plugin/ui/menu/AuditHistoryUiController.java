@@ -14,7 +14,6 @@ import org.xcore.plugin.permission.PermissionNodes;
 import org.xcore.plugin.model.Slice;
 import org.xcore.plugin.service.PlayerDisplayService;
 import org.xcore.plugin.service.moderation.AuditService;
-import org.xcore.plugin.service.moderation.DefaultAuditService;
 import org.xcore.plugin.session.Session;
 import org.xcore.plugin.session.SessionService;
 import org.xcore.plugin.ui.kit.Accent;
@@ -249,11 +248,7 @@ public class AuditHistoryUiController implements UiController<AuditHistoryUiCont
                     ? List.of(current.targetDiscordId(), current.targetNickname())
                     : List.of(current.targetNickname());
 
-            if (auditService instanceof DefaultAuditService defaultService) {
-                slice = defaultService.findSummaryByActor(AuditActorType.PLAYER_ADMIN, lookupIds, cursor, RECORDS_PER_PAGE);
-            } else {
-                slice = auditService.findSummaryByActor(AuditActorType.PLAYER_ADMIN, lookupIds.getFirst(), cursor, RECORDS_PER_PAGE);
-            }
+            slice = auditService.findSummaryByActor(AuditActorType.PLAYER_ADMIN, lookupIds, cursor, RECORDS_PER_PAGE);
         }
 
         List<AuditRecordSummary> items = slice != null && slice.items() != null ? slice.items() : List.of();

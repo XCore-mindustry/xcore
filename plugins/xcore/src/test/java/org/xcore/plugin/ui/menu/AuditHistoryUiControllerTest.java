@@ -24,7 +24,6 @@ import org.xcore.plugin.model.Slice;
 import org.xcore.plugin.permission.RolesWorld;
 import org.xcore.plugin.permission.role.PermissionSet;
 import org.xcore.plugin.service.moderation.AuditService;
-import org.xcore.plugin.service.moderation.DefaultAuditService;
 import org.xcore.plugin.session.Session;
 import org.xcore.plugin.session.SessionService;
 import org.xcore.plugin.ui.kit.LayoutAssert;
@@ -63,7 +62,7 @@ class AuditHistoryUiControllerTest {
     @BeforeEach
     @SuppressWarnings("unchecked")
     void setUp() {
-        auditService = mock(DefaultAuditService.class);
+        auditService = mock(AuditService.class);
         sessionService = mock(SessionService.class);
 
         viewerData = new PlayerData("viewer-uuid", true);
@@ -131,8 +130,7 @@ class AuditHistoryUiControllerTest {
         List<AuditRecordSummary> actions = List.of(
                 new AuditRecordSummary("act-1", AuditAction.MUTE, "Victim1", "TroubleMaker", "Toxic", 600000L, Instant.now().plusSeconds(600), 500L)
         );
-        DefaultAuditService defaultAudit = (DefaultAuditService) auditService;
-        when(defaultAudit.findSummaryByActor(eq(AuditActorType.PLAYER_ADMIN), any(List.class), any(), anyInt()))
+        when(auditService.findSummaryByActor(eq(AuditActorType.PLAYER_ADMIN), any(List.class), any(), anyInt()))
                 .thenReturn(new Slice<>(actions, false, null));
 
         AuditHistoryUiController controller = new AuditHistoryUiController(auditService, sessionService, session, targetData);
