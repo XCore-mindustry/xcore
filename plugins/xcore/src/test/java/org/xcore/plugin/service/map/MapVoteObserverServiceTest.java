@@ -200,7 +200,7 @@ class MapVoteObserverServiceTest {
         private boolean browser;
 
         private RecordingController() {
-            super(null, null, null, null, null);
+            super(null, null, null, null, null, null, null, null);
         }
 
         @Override

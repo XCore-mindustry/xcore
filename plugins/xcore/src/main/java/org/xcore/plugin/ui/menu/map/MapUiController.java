@@ -1,5 +1,8 @@
 package org.xcore.plugin.ui.menu.map;
 
+import org.xcore.plugin.service.map.MapCatalogService;
+import org.xcore.plugin.service.map.MapReputationService;
+import org.xcore.plugin.vote.SkipVoteService;
 import arc.util.Strings;
 import mindustry.game.Gamemode;
 import mindustry.gen.Iconc;
@@ -62,6 +65,9 @@ public class MapUiController implements UiController<MapUiModel, MapUiEvent> {
     private static final float PREVIEW_SIZE = 200f;
 
     private final MapService mapService;
+    private final SkipVoteService skipVotes;
+    private final MapReputationService reputation;
+    private final MapCatalogService catalog;
     private final MapDataRepository mapDataRepository;
     private final MapPreviewService previewService;
     private final MapVoteObserverService observerService;
@@ -71,32 +77,38 @@ public class MapUiController implements UiController<MapUiModel, MapUiEvent> {
     /** Opens the editor of a new event for a map; {@code null} on a server that holds no events. */
     private java.util.function.Consumer<MapData> eventCreator;
 
-    public MapUiController(MapService mapService,
+    public MapUiController(MapService mapService, SkipVoteService skipVotes, MapReputationService reputation,
+                           MapCatalogService catalog,
                            MapDataRepository mapDataRepository,
                            MapPreviewService previewService,
                            MapVoteObserverService observerService,
                            Session session) {
-        this(mapService, mapDataRepository, previewService, observerService, session, null);
+        this(mapService, skipVotes, reputation, catalog, mapDataRepository, previewService, observerService, session, null);
     }
 
-    public MapUiController(MapService mapService,
+    public MapUiController(MapService mapService, SkipVoteService skipVotes, MapReputationService reputation,
+                           MapCatalogService catalog,
                            MapDataRepository mapDataRepository,
                            MapPreviewService previewService,
                            MapVoteObserverService observerService,
                            Session session,
                            org.xcore.plugin.service.map.MapContentHashService hashService) {
-        this(mapService, mapDataRepository, previewService, observerService, session, hashService,
+        this(mapService, skipVotes, reputation, catalog, mapDataRepository, previewService, observerService, session, hashService,
                 mapDataRepository == null ? null : new org.xcore.plugin.service.map.MapSummaryCache(mapDataRepository,
                         java.time.Clock.systemUTC()));
     }
 
-    public MapUiController(MapService mapService, MapDataRepository mapDataRepository,
+    public MapUiController(MapService mapService, SkipVoteService skipVotes, MapReputationService reputation,
+                           MapCatalogService catalog, MapDataRepository mapDataRepository,
                            MapPreviewService previewService, MapVoteObserverService observerService,
                            Session session, org.xcore.plugin.service.map.MapContentHashService hashService,
                            org.xcore.plugin.service.map.MapSummaryCache summaryCache) {
         this.summaryCache = summaryCache;
         this.hashService = hashService;
         this.mapService = mapService;
+        this.skipVotes = skipVotes;
+        this.reputation = reputation;
+        this.catalog = catalog;
         this.mapDataRepository = mapDataRepository;
         this.previewService = previewService;
         this.observerService = observerService;
@@ -217,8 +229,8 @@ public class MapUiController implements UiController<MapUiModel, MapUiEvent> {
                 MapUiModel updated = model.withReputation(next, newRep, newLikes, newDislikes, newApproval);
 
                 // Async persistence to MongoDB and session data
-                if (session != null && session.player != null && mapService != null) {
-                    mapService.handleReputation(session.player, like, isRevoking, mapData);
+                if (session != null && session.player != null && reputation != null) {
+                    reputation.handleReputation(session.player, like, isRevoking, mapData);
                 }
 
                 if (summaryCache != null) {
@@ -241,8 +253,8 @@ public class MapUiController implements UiController<MapUiModel, MapUiEvent> {
             // --- Player Trigger RTV ---
             case MapUiEvent.TriggerRtv() -> {
                 Map mindustryMap = findMindustryMap(model.selectedMapId(), model.resolvedDetails());
-                if (mindustryMap != null && session != null && session.player != null && mapService != null) {
-                    mapService.startRtvSession(session.player, mindustryMap, true, false);
+                if (mindustryMap != null && session != null && session.player != null && skipVotes != null) {
+                    skipVotes.startRtvSession(session.player, mindustryMap, true, false);
                 }
                 yield UpdateResult.patch(model.withRtvStatus(true, 1, 1, 30), Screen.slots(SLOT_RTV));
             }
@@ -255,8 +267,8 @@ public class MapUiController implements UiController<MapUiModel, MapUiEvent> {
                 long now = System.currentTimeMillis();
                 if (model.adminForceConfirming() && now < model.adminConfirmExpireMillis()) {
                     Map mindustryMap = findMindustryMap(model.selectedMapId(), model.resolvedDetails());
-                    if (mindustryMap != null && session != null && session.player != null && mapService != null) {
-                        mapService.startRtvSession(session.player, mindustryMap, true, true);
+                    if (mindustryMap != null && session != null && session.player != null && skipVotes != null) {
+                        skipVotes.startRtvSession(session.player, mindustryMap, true, true);
                     }
                     yield UpdateResult.close(model);
                 } else {
@@ -368,7 +380,7 @@ public class MapUiController implements UiController<MapUiModel, MapUiEvent> {
         float width = screen.width();
         float text = width - 2f * MARGIN;
         return Kit.window(window -> {
-            String authorKey = mapService.discordUploadFor(findMindustryMap(model.selectedMapId(), model.resolvedDetails())) != null
+            String authorKey = catalog.discordUploadFor(findMindustryMap(model.selectedMapId(), model.resolvedDetails())) != null
                     ? "map-upload-file-author" : "map-ui-by";
             String author = Strings.stripColors(t(session, authorKey, args("author", Strings.stripColors(model.mapAuthor()))));
             String mode = Strings.stripColors(t(session, "map-ui-mode", args("mode", model.gamemodeName())));
@@ -424,9 +436,9 @@ public class MapUiController implements UiController<MapUiModel, MapUiEvent> {
                     t(session, "map-ui-total-plays", args("played", model.playedTimes(), "playedYear", model.playedTimesYear())),
                     t(session, "map-ui-last-played", args("lastPlayed", model.lastPlayedFormatted())),
                     description), inner)).row();
-            if (mapService.discordUploadFor(findMindustryMap(model.selectedMapId(), model.resolvedDetails())) != null) {
+            if (catalog.discordUploadFor(findMindustryMap(model.selectedMapId(), model.resolvedDetails())) != null) {
                 content.add(Kit.text(TextWidth.breakWords(
-                        MapUploadText.format(session.locale(), mapService.discordUploadFor(findMindustryMap(model.selectedMapId(), model.resolvedDetails())), model.isAdmin()), inner), inner)).row();
+                        MapUploadText.format(session.locale(), catalog.discordUploadFor(findMindustryMap(model.selectedMapId(), model.resolvedDetails())), model.isAdmin()), inner), inner)).row();
             }
         });
     }

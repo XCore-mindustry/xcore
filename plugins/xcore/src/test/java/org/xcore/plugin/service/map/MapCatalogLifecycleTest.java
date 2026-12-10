@@ -3,6 +3,7 @@ package org.xcore.plugin.service;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.xcore.plugin.service.map.MapCatalogServiceFixture;
 import org.xcore.plugin.service.map.MapIdentityCatalog;
 
 import java.util.List;
@@ -42,11 +43,11 @@ class MapCatalogLifecycleTest {
             captured.add(call.getArgument(0));
             return java.util.concurrent.CompletableFuture.completedFuture(true);
         }).when(catalog).rebuild(any());
-        var fixture = new MapServiceFixture();
+        var fixture = new MapCatalogServiceFixture();
         fixture.catalog = catalog;
         var service = fixture.build();
 
-        service.rebuildIdentityCatalog();
+        service.rebuildIdentityCatalogAsync();
 
         assertThat(captured).hasSize(1);
         var sources = captured.getFirst();
@@ -68,12 +69,12 @@ class MapCatalogLifecycleTest {
         org.mockito.Mockito.when(catalog.snapshot()).thenReturn(new MapIdentityCatalog.Snapshot(0, List.of(), java.util.Map.of()));
         org.mockito.Mockito.when(catalog.rebuild(any())).thenReturn(java.util.concurrent.CompletableFuture.completedFuture(true));
 
-        var fixture = new MapServiceFixture();
+        var fixture = new MapCatalogServiceFixture();
         fixture.catalog = catalog;
         var service = fixture.build();
 
         // Should not throw NullPointerException on proceduralMap.file::read
-        service.rebuildIdentityCatalog();
+        service.rebuildIdentityCatalogAsync();
     }
 
     @Test
@@ -87,10 +88,10 @@ class MapCatalogLifecycleTest {
             return java.util.concurrent.CompletableFuture.completedFuture(true);
         }).when(catalog).rebuild(any());
 
-        var fixture = new MapServiceFixture();
+        var fixture = new MapCatalogServiceFixture();
         fixture.catalog = catalog;
         var service = fixture.build();
-        service.init();
+        service.registerCatalogTriggers();
 
         arc.Events.fire(new mindustry.game.EventType.ServerLoadEvent());
 

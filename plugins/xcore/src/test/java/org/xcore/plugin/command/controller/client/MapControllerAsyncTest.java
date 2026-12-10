@@ -186,7 +186,8 @@ class MapControllerAsyncTest {
     }
 
     private static MapController controller(MapDataRepository repository, MapMenu menu, Deque<Runnable> pending) {
-        return new MapController(repository, mock(MapService.class), menu,
+        return new MapController(repository, mock(MapService.class), mock(org.xcore.plugin.vote.SkipVoteService.class),
+                mock(org.xcore.plugin.service.map.MapReputationService.class), menu,
                 new Async(manualStorage(), pending::add));
     }
 

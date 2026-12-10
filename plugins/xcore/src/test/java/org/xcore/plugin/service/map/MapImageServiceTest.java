@@ -49,6 +49,7 @@ class MapImageServiceTest {
     private final AtomicInteger writes = new AtomicInteger();
     private final Clock clock = Clock.fixed(Instant.ofEpochMilli(1_800_000_000_000L), ZoneOffset.UTC);
     private final MapService maps = mock(MapService.class);
+    private final MapCatalogService catalog = mock(MapCatalogService.class);
     private final TomlSecretsConfig secrets = new TomlSecretsConfig();
     private StorageExecutor storage;
     private HeadlessWorld engine;
@@ -74,7 +75,7 @@ class MapImageServiceTest {
                 invocation.<Function<RedisCommands<String, byte[]>, Object>>getArgument(0).apply(commands));
         var blobs = new MapBlobStore(backend, clock);
         // The game thread is the test thread: main-thread work runs inline.
-        service = new MapImageService(maps, new Async(storage, Runnable::run), new DetachedMapReadLock(), blobs, secrets);
+        service = new MapImageService(maps, catalog, new Async(storage, Runnable::run), new DetachedMapReadLock(), blobs, secrets);
     }
 
     @AfterEach
@@ -118,7 +119,7 @@ class MapImageServiceTest {
     @Test
     void aPreviewForTheCatalogHashIsAnsweredWithoutReadingTheFile() throws Exception {
         String hash = MapBlobStore.sha256(Files.readAllBytes(file));
-        when(maps.contentHashFor(any())).thenReturn(hash);
+        when(catalog.contentHashFor(any())).thenReturn(hash);
         var request = new MapsPreviewRequestV1("survival", "arena.msav", null);
         var first = service.preview(request).toCompletableFuture().get(10, TimeUnit.SECONDS);
         Files.delete(file);

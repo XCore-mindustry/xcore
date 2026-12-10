@@ -58,6 +58,7 @@ class MapMenuTest {
     private MenuService menuService;
     private MapMenu mapMenu;
     private Session session;
+    private final org.xcore.plugin.service.map.MapCatalogService catalog = mock(org.xcore.plugin.service.map.MapCatalogService.class);
     private TomlSecretsConfig secretsConfig;
     private GameState originalState;
 
@@ -69,6 +70,7 @@ class MapMenuTest {
         fixture.sessions = sessions;
         fixture.maps = mapDataRepository;
         fixture.mapService = mapService;
+        fixture.catalog = catalog;
         fixture.eventMenu = eventMenu;
         fixture.menuService = menus;
         return fixture.build();
@@ -115,7 +117,7 @@ class MapMenuTest {
     void gameOverMenuCreditsTheCreatorOfTheActualNextMap() {
         var next = new MapData("Next", "next.msav", "Author", "pvp");
         var installed = createMap("Next");
-        when(mapService.discordUploadFor(installed)).thenReturn(new org.xcore.plugin.model.MapDiscordUpload(
+        when(catalog.discordUploadFor(installed)).thenReturn(new org.xcore.plugin.model.MapDiscordUpload(
                 "123", "Reviewer", 1, "234", "Creator", "reviewer", "creator"));
         when(sessionService.get(session.player.uuid())).thenReturn(session);
         var localization = session.locale();

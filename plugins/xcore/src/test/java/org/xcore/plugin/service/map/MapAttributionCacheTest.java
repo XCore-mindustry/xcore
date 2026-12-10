@@ -1,6 +1,5 @@
 package org.xcore.plugin.service.map;
 
-import org.xcore.plugin.service.MapServiceFixture;
 import arc.files.Fi;
 import arc.struct.StringMap;
 import mindustry.maps.Map;
@@ -24,7 +23,7 @@ class MapAttributionCacheTest {
         var after = new CompletableFuture<java.util.Map<String, MapDiscordUpload>>();
         when(catalog.snapshot()).thenReturn(new MapIdentityCatalog.Snapshot(1, List.of(), java.util.Map.of()));
         when(repository.snapshotAsync(anyList())).thenReturn(before, after);
-        var fixture = new MapServiceFixture();
+        var fixture = new MapCatalogServiceFixture();
         fixture.catalog = catalog;
         fixture.uploads = repository;
         var service = fixture.build();
@@ -57,7 +56,7 @@ class MapAttributionCacheTest {
             when(catalog.snapshot()).thenReturn(new MapIdentityCatalog.Snapshot(1, List.of(), java.util.Map.of()));
             var upload = new MapDiscordUpload("123", "Old", 1, null, null);
             when(repository.snapshotAsync(anyList())).thenReturn(CompletableFuture.completedFuture(java.util.Map.of("arena.msav", upload)));
-            var fixture = new MapServiceFixture();
+            var fixture = new MapCatalogServiceFixture();
             fixture.catalog = catalog;
             fixture.uploads = repository;
             var service = fixture.build();

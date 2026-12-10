@@ -54,6 +54,7 @@ class MapTransportHandlerTest {
      * stay synchronous. The marshalling itself is asserted separately, below.
      */
     private Async async;
+    private final org.xcore.plugin.service.map.MapCatalogService catalog = mock(org.xcore.plugin.service.map.MapCatalogService.class);
 
     private MapTransportHandlerFixture fixture(NetworkService network, TomlXcoreConfig config, MapService mapService,
                                                MapDataRepository maps, Async async) {
@@ -61,6 +62,7 @@ class MapTransportHandlerTest {
         fixture.network = network;
         fixture.config = config;
         fixture.mapService = mapService;
+        fixture.catalog = catalog;
         fixture.maps = maps;
         fixture.async = async;
         fixture.uploads = uploadRepository;
@@ -104,7 +106,7 @@ class MapTransportHandlerTest {
         listener(listeners, MapsListRequestV1.class)
                 .get(new MapsListRequestV1("other-server"));
 
-        verifyNoInteractions(mapService);
+        verifyNoInteractions(mapService, catalog);
         verifyNoInteractions(mapDataRepository);
         verify(network, never()).respond(any(), any());
     }
@@ -166,7 +168,7 @@ class MapTransportHandlerTest {
         // corrupts the stubbing.
         mindustry.maps.Map alpha = realMap("Alpha");
         when(maps.customMaps()).thenReturn(Seq.with(alpha));
-        when(mapService.discordUploadFor(alpha)).thenReturn(new org.xcore.plugin.model.MapDiscordUpload("123", "Reviewer", 1, null, null));
+        when(catalog.discordUploadFor(alpha)).thenReturn(new org.xcore.plugin.model.MapDiscordUpload("123", "Reviewer", 1, null, null));
 
         Vars.state = new mindustry.core.GameState();
         Vars.state.rules = mock(Rules.class);
@@ -305,7 +307,7 @@ class MapTransportHandlerTest {
         listener(listeners, MapsRemoveRequestV1.class)
                 .get(new MapsRemoveRequestV1("other-server", "test.msav", null));
 
-        verifyNoInteractions(mapService);
+        verifyNoInteractions(mapService, catalog);
         verify(network, never()).respond(any(), any());
     }
 
@@ -413,7 +415,7 @@ class MapTransportHandlerTest {
                         new MapFileSourceV1("https://example/maps/a.msav", "a.msav", null, null, null)
                 )));
 
-        verifyNoInteractions(mapService);
+        verifyNoInteractions(mapService, catalog);
         verifyNoInteractions(mapDataRepository);
     }
 
@@ -597,8 +599,8 @@ class MapTransportHandlerTest {
         Vars.maps = registry;
         Vars.state = new mindustry.core.GameState();
         var ready = new java.util.concurrent.CompletableFuture<Void>();
-        when(service.rebuildIdentityCatalogAsync()).thenReturn(ready);
-        when(service.refreshAttribution()).thenReturn(java.util.concurrent.CompletableFuture.completedFuture(null));
+        when(catalog.rebuildIdentityCatalogAsync()).thenReturn(ready);
+        when(catalog.refreshAttribution()).thenReturn(java.util.concurrent.CompletableFuture.completedFuture(null));
         var installed = realMap("Arena");
         when(service.findMapByFileName("arena.msav")).thenReturn(installed);
         when(uploadRepository.save(anyString(), anyString(), any())).thenReturn(true);

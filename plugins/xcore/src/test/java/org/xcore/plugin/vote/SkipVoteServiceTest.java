@@ -1,4 +1,4 @@
-package org.xcore.plugin.service;
+package org.xcore.plugin.vote;
 
 import arc.Application;
 import arc.Core;
@@ -15,9 +15,6 @@ import org.xcore.plugin.localization.Localization;
 import org.xcore.plugin.model.enums.Feature;
 import org.xcore.plugin.session.Session;
 import org.xcore.plugin.session.SessionService;
-import org.xcore.plugin.vote.VoteNewWave;
-import org.xcore.plugin.vote.VoteNewWaveFactory;
-import org.xcore.plugin.vote.VoteService;
 
 import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.eq;
@@ -26,7 +23,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-class MapServiceVoteNewWaveTest {
+class SkipVoteServiceTest {
 
     private Logic originalLogic;
     private GameState originalState;
@@ -58,7 +55,7 @@ class MapServiceVoteNewWaveTest {
         when(sessionService.get("player-1")).thenReturn(session);
         when(session.locale()).thenReturn(localization);
 
-        var fixture = new MapServiceFixture();
+        var fixture = new SkipVoteServiceFixture();
         fixture.sessions = sessionService;
         var service = fixture.build();
 
@@ -83,7 +80,7 @@ class MapServiceVoteNewWaveTest {
         TomlXcoreConfig config = new TomlXcoreConfig();
         config.runtime.disabledFeatures.add(Feature.VNW.key());
 
-        var fixture = new MapServiceFixture();
+        var fixture = new SkipVoteServiceFixture();
         fixture.sessions = sessionService;
         fixture.config = config;
         var service = fixture.build();
@@ -109,7 +106,7 @@ class MapServiceVoteNewWaveTest {
         when(session.locale()).thenReturn(localization);
         when(voteService.isVoting()).thenReturn(false);
 
-        var fixture = new MapServiceFixture();
+        var fixture = new SkipVoteServiceFixture();
         fixture.sessions = sessionService;
         fixture.votes = voteService;
         var service = fixture.build();
@@ -137,7 +134,7 @@ class MapServiceVoteNewWaveTest {
         when(session.locale()).thenReturn(localization);
         when(voteFactory.create(7)).thenReturn(vote);
 
-        var fixture = new MapServiceFixture();
+        var fixture = new SkipVoteServiceFixture();
         fixture.sessions = sessionService;
         fixture.votes = voteService;
         fixture.newWaveVotes = voteFactory;

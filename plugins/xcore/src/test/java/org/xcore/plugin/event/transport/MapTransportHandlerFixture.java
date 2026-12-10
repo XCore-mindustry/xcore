@@ -8,6 +8,7 @@ import org.xcore.plugin.database.repository.MapDataRepository;
 import org.xcore.plugin.database.repository.MapUploadRepository;
 import org.xcore.plugin.service.MapService;
 import org.xcore.plugin.service.NetworkService;
+import org.xcore.plugin.service.map.MapCatalogService;
 import org.xcore.plugin.service.map.MapEntities;
 import org.xcore.plugin.service.map.MapInspectionService;
 import org.xcore.plugin.service.map.MapTrash;
@@ -24,6 +25,7 @@ public final class MapTransportHandlerFixture {
     public NetworkService network = mock(NetworkService.class);
     public TomlXcoreConfig config = new TomlXcoreConfig();
     public MapService mapService = mock(MapService.class);
+    public MapCatalogService catalog = mock(MapCatalogService.class);
     public MapDataRepository maps = mock(MapDataRepository.class);
     public Async async = new Async(InlineStorageExecutor.create(), Runnable::run);
     public MapUploadRepository uploads = mock(MapUploadRepository.class);
@@ -34,6 +36,6 @@ public final class MapTransportHandlerFixture {
     public MapEntities entities = mock(MapEntities.class);
 
     public MapTransportHandler build() {
-        return new MapTransportHandler(network, config, mapService, maps, async, uploads, inspection, trash, entities);
+        return new MapTransportHandler(network, config, mapService, catalog, maps, async, uploads, inspection, trash, entities);
     }
 }

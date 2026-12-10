@@ -10,6 +10,9 @@ import org.xcore.plugin.config.TomlXcoreConfig;
 import org.xcore.plugin.database.repository.MapDataRepository;
 import org.xcore.plugin.model.MapData;
 import org.xcore.plugin.service.MapService;
+import org.xcore.plugin.service.map.MapCatalogService;
+import org.xcore.plugin.service.map.MapReputationService;
+import org.xcore.plugin.vote.SkipVoteService;
 import org.xcore.plugin.session.Session;
 import org.xcore.plugin.session.SessionService;
 import org.xcore.plugin.ui.MenuService;
@@ -21,6 +24,9 @@ public class MapMenu extends Menu {
 
     private final MapDataRepository mapDataRepository;
     private final MapService mapService;
+    private final SkipVoteService skipVotes;
+    private final MapReputationService reputation;
+    private final MapCatalogService catalog;
     private final Provider<EventMenu> eventMenu;
     private final MenuService menuService;
     private final TomlXcoreConfig config;
@@ -33,7 +39,8 @@ public class MapMenu extends Menu {
     @Inject
     public MapMenu(TomlXcoreConfig config, TomlSecretsConfig secretsConfig, SessionService sessionService,
                    MapDataRepository mapDataRepository,
-                   MapService mapService, Provider<EventMenu> eventMenu, MenuService menuService,
+                   MapService mapService, SkipVoteService skipVotes, MapReputationService reputation,
+                   MapCatalogService catalog, Provider<EventMenu> eventMenu, MenuService menuService,
                    org.xcore.plugin.service.map.MapPreviewService mapPreviewService,
                    org.xcore.plugin.service.map.MapVoteObserverService mapVoteObserverService,
                    org.xcore.plugin.service.map.MapContentHashService hashService,
@@ -44,6 +51,9 @@ public class MapMenu extends Menu {
         this.config = config;
         this.mapDataRepository = mapDataRepository;
         this.mapService = mapService;
+        this.skipVotes = skipVotes;
+        this.reputation = reputation;
+        this.catalog = catalog;
         this.eventMenu = eventMenu;
         this.menuService = menuService;
         this.mapPreviewService = mapPreviewService;
@@ -95,7 +105,7 @@ public class MapMenu extends Menu {
 
     /** The maps menu of {@code session}; on the events server a map can be given an event from it. */
     private org.xcore.plugin.ui.menu.map.MapUiController controller(Session session) {
-        var controller = new org.xcore.plugin.ui.menu.map.MapUiController(mapService, mapDataRepository, mapPreviewService, mapVoteObserverService, session, hashService, summaryCache);
+        var controller = new org.xcore.plugin.ui.menu.map.MapUiController(mapService, skipVotes, reputation, catalog, mapDataRepository, mapPreviewService, mapVoteObserverService, session, hashService, summaryCache);
         if (config.server != null && "event".equals(config.server.name)) {
             controller.offerEvent(map -> eventMenu.get().createStart(getUuid(session), map));
         }
@@ -126,7 +136,7 @@ public class MapMenu extends Menu {
                     ? session.locale().t("map-vote-dislike-selected")
                     : session.locale().t("map-vote-dislike");
 
-            String creator = org.xcore.plugin.ui.menu.map.MapUploadText.creator(session.locale(), mapService.discordUploadFor(nextMap));
+            String creator = org.xcore.plugin.ui.menu.map.MapUploadText.creator(session.locale(), catalog.discordUploadFor(nextMap));
             var builder = session.builder().title("map-vote-title")
                     .rawContent(session.locale().t("map-vote-content", args(
                             "mapName", nextName,
@@ -135,8 +145,8 @@ public class MapMenu extends Menu {
                     )) + (creator.isBlank() ? "" : "\n\n" + creator));
 
             if (current != null) {
-                builder.addButtonText(likeButtonText, () -> mapService.handleReputation(player, true, current))
-                       .addButtonText(dislikeButtonText, () -> mapService.handleReputation(player, false, current))
+                builder.addButtonText(likeButtonText, () -> reputation.handleReputation(player, true, false, current))
+                       .addButtonText(dislikeButtonText, () -> reputation.handleReputation(player, false, false, current))
                        .end();
             }
 

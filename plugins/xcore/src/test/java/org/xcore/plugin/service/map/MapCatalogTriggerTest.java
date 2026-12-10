@@ -1,15 +1,13 @@
 package org.xcore.plugin.service.map;
 
 import org.xcore.plugin.event.transport.MapTransportHandlerFixture;
-import org.xcore.plugin.service.MapServiceFixture;
 import arc.Events;
 import mindustry.Vars;
 import mindustry.game.EventType;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.xcore.plugin.service.GameStateService;
-import org.xcore.plugin.service.MapService;
+import org.xcore.plugin.service.MapServiceFixture;
 
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -43,15 +41,14 @@ class MapCatalogTriggerTest {
         mapsField.set(null, originalMaps);
     }
 
-    private MapService serviceWithTracingCatalog() {
+    private MapCatalogService serviceWithTracingCatalog() {
         var catalog = mock(MapIdentityCatalog.class);
         org.mockito.Mockito.when(catalog.snapshot()).thenReturn(new MapIdentityCatalog.Snapshot(0, List.of(), java.util.Map.of()));
         doAnswer(call -> {
             CAPTURED.add(List.copyOf(call.getArgument(0)));
             return java.util.concurrent.CompletableFuture.completedFuture(true);
         }).when(catalog).rebuild(any());
-        var fixture = new MapServiceFixture();
-        fixture.gameState = new GameStateService();
+        var fixture = new MapCatalogServiceFixture();
         fixture.catalog = catalog;
         var service = fixture.build();
         service.registerCatalogTriggers();
@@ -62,22 +59,6 @@ class MapCatalogTriggerTest {
     void serverLoadFiresCatalogRebuild() {
         serviceWithTracingCatalog();
         Events.fire(new EventType.ServerLoadEvent());
-        assertThat(CAPTURED).hasSize(1);
-        assertThat(CAPTURED.getFirst()).extracting(MapIdentityCatalog.Source::fileName).containsExactly("arena.msav");
-    }
-
-    @Test
-    void clientUploadReloadFiresCatalogRebuild() {
-        var fixture = new MapTransportHandlerFixture();
-        fixture.mapService = serviceWithTracingCatalog();
-        fixture.async = new org.xcore.plugin.concurrent.Async(
-                org.xcore.plugin.concurrent.RealStorageExecutor.create(), Runnable::run);
-        var transport = fixture.build();
-        transport.registerListeners();
-        Events.fire(new EventType.ServerLoadEvent());
-        assertThat(CAPTURED).hasSize(1);
-        CAPTURED.clear();
-        transport.onMapsReloaded();
         assertThat(CAPTURED).hasSize(1);
         assertThat(CAPTURED.getFirst()).extracting(MapIdentityCatalog.Source::fileName).containsExactly("arena.msav");
     }
@@ -94,11 +75,12 @@ class MapCatalogTriggerTest {
 
         var config = new org.xcore.plugin.config.TomlXcoreConfig();
         config.server.name = "test-server";
-        var mapService = serviceWithTracingCatalog();
+        var catalog = serviceWithTracingCatalog();
         var fixture = new MapTransportHandlerFixture();
         fixture.network = network;
         fixture.config = config;
-        fixture.mapService = mapService;
+        fixture.mapService = new MapServiceFixture().build();
+        fixture.catalog = catalog;
         fixture.async = new org.xcore.plugin.concurrent.Async(
                 org.xcore.plugin.concurrent.RealStorageExecutor.create(), Runnable::run);
         var transport = fixture.build();

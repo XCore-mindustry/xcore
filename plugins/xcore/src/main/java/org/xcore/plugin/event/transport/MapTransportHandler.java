@@ -31,6 +31,7 @@ import org.xcore.plugin.security.MapFileNameSanitizer;
 import org.xcore.plugin.service.MapService;
 import org.xcore.plugin.service.NetworkService;
 import org.xcore.plugin.service.network.MapsProtocolMapper;
+import org.xcore.plugin.service.map.MapCatalogService;
 import org.xcore.plugin.service.map.MapInspectionService;
 import org.xcore.plugin.service.map.MapTrash;
 import org.xcore.protocol.generated.messages.maps.MapsMessages.MapsInspectRequestV1;
@@ -60,6 +61,7 @@ public class MapTransportHandler {
     private final NetworkService network;
     private final TomlXcoreConfig config;
     private final MapService mapService;
+    private final MapCatalogService catalog;
     private final MapDataRepository mapDataRepository;
     private final Async async;
     private final MapUploadRepository uploadRepository;
@@ -108,7 +110,7 @@ public class MapTransportHandler {
             var token = installations.get(fileName);
             if (token != null && token.hash() == null && !activeUploads.containsKey(fileName)) installations.remove(fileName, token);
             if (error != null) Log.err("[Maps] Could not persist Discord metadata for " + fileName, error);
-            mapService.refreshAttribution();
+            catalog.refreshAttribution();
         }));
         return write;
     }
@@ -132,11 +134,6 @@ public class MapTransportHandler {
         return shown;
     }
 
-    /** Re-captures map identity after any engine maps.reload() (upload/remove paths). */
-    public void onMapsReloaded() {
-        mapService.rebuildIdentityCatalog();
-    }
-
     public void registerListeners() {
         network.subscribe(MapsInspectRequestV1.class, this::inspect);
         // The map registry, the active ruleset and the engine's Map objects are all game
@@ -149,11 +146,11 @@ public class MapTransportHandler {
 
             String currentGameMode = state.rules.mode().name();
             var customMaps = maps.customMaps();
-            var hashes = mapService.contentHashes();
+            var hashes = catalog.contentHashes();
             List<MapIdentity> snapshot = new ArrayList<>(customMaps.size);
             for (int i = 0; i < customMaps.size; i++) {
                 Map map = customMaps.get(i);
-                snapshot.add(new MapIdentity(map, map.file.name(), map.plainName(), map.author(), mapService.discordUploadFor(map),
+                snapshot.add(new MapIdentity(map, map.file.name(), map.plainName(), map.author(), catalog.discordUploadFor(map),
                         hashes.get(map.file.name())));
             }
 
@@ -222,7 +219,7 @@ public class MapTransportHandler {
             }
             // Pruning reads every kept entry's sidecar: it runs on a storage worker, not here.
             var kept = trash.keep(map.file, MapTrash.Reason.removed, map.plainName(), map.plainAuthor(),
-                    mapService.discordUploadFor(map), false);
+                    catalog.discordUploadFor(map), false);
             async.supply(() -> {
                 try {
                     trash.prune();
@@ -236,10 +233,10 @@ public class MapTransportHandler {
             installations.put(removedName, new DownloadedMap(null, installationSequence.incrementAndGet()));
             enqueueDiscordUpload("", removedName, "", "", null, null,
                     () -> true); // Queue order, rather than a download token, defines this removal.
-            mapService.clearAttribution();
+            catalog.clearAttribution();
             maps.removeMap(map);
             maps.reload();
-            onMapsReloaded();
+            catalog.rebuildIdentityCatalogAsync();
 
             String result = "Successfully removed map " + map.plainName() + " (" + map.file.name() + ")";
             network.respond(request, MapsProtocolMapper.toMapsRemoveResponse(request.server(), result,
@@ -346,7 +343,7 @@ public class MapTransportHandler {
                 if (!downloaded.isEmpty()) {
                     try {
                         maps.reload();
-                        catalogReady = mapService.rebuildIdentityCatalogAsync();
+                        catalogReady = catalog.rebuildIdentityCatalogAsync();
                     } catch (RuntimeException reloadFailure) {
                         Log.err("[Maps] Map registry reload failed", reloadFailure);
                         for (var source : accepted) if (downloaded.containsKey(source.fileName()))
@@ -391,7 +388,7 @@ public class MapTransportHandler {
                 CompletableFuture.allOf(writes.toArray(CompletableFuture[]::new))
                         .thenCompose(ignored -> ready)
                         .thenCompose(ignored -> {
-                            var refresh = mapService.refreshAttribution();
+                            var refresh = catalog.refreshAttribution();
                             return refresh == null ? CompletableFuture.completedFuture(null) : refresh;
                         }).whenComplete((ignored, error) -> async.main(respond));
             });
@@ -423,11 +420,11 @@ public class MapTransportHandler {
                                     return;
                                 }
                                 if (existing != null && !existing.equals(hash)) {
-                                    var entry = mapService.catalogEntry(file.fileName());
+                                    var entry = catalog.catalogEntry(file.fileName());
                                     // The bytes read above: keeping them does not read or hash the file again.
                                     var kept = trash.keep(file.fileName(), current, existing, MapTrash.Reason.replaced,
                                             entry == null ? null : entry.name(), entry == null ? null : entry.author(),
-                                            mapService.discordUploadFor(file.fileName()), true);
+                                            catalog.discordUploadFor(file.fileName()), true);
                                     replaced.put(file.fileName(), new Replaced(existing, kept.map(MapTrash.Entry::trashId).orElse(null)));
                                 }
                                 target.writeBytes(bytes, false);
@@ -453,7 +450,7 @@ public class MapTransportHandler {
 
     /** The installed file's SHA-256: the catalog's, or read now while the catalog has not hashed it. */
     private String installedHash(Map map) {
-        String hash = mapService.contentHashFor(map);
+        String hash = catalog.contentHashFor(map);
         if (hash != null || map.file == null || !map.file.exists()) return hash;
         return MapContentHash.ofContent(map.file.readBytes()).asHex();
     }
@@ -500,7 +497,7 @@ public class MapTransportHandler {
         CompletionStage<Void> catalogReady;
         try {
             maps.reload();
-            catalogReady = mapService.rebuildIdentityCatalogAsync();
+            catalogReady = catalog.rebuildIdentityCatalogAsync();
             if (catalogReady == null) catalogReady = CompletableFuture.completedFuture(null);
         } catch (RuntimeException reloadFailure) {
             Log.err("[Maps] Map registry reload failed after a restore", reloadFailure);

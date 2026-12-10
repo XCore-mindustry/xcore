@@ -29,6 +29,9 @@ public final class MapMenuFixture {
     public SessionService sessions = mock(SessionService.class);
     public MapDataRepository maps = mock(MapDataRepository.class);
     public MapService mapService = mock(MapService.class);
+    public org.xcore.plugin.vote.SkipVoteService skipVotes = mock(org.xcore.plugin.vote.SkipVoteService.class);
+    public org.xcore.plugin.service.map.MapReputationService reputation = mock(org.xcore.plugin.service.map.MapReputationService.class);
+    public org.xcore.plugin.service.map.MapCatalogService catalog = mock(org.xcore.plugin.service.map.MapCatalogService.class);
     @SuppressWarnings("unchecked")
     public Provider<EventMenu> eventMenu = mock(Provider.class);
     public MenuService menuService = mock(MenuService.class);
@@ -45,7 +48,8 @@ public final class MapMenuFixture {
 
     public MapMenu build() {
         var cache = summaryCache != null ? summaryCache : new MapSummaryCache(maps, Clock.systemUTC());
-        return new MapMenu(config, secrets, sessions, maps, mapService, eventMenu, menuService,
+        return new MapMenu(config, secrets, sessions, maps, mapService, skipVotes, reputation, catalog, eventMenu,
+                menuService,
                 previews, observers, hashing, cache);
     }
 }

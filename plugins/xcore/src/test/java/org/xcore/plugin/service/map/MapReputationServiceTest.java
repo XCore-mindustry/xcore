@@ -1,6 +1,5 @@
 package org.xcore.plugin.service.map;
 
-import org.xcore.plugin.service.MapServiceFixture;
 import com.ospx.flubundle.Bundle;
 import org.bson.types.ObjectId;
 import org.junit.jupiter.api.Test;
@@ -9,7 +8,6 @@ import org.xcore.plugin.database.repository.MapDataRepository;
 import org.xcore.plugin.database.repository.PlayerDataRepository;
 import org.xcore.plugin.model.MapData;
 import org.xcore.plugin.model.PlayerData;
-import org.xcore.plugin.service.GameStateService;
 import org.xcore.plugin.session.Session;
 import org.xcore.plugin.session.SessionService;
 
@@ -21,7 +19,7 @@ import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 /** Vote path: shared state mutates immediately, MongoDB writes run behind. */
-class MapServiceVoteWriteBehindTest {
+class MapReputationServiceTest {
     @Test
     @SuppressWarnings("unchecked")
     void handleReputationMutatesSharedStateAndPersistsAsynchronously() {
@@ -45,13 +43,12 @@ class MapServiceVoteWriteBehindTest {
         var persisted = new CompletableFuture<Boolean>();
         when(mapRepository.applyVoteAsync(eq(map.id), anyInt(), anyDouble(), anyInt(), anyInt())).thenReturn(persisted);
 
-        var fixture = new MapServiceFixture();
+        var fixture = new MapReputationServiceFixture();
         fixture.maps = mapRepository;
         fixture.sessions = sessionService;
-        fixture.gameState = new GameStateService();
         var service = fixture.build();
 
-        service.handleReputation(mindustry.gen.Player.create(), true, map);
+        service.handleReputation(mindustry.gen.Player.create(), true, false, map);
 
         // Shared state is updated immediately on the tick thread...
         assertThat(map.like).isEqualTo(1);
@@ -78,14 +75,13 @@ class MapServiceVoteWriteBehindTest {
         when(mapRepository.applyVoteAsync(eq(map.id), anyInt(), anyDouble(), anyInt(), anyInt()))
                 .thenReturn(CompletableFuture.failedFuture(new RuntimeException("mongo timeout")));
 
-        var fixture = new MapServiceFixture();
+        var fixture = new MapReputationServiceFixture();
         fixture.maps = mapRepository;
         fixture.sessions = sessionService;
-        fixture.gameState = new GameStateService();
         var service = fixture.build();
 
         // Should complete without throwing exception
-        service.handleReputation(mindustry.gen.Player.create(), true, map);
+        service.handleReputation(mindustry.gen.Player.create(), true, false, map);
 
         verify(mapRepository).applyVoteAsync(eq(map.id), anyInt(), anyDouble(), anyInt(), anyInt());
     }
@@ -109,10 +105,9 @@ class MapServiceVoteWriteBehindTest {
         when(mapRepository.applyVoteAsync(eq(existingData.id), anyInt(), anyDouble(), anyInt(), anyInt()))
                 .thenReturn(CompletableFuture.completedFuture(true));
 
-        var fixture = new MapServiceFixture();
+        var fixture = new MapReputationServiceFixture();
         fixture.maps = mapRepository;
         fixture.sessions = sessionService;
-        fixture.gameState = new GameStateService();
         var service = fixture.build();
 
         var oldState = mindustry.Vars.state;
@@ -155,10 +150,9 @@ class MapServiceVoteWriteBehindTest {
         when(mapRepository.applyVoteAsync(eq(map.id), eq(-1), anyDouble(), eq(-1), eq(0)))
                 .thenReturn(CompletableFuture.completedFuture(true));
 
-        var fixture = new MapServiceFixture();
+        var fixture = new MapReputationServiceFixture();
         fixture.maps = mapRepository;
         fixture.sessions = sessionService;
-        fixture.gameState = new GameStateService();
         var service = fixture.build();
 
         service.handleReputation(mindustry.gen.Player.create(), true, true, map);
@@ -191,10 +185,9 @@ class MapServiceVoteWriteBehindTest {
         when(mapRepository.applyVoteAsync(eq(map.id), eq(1), eq(2.0), eq(0), eq(-1)))
                 .thenReturn(CompletableFuture.completedFuture(true));
 
-        var fixture = new MapServiceFixture();
+        var fixture = new MapReputationServiceFixture();
         fixture.maps = mapRepository;
         fixture.sessions = sessionService;
-        fixture.gameState = new GameStateService();
         var service = fixture.build();
 
         service.handleReputation(mindustry.gen.Player.create(), false, true, map);
@@ -227,10 +220,9 @@ class MapServiceVoteWriteBehindTest {
         when(mapRepository.applyVoteAsync(any(), anyInt(), anyDouble(), anyInt(), anyInt()))
                 .thenReturn(failedFuture);
 
-        var fixture = new MapServiceFixture();
+        var fixture = new MapReputationServiceFixture();
         fixture.maps = mapRepository;
         fixture.sessions = sessionService;
-        fixture.gameState = new GameStateService();
         var service = fixture.build();
 
         service.handleReputation(mindustry.gen.Player.create(), true, false, map);
