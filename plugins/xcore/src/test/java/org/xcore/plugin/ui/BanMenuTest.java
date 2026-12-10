@@ -8,6 +8,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.xcore.plugin.config.TomlSecretsConfig;
+import org.xcore.plugin.concurrent.Async;
+import org.xcore.plugin.concurrent.InlineStorageExecutor;
+import org.xcore.plugin.service.moderation.ModerationActor;
 import org.xcore.plugin.permission.TargetHierarchy;
 import org.xcore.plugin.database.repository.PlayerDataRepository;
 import org.xcore.plugin.localization.Localization;
@@ -24,6 +27,7 @@ import org.xcore.plugin.ui.menu.BanMenu;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Locale;
+import java.util.concurrent.CompletableFuture;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyMap;
@@ -59,7 +63,7 @@ class BanMenuTest {
         when(sessionProvider.get()).thenReturn(sessionService);
         menuService = new MenuService(sessionProvider, gateway);
         banMenu = new BanMenu(new TomlSecretsConfig(), sessionService, moderationService, timeService, menuService,
-                TargetHierarchy.none());
+                TargetHierarchy.none(), new Async(InlineStorageExecutor.create(), Runnable::run));
         banMenu.init();
 
         session = session("admin-uuid", 1);
@@ -70,6 +74,7 @@ class BanMenuTest {
         targetData.pid = 42;
 
         when(sessionService.get(session.player)).thenReturn(session);
+        when(sessionService.get(session.data.uuid)).thenReturn(session);
         when(sessionService.getOrLoadFromDb("target-uuid")).thenReturn(targetData);
         when(timeService.parsePeriod("2d", java.util.concurrent.TimeUnit.DAYS)).thenReturn(Instant.ofEpochMilli(Duration.ofDays(2).toMillis()));
     }
@@ -119,7 +124,7 @@ class BanMenuTest {
         assertThat(session.activePrompt()).isNull();
         assertThat(session.textHandler).isNull();
         assertThat(session.hasDraft(draftClass())).isFalse();
-        verify(moderationService, never()).banById(eq(42), anyString(), anyString(), anyString(), eq(Duration.ofDays(2)), eq(true));
+        verify(moderationService, never()).ban(any(), any(), any(), any(), eq(true));
         verify(session.localization).send(eq("ban-cancelled"), anyMap());
     }
 
@@ -156,8 +161,8 @@ class BanMenuTest {
     void confirmAction_appliesBan() {
         BanData ban = new BanData();
         ban.name = "Target";
-        when(moderationService.banById(eq(42), eq(session.player.name), eq(session.data.discordId), eq("griefing"), eq(Duration.ofDays(2)), eq(true)))
-                .thenReturn(ModerationResult.success(ban));
+        when(moderationService.ban(any(), eq(ModerationActor.of(session.player.name, session.data.discordId)), eq("griefing"), eq(Duration.ofDays(2)), eq(true)))
+                .thenReturn(CompletableFuture.completedFuture(ModerationResult.success(ban)));
 
         banMenu.open(session.player, target);
         menuService.onTextInput(session, "2d");
@@ -165,7 +170,7 @@ class BanMenuTest {
 
         menuService.onMenuOption(session, 0);
 
-        verify(moderationService).banById(42, session.player.name, session.data.discordId, "griefing", Duration.ofDays(2), true);
+        verify(moderationService).ban(any(), eq(ModerationActor.of(session.player.name, session.data.discordId)), eq("griefing"), eq(Duration.ofDays(2)), eq(true));
         assertThat(session.hasDraft(draftClass())).isFalse();
         verify(sessionService).broadcast(eq("tempban-player-banned"), anyMap());
         verify(session.localization).send(eq("commands-ban-success"), anyMap());
@@ -176,8 +181,8 @@ class BanMenuTest {
     @Test
     @DisplayName("a ban that throws ends the flow with an internal error")
     void confirmAction_banFailureEndsTheFlow() {
-        when(moderationService.banById(eq(42), anyString(), any(), anyString(), any(), eq(true)))
-                .thenThrow(new IllegalStateException("database down"));
+        when(moderationService.ban(any(), any(), anyString(), any(), eq(true)))
+                .thenReturn(CompletableFuture.failedFuture(new IllegalStateException("database down")));
 
         banMenu.open(session.player, target);
         menuService.onTextInput(session, "2d");
@@ -189,6 +194,28 @@ class BanMenuTest {
         assertThat(session.activeScreen()).isNull();
         verify(session.localization).send(eq("error-internal"), anyMap());
         verify(gateway).hideFollowUpMenu(eq(session.player), eq(0));
+    }
+
+    @Test
+    void pendingBanCannotBeSubmittedTwiceOrCloseANewerMenu() {
+        var pending = new CompletableFuture<ModerationResult<BanData>>();
+        when(moderationService.ban(any(), any(), any(), any(), eq(true))).thenReturn(pending);
+        banMenu.open(session.player, target);
+        menuService.onTextInput(session, "2d");
+        menuService.onTextInput(session, "griefing");
+        menuService.onMenuOption(session, 0);
+        menuService.onMenuOption(session, 0);
+        verify(moderationService, times(1)).ban(any(), any(), any(), any(), eq(true));
+
+        banMenu.open(session.player, target);
+        var newerPrompt = session.activePrompt();
+        var newerDraft = session.getDraft(draftClass());
+        pending.complete(ModerationResult.success(BanData.builder().name("Target").build()));
+
+        assertThat(session.activePrompt()).isSameAs(newerPrompt);
+        assertThat(session.getDraft(draftClass())).isSameAs(newerDraft);
+        verify(sessionService).broadcast(eq("tempban-player-banned"), anyMap());
+        verify(session.localization, never()).send(eq("commands-ban-success"), anyMap());
     }
 
     @Test

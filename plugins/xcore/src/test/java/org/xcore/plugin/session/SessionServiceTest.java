@@ -12,6 +12,7 @@ import org.xcore.plugin.service.TopMenuCacheService;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 
 import static com.ospx.flubundle.Bundle.args;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -21,6 +22,40 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class SessionServiceTest {
+
+    @Test
+    void asyncLookupFallsBackToUsernameWhenPidIsMissing() {
+        var repository = mock(PlayerDataRepository.class);
+        var missingPid = new CompletableFuture<PlayerData>();
+        var player = new PlayerData("uuid-player", true);
+        when(repository.findByPidAsync(123)).thenReturn(missingPid);
+        when(repository.findByUsernameAsync("123")).thenReturn(CompletableFuture.completedFuture(player));
+        var service = SessionServiceFixture.with(repository);
+
+        var result = service.resolvePlayerDataAsync("123").toCompletableFuture();
+
+        assertThat(result).isNotDone();
+        verify(repository, never()).findByUsernameAsync("123");
+        missingPid.complete(null);
+        assertThat(result).isCompletedWithValue(player);
+    }
+
+    @Test
+    void asyncLookupUsesTheUuidCacheValueCapturedBeforeStorage() {
+        var repository = mock(PlayerDataRepository.class);
+        var usernameLookup = new CompletableFuture<PlayerData>();
+        when(repository.findByUsernameAsync("uuid-player")).thenReturn(usernameLookup);
+        var service = SessionServiceFixture.with(repository);
+        var original = session("uuid-player", Team.sharded);
+        service.update(original);
+
+        var result = service.resolvePlayerDataAsync("uuid-player").toCompletableFuture();
+        service.update(session("uuid-player", Team.crux));
+        usernameLookup.complete(null);
+
+        assertThat(result).isCompletedWithValue(original.data);
+        verify(repository, never()).findByUuidAsync("uuid-player");
+    }
 
     @Test
     @DisplayName("incrementPlayTimeAsync invalidates top cache after persistence")

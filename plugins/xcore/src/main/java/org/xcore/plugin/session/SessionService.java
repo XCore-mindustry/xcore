@@ -628,39 +628,37 @@ public class SessionService {
 
         return getOrLoadFromDb(target);
     }
+
+    /** Looks up the in-memory session cache on the calling game thread before starting storage I/O. */
     public CompletionStage<PlayerData> resolvePlayerDataAsync(String target) {
         if (target == null || target.isBlank()) {
             return CompletableFuture.completedFuture(null);
         }
-        final String cleanTarget = target.trim();
+        String cleanTarget = target.trim();
+        boolean usernameOnly = cleanTarget.startsWith("@") && cleanTarget.length() > 1;
+        String username = usernameOnly ? cleanTarget.substring(1) : cleanTarget;
+        Session online = findOnlineByUsername(username);
+        PlayerData cachedByUsername = online != null ? online.data : null;
 
-        if (cleanTarget.startsWith("@") && cleanTarget.length() > 1) {
-            String name = cleanTarget.substring(1);
-            Session online = findOnlineByUsername(name);
-            if (online != null && online.data != null) {
-                return CompletableFuture.completedFuture(online.data);
-            }
-            return playerDataRepository.findByUsernameAsync(name);
+        if (usernameOnly) {
+            return cachedByUsername != null ? CompletableFuture.completedFuture(cachedByUsername)
+                    : playerDataRepository.findByUsernameAsync(username);
         }
 
+        Session exact = sessionCache.get(cleanTarget);
+        PlayerData cachedByUuid = exact != null ? exact.data : null;
         Integer pid = PlayerPids.parse(cleanTarget);
-        if (pid != null) {
-            return getOrLoadFromDbAsync(pid);
-        }
-
-        Session online = findOnlineByUsername(cleanTarget);
-        if (online != null && online.data != null) {
-            return CompletableFuture.completedFuture(online.data);
-        }
-        if (playerDataRepository != null) {
-            return playerDataRepository.findByUsernameAsync(cleanTarget).thenCompose(data -> {
-                if (data != null) {
-                    return CompletableFuture.completedFuture(data);
+        var byPid = pid != null ? getOrLoadFromDbAsync(pid) : CompletableFuture.<PlayerData>completedFuture(null);
+        return byPid.thenCompose(data -> {
+            if (data != null || cachedByUsername != null) {
+                return CompletableFuture.completedFuture(data != null ? data : cachedByUsername);
+            }
+            return playerDataRepository.findByUsernameAsync(username).thenCompose(named -> {
+                if (named != null || cachedByUuid != null) {
+                    return CompletableFuture.completedFuture(named != null ? named : cachedByUuid);
                 }
-                return getOrLoadFromDbAsync(cleanTarget);
+                return playerDataRepository.findByUuidAsync(cleanTarget);
             });
-        }
-
-        return getOrLoadFromDbAsync(cleanTarget);
+        });
     }
 }

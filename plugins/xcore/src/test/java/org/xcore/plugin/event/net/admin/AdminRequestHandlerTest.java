@@ -106,7 +106,7 @@ class AdminRequestHandlerTest {
 
         verify(target).kick(Packets.KickReason.kick);
         verify(sessionService).broadcast(anyString(), any());
-        verify(moderationService).recordKick("target", PlayerPids.NONE, "target", "admin", null);
+        verify(moderationService).recordKick("target", PlayerPids.NONE, "target", org.xcore.plugin.service.moderation.ModerationActor.of("admin", null));
     }
 
     @Test

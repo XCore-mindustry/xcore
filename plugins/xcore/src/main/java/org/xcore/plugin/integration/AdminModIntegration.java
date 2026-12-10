@@ -17,6 +17,7 @@ import org.xcore.protocol.packet.auth.AuthTokenLoginPacket;
 import org.xcore.protocol.packet.auth.DiscordLinkInfoPacket;
 import org.xcore.plugin.service.AdminAuthService;
 import org.xcore.plugin.service.DiscordLinkService;
+import org.xcore.plugin.service.moderation.ModerationActor;
 import org.xcore.plugin.service.moderation.ModerationService;
 import org.xcore.plugin.ui.menu.DiscordMenu;
 import org.xcore.plugin.session.SessionService;
@@ -110,21 +111,23 @@ public class AdminModIntegration {
                     return;
                 }
 
-                var result = moderationService.banPlayer(targetData, new Actor.PlayerActor(player.uuid(), session).auditName(), session.data.discordId, req.reason, duration, true);
-            
-                if (!result.isSuccess() || result.getData().isEmpty()) {
-                    session.locale().send("error-processing-request", args());
-                    Call.clientPacketReliable(player.con, "give_ban_data", content);
-                    return;
-                }
+                var actor = ModerationActor.of(new Actor.PlayerActor(player.uuid(), session));
+                async.onMain(moderationService.ban(() -> targetData, actor, req.reason, duration, true), (result, error) -> {
+                    if (error != null || !result.isSuccess() || result.getData().isEmpty()) {
+                        if (error != null) PLog.err("Ban of " + targetData.uuid + " failed", error);
+                        session.locale().send("error-processing-request", args());
+                        Call.clientPacketReliable(player.con, "give_ban_data", content);
+                        return;
+                    }
 
-                clearPendingVanillaBan(targetData.uuid);
-                sessionService.broadcast("tempban-player-banned", args(
-                        "adminName", player.coloredName(),
-                        "playerName", req.name != null ? req.name : targetData.nickname
-                ));
-                PLog.info("@ banned @ (@) for @", player.plainName(), targetData.nickname, targetData.uuid, req.duration);
-                session.locale().send("commands-ban-success", args("nickname", targetData.nickname));
+                    clearPendingVanillaBan(targetData.uuid);
+                    sessionService.broadcast("tempban-player-banned", args(
+                            "adminName", player.coloredName(),
+                            "playerName", req.name != null ? req.name : targetData.nickname
+                    ));
+                    PLog.info("@ banned @ (@) for @", player.plainName(), targetData.nickname, targetData.uuid, req.duration);
+                    session.locale().send("commands-ban-success", args("nickname", targetData.nickname));
+                });
             }, () -> {
                 session.locale().send(TargetHierarchy.DENIED_KEY, args());
                 Call.clientPacketReliable(player.con, "give_ban_data", content);
