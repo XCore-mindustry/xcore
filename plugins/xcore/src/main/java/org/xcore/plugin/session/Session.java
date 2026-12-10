@@ -349,28 +349,6 @@ public class Session {
         sortStatus.clear();
     }
 
-    public void updateLanguage(String language) {
-        String normalized = language == null || language.isBlank() ? "auto" : language;
-        data.language = normalized;
-        playerDataRepository.updateLanguageAsync(data.uuid, normalized);
-    }
-
-    public void updateTranslatorLanguage(String language) {
-        String normalized = language == null || language.isBlank() ? "off" : language;
-        data.translatorLanguage = normalized;
-        playerDataRepository.updateTranslatorLanguageAsync(data.uuid, normalized);
-    }
-
-    public void updateGlobalChatVisible(boolean visible) {
-        data.globalChatVisible = visible;
-        playerDataRepository.updateGlobalChatVisibleAsync(data.uuid, visible);
-    }
-
-    public void updateDiscordRelayVisible(boolean visible) {
-        data.discordRelayVisible = visible;
-        playerDataRepository.updateDiscordRelayVisibleAsync(data.uuid, visible);
-    }
-
     public void setNextStatus(String key) {
         StatusEnum current = sortStatus.getOrDefault(key, StatusEnum.Neutral);
         StatusEnum next;

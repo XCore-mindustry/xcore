@@ -142,42 +142,26 @@ public class PlayerProfileSettingsService {
     }
 
     public void updateLanguage(PlayerData targetData, String language) {
-        Session targetSession = sessionService.get(targetData.uuid);
-        if (targetSession != null) {
-            targetSession.updateLanguage(language);
-            return;
-        }
-
+        String normalized = language == null || language.isBlank() ? "auto" : language;
         mutate(targetData,
-                data -> data.language = language,
-                data -> playerDataRepository.updateLanguageAsync(data.uuid, language),
+                data -> data.language = normalized,
+                data -> playerDataRepository.updateLanguageAsync(data.uuid, normalized),
                 null,
                 false,
                 false);
     }
 
     public void updateTranslatorLanguage(PlayerData targetData, String language) {
-        Session targetSession = sessionService.get(targetData.uuid);
-        if (targetSession != null) {
-            targetSession.updateTranslatorLanguage(language);
-            return;
-        }
-
+        String normalized = language == null || language.isBlank() ? "off" : language;
         mutate(targetData,
-                data -> data.translatorLanguage = language,
-                data -> playerDataRepository.updateTranslatorLanguageAsync(data.uuid, language),
+                data -> data.translatorLanguage = normalized,
+                data -> playerDataRepository.updateTranslatorLanguageAsync(data.uuid, normalized),
                 null,
                 false,
                 false);
     }
 
     public void updateGlobalChatVisible(PlayerData targetData, boolean visible) {
-        Session targetSession = sessionService.get(targetData.uuid);
-        if (targetSession != null) {
-            targetSession.updateGlobalChatVisible(visible);
-            return;
-        }
-
         mutate(targetData,
                 data -> data.globalChatVisible = visible,
                 data -> playerDataRepository.updateGlobalChatVisibleAsync(data.uuid, visible),
@@ -187,12 +171,6 @@ public class PlayerProfileSettingsService {
     }
 
     public void updateDiscordRelayVisible(PlayerData targetData, boolean visible) {
-        Session targetSession = sessionService.get(targetData.uuid);
-        if (targetSession != null) {
-            targetSession.updateDiscordRelayVisible(visible);
-            return;
-        }
-
         mutate(targetData,
                 data -> data.discordRelayVisible = visible,
                 data -> playerDataRepository.updateDiscordRelayVisibleAsync(data.uuid, visible),

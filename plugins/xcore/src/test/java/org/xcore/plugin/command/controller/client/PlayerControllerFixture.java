@@ -4,6 +4,7 @@ import org.xcore.plugin.concurrent.Async;
 import org.xcore.plugin.concurrent.StorageExecutor;
 import org.xcore.plugin.database.repository.PlayerDataRepository;
 import org.xcore.plugin.service.LeaderboardService;
+import org.xcore.plugin.service.PlayerProfileSettingsService;
 import org.xcore.plugin.service.network.RedisObserverStateStore;
 import org.xcore.plugin.session.ObserverService;
 import org.xcore.plugin.session.SessionService;
@@ -25,10 +26,11 @@ public final class PlayerControllerFixture {
     public TopMenu topMenu = mock(TopMenu.class);
     public Async async = new Async(mock(StorageExecutor.class), Runnable::run);
     public LeaderboardService leaderboard = mock(LeaderboardService.class);
+    public PlayerProfileSettingsService profileSettings = mock(PlayerProfileSettingsService.class);
     public SessionService sessions = sessionFixture.build();
 
     public PlayerController build() {
         return new PlayerController(sessions, new ObserverService(sessions, observerStore, async),
-                menu, topMenu, async, leaderboard);
+                menu, topMenu, async, leaderboard, profileSettings);
     }
 }

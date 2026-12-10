@@ -176,8 +176,8 @@ class PlayerProfileSettingsServiceTest {
     }
 
     @Test
-    @DisplayName("updateLanguage for online session delegates to session helper")
-    void updateLanguage_onlineSession_delegatesToSessionHelper() {
+    @DisplayName("updateLanguage for online session writes the cached data and normalizes a blank language")
+    void updateLanguage_onlineSession_writesCachedDataAndNormalizesBlank() {
         SessionService sessionService = mock(SessionService.class);
         PlayerDataRepository repository = mock(PlayerDataRepository.class);
         PlayerDisplayService displayService = mock(PlayerDisplayService.class);
@@ -189,13 +189,18 @@ class PlayerProfileSettingsServiceTest {
 
         PlayerData targetData = new PlayerData("uuid-1", true);
         Session onlineSession = mock(Session.class);
-        onlineSession.data = targetData;
+        onlineSession.data = new PlayerData("uuid-1", true);
         when(sessionService.get("uuid-1")).thenReturn(onlineSession);
 
         service.updateLanguage(targetData, "uk_UA");
 
-        verify(onlineSession).updateLanguage("uk_UA");
-        verify(repository, never()).updateLanguageAsync(any(), any());
+        assertThat(onlineSession.data.language).isEqualTo("uk_UA");
+        verify(repository).updateLanguageAsync("uuid-1", "uk_UA");
+
+        service.updateLanguage(targetData, " ");
+
+        assertThat(onlineSession.data.language).isEqualTo("auto");
+        verify(repository).updateLanguageAsync("uuid-1", "auto");
     }
 
     @Test

@@ -16,6 +16,7 @@ import org.xcore.plugin.model.PlayerData;
 import org.xcore.plugin.model.PlayerPids;
 import org.xcore.plugin.permission.PermissionNodes;
 import org.xcore.plugin.service.LeaderboardService;
+import org.xcore.plugin.service.PlayerProfileSettingsService;
 import org.xcore.plugin.session.ObserverService;
 import org.xcore.plugin.session.Session;
 import org.xcore.plugin.session.SessionService;
@@ -37,6 +38,7 @@ public class PlayerController implements CloudClientController {
     private final TopMenu topMenu;
     private final Async async;
     private final LeaderboardService leaderboardService;
+    private final PlayerProfileSettingsService profileSettings;
 
     @Command("player|stats|me|player-statistics [target]")
     public void player(XCoreSender sender, @Argument("target") String target) {
@@ -150,7 +152,7 @@ public class PlayerController implements CloudClientController {
             return;
         }
 
-        session.data.leaderboard = !session.data.leaderboard;
+        profileSettings.updateLeaderboard(session.data, !session.data.leaderboard);
         if (!session.data.leaderboard) {
             leaderboardService.hide(sender.player());
         }
@@ -158,8 +160,6 @@ public class PlayerController implements CloudClientController {
         sender.send("commands-lb-success", args(
                 "leaderboardEnabled", String.valueOf(session.data.leaderboard)
         ));
-
-        sessionService.updateLeaderboard(session, session.data.leaderboard);
     }
 
     @Command("top")

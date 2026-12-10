@@ -12,6 +12,7 @@ import org.xcore.plugin.localization.TranslatorLanguagesProvider;
 import org.xcore.plugin.model.PlayerData;
 import org.xcore.plugin.service.DiscordLinkService;
 import org.xcore.plugin.service.NetworkService;
+import org.xcore.plugin.service.PlayerProfileSettingsService;
 import org.xcore.plugin.cases.RecentChatBuffer;
 import org.xcore.plugin.chat.ChatDeliveryService;
 import org.xcore.plugin.session.Session;
@@ -48,7 +49,8 @@ class SocialControllerTest {
                 mock(ChatDeliveryService.class),
                 mock(RecentChatBuffer.class),
                 mock(DiscordLinkService.class),
-                mock(DiscordMenu.class)
+                mock(DiscordMenu.class),
+                mock(PlayerProfileSettingsService.class)
         );
 
         XCoreSender sender = mock(XCoreSender.class);

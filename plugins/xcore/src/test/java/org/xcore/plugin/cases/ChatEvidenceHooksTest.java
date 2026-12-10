@@ -26,7 +26,7 @@ class ChatEvidenceHooksTest {
             security, format, votes, world.chat);
     private final SocialController social = new SocialController(world.sessions, world.network, world.config,
             world.secrets, mock(TranslatorLanguagesProvider.class), delivery, world.chat,
-            mock(DiscordLinkService.class), mock(DiscordMenu.class));
+            mock(DiscordLinkService.class), mock(DiscordMenu.class), mock(PlayerProfileSettingsService.class));
 
     private void teamChat(String text) {
         XCoreSender sender = mock(XCoreSender.class);

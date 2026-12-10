@@ -436,18 +436,6 @@ public class SessionService {
         return persisted;
     }
 
-    public void updateLeaderboard(Session session, boolean leaderboard) {
-        if (!hasData(session)) return;
-        session.data.leaderboard = leaderboard;
-        playerDataRepository.updateLeaderboardAsync(session.data.uuid, leaderboard);
-    }
-
-    public void setActiveBadge(Session session, String badgeId) {
-        if (!hasData(session)) return;
-        session.data.activeBadge = badgeId;
-        playerDataRepository.setActiveBadgeAsync(session.data.uuid, badgeId);
-    }
-
     public void addBlockedPrivateUuid(Session session, String blockedUuid) {
         if (!hasData(session)) return;
         session.data.blockedPrivateUuids.add(blockedUuid);
