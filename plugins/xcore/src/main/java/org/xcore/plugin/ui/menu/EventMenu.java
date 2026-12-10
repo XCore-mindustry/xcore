@@ -28,6 +28,8 @@ import org.xcore.plugin.service.map.MapPreviewService;
 import org.xcore.plugin.session.Session;
 import org.xcore.plugin.session.SessionService;
 import org.xcore.plugin.ui.MenuService;
+import org.xcore.plugin.ui.menu.event.EventBrowseView;
+import org.xcore.plugin.ui.menu.event.EventEditorView;
 import org.xcore.plugin.ui.menu.event.EventUiController;
 import org.xcore.plugin.ui.menu.event.EventUiModel.Catalog;
 import org.xcore.plugin.ui.menu.event.EventUiModel.Tab;
@@ -39,6 +41,7 @@ import org.xcore.plugin.vote.VoteService;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CompletionStage;
 import java.util.function.BiConsumer;
 
 /**
@@ -58,6 +61,8 @@ public class EventMenu extends Menu {
     private final MenuService menuService;
     private final Async async;
     private final Clock clock;
+    private final EventBrowseView browseView;
+    private final EventEditorView editorView;
 
     /** {@code clock} is in the server's own zone: the times of an event are the ones its staff plans by. */
     @Inject
@@ -65,7 +70,7 @@ public class EventMenu extends Menu {
                      MapService mapService, EventService eventService, EventEditorService eventEditorService,
                      EventViewService eventViewService, VoteService voteService, Provider<MapMenu> mapMenu,
                      MapPreviewService mapPreviewService, MenuService menuService, Async async,
-                     @Named("serverZone") Clock clock) {
+                     @Named("serverZone") Clock clock, EventBrowseView browseView, EventEditorView editorView) {
         super(secretsConfig, sessionService);
         this.mapService = mapService;
         this.eventService = eventService;
@@ -77,6 +82,8 @@ public class EventMenu extends Menu {
         this.menuService = menuService;
         this.async = async;
         this.clock = clock;
+        this.browseView = browseView;
+        this.editorView = editorView;
     }
 
     /** {@code /event}: the events to come, with the one that runs and the vote for another above them. */
@@ -94,8 +101,8 @@ public class EventMenu extends Menu {
         Viewer viewer = EventUiController.viewer(session);
         long requested = session.nextUiVersion();
         async.supply(() -> controller.fetch(Tab.UPCOMING, page, viewer)).thenMain((catalog, error) -> {
-            if (session.uiVersion() != requested) {
-                return; // The player opened something else while this was loading.
+            if (session.uiVersion() != requested || sessionService.get(uuid) != session) {
+                return; // The player opened something else or left while this was loading.
             }
             if (error != null || catalog == null) {
                 Log.err("Failed to load the events for " + uuid, error);
@@ -124,7 +131,7 @@ public class EventMenu extends Menu {
     }
 
     EventUiController controller(Session session) {
-        return new EventUiController(this, async, session, clock);
+        return new EventUiController(this, async, session, clock, browseView, editorView);
     }
 
     // =========================================================================
@@ -152,13 +159,10 @@ public class EventMenu extends Menu {
         return new Catalog(tab, found.page(), found.totalPages(), found.total(), found.events(), active);
     }
 
-    /** Blocking. {@code null} when there is no such event any more. */
-    public @Nullable Stored event(ObjectId id) {
-        var details = eventViewService.details(eventViewService.findById(id));
-        if (details.event() == null) {
-            return null;
-        }
-        return new Stored(details.event(), details.map(), name(details.author()));
+    /** Comes back {@code null} when there is no such event any more. */
+    public CompletionStage<@Nullable Stored> event(ObjectId id) {
+        return eventViewService.details(id).thenApply(details -> details.event() == null ? null
+                : new Stored(details.event(), details.map(), name(details.author())));
     }
 
     private static String name(@Nullable PlayerData author) {
@@ -222,15 +226,10 @@ public class EventMenu extends Menu {
         return choices;
     }
 
-    public int mapsPerPage() {
-        return secretsConfig.pagination.mapsPerPage;
-    }
-
     /** Opens the menu of {@code map} in place of this one. */
     public void openMap(Session session, MapData map) {
-        MapMenu maps = mapMenu.get();
-        if (maps != null && session.data != null) {
-            maps.map(session.data.uuid, map);
+        if (session.data != null) {
+            mapMenu.get().map(session.data.uuid, map);
         }
     }
 

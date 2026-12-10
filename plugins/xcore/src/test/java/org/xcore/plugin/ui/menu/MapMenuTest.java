@@ -32,6 +32,8 @@ import org.xcore.plugin.ui.MindustryMenuGateway;
 import org.xcore.plugin.ui.menu.EventMenu;
 import org.xcore.plugin.ui.menu.MapMenu;
 import org.xcore.plugin.ui.menu.MapMenuFixture;
+import org.xcore.plugin.ui.menu.event.EventBrowseView;
+import org.xcore.plugin.ui.menu.event.EventEditorView;
 import org.xcore.plugin.ui.menu.event.EventUiModel;
 import org.xcore.plugin.service.EventEditorService;
 import org.xcore.plugin.service.EventService;
@@ -158,7 +160,9 @@ class MapMenuTest {
         EventMenu realEventMenu = new EventMenu(secretsConfig, localSessionService, mapService,
                 mock(EventService.class), eventEditorService, eventViewService, mock(VoteService.class),
                 localMapProvider, mock(MapPreviewService.class), localMenuService,
-                new Async(InlineStorageExecutor.create(), Runnable::run), Clock.systemDefaultZone());
+                new Async(InlineStorageExecutor.create(), Runnable::run), Clock.systemDefaultZone(),
+                new EventBrowseView(Clock.systemDefaultZone()),
+                new EventEditorView(Clock.systemDefaultZone(), secretsConfig));
 
         Provider<EventMenu> eventMenuProvider = mock(Provider.class);
         when(eventMenuProvider.get()).thenReturn(realEventMenu);

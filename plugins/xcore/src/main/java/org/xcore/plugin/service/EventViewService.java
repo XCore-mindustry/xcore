@@ -13,6 +13,8 @@ import org.xcore.plugin.model.MapData;
 import org.xcore.plugin.model.PlayerData;
 
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionStage;
 
 @Singleton
 public class EventViewService {
@@ -34,15 +36,17 @@ public class EventViewService {
         return eventDataRepository.findActive().orElse(null);
     }
 
-    public EventDetails details(EventData event) {
-        if (event == null) {
-            return new EventDetails(null, null, null);
+    /** The event with its map and its author; all three {@code null} when there is no such event. */
+    public CompletionStage<EventDetails> details(ObjectId id) {
+        try {
+            return eventDataRepository.findByIdAsync(id).thenCompose(event -> event == null
+                    ? CompletableFuture.completedFuture(new EventDetails(null, null, null))
+                    : mapDataRepository.findByIdAsync(event.map).thenCombine(
+                            playerDataRepository.findByIdAsync(event.author),
+                            (map, author) -> new EventDetails(event, map, author)));
+        } catch (RuntimeException error) {
+            return CompletableFuture.failedFuture(error);
         }
-        return new EventDetails(event, findMap(event.map), findAuthor(event.author));
-    }
-
-    public EventData findById(ObjectId id) {
-        return eventDataRepository.findById(id);
     }
 
     /** @param author whose events {@link Listing#MINE} lists; ignored by the other listings */
@@ -56,20 +60,6 @@ public class EventViewService {
         int skip = (validPage - 1) * perPage;
         List<EventData> events = eventDataRepository.findPage(listing, author, skip, perPage);
         return new EventPage(events, total, validPage, pagination.totalPages());
-    }
-
-    private MapData findMap(ObjectId mapId) {
-        if (mapId == null) {
-            return null;
-        }
-        return mapDataRepository.findById(mapId);
-    }
-
-    private PlayerData findAuthor(ObjectId authorId) {
-        if (authorId == null) {
-            return null;
-        }
-        return playerDataRepository.findById(authorId);
     }
 
     public record EventDetails(EventData event, MapData map, PlayerData author) {}
