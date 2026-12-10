@@ -14,7 +14,6 @@ import org.xcore.plugin.permission.PermissionNodes;
 import org.xcore.plugin.model.Slice;
 import org.xcore.plugin.service.PlayerDisplayService;
 import org.xcore.plugin.service.moderation.AuditService;
-import org.xcore.plugin.service.moderation.DefaultAuditService;
 import org.xcore.plugin.session.Session;
 import org.xcore.plugin.session.SessionService;
 import org.xcore.plugin.ui.kit.Accent;
@@ -46,7 +45,7 @@ import static org.xcore.plugin.ui.kit.Texts.t;
 
 /**
  * Reactive Elm/MVI controller for Mindustry server-side Audit History inspection (/audit).
- * Replaces legacy AuditHistoryMenu and AuditHistoryFlows with responsive mobile/desktop cards,
+ * Responsive mobile/desktop cards,
  * in-dialog record inspection, and seamless session stack navigation.
  */
 public class AuditHistoryUiController implements UiController<AuditHistoryUiController.AuditHistoryModel, AuditHistoryUiController.AuditHistoryEvent> {
@@ -187,7 +186,6 @@ public class AuditHistoryUiController implements UiController<AuditHistoryUiCont
         record Close() implements AuditHistoryEvent {}
     }
 
-    private final AuditHistoryMenu menu;
     private final AuditService auditService;
     private final PlayerDisplayService playerDisplayService;
     private final SessionService sessionService;
@@ -195,14 +193,12 @@ public class AuditHistoryUiController implements UiController<AuditHistoryUiCont
     private final Session session;
     private final PlayerData targetData;
 
-    public AuditHistoryUiController(AuditHistoryMenu menu,
-                                    AuditService auditService,
+    public AuditHistoryUiController(AuditService auditService,
                                     PlayerDisplayService playerDisplayService,
                                     SessionService sessionService,
                                     Async async,
                                     Session session,
                                     PlayerData targetData) {
-        this.menu = menu;
         this.auditService = auditService;
         this.playerDisplayService = playerDisplayService;
         this.sessionService = sessionService;
@@ -211,12 +207,11 @@ public class AuditHistoryUiController implements UiController<AuditHistoryUiCont
         this.targetData = targetData;
     }
 
-    public AuditHistoryUiController(AuditHistoryMenu menu,
-                                    AuditService auditService,
+    public AuditHistoryUiController(AuditService auditService,
                                     SessionService sessionService,
                                     Session session,
                                     PlayerData targetData) {
-        this(menu, auditService, null, sessionService, null, session, targetData);
+        this(auditService, null, sessionService, null, session, targetData);
     }
 
     public AuditHistoryModel createInitialModel(AuditViewMode mode) {
@@ -253,11 +248,7 @@ public class AuditHistoryUiController implements UiController<AuditHistoryUiCont
                     ? List.of(current.targetDiscordId(), current.targetNickname())
                     : List.of(current.targetNickname());
 
-            if (auditService instanceof DefaultAuditService defaultService) {
-                slice = defaultService.findSummaryByActor(AuditActorType.PLAYER_ADMIN, lookupIds, cursor, RECORDS_PER_PAGE);
-            } else {
-                slice = auditService.findSummaryByActor(AuditActorType.PLAYER_ADMIN, lookupIds.getFirst(), cursor, RECORDS_PER_PAGE);
-            }
+            slice = auditService.findSummaryByActor(AuditActorType.PLAYER_ADMIN, lookupIds, cursor, RECORDS_PER_PAGE);
         }
 
         List<AuditRecordSummary> items = slice != null && slice.items() != null ? slice.items() : List.of();

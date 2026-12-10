@@ -1,16 +1,11 @@
-package org.xcore.plugin.event;
+package org.xcore.plugin.event.net.chat;
 
 import mindustry.gen.Player;
-import mindustry.gen.AdminRequestCallPacket;
-import mindustry.net.NetConnection;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.xcore.protocol.generated.messages.chat.ChatMessages.ChatMessageV1;
 import org.xcore.plugin.config.TomlXcoreConfig;
-import org.xcore.plugin.event.net.admin.AdminRequestHandler;
-import org.xcore.plugin.event.net.chat.ChatMessageHandler;
-import org.xcore.plugin.event.net.chat.VoteChatInterceptor;
 import org.xcore.plugin.service.ChatFormatService;
 import org.xcore.plugin.service.NetworkService;
 import org.xcore.plugin.service.SecurityService;
@@ -26,7 +21,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-class NetEventServiceTest {
+class ChatMessageHandlerTest {
 
     private SessionService sessionService;
     private TomlXcoreConfig config;
@@ -35,8 +30,7 @@ class NetEventServiceTest {
     private VoteService voteService;
     private SecurityService securityService;
     private ChatFormatService chatFormatService;
-    private AdminRequestHandler adminRequestHandler;
-    private NetEventService service;
+    private ChatMessageHandler handler;
 
     @BeforeEach
     void setUp() {
@@ -47,10 +41,9 @@ class NetEventServiceTest {
         voteService = mock(VoteService.class);
         securityService = mock(SecurityService.class);
         chatFormatService = mock(ChatFormatService.class);
-        adminRequestHandler = mock(AdminRequestHandler.class);
         VoteChatInterceptor voteChatInterceptor = new VoteChatInterceptor(sessionService, voteService);
 
-        ChatMessageHandler chatMessageHandler = new ChatMessageHandler(
+        handler = new ChatMessageHandler(
                 config,
                 chatDeliveryService,
                 network,
@@ -58,11 +51,6 @@ class NetEventServiceTest {
                 chatFormatService,
                 voteChatInterceptor,
                 mock(RecentChatBuffer.class)
-        );
-
-        service = new NetEventService(
-                chatMessageHandler,
-                adminRequestHandler
         );
     }
 
@@ -74,7 +62,7 @@ class NetEventServiceTest {
         when(voteService.isVoting()).thenReturn(false);
         when(securityService.checkAndNotifyMuted(author)).thenReturn(true);
 
-        service.chat(author, "hello");
+        handler.handle(author, "hello");
 
         verify(chatFormatService, never()).formatChat(any(), any());
         verify(chatDeliveryService, never()).deliverGlobal(any(), any());
@@ -91,22 +79,11 @@ class NetEventServiceTest {
         when(voteService.isVoting()).thenReturn(false);
         when(securityService.checkAndNotifyMuted(author)).thenReturn(false);
 
-        service.chat(author, "he`llo");
+        handler.handle(author, "he`llo");
 
         verify(chatFormatService).formatChat(author, "he`llo");
         verify(author).sendMessage("formatted", author, "he`llo");
         verify(chatDeliveryService).deliverGlobal(author, "he`llo");
         verify(network).post(new ChatMessageV1("Tester", "he*llo", "main"));
-    }
-
-    @Test
-    @DisplayName("adminRequest delegates to adminRequestHandler")
-    void adminRequest_delegatesToHandler() {
-        NetConnection con = mock(NetConnection.class);
-        AdminRequestCallPacket packet = new AdminRequestCallPacket();
-
-        service.adminRequest(con, packet);
-
-        verify(adminRequestHandler).handle(con, packet);
     }
 }

@@ -88,7 +88,6 @@ class PlayerMenuTest {
 
         playerDataRepository = mock(PlayerDataRepository.class);
         auditHistoryMenu = new AuditHistoryMenu(secretsConfig, sessionService, auditService, menuService);
-        auditHistoryMenu.init();
         when(playerDisplayService.resolveBaseName(any(), any())).thenAnswer(invocation -> {
             PlayerData data = invocation.getArgument(0);
             return data.nickname;
@@ -345,7 +344,6 @@ class PlayerMenuTest {
         when(localization.format(anyString())).thenAnswer(invocation -> invocation.getArgument(0));
         when(localization.format(anyString(), anyMap())).thenAnswer(invocation -> invocation.getArgument(0));
         when(localization.getLocale()).thenReturn(Locale.US);
-        when(localization.getLanguageName(anyString(), anyString())).thenReturn("English");
         session.localization = localization;
 
         return session;
@@ -386,7 +384,6 @@ class PlayerMenuTest {
         when(localization.format(anyString())).thenAnswer(invocation -> invocation.getArgument(0));
         when(localization.format(anyString(), anyMap())).thenAnswer(invocation -> invocation.getArgument(0));
         when(localization.getLocale()).thenReturn(Locale.US);
-        when(localization.getLanguageName(anyString(), anyString())).thenReturn("English");
         s.localization = localization;
 
         return s;

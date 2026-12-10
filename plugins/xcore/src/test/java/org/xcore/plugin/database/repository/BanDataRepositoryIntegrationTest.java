@@ -222,7 +222,7 @@ class BanDataRepositoryIntegrationTest {
         var players = new PlayerDataRepositoryFixture();
         players.database = database;
         players.secrets = config;
-        var auditService = new org.xcore.plugin.service.moderation.DefaultAuditService(auditRepository,
+        var auditService = new org.xcore.plugin.service.moderation.AuditService(auditRepository,
                 new org.xcore.plugin.config.TomlXcoreConfig());
         var service = new org.xcore.plugin.service.moderation.ModerationService(
                 players.build(), repository,

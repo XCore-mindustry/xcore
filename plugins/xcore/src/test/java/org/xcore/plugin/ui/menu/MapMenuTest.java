@@ -29,17 +29,16 @@ import org.xcore.plugin.session.Session;
 import org.xcore.plugin.session.SessionService;
 import org.xcore.plugin.ui.MenuService;
 import org.xcore.plugin.ui.MindustryMenuGateway;
-import org.xcore.plugin.ui.flow.MenuMode;
 import org.xcore.plugin.ui.menu.EventMenu;
 import org.xcore.plugin.ui.menu.MapMenu;
 import org.xcore.plugin.ui.menu.MapMenuFixture;
 import org.xcore.plugin.ui.menu.event.EventUiModel;
-import org.xcore.plugin.ui.route.MenuRoute;
 import org.xcore.plugin.service.EventEditorService;
 import org.xcore.plugin.service.EventService;
 import org.xcore.plugin.service.EventViewService;
 import org.xcore.plugin.service.map.MapPreviewService;
 import org.xcore.plugin.vote.VoteService;
+import org.xcore.testkit.ui.UiWireMessage;
 
 import java.time.Clock;
 import java.util.Locale;
@@ -69,7 +68,6 @@ class MapMenuTest {
         fixture.secrets = secretsConfig;
         fixture.sessions = sessions;
         fixture.maps = mapDataRepository;
-        fixture.events = eventDataRepository;
         fixture.mapService = mapService;
         fixture.eventMenu = eventMenu;
         fixture.menuService = menus;
@@ -97,7 +95,6 @@ class MapMenuTest {
         Provider<EventMenu> eventMenu = mock(Provider.class);
 
         mapMenu = menu(config, sessionService, eventMenu, menuService);
-        mapMenu.init();
 
         originalState = mindustry.Vars.state;
         mindustry.Vars.state = new GameState();
@@ -112,34 +109,6 @@ class MapMenuTest {
     @AfterEach
     void tearDown() {
         mindustry.Vars.state = originalState;
-    }
-
-    @Test
-    void legacyMenuDoesNotShowAttributionFromAMismatchedFileAlias() {
-        var data = new MapData("Map1", "other.msav", "author", "pvp");
-        data.id = new org.bson.types.ObjectId();
-        data.discordUpload = new org.xcore.plugin.model.MapDiscordUpload("123", "Foreign", 1791806400000L, null, null);
-        when(mapDataRepository.findById(data.id)).thenReturn(data);
-        when(mapService.findPersistedMap(data)).thenReturn(createMap("Map1"));
-        mapMenu.map("viewer-1", data);
-        var content = org.mockito.ArgumentCaptor.forClass(String.class);
-        verify(gateway).menu(eq(session.player), eq(0), anyString(), content.capture(), any());
-        assertThat(content.getValue()).doesNotContain("map-upload-submitter", "map-upload-date");
-    }
-
-    @Test
-    void legacyMenuShowsInstalledFileAttributionEvenWhenStatisticsUseAnAlias() {
-        var data = new MapData("Map1", "old-name.msav", "author", "pvp");
-        data.id = new org.bson.types.ObjectId();
-        var installed = createMap("Map1");
-        when(mapDataRepository.findById(data.id)).thenReturn(data);
-        when(mapService.findPersistedMap(data)).thenReturn(installed);
-        when(mapService.discordUploadFor(installed)).thenReturn(new org.xcore.plugin.model.MapDiscordUpload(
-                "123456789012345678", "Reviewer", 1791806400000L, "234567890123456789", "Creator", "reviewer", "creator"));
-        mapMenu.map("viewer-1", data);
-        var content = org.mockito.ArgumentCaptor.forClass(String.class);
-        verify(gateway).menu(eq(session.player), eq(0), anyString(), content.capture(), any());
-        assertThat(content.getValue()).contains("map-upload-submitter", "map-upload-creator");
     }
 
     @Test
@@ -160,109 +129,6 @@ class MapMenuTest {
             verify(gateway).menu(eq(session.player), eq(0), anyString(), content.capture(), any());
             assertThat(content.getValue()).contains("map-vote-content", "map-upload-creator");
         } finally { mindustry.gen.Groups.player = previousPlayers; }
-    }
-
-    @Test
-    @DisplayName("maps renders routed screen with route metadata")
-    void maps_rendersRoutedScreenWithRouteMetadata() {
-        when(mapService.getAvailableMaps()).thenReturn(Seq.with(
-                createMap("Map1"), createMap("Map2")
-        ));
-
-        mapMenu.maps("viewer-1", 1);
-
-        assertThat(session.activeScreen()).isNotNull();
-        assertThat(session.activeScreen().hasRoute()).isTrue();
-        assertThat(session.activeScreen().route().id()).isEqualTo("map.maps");
-        assertThat(session.activeScreen().mode()).isEqualTo(MenuMode.NORMAL);
-        verify(gateway).menu(eq(session.player), eq(0), eq("commands-maps-title"), any(), any());
-    }
-
-    @Test
-    @DisplayName("maps pagination next and previous transitions pages")
-    void maps_pagination_nextAndPreviousTransitionsPages() {
-        when(mapService.getAvailableMaps()).thenReturn(Seq.with(
-                createMap("Map1"), createMap("Map2"), createMap("Map3")
-        ));
-
-        mapMenu.maps("viewer-1", 1);
-
-        assertThat(session.activeScreen().route().intParam("page", 0)).isEqualTo(1);
-
-        menuService.onMenuOption(session, 2); // next after map rows
-
-        assertThat(session.activeScreen()).isNotNull();
-        assertThat(session.activeScreen().route().intParam("page", 0)).isEqualTo(2);
-        verify(gateway, times(2)).menu(eq(session.player), eq(0), eq("commands-maps-title"), any(), any());
-
-        menuService.onMenuOption(session, 1); // previous after map row
-
-        assertThat(session.activeScreen()).isNotNull();
-        assertThat(session.activeScreen().route().intParam("page", 0)).isEqualTo(1);
-        verify(gateway, times(3)).menu(eq(session.player), eq(0), eq("commands-maps-title"), any(), any());
-    }
-
-    @Test
-    @DisplayName("maps selecting a map opens legacy map detail and pushes history")
-    void maps_selectingMap_opensRoutedMapDetailViaRouteHistory() {
-        when(mapService.getAvailableMaps()).thenReturn(Seq.with(createMap("Map1")));
-        MapData mapData = new MapData("Map1", "Map1.msav", "author", "pvp");
-        mapData.id = new org.bson.types.ObjectId();
-        when(mapDataRepository.findOrCreate(anyString(), anyString(), anyString(), anyString()))
-                .thenReturn(mapData);
-        when(mapDataRepository.findById(mapData.id)).thenReturn(mapData);
-        when(mapService.findPersistedMap(any())).thenReturn(null);
-
-        mapMenu.maps("viewer-1", 1);
-
-        menuService.onMenuOption(session, 0); // select map
-
-        verify(mapDataRepository).findOrCreate(anyString(), anyString(), anyString(), anyString());
-        assertThat(session.hasHistory()).isFalse();
-        assertThat(session.hasRouteHistory()).isTrue();
-        assertThat(session.activeScreen()).isNotNull();
-        assertThat(session.activeScreen().hasRoute()).isTrue();
-        assertThat(session.activeScreen().route()).isEqualTo(
-                MenuRoute.of("map.details").withParam("mapId", mapData.id.toHexString())
-        );
-    }
-
-    @Test
-    @DisplayName("map renders routed screen with route metadata")
-    void map_rendersRoutedScreenWithRouteMetadata() {
-        MapData mapData = new MapData("Map1", "Map1.msav", "author", "pvp");
-        mapData.id = new org.bson.types.ObjectId();
-        when(mapDataRepository.findById(mapData.id)).thenReturn(mapData);
-        when(mapService.findPersistedMap(any())).thenReturn(null);
-
-        mapMenu.map("viewer-1", mapData);
-
-        assertThat(session.activeScreen()).isNotNull();
-        assertThat(session.activeScreen().hasRoute()).isTrue();
-        assertThat(session.activeScreen().route()).isEqualTo(
-                MenuRoute.of("map.details").withParam("mapId", mapData.id.toHexString())
-        );
-        assertThat(session.activeScreen().mode()).isEqualTo(MenuMode.NORMAL);
-        verify(gateway).menu(eq(session.player), eq(0), eq("commands-map-title"), eq("commands-map-content"), any());
-    }
-
-    @Test
-    @DisplayName("map maps action opens routed maps via route history")
-    void map_mapsAction_opensRoutedMapsViaRouteHistory() {
-        MapData mapData = new MapData("Map1", "Map1.msav", "author", "pvp");
-        mapData.id = new org.bson.types.ObjectId();
-        when(mapDataRepository.findById(mapData.id)).thenReturn(mapData);
-        when(mapService.findPersistedMap(any())).thenReturn(null);
-        when(mapService.getAvailableMaps()).thenReturn(Seq.with(createMap("Map1")));
-
-        mapMenu.map("viewer-1", mapData);
-
-        menuService.onMenuOption(session, 3); // maps
-
-        assertThat(session.hasHistory()).isFalse();
-        assertThat(session.hasRouteHistory()).isTrue();
-        assertThat(session.activeScreen()).isNotNull();
-        assertThat(session.activeScreen().route()).isEqualTo(MenuRoute.of("map.maps").withParam("page", "1"));
     }
 
     @Test
@@ -295,7 +161,6 @@ class MapMenuTest {
         Provider<EventMenu> eventMenuProvider = mock(Provider.class);
         when(eventMenuProvider.get()).thenReturn(realEventMenu);
         MapMenu eventMapMenu = menu(eventConfig, localSessionService, eventMenuProvider, localMenuService);
-        eventMapMenu.init();
         when(localMapProvider.get()).thenReturn(eventMapMenu);
 
         MapData mapData = new MapData("Map1", "Map1.msav", "author", "pvp");
@@ -307,13 +172,15 @@ class MapMenuTest {
 
         eventMapMenu.map("viewer-1", mapData);
 
-        localMenuService.onMenuOption(eventSession, 4);
+        localMenuService.onMenuBuilderResult(eventSession,
+                new UiWireMessage.Choose(localMenuService.getMenuBuilderId(), 0, "action:create_event").toMenuResult());
 
         assertThat(eventSession.hasHistory()).isFalse();
         assertThat(eventSession.activePrompt()).isNull();
         assertThat(eventSession.textHandler).isNull();
-        verify(localGateway).menuBuilder(eq(eventSession.player), anyInt(), anyLong(), any(), eq(false), eq(true),
-                eq(true), any());
+        // The map dialog, then the editor in its place.
+        verify(localGateway, times(2)).menuBuilder(eq(eventSession.player), anyInt(), anyLong(), any(), eq(false),
+                eq(true), eq(true), any());
         EventUiModel shown = (EventUiModel) eventSession.activeUiSession().model();
         assertThat(shown.view()).isEqualTo(EventUiModel.View.EDITOR);
         assertThat(shown.editing().draft().map()).isEqualTo(EventEditorService.MapChoice.of(mapData));
@@ -330,33 +197,6 @@ class MapMenuTest {
 
         assertThat(session.activeScreen()).isNull();
         verify(gateway, never()).menu(any(), anyInt(), anyString(), anyString(), any());
-    }
-
-    @Test
-    @DisplayName("maps back action returns to previous menu")
-    void maps_backAction_returnsToPreviousMenu() {
-        when(mapService.getAvailableMaps()).thenReturn(Seq.with(createMap("Map1")));
-
-        final boolean[] ran = {false};
-        session.pushHistory(() -> ran[0] = true);
-
-        mapMenu.maps("viewer-1", 1);
-
-        menuService.onMenuOption(session, 1); // back (after map row)
-
-        assertThat(ran[0]).isTrue();
-    }
-
-    @Test
-    @DisplayName("maps close action clears active screen")
-    void maps_closeAction_clearsActiveScreen() {
-        when(mapService.getAvailableMaps()).thenReturn(Seq.with(createMap("Map1")));
-
-        mapMenu.maps("viewer-1", 1);
-
-        menuService.onMenuOption(session, 1); // close
-
-        assertThat(session.activeScreen()).isNull();
     }
 
     private Map createMap(String name) {

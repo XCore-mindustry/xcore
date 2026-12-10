@@ -27,17 +27,17 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-class DefaultAuditServiceTest {
+class AuditServiceTest {
 
     private AuditRecordRepository repository;
-    private DefaultAuditService service;
+    private AuditService service;
 
     @BeforeEach
     void setUp() {
         repository = mock(AuditRecordRepository.class);
         TomlXcoreConfig config = new TomlXcoreConfig();
         config.server.name = "mini-pvp";
-        service = new DefaultAuditService(repository, config);
+        service = new AuditService(repository, config);
     }
 
     @Test

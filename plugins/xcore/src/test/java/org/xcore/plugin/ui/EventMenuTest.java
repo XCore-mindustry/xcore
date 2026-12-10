@@ -40,7 +40,6 @@ import org.xcore.plugin.session.Session;
 import org.xcore.plugin.session.SessionService;
 import org.xcore.plugin.ui.menu.EventMenu;
 import org.xcore.plugin.ui.menu.MapMenu;
-import org.xcore.plugin.ui.menu.event.EventUiBackend;
 import org.xcore.plugin.ui.menu.event.EventUiController;
 import org.xcore.plugin.ui.menu.event.EventUiModel;
 import org.xcore.plugin.ui.menu.event.EventUiModel.Catalog;
@@ -425,14 +424,14 @@ class EventMenuTest {
         when(mapDataRepository.findById(map.id)).thenReturn(map);
         when(playerDataRepository.findById(event.author)).thenReturn(author);
 
-        assertThat(eventMenu.event(event.id)).isEqualTo(new EventUiBackend.Stored(event, map, "plain"));
+        assertThat(eventMenu.event(event.id)).isEqualTo(new EventMenu.Stored(event, map, "plain"));
 
         author.customNickname = "[gold]custom";
         assertThat(eventMenu.event(event.id).author()).isEqualTo("[gold]custom");
 
         when(playerDataRepository.findById(event.author)).thenReturn(null);
         when(mapDataRepository.findById(map.id)).thenReturn(null);
-        assertThat(eventMenu.event(event.id)).isEqualTo(new EventUiBackend.Stored(event, null, ""));
+        assertThat(eventMenu.event(event.id)).isEqualTo(new EventMenu.Stored(event, null, ""));
 
         assertThat(eventMenu.event(new ObjectId())).isNull();
     }

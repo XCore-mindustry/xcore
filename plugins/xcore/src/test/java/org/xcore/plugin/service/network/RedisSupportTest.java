@@ -32,7 +32,7 @@ class RedisSupportTest {
         TomlXcoreConfig config = new TomlXcoreConfig();
         config.server.name = "mini-pvp";
         RedisEnvelopeFactory factory = new RedisEnvelopeFactory(config, new Gson());
-        RedisStreamRouter.Route route = new RedisStreamRouter.Route("xcore:evt:chat:message", "chat.message", 60_000L);
+        RedisProtocolRouteAdapter.Route route = new RedisProtocolRouteAdapter.Route("xcore:evt:chat:message", "chat.message", 60_000L);
 
         var first = factory.eventFields(route, "{\"message\":\"hello\"}", 1_000L);
         var second = factory.eventFields(route, "{\"message\":\"hello\"}", 1_000L);
@@ -43,5 +43,14 @@ class RedisSupportTest {
         assertThat(first.get("payload_json")).isEqualTo("{\"message\":\"hello\"}");
         assertThat(first.get("idempotency_key")).isEqualTo(second.get("idempotency_key"));
         assertThat(first.get("event_id")).isNotBlank();
+    }
+
+    @Test
+    @DisplayName("account operations answer only the exact requester and reply stream pairs")
+    void replyAllowlistRequiresExactRequesterPair() {
+        assertThat(RedisNetworkBackend.isAllowedAccountReply("web", "xcore:rpc:resp:web")).isTrue();
+        assertThat(RedisNetworkBackend.isAllowedAccountReply("discord-bot", "xcore:rpc:resp:discord")).isTrue();
+        assertThat(RedisNetworkBackend.isAllowedAccountReply("web", "xcore:rpc:resp:discord")).isFalse();
+        assertThat(RedisNetworkBackend.isAllowedAccountReply("other", "xcore:rpc:resp:other")).isFalse();
     }
 }

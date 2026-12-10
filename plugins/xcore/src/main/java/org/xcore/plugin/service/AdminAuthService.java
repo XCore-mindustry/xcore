@@ -136,10 +136,6 @@ public class AdminAuthService {
         authStatusBroadcaster.pushStatus(player, isLinked, data.discordUsername, mayLogIn, hasPassword, player.admin);
     }
 
-    public AuthResult authenticate(Player player, String password) {
-        return authenticate(player, password, false);
-    }
-
     public record PasswordVerificationResult(boolean success, boolean created, String messageKey) {}
 
     /**
@@ -303,53 +299,9 @@ public class AdminAuthService {
         return liveHasPassword && live.password.equals(credentials.password);
     }
 
-    public AuthResult authenticate(Player player, String password, boolean rememberDevice) {
-        AuthResult rejected = rejectLogin(player, password);
-        if (rejected != null) {
-            return rejected;
-        }
-
-        Session session = sessionService.get(player.uuid());
-        PlayerData data = session.data;
-
-        PasswordVerificationResult verification = checkPassword(data, password);
-
-        if (verification.success()) {
-            rateLimits.remove(player.uuid());
-
-            grantAdmin(player, session);
-
-            String mintedToken = null;
-            if (rememberDevice) {
-                mintedToken = generateDeviceToken();
-                String tokenHash = hashToken(mintedToken);
-                long expiresAt = System.currentTimeMillis() + TOKEN_TTL_MILLIS;
-                data.addDeviceToken(tokenHash, expiresAt);
-                playerDataRepository.save(data);
-            }
-
-            return new AuthResult(
-                verification.created() ? AuthResultStatus.PASSWORD_CREATED : AuthResultStatus.SUCCESS,
-                verification.messageKey(),
-                mintedToken
-            );
-        } else {
-            return new AuthResult(AuthResultStatus.WRONG_PASSWORD, verification.messageKey());
-        }
-    }
-
-    public AuthResult authenticateToken(Player player, String token) {
-        AuthResult result = resumeWithToken(player, token);
-        if (result.isSuccess()) {
-            // Save in case expired tokens got purged during hasDeviceToken
-            playerDataRepository.save(sessionService.get(player.uuid()).data);
-        }
-        return result;
-    }
-
     /**
-     * {@link #authenticateToken} without the write: nothing here leaves the game thread or
-     * waits on the database. After a success the caller stores the player's data, because
+     * Resumes a staff login with a remembered device token. Nothing here leaves the game thread
+     * or waits on the database. After a success the caller stores the player's data, because
      * looking the token up drops the expired ones.
      */
     public AuthResult resumeWithToken(Player player, String token) {

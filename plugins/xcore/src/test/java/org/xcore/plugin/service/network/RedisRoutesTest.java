@@ -51,9 +51,9 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-class RedisStreamRouterTest {
+class RedisRoutesTest {
 
-    private final RedisStreamRouter router = new RedisStreamRouter();
+    private final RedisProtocolRouteAdapter router = new RedisProtocolRouteAdapter();
 
     @Test
     @DisplayName("route rejects unsupported payload types without synthesizing transport metadata")

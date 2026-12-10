@@ -3,7 +3,6 @@ package org.xcore.plugin.ui.menu;
 import jakarta.inject.Provider;
 import org.xcore.plugin.config.TomlSecretsConfig;
 import org.xcore.plugin.config.TomlXcoreConfig;
-import org.xcore.plugin.database.repository.EventDataRepository;
 import org.xcore.plugin.database.repository.MapDataRepository;
 import org.xcore.plugin.service.MapService;
 import org.xcore.plugin.service.map.MapContentHashService;
@@ -29,7 +28,6 @@ public final class MapMenuFixture {
     public TomlSecretsConfig secrets = new TomlSecretsConfig();
     public SessionService sessions = mock(SessionService.class);
     public MapDataRepository maps = mock(MapDataRepository.class);
-    public EventDataRepository events = mock(EventDataRepository.class);
     public MapService mapService = mock(MapService.class);
     @SuppressWarnings("unchecked")
     public Provider<EventMenu> eventMenu = mock(Provider.class);
@@ -47,7 +45,7 @@ public final class MapMenuFixture {
 
     public MapMenu build() {
         var cache = summaryCache != null ? summaryCache : new MapSummaryCache(maps, Clock.systemUTC());
-        return new MapMenu(config, secrets, sessions, maps, events, mapService, eventMenu, menuService,
+        return new MapMenu(config, secrets, sessions, maps, mapService, eventMenu, menuService,
                 previews, observers, hashing, cache);
     }
 }

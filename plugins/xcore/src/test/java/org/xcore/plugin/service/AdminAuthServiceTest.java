@@ -67,7 +67,7 @@ class AdminAuthServiceTest {
         session.data = new PlayerData();
         when(sessionService.get("uuid-1")).thenReturn(session);
 
-        var result = authService.authenticate(player, "123");
+        var result = login(player, "123", false);
         assertThat(result.status()).isEqualTo(AuthResultStatus.PASSWORD_TOO_SHORT);
     }
 
@@ -82,7 +82,7 @@ class AdminAuthServiceTest {
         liveSession(player, data);
         mayLogIn(data, true);
 
-        var result = authService.authenticate(player, "secret123");
+        var result = login(player, "secret123", false);
         assertThat(result.status()).isEqualTo(AuthResultStatus.SETUP_REQUIRED);
         assertThat(data.password).isEmpty();
         verify(playerDataRepository, never()).save(any());
@@ -114,7 +114,7 @@ class AdminAuthServiceTest {
         Session session = liveSession(player, data);
         mayLogIn(data, true);
 
-        var result = authService.authenticate(player, "wrongPassword");
+        var result = login(player, "wrongPassword", false);
         assertThat(result.status()).isEqualTo(AuthResultStatus.WRONG_PASSWORD);
         assertThat(result.isSuccess()).isFalse();
         verify(player, never()).admin(true);
@@ -132,7 +132,7 @@ class AdminAuthServiceTest {
         Session session = liveSession(player, data);
         mayLogIn(data, false);
 
-        var result = authService.authenticate(player, "secret123");
+        var result = login(player, "secret123", false);
         assertThat(result.status()).isEqualTo(AuthResultStatus.DISCORD_APPROVAL_REQUIRED);
         assertThat(data.password).isEmpty();
         verify(playerDataRepository, never()).save(any());
@@ -151,13 +151,13 @@ class AdminAuthServiceTest {
         Session session = liveSession(player, data);
         mayLogIn(data, false);
 
-        var result = authService.authenticate(player, "correctPassword");
+        var result = login(player, "correctPassword", false);
         assertThat(result.status()).isEqualTo(AuthResultStatus.DISCORD_APPROVAL_REQUIRED);
         verify(player, never()).admin(true);
     }
 
     @Test
-    @DisplayName("Login with rememberDevice mints token and authenticateToken succeeds")
+    @DisplayName("Login with rememberDevice mints token and resumeWithToken succeeds")
     void rememberDeviceMintsTokenAndAllowsTokenLogin() {
         Player player = RolesWorld.player("uuid-1");
         Administration.PlayerInfo info = new Administration.PlayerInfo();
@@ -171,14 +171,14 @@ class AdminAuthServiceTest {
         Session session = liveSession(player, data);
         mayLogIn(data, true);
 
-        var result = authService.authenticate(player, "correctPassword", true);
+        var result = login(player, "correctPassword", true);
         assertThat(result.status()).isEqualTo(AuthResultStatus.SUCCESS);
         assertThat(result.token()).isNotNull().isNotEmpty();
         assertThat(data.deviceTokenHashes).isNotEmpty();
 
         // Now test token login
         String token = result.token();
-        var tokenResult = authService.authenticateToken(player, token);
+        var tokenResult = authService.resumeWithToken(player, token);
         assertThat(tokenResult.status()).isEqualTo(AuthResultStatus.SUCCESS);
         assertThat(tokenResult.isSuccess()).isTrue();
 
@@ -188,8 +188,17 @@ class AdminAuthServiceTest {
         verify(player).admin(false);
 
         // Next token login must fail
-        var failedResult = authService.authenticateToken(player, token);
+        var failedResult = authService.resumeWithToken(player, token);
         assertThat(failedResult.status()).isEqualTo(AuthResultStatus.TOKEN_INVALID);
+    }
+
+    /** A password login as the game runs it: the refusals, the hash on a copy, then the result applied. */
+    private AdminAuthService.AuthResult login(Player player, String password, boolean rememberDevice) {
+        var rejected = authService.rejectLogin(player, password);
+        if (rejected != null) return rejected;
+        var live = sessionService.get(player.uuid()).data;
+        var credentials = PlayerData.builder().uuid(live.uuid).password(live.password).build();
+        return authService.applyLogin(player, credentials, authService.checkPassword(credentials, password), rememberDevice);
     }
 
     private Session liveSession(Player player, PlayerData data) {
