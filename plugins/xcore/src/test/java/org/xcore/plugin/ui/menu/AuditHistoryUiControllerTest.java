@@ -406,7 +406,7 @@ class AuditHistoryUiControllerTest {
             session.localization = LayoutAssert.localization(language);
             AuditHistoryUiController controller = new AuditHistoryUiController(auditService, sessionService, session, targetData);
             var list = listModel(controller, records);
-            var copied = list.withDetails(LONG_ID, banRecord(LONG_ID)).withFeedback(
+            var copied = list.withDetails(LONG_ID, banRecord(LONG_ID)).withFeedbackMessage(
                     "[lime]" + mindustry.gen.Iconc.ok + " " + session.locale().t("audit-menu-copy-id-success") + "[]");
             for (var model : List.of(list, list.withMode(AuditHistoryUiController.AuditViewMode.ACTOR),
                     list.withDetails(LONG_ID, banRecord(LONG_ID)), copied)) {

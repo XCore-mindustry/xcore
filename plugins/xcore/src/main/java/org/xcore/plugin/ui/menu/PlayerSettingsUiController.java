@@ -1,6 +1,7 @@
 package org.xcore.plugin.ui.menu;
 
 import arc.util.Strings;
+import lombok.With;
 import mindustry.gen.Iconc;
 import mindustry.gen.Player;
 import mindustry.ui.builder.MenuResult;
@@ -119,19 +120,19 @@ public class PlayerSettingsUiController implements UiController<PlayerSettingsUi
             String nickname,
             String username,
             /** What is typed into the username field; {@link #username} is what is saved. */
-            String usernameDraft,
-            boolean canChangeUsername,
-            IdentityDisplayMode identityDisplayMode,
-            String customNickname,
-            String description,
-            boolean globalChatVisible,
-            boolean discordRelayVisible,
-            boolean leaderboard,
+            @With String usernameDraft,
+            @With boolean canChangeUsername,
+            @With IdentityDisplayMode identityDisplayMode,
+            @With String customNickname,
+            @With String description,
+            @With boolean globalChatVisible,
+            @With boolean discordRelayVisible,
+            @With boolean leaderboard,
             String activeBadge,
-            String previewBadge,
-            String language,
-            String translatorLanguage,
-            String badgeSymbolColorMode,
+            @With String previewBadge,
+            @With String language,
+            @With String translatorLanguage,
+            @With String badgeSymbolColorMode,
             Set<String> unlockedBadges,
             boolean isAdmin,
             String playerColorHex,
@@ -165,73 +166,9 @@ public class PlayerSettingsUiController implements UiController<PlayerSettingsUi
                     feedbackMessage, isSuccess);
         }
 
-        public SettingsModel withUsernameDraft(String draft) {
-            return new SettingsModel(targetUuid, nickname, username, draft, canChangeUsername,
-                    identityDisplayMode, customNickname, description, globalChatVisible,
-                    discordRelayVisible, leaderboard, activeBadge, previewBadge, language, translatorLanguage,
-                    badgeSymbolColorMode, unlockedBadges, isAdmin, playerColorHex, tab, badgesFilter,
-                    feedbackMessage, isSuccess);
-        }
-
-        public SettingsModel withCanChangeUsername(boolean can) {
-            return new SettingsModel(targetUuid, nickname, username, usernameDraft, can,
-                    identityDisplayMode, customNickname, description, globalChatVisible,
-                    discordRelayVisible, leaderboard, activeBadge, previewBadge, language, translatorLanguage,
-                    badgeSymbolColorMode, unlockedBadges, isAdmin, playerColorHex, tab, badgesFilter,
-                    feedbackMessage, isSuccess);
-        }
-
-        public SettingsModel withIdentityDisplayMode(IdentityDisplayMode mode) {
-            return new SettingsModel(targetUuid, nickname, username, usernameDraft, canChangeUsername,
-                    mode, customNickname, description, globalChatVisible,
-                    discordRelayVisible, leaderboard, activeBadge, previewBadge, language, translatorLanguage,
-                    badgeSymbolColorMode, unlockedBadges, isAdmin, playerColorHex, tab, badgesFilter,
-                    feedbackMessage, isSuccess);
-        }
-
         /** Whether the username can be typed: once after it is granted, and always by an admin. */
         public boolean usernameEditable() {
             return canChangeUsername || isAdmin;
-        }
-
-        public SettingsModel withCustomNickname(String nick) {
-            return new SettingsModel(targetUuid, nickname, username, usernameDraft, canChangeUsername,
-                    identityDisplayMode, nick, description, globalChatVisible,
-                    discordRelayVisible, leaderboard, activeBadge, previewBadge, language, translatorLanguage,
-                    badgeSymbolColorMode, unlockedBadges, isAdmin, playerColorHex, tab, badgesFilter,
-                    feedbackMessage, isSuccess);
-        }
-
-        public SettingsModel withDescription(String desc) {
-            return new SettingsModel(targetUuid, nickname, username, usernameDraft, canChangeUsername,
-                    identityDisplayMode, customNickname, desc, globalChatVisible,
-                    discordRelayVisible, leaderboard, activeBadge, previewBadge, language, translatorLanguage,
-                    badgeSymbolColorMode, unlockedBadges, isAdmin, playerColorHex, tab, badgesFilter,
-                    feedbackMessage, isSuccess);
-        }
-
-        public SettingsModel withGlobalChatVisible(boolean visible) {
-            return new SettingsModel(targetUuid, nickname, username, usernameDraft, canChangeUsername,
-                    identityDisplayMode, customNickname, description, visible,
-                    discordRelayVisible, leaderboard, activeBadge, previewBadge, language, translatorLanguage,
-                    badgeSymbolColorMode, unlockedBadges, isAdmin, playerColorHex, tab, badgesFilter,
-                    feedbackMessage, isSuccess);
-        }
-
-        public SettingsModel withDiscordRelayVisible(boolean visible) {
-            return new SettingsModel(targetUuid, nickname, username, usernameDraft, canChangeUsername,
-                    identityDisplayMode, customNickname, description, globalChatVisible,
-                    visible, leaderboard, activeBadge, previewBadge, language, translatorLanguage,
-                    badgeSymbolColorMode, unlockedBadges, isAdmin, playerColorHex, tab, badgesFilter,
-                    feedbackMessage, isSuccess);
-        }
-
-        public SettingsModel withLeaderboard(boolean lb) {
-            return new SettingsModel(targetUuid, nickname, username, usernameDraft, canChangeUsername,
-                    identityDisplayMode, customNickname, description, globalChatVisible,
-                    discordRelayVisible, lb, activeBadge, previewBadge, language, translatorLanguage,
-                    badgeSymbolColorMode, unlockedBadges, isAdmin, playerColorHex, tab, badgesFilter,
-                    feedbackMessage, isSuccess);
         }
 
         public SettingsModel withActiveBadge(String badge) {
@@ -239,38 +176,6 @@ public class PlayerSettingsUiController implements UiController<PlayerSettingsUi
                     identityDisplayMode, customNickname, description, globalChatVisible,
                     discordRelayVisible, leaderboard, badge, badge, language, translatorLanguage,
                     badgeSymbolColorMode, unlockedBadges, isAdmin, playerColorHex, tab, badgesFilter,
-                    feedbackMessage, isSuccess);
-        }
-
-        public SettingsModel withPreviewBadge(String badge) {
-            return new SettingsModel(targetUuid, nickname, username, usernameDraft, canChangeUsername,
-                    identityDisplayMode, customNickname, description, globalChatVisible,
-                    discordRelayVisible, leaderboard, activeBadge, badge, language, translatorLanguage,
-                    badgeSymbolColorMode, unlockedBadges, isAdmin, playerColorHex, tab, badgesFilter,
-                    feedbackMessage, isSuccess);
-        }
-
-        public SettingsModel withLanguage(String lang) {
-            return new SettingsModel(targetUuid, nickname, username, usernameDraft, canChangeUsername,
-                    identityDisplayMode, customNickname, description, globalChatVisible,
-                    discordRelayVisible, leaderboard, activeBadge, previewBadge, lang, translatorLanguage,
-                    badgeSymbolColorMode, unlockedBadges, isAdmin, playerColorHex, tab, badgesFilter,
-                    feedbackMessage, isSuccess);
-        }
-
-        public SettingsModel withTranslatorLanguage(String lang) {
-            return new SettingsModel(targetUuid, nickname, username, usernameDraft, canChangeUsername,
-                    identityDisplayMode, customNickname, description, globalChatVisible,
-                    discordRelayVisible, leaderboard, activeBadge, previewBadge, language, lang,
-                    badgeSymbolColorMode, unlockedBadges, isAdmin, playerColorHex, tab, badgesFilter,
-                    feedbackMessage, isSuccess);
-        }
-
-        public SettingsModel withBadgeSymbolColorMode(String mode) {
-            return new SettingsModel(targetUuid, nickname, username, usernameDraft, canChangeUsername,
-                    identityDisplayMode, customNickname, description, globalChatVisible,
-                    discordRelayVisible, leaderboard, activeBadge, previewBadge, language, translatorLanguage,
-                    mode, unlockedBadges, isAdmin, playerColorHex, tab, badgesFilter,
                     feedbackMessage, isSuccess);
         }
 
@@ -629,7 +534,7 @@ public class PlayerSettingsUiController implements UiController<PlayerSettingsUi
                 if (profileSettings != null) {
                     profileSettings.updateActiveBadge(targetData, badge.id(), true, true);
                 }
-                yield UpdateResult.rerender(model.withActiveBadge(badge.id()).withPreviewBadge(badge.id()).withFeedback("", true));
+                yield UpdateResult.rerender(model.withActiveBadge(badge.id()).withFeedback("", true));
             }
 
             case SettingsEvent.UnequipBadge() -> {

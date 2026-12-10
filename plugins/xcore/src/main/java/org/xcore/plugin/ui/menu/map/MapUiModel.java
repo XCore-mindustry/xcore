@@ -1,5 +1,6 @@
 package org.xcore.plugin.ui.menu.map;
 
+import lombok.With;
 import org.xcore.plugin.model.MapData;
 
 import java.util.List;
@@ -13,12 +14,12 @@ import java.util.List;
  * resolved by the client.
  */
 public record MapUiModel(
-        ViewMode mode,
+        @With ViewMode mode,
         String playerUuid,
         boolean isAdmin,
 
         // --- Browser State ---
-        String searchQuery,
+        @With String searchQuery,
         int page,
         int totalPages,
         List<MapSummary> displayedMaps,
@@ -62,7 +63,7 @@ public record MapUiModel(
         long adminConfirmExpireMillis,
 
         // --- Resolved Database Details ---
-        MapData resolvedDetails
+        @With MapData resolvedDetails
 ) {
     public MapUiModel(
             ViewMode mode,
@@ -126,34 +127,6 @@ public record MapUiModel(
             int dislikes,
             boolean isCurrent
     ) {}
-
-    public MapUiModel withMode(ViewMode newMode) {
-        return new MapUiModel(
-                newMode, playerUuid, isAdmin,
-                searchQuery, page, totalPages, displayedMaps, totalMapsCount,
-                selectedMapId, mapName, mapAuthor, mapDescription, width, height, gamemodeName, isCurrentMap,
-                playedTimes, playedTimesYear, lastPlayedFormatted, minGameTime, avgGameTime, maxGameTime,
-                reputation, popularity, interest, likes, dislikes, approvalRatePercent, playerVote,
-                previewLoading, previewTextureRegion,
-                rtvActive, rtvVotes, rtvVotesRequired, rtvRemainingSeconds,
-                adminForceConfirming, adminConfirmExpireMillis,
-                resolvedDetails
-        );
-    }
-
-    public MapUiModel withSearchQuery(String query) {
-        return new MapUiModel(
-                mode, playerUuid, isAdmin,
-                query, page, totalPages, displayedMaps, totalMapsCount,
-                selectedMapId, mapName, mapAuthor, mapDescription, width, height, gamemodeName, isCurrentMap,
-                playedTimes, playedTimesYear, lastPlayedFormatted, minGameTime, avgGameTime, maxGameTime,
-                reputation, popularity, interest, likes, dislikes, approvalRatePercent, playerVote,
-                previewLoading, previewTextureRegion,
-                rtvActive, rtvVotes, rtvVotesRequired, rtvRemainingSeconds,
-                adminForceConfirming, adminConfirmExpireMillis,
-                resolvedDetails
-        );
-    }
 
     public MapUiModel withPagination(int newPage, int newTotalPages, List<MapSummary> maps) {
         return withPagination(newPage, newTotalPages, maps, totalMapsCount);
@@ -226,20 +199,6 @@ public record MapUiModel(
                 rtvActive, rtvVotes, rtvVotesRequired, rtvRemainingSeconds,
                 confirming, expireMillis,
                 resolvedDetails
-        );
-    }
-
-    public MapUiModel withResolvedDetails(MapData details) {
-        return new MapUiModel(
-                mode, playerUuid, isAdmin,
-                searchQuery, page, totalPages, displayedMaps, totalMapsCount,
-                selectedMapId, mapName, mapAuthor, mapDescription, width, height, gamemodeName, isCurrentMap,
-                playedTimes, playedTimesYear, lastPlayedFormatted, minGameTime, avgGameTime, maxGameTime,
-                reputation, popularity, interest, likes, dislikes, approvalRatePercent, playerVote,
-                previewLoading, previewTextureRegion,
-                rtvActive, rtvVotes, rtvVotesRequired, rtvRemainingSeconds,
-                adminForceConfirming, adminConfirmExpireMillis,
-                details
         );
     }
 }

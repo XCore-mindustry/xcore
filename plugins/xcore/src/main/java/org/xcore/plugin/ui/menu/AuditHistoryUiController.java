@@ -1,5 +1,6 @@
 package org.xcore.plugin.ui.menu;
 
+import lombok.With;
 import mindustry.gen.Iconc;
 import mindustry.ui.builder.MenuResult;
 import org.xcore.plugin.concurrent.Async;
@@ -108,7 +109,7 @@ public class AuditHistoryUiController implements UiController<AuditHistoryUiCont
             boolean isLoading,
             String inspectedAuditId,
             AuditRecord inspectedRecord,
-            String feedbackMessage
+            @With String feedbackMessage
     ) {
         public AuditHistoryModel withMode(AuditViewMode newMode) {
             return new AuditHistoryModel(
@@ -159,16 +160,6 @@ public class AuditHistoryUiController implements UiController<AuditHistoryUiCont
                     mode, actionFilter, ViewScreen.LIST,
                     records, currentCursor, nextCursor, hasNext, cursorBackStack, pageIndex, false,
                     null, null, ""
-            );
-        }
-
-        public AuditHistoryModel withFeedback(String message) {
-            return new AuditHistoryModel(
-                    viewerUuid, isViewerAdmin,
-                    targetUuid, targetPid, targetNickname, targetDiscordId, targetColorHex,
-                    mode, actionFilter, screen,
-                    records, currentCursor, nextCursor, hasNext, cursorBackStack, pageIndex, isLoading,
-                    inspectedAuditId, inspectedRecord, message
             );
         }
     }
@@ -308,7 +299,7 @@ public class AuditHistoryUiController implements UiController<AuditHistoryUiCont
                 AuditRecord record = auditService.findByAuditId(auditId).orElse(null);
                 if (record == null) {
                     String err = t(session, "error-processing-request");
-                    yield UpdateResult.patch(model.withFeedback("[scarlet]" + Iconc.warning + " " + err + "[]"), Screen.slots(SLOT_HEADER));
+                    yield UpdateResult.patch(model.withFeedbackMessage("[scarlet]" + Iconc.warning + " " + err + "[]"), Screen.slots(SLOT_HEADER));
                 }
                 yield UpdateResult.rerender(model.withDetails(auditId, record));
             }
@@ -322,7 +313,7 @@ public class AuditHistoryUiController implements UiController<AuditHistoryUiCont
                     session.player.sendMessage("[accent]" + t(session, "audit-menu-field-id") + ": [white]" + auditId);
                 }
                 String msg = t(session, "audit-menu-copy-id-success", args("auditId", auditId));
-                yield UpdateResult.patch(model.withFeedback("[lime]" + Iconc.ok + " " + msg + "[]"), Screen.slots(SLOT_HEADER));
+                yield UpdateResult.patch(model.withFeedbackMessage("[lime]" + Iconc.ok + " " + msg + "[]"), Screen.slots(SLOT_HEADER));
             }
 
             case AuditHistoryEvent.Back() -> {
