@@ -150,7 +150,8 @@ class PlayerTotalsStoreIntegrationTest {
                 com.mongodb.MongoClientSettings.getDefaultCodecRegistry(),
                 org.bson.codecs.configuration.CodecRegistries.fromProviders(org.bson.codecs.pojo.PojoCodecProvider.builder().automatic(true).build()));
         var typed = db.withCodecRegistry(registry);
-        var repository = new org.xcore.plugin.database.repository.GameDataRepository(typed, null,
+        var repository = new org.xcore.plugin.database.repository.GameDataRepository(typed,
+                org.mockito.Mockito.mock(org.xcore.plugin.database.ReactiveMongoStore.class, org.mockito.Mockito.RETURNS_DEEP_STUBS),
                 new TomlSecretsConfig(), store, storage, null);
         var player = org.xcore.plugin.model.PlayerGameStats.builder().uuid("typed").participantUuid("typed")
                 .joinTime(1_000).playedToEnd(true).isWinner(true).finalTeam("blue")
