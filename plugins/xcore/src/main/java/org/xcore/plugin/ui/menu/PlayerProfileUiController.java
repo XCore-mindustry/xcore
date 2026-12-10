@@ -12,7 +12,6 @@ import org.xcore.plugin.model.PlayerData;
 import org.xcore.plugin.model.PlayerStatsOverview;
 import org.xcore.plugin.permission.PermissionNodes;
 import org.xcore.plugin.player.Badge;
-import org.xcore.plugin.rating.RatingLeague;
 import org.xcore.plugin.service.PlayerDisplayService;
 import org.xcore.plugin.session.Session;
 import org.xcore.plugin.session.SessionService;
@@ -20,6 +19,7 @@ import org.xcore.plugin.ui.kit.Accent;
 import org.xcore.plugin.ui.kit.Kit;
 import org.xcore.plugin.ui.kit.Screen;
 import org.xcore.plugin.ui.kit.TextWidth;
+import org.xcore.plugin.ui.kit.Texts;
 import org.xcore.ui.Ui;
 import org.xcore.ui.VNode;
 import org.xcore.ui.runtime.ActionRouter;
@@ -364,37 +364,6 @@ public class PlayerProfileUiController implements UiController<PlayerProfileUiCo
         return filter == AdminFilter.ADMINS_ONLY ? isAdmin : !isAdmin;
     }
 
-    public static String renderHexedProgressBar(HexedRank rank, int currentPoints, int barWidth, Localization local) {
-        if (rank == null || !rank.hasNext()) {
-            return t(local, "player-stats-max-rank");
-        }
-        int required = rank.next.requirements.wins();
-        float pct = Math.clamp(required > 0 ? (float) currentPoints / required : 0f, 0f, 1f);
-        int filled = Math.round(pct * barWidth);
-        int empty = barWidth - filled;
-
-        return "[accent]" + "■".repeat(Math.max(0, filled))
-                + "[darkgray]" + "■".repeat(Math.max(0, empty))
-                + "[] [white]" + Math.round(pct * 100f) + "%[]";
-    }
-
-    public static String renderRatingLeagueProgressBar(RatingLeague league, int currentRating, int barWidth, Localization local) {
-        if (league == null || !league.hasNext()) {
-            return t(local, "player-stats-max-league");
-        }
-        RatingLeague next = league.next();
-        int min = league.minimumRating();
-        int max = next.minimumRating();
-        int span = Math.max(1, max - min);
-        float pct = Math.clamp((float) (currentRating - min) / span, 0f, 1f);
-        int filled = Math.round(pct * barWidth);
-        int empty = barWidth - filled;
-
-        return "[sky]" + "■".repeat(Math.max(0, filled))
-                + "[darkgray]" + "■".repeat(Math.max(0, empty))
-                + "[] [white]" + Math.round(pct * 100f) + "%[]";
-    }
-
     public static String renderBlockRatioBar(long built, long decon, long destroyed, int totalBars) {
         long sum = built + decon + destroyed;
         if (sum <= 0) {
@@ -411,31 +380,6 @@ public class PlayerProfileUiController implements UiController<PlayerProfileUiCo
         return "[lime]" + "■".repeat(Math.max(0, builtBars))
                 + "[orange]" + "■".repeat(Math.max(0, deconBars))
                 + "[scarlet]" + "■".repeat(Math.max(0, destroyedBars)) + "[]";
-    }
-
-    public static String formatDuration(int totalMinutes, Localization local) {
-        if (totalMinutes <= 0) {
-            return t(local, "player-menu-time-minutes", args("value", 0), "0m");
-        }
-
-        int days = totalMinutes / (60 * 24);
-        int hours = (totalMinutes / 60) % 24;
-        int minutes = totalMinutes % 60;
-
-        StringBuilder result = new StringBuilder();
-        if (days > 0) {
-            result.append(t(local, "player-menu-time-days", args("value", days), days + "d"));
-        }
-        if (hours > 0) {
-            if (!result.isEmpty()) result.append(' ');
-            result.append(t(local, "player-menu-time-hours", args("value", hours), hours + "h"));
-        }
-        if (minutes > 0 || result.isEmpty()) {
-            if (!result.isEmpty()) result.append(' ');
-            result.append(t(local, "player-menu-time-minutes", args("value", minutes), minutes + "m"));
-        }
-
-        return result.toString();
     }
 
     public static String formatTimestamp(long millis) {
@@ -799,7 +743,7 @@ public class PlayerProfileUiController implements UiController<PlayerProfileUiCo
                 facts.add(Kit.text(t(local, "player-stats-account-created") + " [white]"
                         + formatTimestamp(model.createdModelTime()) + "[]\n"
                         + t(local, "player-stats-play-time") + " [white]"
-                        + formatDuration(model.totalPlayTime(), local) + "[]", inner));
+                        + Texts.formatDuration(model.totalPlayTime(), local) + "[]", inner));
             })).row();
         }));
 

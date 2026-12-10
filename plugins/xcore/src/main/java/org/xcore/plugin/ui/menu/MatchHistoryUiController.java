@@ -15,6 +15,7 @@ import org.xcore.plugin.rating.match.MatchRecord;
 import org.xcore.plugin.rating.view.LadderProgress;
 import org.xcore.plugin.rating.view.MatchPresenter;
 import org.xcore.plugin.session.Session;
+import org.xcore.plugin.ui.kit.Texts;
 import org.xcore.plugin.ui.kit.Accent;
 import org.xcore.plugin.ui.kit.Kit;
 import org.xcore.plugin.ui.kit.Screen;
@@ -580,7 +581,7 @@ public class MatchHistoryUiController implements UiController<MatchHistoryUiCont
             if (screen.columns() > 1) {
                 float place = rest - OUTCOME_WIDTH - GAP - RATINGS_WIDTH - GAP;
                 String details = "[lightgray]" + when + (map.isEmpty() ? "" : " · " + map) + " · "
-                        + PlayerProfileUiController.formatDuration(minutes(match.duration()), local) + "[]";
+                        + Texts.formatDuration(minutes(match.duration()), local) + "[]";
                 String ratings = own == null ? "" : "[lightgray]" + own.ratingBefore() + " [gray]" + Iconc.right
                         + "[] " + own.ratingAfter() + "[]";
                 row.label(Text.raw(TextWidth.fit(outcome, OUTCOME_WIDTH)), l -> l.width(OUTCOME_WIDTH).padRight(GAP));
@@ -612,7 +613,7 @@ public class MatchHistoryUiController implements UiController<MatchHistoryUiCont
                     + "[]";
             List<String> facts = new ArrayList<>();
             facts.add(DATE_TIME.format(match.endedAt()));
-            facts.add(PlayerProfileUiController.formatDuration(minutes(match.duration()), local));
+            facts.add(Texts.formatDuration(minutes(match.duration()), local));
             facts.add(t(local, "season-title", args("number", match.season())));
             String finish = presenter.finish(match, local);
             if (!finish.isBlank()) facts.add(finish);

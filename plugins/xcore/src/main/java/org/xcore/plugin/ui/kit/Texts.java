@@ -8,6 +8,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.function.Supplier;
 
+import static com.ospx.flubundle.Bundle.args;
+
 /**
  * The texts of a menu in the language of the player it is open for.
  *
@@ -94,5 +96,31 @@ public final class Texts {
     /** The text of {@code key} filled in with {@code args} for the player of {@code session}; the key itself without one. */
     public static String t(Session session, String key, Map<String, Object> args) {
         return t(locale(session), key, args);
+    }
+
+    /** "1d 2h 5m": whole minutes as days, hours and minutes, leaving out the units that are zero. */
+    public static String formatDuration(int totalMinutes, Localization local) {
+        if (totalMinutes <= 0) {
+            return t(local, "player-menu-time-minutes", args("value", 0), "0m");
+        }
+
+        int days = totalMinutes / (60 * 24);
+        int hours = (totalMinutes / 60) % 24;
+        int minutes = totalMinutes % 60;
+
+        StringBuilder result = new StringBuilder();
+        if (days > 0) {
+            result.append(t(local, "player-menu-time-days", args("value", days), days + "d"));
+        }
+        if (hours > 0) {
+            if (!result.isEmpty()) result.append(' ');
+            result.append(t(local, "player-menu-time-hours", args("value", hours), hours + "h"));
+        }
+        if (minutes > 0 || result.isEmpty()) {
+            if (!result.isEmpty()) result.append(' ');
+            result.append(t(local, "player-menu-time-minutes", args("value", minutes), minutes + "m"));
+        }
+
+        return result.toString();
     }
 }
