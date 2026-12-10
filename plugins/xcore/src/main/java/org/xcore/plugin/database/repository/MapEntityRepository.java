@@ -6,19 +6,12 @@ import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import org.bson.Document;
 import org.xcore.plugin.config.TomlSecretsConfig;
-import org.xcore.plugin.database.MongoAsync;
 import org.xcore.plugin.database.ReactiveMongoStore;
 import org.xcore.plugin.map.domain.MapEntity;
 
-import java.util.Optional;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CompletionStage;
-
-import static com.mongodb.client.model.Filters.eq;
-
 /**
  * Repository for persistent {@link MapEntity} records in MongoDB collection {@code "map_entities"}.
- * Backed by reactive streams for non-blocking UI and telemetry reads.
+ * The plugin only creates the collection's indexes here; nothing in it queries the collection yet.
  */
 @Singleton
 public class MapEntityRepository extends DataRepository<MapEntity> {
@@ -36,35 +29,5 @@ public class MapEntityRepository extends DataRepository<MapEntity> {
         collection.createIndex(new Document("slug", 1));
         collection.createIndex(new Document("popularity", -1));
         collection.createIndex(new Document("reputation", -1));
-    }
-
-    public CompletionStage<MapEntity> findByContentHashAsync(String contentHash) {
-        if (contentHash == null || contentHash.isBlank()) {
-            return CompletableFuture.completedFuture(null);
-        }
-        return MongoAsync.first(reactiveCollection.find(eq("content_hash", contentHash)));
-    }
-
-    public CompletionStage<java.util.List<MapEntity>> findBySlugAsync(String slug) {
-        if (slug == null || slug.isBlank()) {
-            return CompletableFuture.completedFuture(java.util.List.of());
-        }
-        return MongoAsync.list(reactiveCollection.find(eq("slug", slug)));
-    }
-
-    public Optional<MapEntity> findByContentHash(String contentHash) {
-        if (contentHash == null || contentHash.isBlank()) {
-            return Optional.empty();
-        }
-        return Optional.ofNullable(collection.find(eq("content_hash", contentHash)).first());
-    }
-
-    public java.util.List<MapEntity> findBySlug(String slug) {
-        if (slug == null || slug.isBlank()) {
-            return java.util.List.of();
-        }
-        var list = new java.util.ArrayList<MapEntity>();
-        collection.find(eq("slug", slug)).into(list);
-        return list;
     }
 }

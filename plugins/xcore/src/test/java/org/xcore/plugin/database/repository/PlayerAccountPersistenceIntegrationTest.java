@@ -73,7 +73,7 @@ class PlayerAccountPersistenceIntegrationTest {
         source.discordLinkedAt = 0L;
         assertThat(players.saveMergedPlayer(null, sourceBefore, source)).isTrue();
         assertThat(players.saveMergedPlayer(null, targetBefore, target)).isTrue();
-        assertThat(players.count()).isEqualTo(2);
+        assertThat(database.getCollection("players").countDocuments()).isEqualTo(2);
         assertThat(players.findByUuid("source")).isNull();
         assertThat(players.findByUuid("merged:source").discordId).isEmpty();
         assertThat(players.findByUuid("merged:source").password).isEmpty();
@@ -129,7 +129,7 @@ class PlayerAccountPersistenceIntegrationTest {
         cached.totalPlayTime = 99;
         assertThat(players.save(cached)).isFalse();
         assertThat(players.saveAsync(cached).toCompletableFuture().get(5, TimeUnit.SECONDS)).isFalse();
-        assertThat(players.count()).isEqualTo(1);
+        assertThat(database.getCollection("players").countDocuments()).isEqualTo(1);
         assertThat(players.findByUuid("source")).isNull();
         assertThat(players.findByUuid("merged:source").totalPlayTime).isZero();
     }

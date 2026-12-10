@@ -114,7 +114,7 @@ class BanDataRepositoryIntegrationTest {
         assertThat(second.banId).isGreaterThan(first.banId);
         assertThat(repository.findByBanId(first.banId)).isNull();
         assertThat(repository.findByBanId(second.banId).pid).isEqualTo(567);
-        assertThat(repository.count()).isEqualTo(1);
+        assertThat(database.getCollection("bans").countDocuments()).isEqualTo(1);
     }
 
     @Test
