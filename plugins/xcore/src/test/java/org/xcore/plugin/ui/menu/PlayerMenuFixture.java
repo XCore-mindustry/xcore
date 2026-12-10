@@ -35,9 +35,10 @@ public final class PlayerMenuFixture {
     public TargetHierarchy hierarchy = TargetHierarchy.none();
     /** No match history unless a test gives one. */
     public Provider<MatchHistoryMenu> matchHistory = () -> null;
+    public PlayerProfileView profileView = PlayerProfileUiControllerFixture.view();
 
     public PlayerMenu build() {
         return new PlayerMenu(secrets, sessions, games, players, bundle, display, profileSettings, auditHistory,
-                menus, async, sections, hierarchy, matchHistory);
+                menus, async, sections, hierarchy, matchHistory, profileView);
     }
 }
