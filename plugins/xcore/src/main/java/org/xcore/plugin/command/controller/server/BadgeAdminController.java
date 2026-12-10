@@ -137,7 +137,7 @@ public class BadgeAdminController implements CloudServerController {
 
     private void persistBadgeState(PlayerData target) {
         playerDataRepository.replaceUnlockedBadges(target.uuid, copyBadges(target.unlockedBadges));
-        playerDataRepository.setActiveBadge(target.uuid, target.activeBadge == null ? "" : target.activeBadge);
+        playerDataRepository.setActiveBadgeAsync(target.uuid, target.activeBadge == null ? "" : target.activeBadge);
     }
 
     private Set<String> copyBadges(Set<String> badges) {

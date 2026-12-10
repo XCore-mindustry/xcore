@@ -148,7 +148,7 @@ class PlayerControllerObserverTest {
         controller.setTeam(sender, 255, null);
 
         verify(session, never()).endObserving();
-        verify(observerStateStore, never()).delete("uuid-1");
+        verify(observerStateStore, never()).deleteAsync("uuid-1");
         verify(player).clearUnit();
         verify(player).team(Team.get(255));
     }

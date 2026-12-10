@@ -97,25 +97,6 @@ public class GameDataRepository extends DataRepository<GameData> {
         collection.createIndex(new Document("match_id", 1), new IndexOptions().unique(true).sparse(true));
     }
 
-    /** Saves a match once, returning false when the match ID was already stored. */
-    public boolean saveOnce(GameData game) {
-        if (game == null || game.matchId == null || game.matchId.isBlank()) return false;
-        if (isReadOnly()) return false;
-        if (totalsStore.enabled()) return totalsStore.write(snapshot(game));
-        try {
-            collection.insertOne(game);
-            return true;
-        } catch (MongoWriteException duplicate) {
-            // Only a duplicate-key race means that the match was already stored;
-            // network, validation, and write-concern failures must remain visible.
-            var error = duplicate.getError();
-            if (error != null && (error.getCode() == 11000 || error.getCode() == 11001)) {
-                return false;
-            }
-            throw duplicate;
-        }
-    }
-
     /** Encode on the caller's thread so no mutable gameplay object escapes to storage. */
     public Document snapshot(GameData game) {
         if (game.id == null) game.id = new ObjectId();

@@ -165,20 +165,4 @@ public abstract class DataRepository<T extends ModelData> {
     public boolean isReadOnly() {
         return secretsConfig.database != null && secretsConfig.database.readOnly;
     }
-
-    public long count() {
-        return collection.countDocuments();
-    }
-
-    public CompletionStage<Long> countAsync() {
-        return MongoAsync.first(reactiveCollection.countDocuments());
-    }
-
-    public long count(Bson filter) {
-        return collection.countDocuments(filter);
-    }
-
-    public CompletionStage<Long> countAsync(Bson filter) {
-        return MongoAsync.first(reactiveCollection.countDocuments(filter));
-    }
 }

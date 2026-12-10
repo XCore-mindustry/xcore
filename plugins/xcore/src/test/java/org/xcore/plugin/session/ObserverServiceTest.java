@@ -166,7 +166,7 @@ class ObserverServiceTest {
 
         assertThat(restored).isNull();
         verify(session, never()).endObserving();
-        verify(observerStateStore, never()).delete(any());
+        verify(observerStateStore, never()).deleteAsync(any());
         verifyNoInteractions(player);
     }
 
@@ -257,7 +257,6 @@ class ObserverServiceTest {
         observerService.restore(player);
 
         verify(observerStateStore).getAsync("uuid-1");
-        verify(observerStateStore, never()).get(any());
         verify(session).beginObserving(Team.crux);
         verify(player).clearUnit();
         verify(player).team(ObserverService.OBSERVER_TEAM);

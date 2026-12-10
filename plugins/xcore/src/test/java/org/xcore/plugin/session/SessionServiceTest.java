@@ -23,89 +23,12 @@ import static org.mockito.Mockito.when;
 class SessionServiceTest {
 
     @Test
-    @DisplayName("updateConnectionData updates session and persists nickname with ip")
-    void updateConnectionData_updatesSessionAndPersistsNicknameWithIp() {
-        PlayerDataRepository playerDataRepository = mock(PlayerDataRepository.class);
-        when(playerDataRepository.updateConnectionData("uuid-1", "2.2.2.2", "[red]Renamed[]")).thenReturn(true);
-
-        SessionService service = SessionServiceFixture.with(playerDataRepository);
-
-        Session session = mock(Session.class);
-        session.data = new PlayerData("uuid-1", true);
-        session.data.ip = "1.1.1.1";
-        session.data.nickname = "Old";
-
-        boolean result = service.updateConnectionData(session, "2.2.2.2", "[red]Renamed[]");
-
-        assertThat(result).isTrue();
-        assertThat(session.data.ip).isEqualTo("2.2.2.2");
-        assertThat(session.data.nickname).isEqualTo("[red]Renamed[]");
-        verify(playerDataRepository).updateConnectionData("uuid-1", "2.2.2.2", "[red]Renamed[]");
-    }
-
-    @Test
-    @DisplayName("updateGlobalChatVisible updates session and persists visibility")
-    void updateGlobalChatVisible_updatesSessionAndPersistsVisibility() {
-        PlayerDataRepository playerDataRepository = mock(PlayerDataRepository.class);
-        when(playerDataRepository.updateGlobalChatVisible("uuid-1", false)).thenReturn(true);
-
-        SessionService service = SessionServiceFixture.with(playerDataRepository);
-
-        Session session = mock(Session.class);
-        session.data = new PlayerData("uuid-1", true);
-        session.data.globalChatVisible = true;
-
-        boolean result = service.updateGlobalChatVisible(session, false);
-
-        assertThat(result).isTrue();
-        assertThat(session.data.globalChatVisible).isFalse();
-        verify(playerDataRepository).updateGlobalChatVisible("uuid-1", false);
-    }
-
-    @Test
-    @DisplayName("updateDiscordRelayVisible updates session and persists visibility")
-    void updateDiscordRelayVisible_updatesSessionAndPersistsVisibility() {
-        PlayerDataRepository playerDataRepository = mock(PlayerDataRepository.class);
-        when(playerDataRepository.updateDiscordRelayVisible("uuid-1", false)).thenReturn(true);
-
-        SessionService service = SessionServiceFixture.with(playerDataRepository);
-
-        Session session = mock(Session.class);
-        session.data = new PlayerData("uuid-1", true);
-        session.data.discordRelayVisible = true;
-
-        boolean result = service.updateDiscordRelayVisible(session, false);
-
-        assertThat(result).isTrue();
-        assertThat(session.data.discordRelayVisible).isFalse();
-        verify(playerDataRepository).updateDiscordRelayVisible("uuid-1", false);
-    }
-
-    @Test
-    @DisplayName("updateBadgeSymbolColorMode updates session and persists mode")
-    void updateBadgeSymbolColorMode_updatesSessionAndPersistsMode() {
-        PlayerDataRepository playerDataRepository = mock(PlayerDataRepository.class);
-        when(playerDataRepository.updateBadgeSymbolColorMode("uuid-1", "player-color")).thenReturn(true);
-
-        SessionService service = SessionServiceFixture.with(playerDataRepository);
-
-        Session session = mock(Session.class);
-        session.data = new PlayerData("uuid-1", true);
-        session.data.badgeSymbolColorMode = "default";
-
-        boolean result = service.updateBadgeSymbolColorMode(session, "player-color");
-
-        assertThat(result).isTrue();
-        assertThat(session.data.badgeSymbolColorMode).isEqualTo("player-color");
-        verify(playerDataRepository).updateBadgeSymbolColorMode("uuid-1", "player-color");
-    }
-
-    @Test
-    @DisplayName("incrementPlayTime invalidates top cache after persistence")
-    void incrementPlayTime_invalidatesTopCacheAfterPersistence() {
+    @DisplayName("incrementPlayTimeAsync invalidates top cache after persistence")
+    void incrementPlayTimeAsync_invalidatesTopCacheAfterPersistence() throws Exception {
         PlayerDataRepository playerDataRepository = mock(PlayerDataRepository.class);
         TopMenuCacheService topMenuCacheService = mock(TopMenuCacheService.class);
-        when(playerDataRepository.incrementPlayTime("uuid-1", 5)).thenReturn(true);
+        when(playerDataRepository.incrementPlayTimeAsync("uuid-1", 5))
+                .thenReturn(java.util.concurrent.CompletableFuture.completedFuture(true));
 
         var fixture = new SessionServiceFixture();
         fixture.players = playerDataRepository;
@@ -115,30 +38,11 @@ class SessionServiceTest {
         Session session = mock(Session.class);
         session.data = new PlayerData("uuid-1", true);
 
-        boolean result = service.incrementPlayTime(session, 5);
-
-        assertThat(result).isTrue();
-        assertThat(session.data.totalPlayTime).isEqualTo(5);
-        verify(playerDataRepository).incrementPlayTime("uuid-1", 5);
-        verify(topMenuCacheService).invalidateAllAsync();
-    }
-
-    @Test
-    @DisplayName("incrementPlayTimeAsync applies delta only after successful persistence")
-    void incrementPlayTimeAsync_appliesDeltaOnlyAfterSuccessfulPersistence() throws Exception {
-        PlayerDataRepository playerDataRepository = mock(PlayerDataRepository.class);
-        when(playerDataRepository.incrementPlayTimeAsync("uuid-1", 5))
-                .thenReturn(java.util.concurrent.CompletableFuture.completedFuture(true));
-
-        SessionService service = SessionServiceFixture.with(playerDataRepository);
-
-        Session session = mock(Session.class);
-        session.data = new PlayerData("uuid-1", true);
-
         boolean result = service.incrementPlayTimeAsync(session, 5).toCompletableFuture().get();
 
         assertThat(result).isTrue();
         assertThat(session.data.totalPlayTime).isEqualTo(5);
+        verify(topMenuCacheService).invalidateAllAsync();
     }
 
     @Test
@@ -194,28 +98,6 @@ class SessionServiceTest {
         empty.data = null;
         org.assertj.core.api.Assertions.assertThatCode(() -> service.update(empty))
                 .doesNotThrowAnyException();
-    }
-
-    @Test
-    @DisplayName("persistPlayer invalidates top cache after successful save")
-    void persistPlayer_invalidatesTopCacheAfterSuccessfulSave() {
-        PlayerDataRepository playerDataRepository = mock(PlayerDataRepository.class);
-        TopMenuCacheService topMenuCacheService = mock(TopMenuCacheService.class);
-        when(playerDataRepository.save(org.mockito.ArgumentMatchers.any(PlayerData.class))).thenReturn(true);
-
-        var fixture = new SessionServiceFixture();
-        fixture.players = playerDataRepository;
-        fixture.topMenuCache = topMenuCacheService;
-        SessionService service = fixture.build();
-
-        Session session = mock(Session.class);
-        session.data = new PlayerData("uuid-1", true);
-
-        boolean result = service.persistPlayer(session);
-
-        assertThat(result).isTrue();
-        verify(playerDataRepository).save(session.data);
-        verify(topMenuCacheService).invalidateAllAsync();
     }
 
     @Test

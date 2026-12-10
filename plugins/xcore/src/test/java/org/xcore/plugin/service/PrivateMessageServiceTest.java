@@ -196,13 +196,13 @@ class PrivateMessageServiceTest {
             Session session = invocation.getArgument(0);
             String blockedUuid = invocation.getArgument(1);
             session.data.blockedPrivateUuids.add(blockedUuid);
-            return true;
+            return null;
         }).when(sessionService).addBlockedPrivateUuid(same(sender), eq("target-uuid"));
         doAnswer(invocation -> {
             Session session = invocation.getArgument(0);
             String blockedUuid = invocation.getArgument(1);
             session.data.blockedPrivateUuids.remove(blockedUuid);
-            return true;
+            return null;
         }).when(sessionService).removeBlockedPrivateUuid(same(sender), eq("target-uuid"));
 
         boolean blocked = privateMessageService.block(sender, 7);

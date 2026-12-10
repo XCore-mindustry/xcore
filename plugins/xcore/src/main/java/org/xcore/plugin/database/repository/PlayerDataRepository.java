@@ -347,20 +347,8 @@ public class PlayerDataRepository extends DataRepository<PlayerData> {
                         .append("updated_at", System.currentTimeMillis())))).getMatchedCount() > 0;
     }
 
-    public boolean incrementPlayTime(String uuid, int delta) {
-        return updateByUuid(uuid, Updates.inc("total_play_time", delta));
-    }
-
     public java.util.concurrent.CompletionStage<Boolean> incrementPlayTimeAsync(String uuid, int delta) {
         return updateByUuidAsync(uuid, Updates.inc("total_play_time", delta));
-    }
-
-    public boolean updateIp(String uuid, String ip) {
-        return updateByUuid(uuid, Updates.set("last_ip", ip));
-    }
-
-    public java.util.concurrent.CompletionStage<Boolean> updateIpAsync(String uuid, String ip) {
-        return updateByUuidAsync(uuid, Updates.set("last_ip", ip));
     }
 
     public boolean updateConnectionData(String uuid, String ip, String nickname) {
@@ -392,72 +380,36 @@ public class PlayerDataRepository extends DataRepository<PlayerData> {
         ));
     }
 
-    public boolean updateLanguage(String uuid, String language) {
-        return updateByUuid(uuid, Updates.set("local_language", language));
-    }
-
     public java.util.concurrent.CompletionStage<Boolean> updateLanguageAsync(String uuid, String language) {
         return updateByUuidAsync(uuid, Updates.set("local_language", language));
-    }
-
-    public boolean updateTranslatorLanguage(String uuid, String language) {
-        return updateByUuid(uuid, Updates.set("translator_language", language));
     }
 
     public java.util.concurrent.CompletionStage<Boolean> updateTranslatorLanguageAsync(String uuid, String language) {
         return updateByUuidAsync(uuid, Updates.set("translator_language", language));
     }
 
-    public boolean updateGlobalChatVisible(String uuid, boolean visible) {
-        return updateByUuid(uuid, Updates.set("show_global_chat", visible));
-    }
-
     public java.util.concurrent.CompletionStage<Boolean> updateGlobalChatVisibleAsync(String uuid, boolean visible) {
         return updateByUuidAsync(uuid, Updates.set("show_global_chat", visible));
-    }
-
-    public boolean updateDiscordRelayVisible(String uuid, boolean visible) {
-        return updateByUuid(uuid, Updates.set("show_discord_relay", visible));
     }
 
     public java.util.concurrent.CompletionStage<Boolean> updateDiscordRelayVisibleAsync(String uuid, boolean visible) {
         return updateByUuidAsync(uuid, Updates.set("show_discord_relay", visible));
     }
 
-    public boolean updateLeaderboard(String uuid, boolean leaderboard) {
-        return updateByUuid(uuid, Updates.set("leaderboard", leaderboard));
-    }
-
     public java.util.concurrent.CompletionStage<Boolean> updateLeaderboardAsync(String uuid, boolean leaderboard) {
         return updateByUuidAsync(uuid, Updates.set("leaderboard", leaderboard));
-    }
-
-    public boolean updateCustomNickname(String uuid, String customNickname) {
-        return updateByUuid(uuid, Updates.set("custom_nickname", customNickname));
     }
 
     public java.util.concurrent.CompletionStage<Boolean> updateCustomNicknameAsync(String uuid, String customNickname) {
         return updateByUuidAsync(uuid, Updates.set("custom_nickname", customNickname));
     }
 
-    public boolean updateDescription(String uuid, String description) {
-        return updateByUuid(uuid, Updates.set("description", description));
-    }
-
     public java.util.concurrent.CompletionStage<Boolean> updateDescriptionAsync(String uuid, String description) {
         return updateByUuidAsync(uuid, Updates.set("description", description));
     }
 
-    public boolean setActiveBadge(String uuid, String badgeId) {
-        return updateByUuid(uuid, Updates.set("active_badge", badgeId));
-    }
-
     public java.util.concurrent.CompletionStage<Boolean> setActiveBadgeAsync(String uuid, String badgeId) {
         return updateByUuidAsync(uuid, Updates.set("active_badge", badgeId));
-    }
-
-    public boolean updateBadgeSymbolColorMode(String uuid, String mode) {
-        return updateByUuid(uuid, Updates.set("badge_symbol_color_mode", mode));
     }
 
     public java.util.concurrent.CompletionStage<Boolean> updateBadgeSymbolColorModeAsync(String uuid, String mode) {
@@ -476,16 +428,8 @@ public class PlayerDataRepository extends DataRepository<PlayerData> {
         return updateByUuidAsync(uuid, Updates.pull("unlocked_badges", badgeId));
     }
 
-    public boolean addBlockedPrivateUuid(String uuid, String blockedUuid) {
-        return updateByUuid(uuid, Updates.addToSet("blocked_private_uuids", blockedUuid));
-    }
-
     public java.util.concurrent.CompletionStage<Boolean> addBlockedPrivateUuidAsync(String uuid, String blockedUuid) {
         return updateByUuidAsync(uuid, Updates.addToSet("blocked_private_uuids", blockedUuid));
-    }
-
-    public boolean removeBlockedPrivateUuid(String uuid, String blockedUuid) {
-        return updateByUuid(uuid, Updates.pull("blocked_private_uuids", blockedUuid));
     }
 
     public java.util.concurrent.CompletionStage<Boolean> removeBlockedPrivateUuidAsync(String uuid, String blockedUuid) {
@@ -522,7 +466,11 @@ public class PlayerDataRepository extends DataRepository<PlayerData> {
                         update,
                         Updates.set("updated_at", System.currentTimeMillis())
                 )
-        )).thenApply(result -> result != null && result.getMatchedCount() > 0);
+        )).thenApply(result -> result != null && result.getMatchedCount() > 0)
+                // Game-thread callers fire and forget, so a failed write must still be visible.
+                .whenComplete((updated, error) -> {
+                    if (error != null) arc.util.Log.warn("[XCore-DB] Failed to update player @: @", uuid, error.getMessage());
+                });
     }
 
     private boolean updateByUuid(String uuid, Bson update) {
@@ -692,13 +640,6 @@ public class PlayerDataRepository extends DataRepository<PlayerData> {
 
     public List<PlayerData> findAllWithMapVotes() {
         return collection.find(Filters.exists("map_votes", true)).into(new ArrayList<>());
-    }
-
-    public boolean updateUsername(String uuid, String username, boolean canChangeUsername) {
-        return updateByUuid(uuid, Updates.combine(
-                Updates.set("username", username == null ? "" : username),
-                Updates.set("can_change_username", canChangeUsername)
-        ));
     }
 
     public java.util.concurrent.CompletionStage<Boolean> updateUsernameAsync(String uuid, String username, boolean canChangeUsername) {
