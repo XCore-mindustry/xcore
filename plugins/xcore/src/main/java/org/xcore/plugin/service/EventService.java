@@ -7,6 +7,7 @@ import org.bson.types.ObjectId;
 import org.xcore.plugin.common.PLog;
 import org.xcore.plugin.concurrent.Async;
 import org.xcore.plugin.database.repository.EventDataRepository;
+import org.xcore.plugin.database.repository.PlayerDataRepository;
 import org.xcore.plugin.model.EventData;
 import org.xcore.plugin.model.PlayerData;
 import org.xcore.plugin.session.SessionService;
@@ -21,6 +22,7 @@ public class EventService {
 
     private final EventDataRepository eventDataRepository;
     private final SessionService sessionService;
+    private final PlayerDataRepository playerDataRepository;
     private final VoteService voteService;
     private final VoteEventFactory voteEventFactory;
     private final Async async;
@@ -28,11 +30,13 @@ public class EventService {
     @Inject
     public EventService(EventDataRepository eventDataRepository,
                         SessionService sessionService,
+                        PlayerDataRepository playerDataRepository,
                         VoteService voteService,
                         VoteEventFactory voteEventFactory,
                         Async async) {
         this.eventDataRepository = eventDataRepository;
         this.sessionService = sessionService;
+        this.playerDataRepository = playerDataRepository;
         this.voteService = voteService;
         this.voteEventFactory = voteEventFactory;
         this.async = async;
@@ -87,7 +91,8 @@ public class EventService {
             session.locale().send(previousVote != null ? "dislike-event-changed" : "dislike-event-success");
         }
 
-        sessionService.putEventVote(session, event.id.toString(), like);
+        p.eventVotes.put(event.id.toString(), like);
+        playerDataRepository.putEventVote(p.uuid, event.id.toString(), like);
         ObjectId id = event.id;
         async.run(() -> eventDataRepository.applyVote(id, likeDelta, dislikeDelta));
         return true;

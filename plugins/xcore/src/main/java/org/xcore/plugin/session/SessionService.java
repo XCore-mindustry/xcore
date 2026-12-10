@@ -23,7 +23,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
-import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
@@ -436,30 +435,6 @@ public class SessionService {
         return persisted;
     }
 
-    public void addBlockedPrivateUuid(Session session, String blockedUuid) {
-        if (!hasData(session)) return;
-        session.data.blockedPrivateUuids.add(blockedUuid);
-        playerDataRepository.addBlockedPrivateUuidAsync(session.data.uuid, blockedUuid);
-    }
-
-    public void removeBlockedPrivateUuid(Session session, String blockedUuid) {
-        if (!hasData(session)) return;
-        session.data.blockedPrivateUuids.remove(blockedUuid);
-        playerDataRepository.removeBlockedPrivateUuidAsync(session.data.uuid, blockedUuid);
-    }
-
-    public boolean putMapVote(Session session, String mapId, boolean like) {
-        return mutateSession(session,
-                data -> data.mapVotes.put(mapId, like),
-                () -> playerDataRepository.putMapVote(session.data.uuid, mapId, like));
-    }
-
-    public boolean putEventVote(Session session, String eventId, boolean like) {
-        return mutateSession(session,
-                data -> data.eventVotes.put(eventId, like),
-                () -> playerDataRepository.putEventVote(session.data.uuid, eventId, like));
-    }
-
     private Session createSession(Player player, PlayerData data) {
         Session session = sessionFactory.create(player, data);
         if (session != null) {
@@ -470,15 +445,6 @@ public class SessionService {
 
     private boolean hasData(Session session) {
         return session != null && session.data != null;
-    }
-
-    private boolean mutateSession(Session session, Consumer<PlayerData> mutation, BooleanSupplier persistence) {
-        if (!hasData(session)) {
-            return false;
-        }
-
-        mutation.accept(session.data);
-        return persistence.getAsBoolean();
     }
 
     public void broadcast(String key, Map<String, Object> args) {

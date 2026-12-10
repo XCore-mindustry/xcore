@@ -7,6 +7,7 @@ import mindustry.gen.Player;
 import mindustry.maps.Map;
 import org.xcore.plugin.concurrent.MainThreadDispatcher;
 import org.xcore.plugin.database.repository.MapDataRepository;
+import org.xcore.plugin.database.repository.PlayerDataRepository;
 import org.xcore.plugin.model.MapData;
 import org.xcore.plugin.session.SessionService;
 
@@ -23,6 +24,7 @@ public class MapReputationService {
 
     private final MapDataRepository mapDataRepository;
     private final SessionService sessionService;
+    private final PlayerDataRepository playerDataRepository;
 
     /** Rates the map being played, creating its record first if it has none. */
     public void handleReputation(Player player, boolean like) {
@@ -71,7 +73,10 @@ public class MapReputationService {
         applyVoteDelta(map, delta, 1);
         session.locale().send(delta.messageKey());
         if (isRevoking) session.data.mapVotes.remove(mapKey);
-        else sessionService.putMapVote(session, mapKey, like);
+        else {
+            session.data.mapVotes.put(mapKey, like);
+            playerDataRepository.putMapVote(session.data.uuid, mapKey, like);
+        }
 
         mapDataRepository.applyVoteAsync(map.id, delta.reputationDelta(), delta.popularityDelta(), delta.likeDelta(), delta.dislikeDelta())
                 .exceptionally(err -> {

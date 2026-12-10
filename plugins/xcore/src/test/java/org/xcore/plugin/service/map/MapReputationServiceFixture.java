@@ -1,6 +1,7 @@
 package org.xcore.plugin.service.map;
 
 import org.xcore.plugin.database.repository.MapDataRepository;
+import org.xcore.plugin.database.repository.PlayerDataRepository;
 import org.xcore.plugin.session.SessionService;
 
 import static org.mockito.Mockito.mock;
@@ -12,8 +13,9 @@ import static org.mockito.Mockito.mock;
 public final class MapReputationServiceFixture {
     public MapDataRepository maps = mock(MapDataRepository.class);
     public SessionService sessions = mock(SessionService.class);
+    public PlayerDataRepository players = mock(PlayerDataRepository.class);
 
     public MapReputationService build() {
-        return new MapReputationService(maps, sessions);
+        return new MapReputationService(maps, sessions, players);
     }
 }

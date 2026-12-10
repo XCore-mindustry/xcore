@@ -7,6 +7,7 @@ import org.xcore.plugin.model.PlayerPids;
 import org.xcore.protocol.generated.messages.chat.ChatMessages.ChatPrivateV1;
 import org.xcore.plugin.config.TomlSecretsConfig;
 import org.xcore.plugin.config.TomlXcoreConfig;
+import org.xcore.plugin.database.repository.PlayerDataRepository;
 import org.xcore.plugin.database.repository.PrivateMessageRepository;
 import org.xcore.plugin.model.PlayerData;
 import org.xcore.plugin.model.PrivateMessage;
@@ -25,6 +26,7 @@ public class PrivateMessageService {
 
     private final PrivateMessageRepository privateMessageRepository;
     private final SessionService sessionService;
+    private final PlayerDataRepository playerDataRepository;
     private final SecurityService securityService;
     private final NetworkService networkService;
     private final TomlXcoreConfig config;
@@ -33,12 +35,14 @@ public class PrivateMessageService {
     @Inject
     public PrivateMessageService(PrivateMessageRepository privateMessageRepository,
                                  SessionService sessionService,
+                                 PlayerDataRepository playerDataRepository,
                                  SecurityService securityService,
                                  NetworkService networkService,
                                  TomlXcoreConfig config,
                                  TomlSecretsConfig secretsConfig) {
         this.privateMessageRepository = privateMessageRepository;
         this.sessionService = sessionService;
+        this.playerDataRepository = playerDataRepository;
         this.securityService = securityService;
         this.networkService = networkService;
         this.config = config;
@@ -211,7 +215,8 @@ public class PrivateMessageService {
             return false;
         }
 
-        sessionService.addBlockedPrivateUuid(session, targetData.uuid);
+        session.data.blockedPrivateUuids.add(targetData.uuid);
+        playerDataRepository.addBlockedPrivateUuidAsync(session.data.uuid, targetData.uuid);
         session.locale().send("private-message-block-success", args("target", targetData.nickname, "pid", targetData.pid));
         return true;
     }
@@ -232,7 +237,8 @@ public class PrivateMessageService {
             return false;
         }
 
-        sessionService.removeBlockedPrivateUuid(session, targetData.uuid);
+        session.data.blockedPrivateUuids.remove(targetData.uuid);
+        playerDataRepository.removeBlockedPrivateUuidAsync(session.data.uuid, targetData.uuid);
         session.locale().send("private-message-unblock-success", args("target", targetData.nickname, "pid", targetData.pid));
         return true;
     }
