@@ -2,8 +2,8 @@ package org.xcore.plugin.command.controller.server;
 
 import arc.struct.Seq;
 import arc.util.Log;
-import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
+import lombok.RequiredArgsConstructor;
 import org.incendo.cloud.annotation.specifier.Greedy;
 import org.incendo.cloud.annotations.Argument;
 import org.incendo.cloud.annotations.Command;
@@ -12,35 +12,33 @@ import org.xcore.cloud.mindustry.selector.annotation.DenySelectors;
 import org.xcore.plugin.cloud.XCoreSender;
 import org.xcore.plugin.cloud.annotation.DefaultUnit;
 import org.xcore.plugin.command.controller.CloudServerController;
+import org.xcore.plugin.concurrent.Async;
 import org.xcore.plugin.database.repository.BanDataRepository;
 import org.xcore.plugin.model.BanData;
 import org.xcore.plugin.model.PlayerData;
+import org.xcore.plugin.service.moderation.ModerationActor;
+import org.xcore.plugin.service.moderation.ModerationResult;
 import org.xcore.plugin.service.moderation.ModerationService;
 import org.xcore.plugin.session.SessionService;
 
 import java.time.Duration;
 import java.time.ZoneId;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 
 import static mindustry.Vars.netServer;
 import static org.xcore.plugin.common.TextUtils.deepEquals;
 import static org.xcore.plugin.common.TextUtils.equalsNonEmpty;
 
 @Singleton
+@RequiredArgsConstructor
 public class ServerModerationController implements CloudServerController {
 
     private final ModerationService moderationService;
     private final BanDataRepository banDataRepository;
     private final SessionService sessionService;
-
-    @Inject
-    public ServerModerationController(ModerationService moderationService,
-                                      BanDataRepository banDataRepository,
-                                      SessionService sessionService) {
-        this.moderationService = moderationService;
-        this.banDataRepository = banDataRepository;
-        this.sessionService = sessionService;
-    }
+    private final Async async;
 
     @DenySelectors
     @Command("tempban <target> <period> [reason]")
@@ -50,36 +48,37 @@ public class ServerModerationController implements CloudServerController {
                         @Argument(value = "period", description = "Duration (e.g. 1d, 30m)") @DefaultUnit(TimeUnit.DAYS) Duration period,
                         @Argument(value = "reason", description = "Reason for the ban") @Greedy String reason) {
 
-        PlayerData targetData = sessionService.resolvePlayerData(arg);
-
-        String uuid = null;
-        String ip = null;
-        String name = "Unknown";
-
-        if (targetData != null) {
-            uuid = targetData.uuid;
-            name = targetData.nickname;
-            var info = netServer.admins.getInfoOptional(uuid);
-            ip = (info != null && info.lastIP != null) ? info.lastIP : targetData.ip;
-        } else {
-            var info = netServer.admins.getInfoOptional(arg);
-            if (info != null) {
-                uuid = arg;
-                ip = info.lastIP;
-                name = info.lastName;
-            } else {
-                ip = arg;
+        var actor = ModerationActor.of(sender.actor());
+        async.supply(() -> sessionService.resolvePlayerData(arg)).thenMain((targetData, error) -> {
+            if (error != null) {
+                Log.err("Ban failed");
+                Log.err(error);
+                return;
             }
-        }
+            String uuid = null;
+            String ip = null;
+            String name = "Unknown";
 
-        var result = moderationService.tempBanByUuidOrIp(uuid, ip, name, period, reason, sender.actor().auditName(), null);
+            // Administration is game-thread state: read here, between the lookup and the ban.
+            if (targetData != null) {
+                uuid = targetData.uuid;
+                name = targetData.nickname;
+                var info = netServer.admins.getInfoOptional(uuid);
+                ip = (info != null && info.lastIP != null) ? info.lastIP : targetData.ip;
+            } else {
+                var info = netServer.admins.getInfoOptional(arg);
+                if (info != null) {
+                    uuid = arg;
+                    ip = info.lastIP;
+                    name = info.lastName;
+                } else {
+                    ip = arg;
+                }
+            }
 
-        if (result.isSuccess()) {
-            var ban = result.getData().get();
-            Log.info("Banned @ until @", ban.name, ban.expireDate);
-        } else {
-            Log.err(result.getMessage().orElse("Ban failed"));
-        }
+            log(moderationService.banUuidOrIp(uuid, ip, name, actor, reason, period), "Ban failed",
+                    ban -> Log.info("Banned @ until @", ban.name, ban.expireDate));
+        });
     }
 
     @Command("tempunban <type> <value>")
@@ -88,30 +87,31 @@ public class ServerModerationController implements CloudServerController {
                           @Argument(value = "type", description = "Identifier type: uuid/uid, ip, id, username") String type,
                           @Argument(value = "value", description = "The identifier value") String value) {
 
-        String uuid = null, ip = null;
-        switch (type.toLowerCase()) {
-            case "uuid", "uid" -> uuid = value;
-            case "ip" -> ip = value;
-            case "id", "pid" -> {
-                var d = sessionService.resolvePlayerData(value.startsWith("#") ? value : "#" + value);
-                if (d != null) uuid = d.uuid;
+        var actor = ModerationActor.of(sender.actor());
+        String kind = type.toLowerCase();
+        String ip = kind.equals("ip") ? value : null;
+        var unban = async.supply(() -> switch (kind) {
+            case "uuid", "uid" -> value;
+            case "ip" -> null;
+            case "id", "pid" -> uuidOf(sessionService.resolvePlayerData(value.startsWith("#") ? value : "#" + value));
+            case "user", "username" -> uuidOf(sessionService.resolvePlayerData(value.startsWith("@") ? value : "@" + value));
+            default -> uuidOf(sessionService.resolvePlayerData(value));
+        }).future().thenCompose(uuid -> moderationService.unbanUuidOrIp(uuid, ip, actor));
+        async.onMain(unban, (result, error) -> {
+            if (error != null) {
+                Log.err("Unban failed");
+                Log.err(error);
+            } else if (result.isSuccess()) {
+                // "Unbanned: UUID=... / IP=...", with the UUID the lookup found.
+                Log.info(result.getMessage().orElse("Unbanned"));
+            } else {
+                Log.err(result.getMessage().orElse("Unban failed"));
             }
-            case "user", "username" -> {
-                var d = sessionService.resolvePlayerData(value.startsWith("@") ? value : "@" + value);
-                if (d != null) uuid = d.uuid;
-            }
-            default -> {
-                var d = sessionService.resolvePlayerData(value);
-                if (d != null) uuid = d.uuid;
-            }
-        }
+        });
+    }
 
-        var result = moderationService.tempUnban(uuid, ip, sender.actor().auditName(), null);
-        if (result.isSuccess()) {
-            Log.info("Unbanned: UUID=@ / IP=@", uuid, ip);
-        } else {
-            Log.err(result.getMessage().orElse("Unban failed"));
-        }
+    private static String uuidOf(PlayerData data) {
+        return data != null ? data.uuid : null;
     }
 
     @Command("unbanip <ban>")
@@ -123,12 +123,15 @@ public class ServerModerationController implements CloudServerController {
             Log.err("Give a ban number such as B-123 or 123.");
             return;
         }
-        var result = moderationService.releaseBanIp(banId, sender.actor().auditName(), null);
-        if (result.isSuccess()) {
-            Log.info(result.getMessage().orElse("Released the IP of ban B-" + banId));
-        } else {
-            Log.err("Could not release the IP of ban B-@: @", banId, result.getMessage().orElse("unknown error"));
-        }
+        async.onMain(moderationService.releaseBanIp(banId, ModerationActor.of(sender.actor())), (result, error) -> {
+            if (error != null) {
+                Log.err("Could not release the IP of ban B-@: @", banId, error.getMessage());
+            } else if (result.isSuccess()) {
+                Log.info(result.getMessage().orElse("Released the IP of ban B-" + banId));
+            } else {
+                Log.err("Could not release the IP of ban B-@: @", banId, result.getMessage().orElse("unknown error"));
+            }
+        });
     }
 
     @Command("tempbans [search]")
@@ -136,12 +139,18 @@ public class ServerModerationController implements CloudServerController {
     public void tempBans(XCoreSender sender,
                          @Argument(value = "search", description = "Filter by Name/UUID/IP") String q) {
 
-        Seq<BanData> bans = Seq.with(banDataRepository.findAll());
-        if (q != null && !q.isBlank()) {
-            bans.select(b -> deepEquals(b.name, q) || equalsNonEmpty(b.ip, q) || equalsNonEmpty(b.uuid, q));
-        }
-        bans.each(b -> Log.info("Ban B-@: @ (@ / @) until @. Reason: @", b.banId, b.name, b.uuid, b.ip,
-                b.expireDate != null ? b.expireDate.atZone(ZoneId.systemDefault()).toLocalDateTime() : "Permanent", b.reason));
+        async.supply(banDataRepository::findAll).thenMain((found, error) -> {
+            if (error != null) {
+                Log.err("Could not list temporary bans", error);
+                return;
+            }
+            Seq<BanData> bans = Seq.with(found);
+            if (q != null && !q.isBlank()) {
+                bans.select(b -> deepEquals(b.name, q) || equalsNonEmpty(b.ip, q) || equalsNonEmpty(b.uuid, q));
+            }
+            bans.each(b -> Log.info("Ban B-@: @ (@ / @) until @. Reason: @", b.banId, b.name, b.uuid, b.ip,
+                    b.expireDate != null ? b.expireDate.atZone(ZoneId.systemDefault()).toLocalDateTime() : "Permanent", b.reason));
+        });
     }
 
     @DenySelectors
@@ -152,19 +161,8 @@ public class ServerModerationController implements CloudServerController {
                      @Argument(value = "period", description = "Duration (e.g. 1h, 30m)") @DefaultUnit(TimeUnit.HOURS) Duration period,
                      @Argument(value = "reason", description = "Reason for the mute") @Greedy String reason) {
 
-        PlayerData data = sessionService.resolvePlayerData(target);
-        if (data == null) {
-            Log.err("Player not found");
-            return;
-        }
-
-        var result = moderationService.muteById(data.pid, sender.actor().auditName(), null, reason, period);
-
-        if (result.isSuccess()) {
-            Log.info("Muted @ for @ minutes.", data.nickname, period.toMinutes());
-        } else {
-            Log.err(result.getMessage().orElse("Mute failed"));
-        }
+        log(moderationService.mute(() -> sessionService.resolvePlayerData(target), ModerationActor.of(sender.actor()), reason, period),
+                "Mute failed", mute -> Log.info("Muted @ for @ minutes.", mute.name, period.toMinutes()));
     }
 
     @DenySelectors
@@ -173,17 +171,21 @@ public class ServerModerationController implements CloudServerController {
     public void unmute(XCoreSender sender,
                        @Argument(value = "target", description = "Player @Username/#ID/UUID") String target) {
 
-        PlayerData data = sessionService.resolvePlayerData(target);
-        if (data == null) {
-            Log.err("Player not found");
-            return;
-        }
+        log(moderationService.unmute(() -> sessionService.resolvePlayerData(target), ModerationActor.of(sender.actor())),
+                "Unmute failed", data -> Log.info("Unmuted @", data.nickname));
+    }
 
-        var result = moderationService.unmuteById(data.pid, sender.actor().auditName(), null);
-        if (result.isSuccess()) {
-            Log.info("Unmuted @", data.nickname);
-        } else {
-            Log.err(result.getMessage().orElse("Unmute failed"));
-        }
+    /** Back on the game thread, logs how the action went. */
+    private <T> void log(CompletableFuture<ModerationResult<T>> action, String failure, Consumer<T> onSuccess) {
+        async.onMain(action, (result, error) -> {
+            if (error != null) {
+                Log.err(failure);
+                Log.err(error);
+            } else if (result.isSuccess()) {
+                onSuccess.accept(result.getData().orElse(null));
+            } else {
+                Log.err(result.getMessage().orElse(failure));
+            }
+        });
     }
 }

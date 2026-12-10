@@ -3,6 +3,7 @@ package org.xcore.plugin.service.moderation;
 import arc.util.Log;
 import jakarta.inject.Singleton;
 import lombok.RequiredArgsConstructor;
+import org.xcore.plugin.concurrent.Async;
 import org.xcore.plugin.config.TomlXcoreConfig;
 import org.xcore.plugin.database.repository.BanDataRepository;
 import org.xcore.plugin.database.repository.MuteDataRepository;
@@ -26,8 +27,6 @@ import org.xcore.plugin.service.NetworkService;
 import org.xcore.plugin.service.SecurityService;
 import org.xcore.plugin.service.TimeService;
 import org.xcore.plugin.service.network.ModerationProtocolMapper;
-import org.xcore.plugin.session.SessionService;
-import org.xcore.protocol.generated.messages.moderation.ModerationMessages.ModerationPardonCommandV1;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -35,15 +34,15 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Function;
 import java.util.regex.Pattern;
 
 import static mindustry.Vars.netServer;
 
-/**
- * Centralized moderation service handling ban, unban, mute, unmute operations.
- * Eliminates code duplication across client, server, and Discord controllers.
- */
+/** Stores sanctions off-thread; callers dispatch their replies through {@link Async#onMain}. */
 @Singleton
 @RequiredArgsConstructor
 public class ModerationService {
@@ -68,19 +67,16 @@ public class ModerationService {
     private final PlayerDataRepository playerDataRepository;
     private final BanDataRepository banDataRepository;
     private final MuteDataRepository muteDataRepository;
-    private final SessionService sessionService;
     private final NetworkService network;
     private final TimeService time;
     private final AuditService auditService;
     private final TomlXcoreConfig config;
+    private final Async async;
     private final jakarta.inject.Provider<SecurityService> securityService;
 
     /**
-     * Знаходить PlayerData за будь-яким ідентифікатором:
-     * 1. @Steve -> по юзернейму
-     * 2. #123 або 123 -> по PID
-     * 3. Steve -> по юзернейму
-     * 4. UUID рядок -> по UUID
+     * The player a moderation command names: {@code @Steve} by username, {@code #123} or
+     * {@code 123} by PID, then by username, then by UUID. Reads the store: storage thread only.
      */
     public PlayerData resolvePlayerData(String target) {
         if (target == null || target.isBlank()) {
@@ -106,29 +102,34 @@ public class ModerationService {
         return playerDataRepository.findByUuid(target);
     }
 
-    public ModerationResult<BanData> banPlayer(PlayerData target, String adminName, String adminDiscordId, String reason, Duration duration, boolean kickOnline) {
-        if (target == null) {
-            return ModerationResult.failure(PLAYER_NOT_FOUND_MESSAGE);
+    /** Bans the player {@code target} finds, by UUID and last IP. */
+    public CompletableFuture<ModerationResult<BanData>> ban(Callable<PlayerData> target, ModerationActor actor,
+                                                            String reason, Duration duration, boolean kickOnline) {
+        return storage(target).thenComposeAsync(player -> {
+            if (player == null) {
+                return CompletableFuture.completedFuture(ModerationResult.<BanData>failure(PLAYER_NOT_FOUND_MESSAGE));
+            }
+            // Administration is game-thread state, so the last IP is read here, between the lookup and the write.
+            var info = netServer.admins.getInfoOptional(player.uuid);
+            String ip = info != null ? info.lastIP : player.ip;
+            return storage(() -> saveBan(player.uuid, ip, player.pid, player.nickname, actor, reason, duration, kickOnline));
+        }, async::main);
+    }
+
+    /** Bans a UUID, an IP or both, which need not belong to a known player; kicks whoever matches. */
+    public CompletableFuture<ModerationResult<BanData>> banUuidOrIp(String uuid, String ip, String name, ModerationActor actor,
+                                                                    String reason, Duration duration) {
+        if (hasNoIdentifier(uuid, ip)) {
+            return CompletableFuture.completedFuture(ModerationResult.failure(MISSING_IDENTIFIER_MESSAGE));
         }
-
-        var info = netServer.admins.getInfoOptional(target.uuid);
-        String ip = (info != null) ? info.lastIP : target.ip;
-
-        return executeBan(target.uuid, ip, target.pid, target.nickname, duration, reason,
-                adminName, adminDiscordId, kickOnline, false);
+        return storage(() -> {
+            var known = hasUuid(uuid) ? playerDataRepository.findByUuid(uuid) : null;
+            return saveBan(uuid, ip, known != null ? known.pid : null, name, actor, reason, duration, true);
+        });
     }
 
-    public ModerationResult<BanData> banByTarget(String target, String adminName, String adminDiscordId, String reason, Duration duration, boolean kickOnline) {
-        return banPlayer(resolvePlayerData(target), adminName, adminDiscordId, reason, duration, kickOnline);
-    }
-
-    public ModerationResult<BanData> banById(int id, String adminName, String adminDiscordId, String reason, Duration duration, boolean kickOnline) {
-        return banPlayer(playerDataRepository.findByPid(id), adminName, adminDiscordId, reason, duration, kickOnline);
-    }
-
-    private ModerationResult<BanData> executeBan(String uuid, String ip, Integer pid, String name,
-                                                 Duration duration, String reason, String adminName,
-                                                 String adminDiscordId, boolean kickOnline, boolean isTempBan) {
+    private ModerationResult<BanData> saveBan(String uuid, String ip, Integer pid, String name, ModerationActor actor,
+                                              String reason, Duration duration, boolean kickOnline) {
         Instant expire = toExpireDate(duration);
         String playerName = resolvePlayerName(name);
 
@@ -141,8 +142,8 @@ public class ModerationService {
                 .name(playerName)
                 .uuid(uuid)
                 .ip(ip)
-                .adminName(adminName)
-                .adminDiscordId(resolveAdminDiscordId(adminDiscordId))
+                .adminName(actor.name())
+                .adminDiscordId(resolveAdminDiscordId(actor.discordId()))
                 .reason(resolveReason(reason))
                 .expireDate(expire)
                 .build();
@@ -151,18 +152,11 @@ public class ModerationService {
             return ModerationResult.failure(BAN_SAVE_FAILED_MESSAGE);
         }
 
-        AuditRecord audit = appendAudit(
-                AuditAction.BAN,
-                auditTarget(uuid, pid, playerName, ip),
-                legacyActor(adminName, adminDiscordId),
-                legacyOrigin(adminName),
-                ban.reason,
-                banAuditDetails(ban, duration, expire),
-                null
-        );
+        AuditRecord audit = appendAudit(AuditAction.BAN, auditTarget(uuid, pid, playerName, ip), actor,
+                ban.reason, banAuditDetails(ban, duration, expire));
 
         if (hasUuid(uuid)) {
-            postBanEvents(ban, audit);
+            network.post(ModerationProtocolMapper.toBanCreated(ban, config.server.name, eventOccurredAt(audit)));
         }
         postAuditEvent(audit);
 
@@ -177,38 +171,41 @@ public class ModerationService {
             ));
         }
 
-        String message = isTempBan && expire != null
+        String message = expire != null
                 ? "Player '" + playerName + "' banned until " + expire
                 : "Player '" + playerName + "' banned successfully";
         return ModerationResult.success(message, ban);
     }
-    
-    public ModerationResult<PlayerData> unbanPlayer(PlayerData target, String adminName, String adminDiscordId) {
-        if (target == null) {
-            return ModerationResult.failure(PLAYER_NOT_FOUND_MESSAGE);
-        }
 
-        BanData ban = banDataRepository.find(target.uuid, null);
+    /** Lifts the ban on the UUID of the player {@code target} finds; a ban of their IP alone stays. */
+    public CompletableFuture<ModerationResult<PlayerData>> unban(Callable<PlayerData> target, ModerationActor actor) {
+        return forPlayer(target, player -> deleteBan(player.uuid, null, player.pid, player.nickname, actor)
+                ? ModerationResult.success("Player '" + player.nickname + "' unbanned successfully", player)
+                : ModerationResult.failure(BAN_DELETE_FAILED_MESSAGE));
+    }
+
+    /** Lifts the bans on a UUID or an IP. */
+    public CompletableFuture<ModerationResult<Void>> unbanUuidOrIp(String uuid, String ip, ModerationActor actor) {
+        if (hasNoIdentifier(uuid, ip)) {
+            return CompletableFuture.completedFuture(ModerationResult.failure(MISSING_IDENTIFIER_MESSAGE));
+        }
+        return storage(() -> deleteBan(uuid, ip, null, UNKNOWN_PLAYER_NAME, actor)
+                ? ModerationResult.success("Unbanned: UUID=" + uuid + " / IP=" + ip, null)
+                : ModerationResult.failure(BAN_DELETE_FAILED_MESSAGE));
+    }
+
+    private boolean deleteBan(String uuid, String ip, Integer pid, String name, ModerationActor actor) {
+        BanData ban = banDataRepository.find(uuid, ip);
         banDataRepository.assignBanIdIfMissing(ban);
-        if (!banDataRepository.delete(target.uuid, null)) {
-            return ModerationResult.failure(BAN_DELETE_FAILED_MESSAGE);
+        if (!banDataRepository.delete(uuid, ip)) {
+            return false;
         }
-
-        auditAndPublishPardon(AuditAction.UNBAN, target.uuid, target.pid, target.nickname, null,
-                adminName, adminDiscordId, banAuditDetails(ban, null, null));
-
-        return ModerationResult.success("Player '" + target.nickname + "' unbanned successfully", target);
+        auditAndPublishPardon(AuditAction.UNBAN, uuid, pid != null ? pid : ban != null ? ban.pid : null, name, ip,
+                actor, banAuditDetails(ban, null, null));
+        return true;
     }
 
-    public ModerationResult<PlayerData> unbanByTarget(String target, String adminName, String adminDiscordId) {
-        return unbanPlayer(resolvePlayerData(target), adminName, adminDiscordId);
-    }
-
-    public ModerationResult<PlayerData> unbanById(int id, String adminName, String adminDiscordId) {
-        return unbanPlayer(playerDataRepository.findByPid(id), adminName, adminDiscordId);
-    }
-
-    /** The ban with this number ({@code B-123}), or null. */
+    /** The ban with this number ({@code B-123}), or null. Reads the store: storage thread only. */
     public BanData findBan(int banId) {
         return banDataRepository.findByBanId(banId);
     }
@@ -230,48 +227,42 @@ public class ModerationService {
      * the same IP stay too, and the result names them. Leaves a NOTE audit of kind
      * {@value #BAN_IP_RELEASED_KIND}.
      */
-    public ModerationResult<IpRelease> releaseBanIp(int banId, String adminName, String adminDiscordId) {
-        BanData ban = banDataRepository.findByBanId(banId);
-        if (ban == null || ban.expired()) {
-            return ModerationResult.failure(BAN_NOT_FOUND_MESSAGE);
-        }
-        String ip = ban.ip;
-        if (ip == null || ip.isBlank()) {
-            return ModerationResult.failure(BAN_HAS_NO_IP_MESSAGE);
-        }
-        if (!hasUuid(ban.uuid)) {
-            // Without its IP the ban would hold nothing: that is an unban, not a release.
-            return ModerationResult.failure(BAN_HAS_NO_UUID_MESSAGE);
-        }
-        if (!banDataRepository.releaseIp(banId, ip, ban.uuid)) {
-            return ModerationResult.failure(BAN_UPDATE_FAILED_MESSAGE);
-        }
-        ban.ip = null;
+    public CompletableFuture<ModerationResult<IpRelease>> releaseBanIp(int banId, ModerationActor actor) {
+        return storage(() -> {
+            BanData ban = banDataRepository.findByBanId(banId);
+            if (ban == null || ban.expired()) {
+                return ModerationResult.failure(BAN_NOT_FOUND_MESSAGE);
+            }
+            String ip = ban.ip;
+            if (ip == null || ip.isBlank()) {
+                return ModerationResult.failure(BAN_HAS_NO_IP_MESSAGE);
+            }
+            if (!hasUuid(ban.uuid)) {
+                // Without its IP the ban would hold nothing: that is an unban, not a release.
+                return ModerationResult.failure(BAN_HAS_NO_UUID_MESSAGE);
+            }
+            if (!banDataRepository.releaseIp(banId, ip, ban.uuid)) {
+                return ModerationResult.failure(BAN_UPDATE_FAILED_MESSAGE);
+            }
+            ban.ip = null;
 
-        var details = auditDetails(null, null);
-        details.extra = Map.of("ban_id", Integer.toString(banId), "kind", BAN_IP_RELEASED_KIND);
-        AuditRecord audit = appendAudit(
-                AuditAction.NOTE,
-                auditTarget(ban.uuid, ban.pid, ban.name, ip),
-                legacyActor(adminName, adminDiscordId),
-                legacyOrigin(adminName),
-                resolveReason(ban.reason),
-                details,
-                null
-        );
-        postAuditEvent(audit);
+            var details = auditDetails(null, null);
+            details.extra = Map.of("ban_id", Integer.toString(banId), "kind", BAN_IP_RELEASED_KIND);
+            postAuditEvent(appendAudit(AuditAction.NOTE, auditTarget(ban.uuid, ban.pid, ban.name, ip), actor,
+                    resolveReason(ban.reason), details));
 
-        // The release is done and audited; the lookup only informs, so it may not fail it.
-        List<Integer> others;
-        try {
-            others = banDataRepository.activeBanIdsWithIp(ip, banId);
-        } catch (RuntimeException error) {
-            Log.warn("Ban B-@: could not read the other bans on its released IP: @", banId, error.toString());
-            others = List.of();
-        }
-        String message = "Released IP " + ip + " of ban B-" + banId + "; '" + ban.name + "' stays banned by UUID"
-                + (others.isEmpty() ? "" : ". The IP is still banned by " + banList(others));
-        return ModerationResult.success(message, new IpRelease(ban, ip, others));
+            // The release is done and audited; the lookup only informs, so it may not fail it.
+            List<Integer> others;
+            try {
+                others = banDataRepository.activeBanIdsWithIp(ip, banId);
+            } catch (RuntimeException error) {
+                Log.warn("Ban B-@: could not read the other bans on its released IP: @", banId, error.toString());
+                others = List.of();
+            }
+            String message = "Released IP " + ip + " of ban B-" + banId + "; '" + ban.name + "' stays banned by UUID"
+                    + (others.isEmpty() ? "" : ". The IP is still banned by " + banList(others));
+            return ModerationResult.success(message, new IpRelease(ban, ip, others));
+        });
     }
 
     /** {@code B-72, B-73}; a legacy ban without a number shows as {@code B-?}. */
@@ -293,128 +284,65 @@ public class ModerationService {
     }
 
     private void auditAndPublishPardon(AuditAction action, String uuid, Integer pid, String name, String ip,
-                                       String adminName, String adminDiscordId) {
-        auditAndPublishPardon(action, uuid, pid, name, ip, adminName, adminDiscordId, new AuditDetails());
-    }
-
-    private void auditAndPublishPardon(AuditAction action, String uuid, Integer pid, String name, String ip,
-                                       String adminName, String adminDiscordId, AuditDetails details) {
-        AuditRecord audit = appendAudit(
-                action,
-                auditTarget(uuid, pid, name, ip),
-                legacyActor(adminName, adminDiscordId),
-                legacyOrigin(adminName),
-                DEFAULT_REASON,
-                details,
-                null
-        );
-
+                                       ModerationActor actor, AuditDetails details) {
+        AuditRecord audit = appendAudit(action, auditTarget(uuid, pid, name, ip), actor, DEFAULT_REASON, details);
         postAuditEvent(audit);
-        network.post(toPardonCommand(uuid, pid, name, ip, audit));
-    }
-    
-    public ModerationResult<MuteData> mutePlayer(PlayerData target, String adminName, String adminDiscordId, String reason, Duration duration) {
-        if (target == null) {
-            return ModerationResult.failure(PLAYER_NOT_FOUND_MESSAGE);
-        }
-
-        Instant expireDate = toExpireDate(duration);
-
-        MuteData mute = MuteData.builder()
-                .uuid(target.uuid)
-                .pid(PlayerPids.orNull(target.pid))
-                .name(target.nickname)
-                .adminName(adminName)
-                .adminDiscordId(resolveAdminDiscordId(adminDiscordId))
-                .reason(resolveReason(reason))
-                .expireDate(expireDate)
-                .build();
-
-        if (!muteDataRepository.save(mute)) {
-            return ModerationResult.failure(MUTE_SAVE_FAILED_MESSAGE);
-        }
-
-        AuditRecord audit = appendAudit(
-                AuditAction.MUTE,
-                auditTarget(target.uuid, target.pid, target.nickname, null),
-                legacyActor(adminName, adminDiscordId),
-                legacyOrigin(adminName),
-                mute.reason,
-                auditDetails(duration, expireDate),
-                null
-        );
-
-        network.post(ModerationProtocolMapper.toMuteCreated(mute, config.server.name, eventOccurredAt(audit)));
-        postAuditEvent(audit);
-
-        securityService.get().setMuted(target.uuid, mute);
-
-        return ModerationResult.success("Player '" + target.nickname + "' muted successfully", mute);
+        network.post(ModerationProtocolMapper.toPardonCommand(uuid, pid, name, ip, config.server.name, eventOccurredAt(audit)));
     }
 
-    public ModerationResult<MuteData> muteByTarget(String target, String adminName, String adminDiscordId, String reason, Duration duration) {
-        return mutePlayer(resolvePlayerData(target), adminName, adminDiscordId, reason, duration);
+    /** Mutes the player {@code target} finds. */
+    public CompletableFuture<ModerationResult<MuteData>> mute(Callable<PlayerData> target, ModerationActor actor,
+                                                             String reason, Duration duration) {
+        return forPlayer(target, player -> {
+            Instant expireDate = toExpireDate(duration);
+            MuteData mute = MuteData.builder()
+                    .uuid(player.uuid)
+                    .pid(PlayerPids.orNull(player.pid))
+                    .name(player.nickname)
+                    .adminName(actor.name())
+                    .adminDiscordId(resolveAdminDiscordId(actor.discordId()))
+                    .reason(resolveReason(reason))
+                    .expireDate(expireDate)
+                    .build();
+
+            if (!muteDataRepository.save(mute)) {
+                return ModerationResult.failure(MUTE_SAVE_FAILED_MESSAGE);
+            }
+
+            AuditRecord audit = appendAudit(AuditAction.MUTE, auditTarget(player.uuid, player.pid, player.nickname, null),
+                    actor, mute.reason, auditDetails(duration, expireDate));
+
+            network.post(ModerationProtocolMapper.toMuteCreated(mute, config.server.name, eventOccurredAt(audit)));
+            postAuditEvent(audit);
+
+            securityService.get().setMuted(player.uuid, mute);
+
+            return ModerationResult.success("Player '" + player.nickname + "' muted successfully", mute);
+        });
     }
 
-    public ModerationResult<MuteData> muteById(int id, String adminName, String adminDiscordId, String reason, Duration duration) {
-        return mutePlayer(sessionService.getOrLoadFromDb(id), adminName, adminDiscordId, reason, duration);
-    }
-    
-    public ModerationResult<PlayerData> unmutePlayer(PlayerData target, String adminName, String adminDiscordId) {
-        if (target == null) {
-            return ModerationResult.failure(PLAYER_NOT_FOUND_MESSAGE);
-        }
+    /** Unmutes the player {@code target} finds. */
+    public CompletableFuture<ModerationResult<PlayerData>> unmute(Callable<PlayerData> target, ModerationActor actor) {
+        return forPlayer(target, player -> {
+            if (!muteDataRepository.delete(player.uuid)) {
+                return ModerationResult.failure(MUTE_DELETE_FAILED_MESSAGE);
+            }
 
-        if (!muteDataRepository.delete(target.uuid)) {
-            return ModerationResult.failure(MUTE_DELETE_FAILED_MESSAGE);
-        }
+            auditAndPublishPardon(AuditAction.UNMUTE, player.uuid, player.pid, player.nickname, null, actor, new AuditDetails());
 
-        auditAndPublishPardon(AuditAction.UNMUTE, target.uuid, target.pid, target.nickname, null, adminName, adminDiscordId);
+            securityService.get().clearMute(player.uuid);
 
-        securityService.get().clearMute(target.uuid);
-
-        return ModerationResult.success("Player '" + target.nickname + "' unmuted successfully", target);
-    }
-
-    public ModerationResult<PlayerData> unmuteByTarget(String target, String adminName, String adminDiscordId) {
-        return unmutePlayer(resolvePlayerData(target), adminName, adminDiscordId);
-    }
-
-    public ModerationResult<PlayerData> unmuteById(int id, String adminName, String adminDiscordId) {
-        return unmutePlayer(sessionService.getOrLoadFromDb(id), adminName, adminDiscordId);
-    }
-
-    public ModerationResult<BanData> tempBanByUuidOrIp(String uuid, String ip, String name, Duration duration, String reason, String adminName, String adminDiscordId) {
-        if (hasNoIdentifier(uuid, ip)) {
-            return ModerationResult.failure(MISSING_IDENTIFIER_MESSAGE);
-        }
-
-        var target = hasUuid(uuid) ? playerDataRepository.findByUuid(uuid) : null;
-        return executeBan(uuid, ip, target != null ? target.pid : null, name, duration, reason,
-                adminName, adminDiscordId, true, true);
+            return ModerationResult.success("Player '" + player.nickname + "' unmuted successfully", player);
+        });
     }
 
     /** Records a kick the caller has already done; a kick has no stored state besides this row. */
-    public void recordKick(String uuid, int pid, String playerName, String adminName, String adminDiscordId) {
-        appendAudit(AuditAction.KICK, auditTarget(uuid, PlayerPids.orNull(pid), playerName, null),
-                legacyActor(adminName, adminDiscordId), legacyOrigin(adminName), null, auditDetails(null, null), null);
-    }
-
-    public ModerationResult<Void> tempUnban(String uuid, String ip, String adminName, String adminDiscordId) {
-        if (hasNoIdentifier(uuid, ip)) {
-            return ModerationResult.failure(MISSING_IDENTIFIER_MESSAGE);
-        }
-
-        BanData ban = banDataRepository.find(uuid, ip);
-        banDataRepository.assignBanIdIfMissing(ban);
-        if (!banDataRepository.delete(uuid, ip)) {
-            return ModerationResult.failure(BAN_DELETE_FAILED_MESSAGE);
-        }
-
-        auditAndPublishPardon(AuditAction.UNBAN, uuid, ban != null ? ban.pid : null, UNKNOWN_PLAYER_NAME, ip,
-                adminName, adminDiscordId, banAuditDetails(ban, null, null));
-
-        return ModerationResult.success("Unbanned: UUID=" + uuid + " / IP=" + ip, null);
+    public void recordKick(String uuid, int pid, String playerName, ModerationActor actor) {
+        storage(() -> appendAudit(AuditAction.KICK, auditTarget(uuid, PlayerPids.orNull(pid), playerName, null),
+                actor, null, auditDetails(null, null))).exceptionally(error -> {
+            Log.err("Kick audit for " + uuid + " failed", error);
+            return null;
+        });
     }
 
     public Duration parsePeriod(String periodStr, TimeUnit unit) {
@@ -423,6 +351,24 @@ public class ModerationService {
             return null;
         }
         return Duration.ofMillis(parsed.toEpochMilli());
+    }
+
+    /** Runs {@code target}, then {@code action} on the player it found, both on the storage executor. */
+    private <T> CompletableFuture<ModerationResult<T>> forPlayer(Callable<PlayerData> target,
+                                                                 Function<PlayerData, ModerationResult<T>> action) {
+        return storage(() -> {
+            PlayerData player = target.call();
+            return player == null ? ModerationResult.failure(PLAYER_NOT_FOUND_MESSAGE) : action.apply(player);
+        });
+    }
+
+    private <T> CompletableFuture<T> storage(Callable<T> task) {
+        // Keep persistence, audit, events and the mute cache in the same order across storage threads.
+        return async.supply(() -> {
+            synchronized (this) {
+                return task.call();
+            }
+        }).future();
     }
 
     private static String resolveReason(String reason) {
@@ -437,32 +383,27 @@ public class ModerationService {
         return adminDiscordId != null ? adminDiscordId : EMPTY_DISCORD_ID;
     }
 
-    private AuditRecord appendAudit(AuditAction action,
-                                    AuditTarget target,
-                                    AuditActor actor,
-                                    AuditOrigin origin,
-                                    String reason,
-                                    AuditDetails details,
-                                    String relatedAuditId) {
+    private AuditRecord appendAudit(AuditAction action, AuditTarget target, ModerationActor actor,
+                                    String reason, AuditDetails details) {
+        AuditActor auditActor = auditActor(actor);
         // The sanction is already stored; a lost audit row must not undo it, but must be visible in the log.
         AuditAppendResult result;
         try {
             result = auditService.append(AuditAppendCommand.builder()
                     .action(action)
                     .target(target)
-                    .actor(actor)
-                    .origin(origin)
+                    .actor(auditActor)
+                    .origin(auditOrigin(actor))
                     .reason(reason)
                     .details(details)
-                    .relatedAuditId(relatedAuditId)
                     .build());
         } catch (RuntimeException error) {
-            Log.err("Audit @ by @ on @ was not saved", action, actor.id, target.uuid);
+            Log.err("Audit @ by @ on @ was not saved", action, auditActor.id, target.uuid);
             Log.err(error);
             return null;
         }
         if (!result.isSuccess()) {
-            Log.warn("Audit @ by @ on @ was not saved: @", action, actor.id, target.uuid, result.getMessage().orElse(""));
+            Log.warn("Audit @ by @ on @ was not saved: @", action, auditActor.id, target.uuid, result.getMessage().orElse(""));
         }
         return result.getRecord().orElse(null);
     }
@@ -471,21 +412,6 @@ public class ModerationService {
         if (audit != null) {
             network.post(ModerationProtocolMapper.toAuditAppended(audit, config.server.name));
         }
-    }
-
-    private void postBanEvents(BanData ban, AuditRecord audit) {
-        network.post(ModerationProtocolMapper.toBanCreated(ban, config.server.name, eventOccurredAt(audit)));
-    }
-
-    private ModerationPardonCommandV1 toPardonCommand(String uuid, Integer pid, String playerName, String ip, AuditRecord audit) {
-        return ModerationProtocolMapper.toPardonCommand(
-                uuid,
-                pid,
-                playerName,
-                ip,
-                config.server.name,
-                eventOccurredAt(audit)
-        );
     }
 
     private static Instant eventOccurredAt(AuditRecord audit) {
@@ -501,10 +427,10 @@ public class ModerationService {
                 .build();
     }
 
-    private static AuditActor legacyActor(String adminName, String adminDiscordId) {
-        String normalizedName = resolvePlayerName(adminName);
-        String normalizedDiscordId = resolveAdminDiscordId(adminDiscordId);
-        if ("console".equalsIgnoreCase(normalizedName)) {
+    private static AuditActor auditActor(ModerationActor actor) {
+        String name = actor.name();
+        String discordId = resolveAdminDiscordId(actor.discordId());
+        if ("console".equalsIgnoreCase(name)) {
             return AuditActor.builder()
                     .type(AuditActorType.SERVER_CONSOLE)
                     .id("console")
@@ -512,20 +438,20 @@ public class ModerationService {
                     .serverId(null)
                     .build();
         }
-        if (isRemoteConsole(normalizedName)) {
+        if (isRemoteConsole(name)) {
             return AuditActor.builder()
                     .type(AuditActorType.SERVER_CONSOLE)
-                    .id(normalizedName)
-                    .nameSnapshot(normalizedName)
-                    .serverId(normalizedName.substring(Actor.RemoteConsole.AUDIT_PREFIX.length()))
+                    .id(name)
+                    .nameSnapshot(name)
+                    .serverId(name.substring(Actor.RemoteConsole.AUDIT_PREFIX.length()))
                     .build();
         }
 
         return AuditActor.builder()
                 .type(AuditActorType.PLAYER_ADMIN)
-                .id(!normalizedDiscordId.isBlank() ? normalizedDiscordId : normalizedName)
-                .nameSnapshot(normalizedName)
-                .discordId(normalizedDiscordId.isBlank() ? null : normalizedDiscordId)
+                .id(!discordId.isBlank() ? discordId : name)
+                .nameSnapshot(name)
+                .discordId(discordId.isBlank() ? null : discordId)
                 .build();
     }
 
@@ -534,9 +460,8 @@ public class ModerationService {
         return actorName.startsWith(Actor.RemoteConsole.AUDIT_PREFIX);
     }
 
-    private static AuditOrigin legacyOrigin(String adminName) {
-        String normalizedName = resolvePlayerName(adminName);
-        AuditOriginChannel channel = "console".equalsIgnoreCase(normalizedName) || isRemoteConsole(normalizedName)
+    private static AuditOrigin auditOrigin(ModerationActor actor) {
+        AuditOriginChannel channel = "console".equalsIgnoreCase(actor.name()) || isRemoteConsole(actor.name())
                 ? AuditOriginChannel.SERVER_CONSOLE
                 : AuditOriginChannel.IN_GAME;
         return AuditOrigin.builder()

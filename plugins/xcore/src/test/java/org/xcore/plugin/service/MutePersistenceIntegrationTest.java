@@ -12,6 +12,8 @@ import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.xcore.plugin.config.TomlXcoreConfig;
+import org.xcore.plugin.concurrent.Async;
+import org.xcore.plugin.concurrent.InlineStorageExecutor;
 import org.xcore.plugin.database.repository.BanDataRepository;
 import org.xcore.plugin.database.repository.MuteDataRepository;
 import org.xcore.plugin.database.repository.MuteDataRepositoryFixture;
@@ -26,6 +28,7 @@ import org.xcore.plugin.model.AuditTarget;
 import org.xcore.plugin.model.PlayerData;
 import org.xcore.plugin.service.moderation.AuditService;
 import org.xcore.plugin.service.moderation.ModerationService;
+import org.xcore.plugin.service.moderation.ModerationActor;
 import org.xcore.plugin.session.SessionService;
 
 import java.time.Duration;
@@ -84,7 +87,7 @@ class MutePersistenceIntegrationTest {
         var target = player(42, "uuid-target", "Target");
         when(sessions.getOrLoadFromDb(42)).thenReturn(target);
 
-        var result = moderation().muteById(42, "Admin", null, "spam", Duration.ofMinutes(30));
+        var result = moderation().mute(() -> sessions.getOrLoadFromDb(42), ModerationActor.of("Admin", null), "spam", Duration.ofMinutes(30)).join();
 
         assertThat(result.isSuccess()).isTrue();
         assertThat(stored("uuid-target").get("pid")).isEqualTo(42);
@@ -96,7 +99,7 @@ class MutePersistenceIntegrationTest {
         database.getCollection("mutes").insertOne(botMute("uuid-target", 42, 2103));
         when(sessions.getOrLoadFromDb(42)).thenReturn(player(42, "uuid-target", "Target"));
 
-        moderation().muteById(42, "Admin", null, "spam again", Duration.ofMinutes(30));
+        moderation().mute(() -> sessions.getOrLoadFromDb(42), ModerationActor.of("Admin", null), "spam again", Duration.ofMinutes(30)).join();
 
         var stored = stored("uuid-target");
         assertThat(stored.getString("reason")).isEqualTo("spam again");
@@ -134,8 +137,8 @@ class MutePersistenceIntegrationTest {
                 .origin(AuditOrigin.builder().serverId("test-server").build())
                 .occurredAt(Instant.now())
                 .build()));
-        return new ModerationService(mock(PlayerDataRepository.class), mock(BanDataRepository.class), mutes, sessions,
-                mock(NetworkService.class), mock(TimeService.class), audit, config, () -> security);
+        return new ModerationService(mock(PlayerDataRepository.class), mock(BanDataRepository.class), mutes,
+                mock(NetworkService.class), mock(TimeService.class), audit, config, new Async(InlineStorageExecutor.create(), Runnable::run), () -> security);
     }
 
     private AccountMergeService merges(PlayerData... known) {

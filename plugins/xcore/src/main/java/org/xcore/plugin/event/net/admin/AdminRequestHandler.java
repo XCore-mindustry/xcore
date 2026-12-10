@@ -21,6 +21,7 @@ import org.xcore.plugin.model.BanRequestData;
 import org.xcore.plugin.model.PlayerPids;
 import org.xcore.plugin.permission.PermissionNodes;
 import org.xcore.plugin.permission.PermissionService;
+import org.xcore.plugin.service.moderation.ModerationActor;
 import org.xcore.plugin.service.moderation.ModerationService;
 import org.xcore.plugin.session.ObserverService;
 import org.xcore.plugin.session.SessionService;
@@ -87,8 +88,7 @@ public class AdminRequestHandler {
                 target.kick(Packets.KickReason.kick);
                 moderationService.recordKick(target.uuid(),
                         targetSession != null && targetSession.data != null ? targetSession.data.pid : PlayerPids.NONE,
-                        target.plainName(), new Actor.PlayerActor(admin.uuid(), adminSession).auditName(),
-                        adminSession != null && adminSession.data != null ? adminSession.data.discordId : null);
+                        target.plainName(), ModerationActor.of(new Actor.PlayerActor(admin.uuid(), adminSession)));
 
                 sessionService.broadcast("notification-admin-kick", args(
                         "admin", admin.coloredName(),
