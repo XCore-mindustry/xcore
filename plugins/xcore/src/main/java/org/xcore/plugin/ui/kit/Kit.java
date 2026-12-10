@@ -422,6 +422,14 @@ public final class Kit {
         });
     }
 
+    /** The buttons under a window. */
+    public static VNode bar(float width, List<Action> actions) {
+        return Ui.table(bar -> {
+            bar.layout(l -> l.padTop(GAP));
+            bar.add(actions(width, actions));
+        });
+    }
+
     /** One action as a button of the given width. */
     public static VNode button(Action action, float width) {
         return button(action, width, 0f);

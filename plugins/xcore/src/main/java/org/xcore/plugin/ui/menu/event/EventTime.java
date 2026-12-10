@@ -1,5 +1,8 @@
 package org.xcore.plugin.ui.menu.event;
 
+import org.xcore.plugin.localization.Localization;
+import org.xcore.plugin.ui.kit.TextWidth;
+
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalTime;
@@ -10,6 +13,9 @@ import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Locale;
+
+import static com.ospx.flubundle.Bundle.args;
+import static org.xcore.plugin.ui.kit.Texts.t;
 
 /**
  * The times of an event: how the time screen moves one, and how they are written.
@@ -175,5 +181,17 @@ public final class EventTime {
     public static String zone(Clock clock) {
         ZoneOffset offset = clock.getZone().getRules().getOffset(clock.instant());
         return offset.getTotalSeconds() == 0 ? "UTC" : "UTC" + offset.getId();
+    }
+
+    /** "Server time: UTC+03:00": every time of the menu is the server's, and a player may live elsewhere. */
+    static String serverTime(Clock clock, float width, Localization local) {
+        return TextWidth.fit("[lightgray]" + t(local, "event-ui-server-time", args("zone", zone(clock))) + "[]", width);
+    }
+
+    /** A time in full, or that there is none. */
+    static String shown(long time, ZoneId zone, Localization local) {
+        return time > 0
+                ? "[white]" + full(time, zone) + "[]"
+                : "[gray]" + t(local, "event-ui-not-set") + "[]";
     }
 }

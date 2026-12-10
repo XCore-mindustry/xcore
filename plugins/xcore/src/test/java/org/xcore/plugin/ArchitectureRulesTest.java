@@ -39,7 +39,6 @@ class ArchitectureRulesTest {
             "org/xcore/plugin/ui/menu/PlayerProfileUiController.java",
             "org/xcore/plugin/ui/menu/PlayerSettingsUiController.java",
             "org/xcore/plugin/ui/menu/TopUiController.java",
-            "org/xcore/plugin/ui/menu/event/EventUiController.java",
             "org/xcore/plugin/ui/menu/map/MapUiController.java"
     );
 
