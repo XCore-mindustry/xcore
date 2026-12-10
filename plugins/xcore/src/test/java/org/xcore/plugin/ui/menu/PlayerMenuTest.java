@@ -88,7 +88,6 @@ class PlayerMenuTest {
 
         playerDataRepository = mock(PlayerDataRepository.class);
         auditHistoryMenu = new AuditHistoryMenu(secretsConfig, sessionService, auditService, menuService);
-        auditHistoryMenu.init();
         when(playerDisplayService.resolveBaseName(any(), any())).thenAnswer(invocation -> {
             PlayerData data = invocation.getArgument(0);
             return data.nickname;

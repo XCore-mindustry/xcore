@@ -53,7 +53,6 @@ import static org.mockito.Mockito.when;
 
 class AuditHistoryUiControllerTest {
 
-    private AuditHistoryMenu menu;
     private AuditService auditService;
     private SessionService sessionService;
     private Session session;
@@ -64,7 +63,6 @@ class AuditHistoryUiControllerTest {
     @BeforeEach
     @SuppressWarnings("unchecked")
     void setUp() {
-        menu = mock(AuditHistoryMenu.class);
         auditService = mock(DefaultAuditService.class);
         sessionService = mock(SessionService.class);
 
@@ -113,7 +111,7 @@ class AuditHistoryUiControllerTest {
         when(auditService.findSummaryByTargetUuid(eq("target-uuid"), any(), anyInt()))
                 .thenReturn(new Slice<>(records, true, nextCursor));
 
-        AuditHistoryUiController controller = new AuditHistoryUiController(menu, auditService, sessionService, session, targetData);
+        AuditHistoryUiController controller = new AuditHistoryUiController(auditService, sessionService, session, targetData);
         AuditHistoryUiController.AuditHistoryModel model = controller.createInitialModel(AuditHistoryUiController.AuditViewMode.TARGET);
 
         assertThat(model.mode()).isEqualTo(AuditHistoryUiController.AuditViewMode.TARGET);
@@ -137,7 +135,7 @@ class AuditHistoryUiControllerTest {
         when(defaultAudit.findSummaryByActor(eq(AuditActorType.PLAYER_ADMIN), any(List.class), any(), anyInt()))
                 .thenReturn(new Slice<>(actions, false, null));
 
-        AuditHistoryUiController controller = new AuditHistoryUiController(menu, auditService, sessionService, session, targetData);
+        AuditHistoryUiController controller = new AuditHistoryUiController(auditService, sessionService, session, targetData);
         AuditHistoryUiController.AuditHistoryModel initial = controller.createInitialModel(AuditHistoryUiController.AuditViewMode.TARGET);
 
         UpdateResult<AuditHistoryUiController.AuditHistoryModel> res = controller.update(
@@ -156,7 +154,7 @@ class AuditHistoryUiControllerTest {
     void update_selectMode_ignoredForNonAdmin() {
         player.admin = false;
         session.permissionSet = PermissionSet.EMPTY;
-        AuditHistoryUiController controller = new AuditHistoryUiController(menu, auditService, sessionService, session, targetData);
+        AuditHistoryUiController controller = new AuditHistoryUiController(auditService, sessionService, session, targetData);
         AuditHistoryUiController.AuditHistoryModel initial = controller.createInitialModel(AuditHistoryUiController.AuditViewMode.TARGET);
 
         UpdateResult<AuditHistoryUiController.AuditHistoryModel> res = controller.update(
@@ -169,7 +167,7 @@ class AuditHistoryUiControllerTest {
     @Test
     @DisplayName("update SelectFilter updates active filter")
     void update_selectFilter_updatesFilter() {
-        AuditHistoryUiController controller = new AuditHistoryUiController(menu, auditService, sessionService, session, targetData);
+        AuditHistoryUiController controller = new AuditHistoryUiController(auditService, sessionService, session, targetData);
         AuditHistoryUiController.AuditHistoryModel initial = controller.createInitialModel(AuditHistoryUiController.AuditViewMode.TARGET);
 
         UpdateResult<AuditHistoryUiController.AuditHistoryModel> res = controller.update(
@@ -188,7 +186,7 @@ class AuditHistoryUiControllerTest {
         when(auditService.findSummaryByTargetUuid(eq("target-uuid"), any(), anyInt()))
                 .thenReturn(new Slice<>(List.of(new AuditRecordSummary("r1", AuditAction.BAN, "T", "A", "R", null, null, 1L)), true, cur2));
 
-        AuditHistoryUiController controller = new AuditHistoryUiController(menu, auditService, sessionService, session, targetData);
+        AuditHistoryUiController controller = new AuditHistoryUiController(auditService, sessionService, session, targetData);
         AuditHistoryUiController.AuditHistoryModel initial = controller.createInitialModel(AuditHistoryUiController.AuditViewMode.TARGET);
         // Emulate having cursor cur1 and nextCursor cur2
         initial = initial.withPage(initial.records(), cur1, cur2, true, new ArrayDeque<>(), 1);
@@ -210,7 +208,7 @@ class AuditHistoryUiControllerTest {
         when(auditService.findSummaryByTargetUuid(eq("target-uuid"), any(), anyInt()))
                 .thenReturn(new Slice<>(List.of(new AuditRecordSummary("r1", AuditAction.BAN, "T", "A", "R", null, null, 1L)), true, cur2));
 
-        AuditHistoryUiController controller = new AuditHistoryUiController(menu, auditService, sessionService, session, targetData);
+        AuditHistoryUiController controller = new AuditHistoryUiController(auditService, sessionService, session, targetData);
         AuditHistoryUiController.AuditHistoryModel initial = controller.createInitialModel(AuditHistoryUiController.AuditViewMode.TARGET);
 
         var stack = new ArrayDeque<AuditCursor>();
@@ -240,7 +238,7 @@ class AuditHistoryUiControllerTest {
                 .build();
         when(auditService.findByAuditId("audit-99")).thenReturn(Optional.of(record));
 
-        AuditHistoryUiController controller = new AuditHistoryUiController(menu, auditService, sessionService, session, targetData);
+        AuditHistoryUiController controller = new AuditHistoryUiController(auditService, sessionService, session, targetData);
         AuditHistoryUiController.AuditHistoryModel initial = controller.createInitialModel(AuditHistoryUiController.AuditViewMode.TARGET);
 
         UpdateResult<AuditHistoryUiController.AuditHistoryModel> resInspect = controller.update(
@@ -265,7 +263,7 @@ class AuditHistoryUiControllerTest {
         AtomicBoolean historyRun = new AtomicBoolean(false);
         session.pushHistory(() -> historyRun.set(true));
 
-        AuditHistoryUiController controller = new AuditHistoryUiController(menu, auditService, sessionService, session, targetData);
+        AuditHistoryUiController controller = new AuditHistoryUiController(auditService, sessionService, session, targetData);
         AuditHistoryUiController.AuditHistoryModel initial = controller.createInitialModel(AuditHistoryUiController.AuditViewMode.TARGET);
 
         UpdateResult<AuditHistoryUiController.AuditHistoryModel> res = controller.update(
@@ -300,7 +298,7 @@ class AuditHistoryUiControllerTest {
     @Test
     @DisplayName("the list is sent once per class of screens, each with slots of its own, and has no close button")
     void render_sendsOneWindowPerScreen() {
-        AuditHistoryUiController controller = new AuditHistoryUiController(menu, auditService, sessionService, session, targetData);
+        AuditHistoryUiController controller = new AuditHistoryUiController(auditService, sessionService, session, targetData);
         var model = listModel(controller, List.of(
                 new AuditRecordSummary("audit-123", AuditAction.BAN, "TroubleMaker", "AdminAlex", "Griefing", 86400000L, Instant.now().plusSeconds(86400), 1000L)));
 
@@ -321,7 +319,7 @@ class AuditHistoryUiControllerTest {
     @DisplayName("the list shows each record as a row that opens it, and offers the modes to an admin only")
     void window_listsRecordsAsRows() {
         session.localization = LayoutAssert.localization("ru");
-        AuditHistoryUiController controller = new AuditHistoryUiController(menu, auditService, sessionService, session, targetData);
+        AuditHistoryUiController controller = new AuditHistoryUiController(auditService, sessionService, session, targetData);
         var model = listModel(controller, List.of(
                 new AuditRecordSummary("audit-123", AuditAction.BAN, "TroubleMaker", "AdminAlex", "Griefing\nthe core", 86400000L, Instant.now().plusSeconds(86400), 1000L),
                 new AuditRecordSummary("audit-124", AuditAction.MUTE, "TroubleMaker", "AdminAlex", "", 3600000L, Instant.now().minusSeconds(100), 900L),
@@ -351,7 +349,7 @@ class AuditHistoryUiControllerTest {
     @Test
     @DisplayName("a filter leaves only the records of its kind")
     void window_filtersRecords() {
-        AuditHistoryUiController controller = new AuditHistoryUiController(menu, auditService, sessionService, session, targetData);
+        AuditHistoryUiController controller = new AuditHistoryUiController(auditService, sessionService, session, targetData);
         var model = listModel(controller, List.of(
                 new AuditRecordSummary("audit-123", AuditAction.BAN, "TroubleMaker", "AdminAlex", "Griefing", null, null, 1000L),
                 new AuditRecordSummary("audit-124", AuditAction.MUTE, "TroubleMaker", "AdminAlex", "Spam", null, null, 900L)));
@@ -365,7 +363,7 @@ class AuditHistoryUiControllerTest {
     @DisplayName("the details show the record's fields, and its id in lines that fit")
     void window_detailsShowTheRecord() {
         session.localization = LayoutAssert.localization("ru");
-        AuditHistoryUiController controller = new AuditHistoryUiController(menu, auditService, sessionService, session, targetData);
+        AuditHistoryUiController controller = new AuditHistoryUiController(auditService, sessionService, session, targetData);
         var model = listModel(controller, List.of()).withDetails(LONG_ID, banRecord(LONG_ID));
 
         VNode window = controller.window(model, Screen.SMALL);
@@ -408,7 +406,7 @@ class AuditHistoryUiControllerTest {
 
         for (String language : LayoutAssert.LANGUAGES) {
             session.localization = LayoutAssert.localization(language);
-            AuditHistoryUiController controller = new AuditHistoryUiController(menu, auditService, sessionService, session, targetData);
+            AuditHistoryUiController controller = new AuditHistoryUiController(auditService, sessionService, session, targetData);
             var list = listModel(controller, records);
             var copied = list.withDetails(LONG_ID, banRecord(LONG_ID)).withFeedback(
                     "[lime]" + mindustry.gen.Iconc.ok + " " + session.locale().t("audit-menu-copy-id-success") + "[]");
@@ -425,7 +423,7 @@ class AuditHistoryUiControllerTest {
     @Test
     @DisplayName("parseEvent handles action routes correctly")
     void parseEvent_handlesActions() {
-        AuditHistoryUiController controller = new AuditHistoryUiController(menu, auditService, sessionService, session, targetData);
+        AuditHistoryUiController controller = new AuditHistoryUiController(auditService, sessionService, session, targetData);
 
         assertThat(controller.parseEvent(new MenuResult("action:close")))
                 .isInstanceOf(AuditHistoryUiController.AuditHistoryEvent.Close.class);
