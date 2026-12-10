@@ -95,8 +95,8 @@ class MapUiControllerTest {
     }
 
     private MapUiController controller() {
-        return new MapUiController(mapService, skipVotes, reputation, catalog, mapDataRepository, previewService,
-                observerService, hashService, summaryCache, session);
+        return new MapUiController(mapService, skipVotes, reputation, mapDataRepository, previewService,
+                observerService, hashService, summaryCache, new MapUiView(catalog), session);
     }
 
     @AfterEach

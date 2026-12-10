@@ -35,6 +35,7 @@ public class MapMenu extends Menu {
 
     private final org.xcore.plugin.service.map.MapContentHashService hashService;
     private final org.xcore.plugin.service.map.MapSummaryCache summaryCache;
+    private final org.xcore.plugin.ui.menu.map.MapUiView view;
 
     @Inject
     public MapMenu(TomlXcoreConfig config, TomlSecretsConfig secretsConfig, SessionService sessionService,
@@ -44,8 +45,10 @@ public class MapMenu extends Menu {
                    org.xcore.plugin.service.map.MapPreviewService mapPreviewService,
                    org.xcore.plugin.service.map.MapVoteObserverService mapVoteObserverService,
                    org.xcore.plugin.service.map.MapContentHashService hashService,
-                   org.xcore.plugin.service.map.MapSummaryCache summaryCache) {
+                   org.xcore.plugin.service.map.MapSummaryCache summaryCache,
+                   org.xcore.plugin.ui.menu.map.MapUiView view) {
         super(secretsConfig, sessionService);
+        this.view = view;
         this.summaryCache = summaryCache;
         this.hashService = hashService;
         this.config = config;
@@ -105,7 +108,7 @@ public class MapMenu extends Menu {
 
     /** The maps menu of {@code session}; on the events server a map can be given an event from it. */
     private org.xcore.plugin.ui.menu.map.MapUiController controller(Session session) {
-        var controller = new org.xcore.plugin.ui.menu.map.MapUiController(mapService, skipVotes, reputation, catalog, mapDataRepository, mapPreviewService, mapVoteObserverService, hashService, summaryCache, session);
+        var controller = new org.xcore.plugin.ui.menu.map.MapUiController(mapService, skipVotes, reputation, mapDataRepository, mapPreviewService, mapVoteObserverService, hashService, summaryCache, view, session);
         if (config.server != null && "event".equals(config.server.name)) {
             controller.offerEvent(map -> eventMenu.get().createStart(getUuid(session), map));
         }

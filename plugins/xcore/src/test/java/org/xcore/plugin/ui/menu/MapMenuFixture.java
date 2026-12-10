@@ -11,6 +11,7 @@ import org.xcore.plugin.service.map.MapSummaryCache;
 import org.xcore.plugin.service.map.MapVoteObserverService;
 import org.xcore.plugin.session.SessionService;
 import org.xcore.plugin.ui.MenuService;
+import org.xcore.plugin.ui.menu.map.MapUiView;
 
 import java.time.Clock;
 import java.util.concurrent.CompletableFuture;
@@ -50,6 +51,6 @@ public final class MapMenuFixture {
         var cache = summaryCache != null ? summaryCache : new MapSummaryCache(maps, Clock.systemUTC());
         return new MapMenu(config, secrets, sessions, maps, mapService, skipVotes, reputation, catalog, eventMenu,
                 menuService,
-                previews, observers, hashing, cache);
+                previews, observers, hashing, cache, new MapUiView(catalog));
     }
 }
