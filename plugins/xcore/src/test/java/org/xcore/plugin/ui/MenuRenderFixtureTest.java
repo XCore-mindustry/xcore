@@ -29,6 +29,7 @@ import org.xcore.plugin.model.AggregatedPlayerStats;
 import org.xcore.plugin.model.ModeStatsSummary;
 import org.xcore.plugin.model.PlayerData;
 import org.xcore.plugin.model.PlayerStatsOverview;
+import org.xcore.plugin.permission.RolesWorld;
 import org.xcore.plugin.session.Session;
 import org.xcore.plugin.session.SessionService;
 import org.xcore.plugin.ui.kit.LayoutAssert;
@@ -105,6 +106,7 @@ class MenuRenderFixtureTest {
         player.con = mock(NetConnection.class);
         session = new Session(new TomlSecretsConfig(), Bundle.INSTANCE, menus,
                 mock(PlayerDataRepository.class), player, data);
+        session.permissions = RolesWorld.permissionsFor(session);
         when(sessions.get(anyString())).thenReturn(session);
     }
 
