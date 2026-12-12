@@ -2,38 +2,22 @@
 
 from __future__ import annotations
 
-import re
-from dataclasses import dataclass
 from pathlib import Path
 
 from .discovery import GenerationPlan, generated_python_root, load_aggregate_generation_plan
-from .families import FamilyConfig, require_family_config
+from .families import require_family_config
 from .model import FieldShape, FieldType, NormalizedField, NormalizedSchema
+from .naming import const_field_name, enum_member_name
+from .outputs import GeneratedFile, check_outputs, write_outputs
 from .route_descriptors import RouteDescriptor
 
 
-@dataclass(frozen=True, slots=True)
-class GeneratedFile:
-    path: Path
-    content: str
-
-
 def write_python_outputs(plan: GenerationPlan) -> tuple[Path, ...]:
-    outputs = render_python_outputs(plan)
-    written: list[Path] = []
-    for output in outputs:
-        output.path.parent.mkdir(parents=True, exist_ok=True)
-        output.path.write_text(output.content, encoding="utf-8")
-        written.append(output.path)
-    return tuple(written)
+    return write_outputs(render_python_outputs(plan))
 
 
 def check_python_outputs(plan: GenerationPlan) -> tuple[Path, ...]:
-    stale_paths: list[Path] = []
-    for output in render_python_outputs(plan):
-        if not output.path.exists() or output.path.read_text(encoding="utf-8") != output.content:
-            stale_paths.append(output.path)
-    return tuple(stale_paths)
+    return check_outputs(render_python_outputs(plan))
 
 
 def render_python_outputs(plan: GenerationPlan) -> tuple[GeneratedFile, ...]:
@@ -42,14 +26,18 @@ def render_python_outputs(plan: GenerationPlan) -> tuple[GeneratedFile, ...]:
     outputs = [
         GeneratedFile(
             path=output_root / "shared.py",
-            content=_render_shared_module(aggregate_plan.shared_schemas),
+            content=_render_model_module(
+                "shared protocol models", aggregate_plan.shared_schemas, inject_consts=False
+            ),
         )
     ]
     if aggregate_plan.envelope_schemas:
         outputs.append(
             GeneratedFile(
                 path=output_root / "envelopes.py",
-                content=_render_envelope_module(aggregate_plan.envelope_schemas),
+                content=_render_model_module(
+                    "envelope models for the supported subset", aggregate_plan.envelope_schemas
+                ),
             )
         )
     for family_input in plan.family_inputs:
@@ -58,10 +46,10 @@ def render_python_outputs(plan: GenerationPlan) -> tuple[GeneratedFile, ...]:
         outputs.append(
             GeneratedFile(
                 path=output_root / f"{family_input.config.python_module}.py",
-                content=_render_family_module(
-                    family_input.config,
+                content=_render_model_module(
+                    f"{family_input.config.name} protocol models",
                     family_input.message_schemas,
-                    plan.shared_schemas,
+                    shared_schemas=plan.shared_schemas,
                 ),
             )
         )
@@ -74,122 +62,51 @@ def render_python_outputs(plan: GenerationPlan) -> tuple[GeneratedFile, ...]:
     return tuple(outputs)
 
 
+def _schema_names(schemas: tuple[NormalizedSchema, ...]) -> list[str]:
+    return [schema.title for schema in schemas] + [
+        name for schema in schemas for name in _schema_enum_names(schema)
+    ]
+
+
+def _import_block(module: str, names: list[str]) -> str:
+    if not names:
+        return ""
+    imports = "\n".join(f"    {name}," for name in names)
+    return f"from .{module} import (\n{imports}\n)\n"
+
+
+def _export_block(names: list[str]) -> str:
+    exports = "\n".join(f'    "{name}",' for name in names)
+    return f"__all__ = [\n{exports}\n]\n"
+
+
 def _render_package_init(plan: GenerationPlan) -> str:
-    family_schemas = [
-        schema
-        for family_input in plan.family_inputs
-        for schema in family_input.message_schemas
-    ]
-    shared_enum_exports = [enum_name for schema in plan.shared_schemas for enum_name in _schema_enum_names(schema)]
-    envelope_enum_exports = [enum_name for schema in plan.envelope_schemas for enum_name in _schema_enum_names(schema)]
-    family_enum_exports = [
-        enum_name
-        for schema in family_schemas
-        for enum_name in _schema_enum_names(schema)
-    ]
-    exports = (
-        [schema.title for schema in plan.shared_schemas]
-        + shared_enum_exports
-        + [schema.title for schema in plan.envelope_schemas]
-        + envelope_enum_exports
-        + [schema.title for schema in family_schemas]
-        + family_enum_exports
+    family_schemas = tuple(
+        schema for family in plan.family_inputs for schema in family.message_schemas
     )
-    route_exports = [route.constant_name for route in plan.route_descriptors]
-    export_block = "\n".join(f"    \"{name}\"," for name in exports)
-    route_export_block = "\n".join(f"    \"{name}\"," for name in route_exports)
     family_imports = "".join(
-        _render_family_import_block(family_input.config, family_input.message_schemas)
-        for family_input in plan.family_inputs
-        if family_input.message_schemas
+        _import_block(family.config.python_module, _schema_names(family.message_schemas))
+        for family in plan.family_inputs
     )
-    envelope_import_block = (
-        "from .envelopes import (\n"
-        + "\n".join(
-            [f"    {schema.title}," for schema in plan.envelope_schemas]
-            + [f"    {enum_name}," for schema in plan.envelope_schemas for enum_name in _schema_enum_names(schema)]
-        )
-        + "\n)\n"
-        if plan.envelope_schemas
-        else ""
-    )
-    shared_import_block = (
-        "from .shared import (\n"
-        + "\n".join(
-            [f"    {schema.title}," for schema in plan.shared_schemas]
-            + [f"    {enum_name}," for schema in plan.shared_schemas for enum_name in _schema_enum_names(schema)]
-        )
-        + "\n)\n\n"
-        if plan.shared_schemas
-        else ""
-    )
-    route_import_lines = [f"    {route.constant_name}," for route in plan.route_descriptors]
-    route_import_lines.extend(_python_route_runtime_imports(plan))
-    all_lines = [export_block] if export_block else []
-    if route_export_block:
-        all_lines.append(route_export_block)
-    all_lines.extend(_python_route_runtime_exports(plan))
+    shared = _schema_names(plan.shared_schemas)
+    envelopes = _schema_names(plan.envelope_schemas)
+    routes = [route.constant_name for route in plan.route_descriptors]
+    routes.extend(["RouteDescriptor", "RouteResponseDescriptor", "ROUTES_BY_MESSAGE"])
+    if _has_maps_compat_aliases(plan):
+        routes.extend(["MapsRouteDescriptor", "MapsRouteResponseDescriptor", "MAPS_ROUTES_BY_MESSAGE"])
     return (
         '"""Generated canonical protocol models for the supported subset."""\n\n'
         + family_imports
-        + envelope_import_block
-        + "from .routes import (\n"
-        + "\n".join(route_import_lines)
-        + "\n)\n"
-        + shared_import_block
-        + "__all__ = [\n"
-        + "\n".join(all_lines)
-        + "\n]\n"
+        + _import_block("envelopes", envelopes)
+        + _import_block("routes", routes)
+        + _import_block("shared", shared)
+        + ("\n" if shared else "")
+        + _export_block(shared + envelopes + _schema_names(family_schemas) + routes)
     )
-
-
-def _python_route_runtime_imports(plan: GenerationPlan) -> list[str]:
-    imports = [
-        "    RouteDescriptor,",
-        "    RouteResponseDescriptor,",
-        "    ROUTES_BY_MESSAGE,",
-    ]
-    if _has_maps_compat_aliases(plan):
-        imports.extend(
-            [
-                "    MapsRouteDescriptor,",
-                "    MapsRouteResponseDescriptor,",
-                "    MAPS_ROUTES_BY_MESSAGE,",
-            ]
-        )
-    return imports
-
-
-def _python_route_runtime_exports(plan: GenerationPlan) -> list[str]:
-    exports = [
-        '    "RouteDescriptor",',
-        '    "RouteResponseDescriptor",',
-        '    "ROUTES_BY_MESSAGE",',
-    ]
-    if _has_maps_compat_aliases(plan):
-        exports.extend(
-            [
-                '    "MapsRouteDescriptor",',
-                '    "MapsRouteResponseDescriptor",',
-                '    "MAPS_ROUTES_BY_MESSAGE",',
-            ]
-        )
-    return exports
 
 
 def _has_maps_compat_aliases(plan: GenerationPlan) -> bool:
     return any("MAPS_ROUTES_BY_MESSAGE" in family_input.config.route_aliases for family_input in plan.family_inputs)
-
-
-def _render_family_import_block(config: FamilyConfig, schemas: tuple[NormalizedSchema, ...]) -> str:
-    return (
-        f"from .{config.python_module} import (\n"
-        + "\n".join(
-            [f"    {schema.title}," for schema in schemas]
-            + [f"    {enum_name}," for schema in schemas for enum_name in _schema_enum_names(schema)]
-        )
-        + "\n)\n"
-    )
 
 
 def _render_routes_module(plan: GenerationPlan) -> str:
@@ -370,62 +287,30 @@ def _render_route_constant(route: RouteDescriptor) -> str:
     )
 
 
-def _render_shared_module(shared_schemas: tuple[NormalizedSchema, ...]) -> str:
-    exports = "\n".join(
-        [f"    \"{schema.title}\"," for schema in shared_schemas]
-        + [f"    \"{enum_name}\"," for schema in shared_schemas for enum_name in _schema_enum_names(schema)]
-    )
-    classes = "\n\n".join(_render_shared_class(schema) for schema in shared_schemas)
-    return (
-        '"""Generated canonical shared protocol models."""\n\n'
-        "from __future__ import annotations\n\n"
-        "import re\n"
-        "from collections.abc import Mapping\n"
-        "from dataclasses import dataclass\n"
-        "from enum import StrEnum\n"
-        "from typing import Any\n\n"
-        + _render_runtime_helpers()
-        + "\n\n"
-        + classes
-        + "\n\n__all__ = [\n"
-        + exports
-        + "\n]\n"
-    )
-
-
-def _render_family_module(
-    config: FamilyConfig,
-    message_schemas: tuple[NormalizedSchema, ...],
-    shared_schemas: tuple[NormalizedSchema, ...],
+def _render_model_module(
+    description: str,
+    schemas: tuple[NormalizedSchema, ...],
+    *,
+    shared_schemas: tuple[NormalizedSchema, ...] = (),
+    inject_consts: bool = True,
 ) -> str:
-    shared_imports = "\n".join(
-        [f"    {schema.title}," for schema in shared_schemas]
-        + [f"    {enum_name}," for schema in shared_schemas for enum_name in _schema_enum_names(schema)]
-    )
-    exports = "\n".join(
-        [f"    \"{schema.title}\"," for schema in message_schemas]
-        + [f"    \"{enum_name}\"," for schema in message_schemas for enum_name in _schema_enum_names(schema)]
-    )
-    classes = "\n\n".join(_render_message_class(schema) for schema in message_schemas)
+    shared_imports = _import_block("shared", _schema_names(shared_schemas))
+    classes = "\n\n".join(_render_model_class(schema, inject_consts=inject_consts) for schema in schemas)
+    typing_names = "Any, ClassVar" if inject_consts else "Any"
     return (
-        f'"""Generated canonical {config.name} protocol models."""\n\n'
+        f'"""Generated canonical {description}."""\n\n'
         "from __future__ import annotations\n\n"
         "import re\n"
         "from collections.abc import Mapping\n"
         "from dataclasses import dataclass\n"
         "from enum import StrEnum\n"
-        "from typing import Any, ClassVar\n\n"
-        + (
-            "from .shared import (\n" + shared_imports + "\n)\n\n"
-            if shared_imports
-            else ""
-        )
+        f"from typing import {typing_names}\n\n"
+        + (shared_imports + "\n" if shared_imports else "")
         + _render_runtime_helpers()
         + "\n\n"
         + classes
-        + "\n\n__all__ = [\n"
-        + exports
-        + "\n]\n"
+        + "\n\n"
+        + _export_block(_schema_names(schemas))
     )
 
 
@@ -532,82 +417,21 @@ def _expect_instance(value: Any, field_name: str, expected_type: type[Any]) -> N
 """.strip()
 
 
-def _render_shared_class(schema: NormalizedSchema) -> str:
-    field_lines = _render_dataclass_fields(schema.fields)
-    post_init = _render_post_init(schema)
-    from_payload = _render_from_payload(schema)
-    to_payload = _render_to_payload(schema, inject_consts=False)
+def _render_model_class(schema: NormalizedSchema, *, inject_consts: bool) -> str:
+    fields = schema.fields
+    constants = ""
+    if inject_consts:
+        fields = tuple(field for field in fields if field.const is None)
+        constants = _render_const_classvars(schema.fields) + "\n"
     enum_block = _render_python_schema_enums(schema)
     class_block = (
         "@dataclass(frozen=True, slots=True)\n"
         f"class {schema.title}:\n"
-        f"{field_lines}\n\n"
-        f"{post_init}\n\n"
-        f"{from_payload}\n\n"
-        f"{to_payload}"
-    )
-    return enum_block + ("\n\n" if enum_block else "") + class_block
-
-
-def _render_message_class(schema: NormalizedSchema) -> str:
-    instance_fields = tuple(field for field in schema.fields if field.const is None)
-    field_lines = _render_dataclass_fields(instance_fields)
-    constants = _render_const_classvars(schema.fields)
-    post_init = _render_post_init(schema)
-    from_payload = _render_from_payload(schema)
-    to_payload = _render_to_payload(schema, inject_consts=True)
-    enum_block = _render_python_schema_enums(schema)
-    class_block = (
-        "@dataclass(frozen=True, slots=True)\n"
-        f"class {schema.title}:\n"
-        f"{field_lines}\n\n"
-        f"{constants}\n"
-        f"{post_init}\n\n"
-        f"{from_payload}\n\n"
-        f"{to_payload}"
-    )
-    return enum_block + ("\n\n" if enum_block else "") + class_block
-
-
-def _render_envelope_module(envelope_schemas: tuple[NormalizedSchema, ...]) -> str:
-    exports = "\n".join(
-        [f"    \"{schema.title}\"," for schema in envelope_schemas]
-        + [f"    \"{enum_name}\"," for schema in envelope_schemas for enum_name in _schema_enum_names(schema)]
-    )
-    classes = "\n\n".join(_render_envelope_class(schema) for schema in envelope_schemas)
-    return (
-        '"""Generated canonical envelope models for the supported subset."""\n\n'
-        "from __future__ import annotations\n\n"
-        "import re\n"
-        "from collections.abc import Mapping\n"
-        "from dataclasses import dataclass\n"
-        "from enum import StrEnum\n"
-        "from typing import Any, ClassVar\n\n"
-        + _render_runtime_helpers()
-        + "\n\n"
-        + classes
-        + "\n\n__all__ = [\n"
-        + exports
-        + "\n]\n"
-    )
-
-
-def _render_envelope_class(schema: NormalizedSchema) -> str:
-    instance_fields = tuple(field for field in schema.fields if field.const is None)
-    field_lines = _render_dataclass_fields(instance_fields)
-    constants = _render_const_classvars(schema.fields)
-    post_init = _render_post_init(schema)
-    from_payload = _render_from_payload(schema)
-    to_payload = _render_to_payload(schema, inject_consts=True)
-    enum_block = _render_python_schema_enums(schema)
-    class_block = (
-        "@dataclass(frozen=True, slots=True)\n"
-        f"class {schema.title}:\n"
-        f"{field_lines}\n\n"
-        f"{constants}\n"
-        f"{post_init}\n\n"
-        f"{from_payload}\n\n"
-        f"{to_payload}"
+        f"{_render_dataclass_fields(fields)}\n\n"
+        f"{constants}"
+        f"{_render_post_init(schema)}\n\n"
+        f"{_render_from_payload(schema)}\n\n"
+        f"{_render_to_payload(schema, inject_consts=inject_consts)}"
     )
     return enum_block + ("\n\n" if enum_block else "") + class_block
 
@@ -623,7 +447,7 @@ def _render_python_schema_enums(schema: NormalizedSchema) -> str:
 def _render_python_enum(schema: NormalizedSchema, field: NormalizedField) -> str:
     lines = [f"class {_python_enum_name(schema.title, field)}(StrEnum):"]
     for value in field.enum_values:
-        lines.append(f"    {_python_enum_member_name(value)} = {value!r}")
+        lines.append(f"    {enum_member_name(value)} = {value!r}")
     return "\n".join(lines)
 
 
@@ -762,7 +586,7 @@ def _render_const_classvars(fields: tuple[NormalizedField, ...]) -> str:
         if field.const is None:
             continue
         annotation = _const_annotation(field.const)
-        constant_name = _const_field_name(field.name)
+        constant_name = const_field_name(field.name)
         lines.append(f"    {constant_name}: ClassVar[{annotation}] = {field.const!r}")
     return "\n".join(lines)
 
@@ -777,21 +601,6 @@ def _const_annotation(value: str | int | float | bool | None) -> str:
     if isinstance(value, str):
         return "str"
     raise ValueError(f"Unsupported const annotation value: {value!r}")
-
-
-def _const_field_name(field_name: str) -> str:
-    result: list[str] = []
-    for index, char in enumerate(field_name):
-        if char == "-":
-            result.append("_")
-            continue
-        if char == "_":
-            result.append("_")
-            continue
-        if char.isupper() and index > 0 and field_name[index - 1] not in {"_", "-"}:
-            result.append("_")
-        result.append(char.upper())
-    return "".join(result)
 
 
 def _render_from_payload(schema: NormalizedSchema) -> str:
@@ -824,7 +633,7 @@ def _render_const_field_checks(schema: NormalizedSchema) -> str:
     for field in schema.fields:
         if field.const is None:
             continue
-        const_name = _const_field_name(field.name)
+        const_name = const_field_name(field.name)
         # 1 == True in Python, so a boolean constant also needs a real bool.
         bool_check = f"not isinstance(mapping[{field.name!r}], bool) or " if isinstance(field.const, bool) else ""
         checks.append(f"        if {bool_check}mapping[{field.name!r}] != cls.{const_name}:")
@@ -897,7 +706,7 @@ def _render_to_payload(schema: NormalizedSchema, *, inject_consts: bool) -> str:
             if field.const is None:
                 continue
             lines.append(
-                f"            {field.name!r}: self.{_const_field_name(field.name)},"
+                f"            {field.name!r}: self.{const_field_name(field.name)},"
             )
         lines.append("        }")
     else:
@@ -989,14 +798,3 @@ def _python_enum_name_for_field(field: NormalizedField) -> str:
     if field.enum_type_name is None:
         raise ValueError(f"Enum field is missing enum_type_name: {field}")
     return field.enum_type_name
-
-
-def _python_enum_member_name(value: str) -> str:
-    member = re.sub(r"[^A-Za-z0-9]+", "_", value).strip("_")
-    member = re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", member)
-    member = member.upper()
-    if not member:
-        member = "VALUE"
-    if member[0].isdigit():
-        member = f"VALUE_{member}"
-    return member

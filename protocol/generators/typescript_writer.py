@@ -9,12 +9,7 @@ from pathlib import Path
 
 from .discovery import GenerationPlan, load_aggregate_generation_plan, repo_root
 from .model import FieldShape, FieldType, NormalizedField, NormalizedSchema
-
-
-@dataclass(frozen=True, slots=True)
-class GeneratedFile:
-    path: Path
-    content: str
+from .outputs import GeneratedFile, check_outputs, write_outputs
 
 
 @dataclass(frozen=True, slots=True)
@@ -52,20 +47,11 @@ def generated_typescript_root() -> Path:
 
 
 def write_typescript_outputs(plan: GenerationPlan) -> tuple[Path, ...]:
-    written: list[Path] = []
-    for output in render_typescript_outputs(plan):
-        output.path.parent.mkdir(parents=True, exist_ok=True)
-        output.path.write_text(output.content, encoding="utf-8")
-        written.append(output.path)
-    return tuple(written)
+    return write_outputs(render_typescript_outputs(plan))
 
 
 def check_typescript_outputs(plan: GenerationPlan) -> tuple[Path, ...]:
-    return tuple(
-        output.path
-        for output in render_typescript_outputs(plan)
-        if not output.path.exists() or output.path.read_text(encoding="utf-8") != output.content
-    )
+    return check_outputs(render_typescript_outputs(plan))
 
 
 def render_typescript_outputs(plan: GenerationPlan) -> tuple[GeneratedFile, ...]:

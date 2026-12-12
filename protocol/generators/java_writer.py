@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-import re
-from dataclasses import dataclass
 from pathlib import Path
 
 from .discovery import GenerationPlan, generated_java_root, load_aggregate_generation_plan
 from .families import FamilyConfig, require_family_config
 from .model import FieldShape, FieldType, NormalizedField, NormalizedSchema
+from .naming import const_field_name, enum_member_name
+from .outputs import GeneratedFile, check_outputs, write_outputs
 from .route_descriptors import RouteDescriptor
 
 SHARED_PACKAGE = "org.xcore.protocol.generated.shared"
@@ -17,28 +17,12 @@ ENVELOPES_PACKAGE = "org.xcore.protocol.generated.envelopes"
 RUNTIME_PACKAGE = "org.xcore.protocol.generated.runtime"
 
 
-@dataclass(frozen=True, slots=True)
-class GeneratedFile:
-    path: Path
-    content: str
-
-
 def write_java_outputs(plan: GenerationPlan) -> tuple[Path, ...]:
-    outputs = render_java_outputs(plan)
-    written: list[Path] = []
-    for output in outputs:
-        output.path.parent.mkdir(parents=True, exist_ok=True)
-        output.path.write_text(output.content, encoding="utf-8")
-        written.append(output.path)
-    return tuple(written)
+    return write_outputs(render_java_outputs(plan))
 
 
 def check_java_outputs(plan: GenerationPlan) -> tuple[Path, ...]:
-    stale_paths: list[Path] = []
-    for output in render_java_outputs(plan):
-        if not output.path.exists() or output.path.read_text(encoding="utf-8") != output.content:
-            stale_paths.append(output.path)
-    return tuple(stale_paths)
+    return check_outputs(render_java_outputs(plan))
 
 
 def render_java_outputs(plan: GenerationPlan) -> tuple[GeneratedFile, ...]:
@@ -153,8 +137,6 @@ def _render_shared_record(schema: NormalizedSchema) -> str:
     imports.add(f"import {RUNTIME_PACKAGE}.ProtocolPayload;")
     if any(field.shape == FieldShape.ARRAY for field in schema.fields if field.const is None):
         imports.add("import java.util.List;")
-    if any(field.shape == FieldShape.MAP for field in schema.fields if field.const is None):
-        imports.add("import java.util.Map;")
     to_payload = _render_to_payload_method(schema, indent="    ", inject_consts=False)
     return (
         f"package {SHARED_PACKAGE};\n\n"
@@ -216,8 +198,6 @@ def _render_family_imports(schemas: tuple[NormalizedSchema, ...]) -> str:
     imports.add(f"import {RUNTIME_PACKAGE}.ProtocolPayload;")
     if any(field.shape == FieldShape.ARRAY for schema in schemas for field in schema.fields if field.const is None):
         imports.add("import java.util.List;")
-    if any(field.shape == FieldShape.MAP for schema in schemas for field in schema.fields if field.const is None):
-        imports.add("import java.util.Map;")
     imports.update(
         f"import {SHARED_PACKAGE}.{field.ref_target.title};"
         for schema in schemas
@@ -288,7 +268,7 @@ def _render_java_enum_members(field: NormalizedField) -> str:
     member_lines: list[str] = []
     seen_member_names: set[str] = set()
     for value in field.enum_values:
-        member_name = _java_enum_member_name(value)
+        member_name = enum_member_name(value)
         if member_name in seen_member_names:
             raise ValueError(f"Enum values normalize to duplicate Java members for {field.name}: {value}")
         seen_member_names.add(member_name)
@@ -300,17 +280,6 @@ def _java_enum_name(field: NormalizedField) -> str:
     if field.enum_type_name is None:
         raise ValueError(f"Enum field is missing enum_type_name: {field}")
     return field.enum_type_name
-
-
-def _java_enum_member_name(value: str) -> str:
-    member = re.sub(r"[^A-Za-z0-9]+", "_", value).strip("_")
-    member = re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", member)
-    member = member.upper()
-    if not member:
-        member = "VALUE"
-    if member[0].isdigit():
-        member = f"VALUE_{member}"
-    return member
 
 
 def _render_family_routes(
@@ -759,7 +728,7 @@ def _render_java_const_fields(fields: tuple[NormalizedField, ...]) -> str:
             continue
         const_type, const_literal = _java_const_declaration(field.const)
         lines.append(
-            f"    public static final {const_type} {_java_const_field_name(field.name)} = {const_literal};"
+            f"    public static final {const_type} {const_field_name(field.name)} = {const_literal};"
         )
     return "\n".join(lines)
 
@@ -774,19 +743,6 @@ def _java_const_declaration(value: str | int | float | bool | None) -> tuple[str
     if isinstance(value, str):
         return "String", f'"{value}"'
     raise ValueError(f"Unsupported Java const value: {value!r}")
-
-
-def _java_const_field_name(field_name: str) -> str:
-    normalized = field_name.replace("-", "_")
-    result: list[str] = []
-    for index, char in enumerate(normalized):
-        if char == "_":
-            result.append("_")
-            continue
-        if char.isupper() and index > 0 and normalized[index - 1] != "_":
-            result.append("_")
-        result.append(char.upper())
-    return "".join(result)
 
 
 def _java_map_copy_expression(field_name: str, *, allows_null: bool) -> str:
@@ -865,7 +821,7 @@ def _render_to_payload_method(
         for field in schema.fields:
             if field.const is None:
                 continue
-            const_name = _java_const_field_name(field.name)
+            const_name = const_field_name(field.name)
             lines.append(
                 f'{body_indent}payload.put("{field.name}", {const_name});'
             )
@@ -883,58 +839,24 @@ def _render_to_payload_method(
 def _to_payload_field_lines(field: NormalizedField, indent: str) -> list[str]:
     name = field.name
     if field.enum_values:
-        return _to_payload_enum_lines(name, indent)
-    if field.ref_target is not None:
-        return _to_payload_ref_lines(name, field, indent)
-    if field.shape == FieldShape.ARRAY:
-        return _to_payload_array_lines(name, field, indent)
-    if field.shape == FieldShape.MAP:
-        return _to_payload_map_lines(name, field, indent)
-    return _to_payload_scalar_lines(name, field, indent)
+        value = f"{name}.toString()"
+    elif field.ref_target is not None:
+        if field.shape == FieldShape.ARRAY:
+            return _to_payload_ref_array_lines(name, indent)
+        value = f"{name}.toPayload()"
+    elif field.shape == FieldShape.ARRAY:
+        value = f"List.copyOf({name})"
+    elif field.shape == FieldShape.MAP:
+        value = f"java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>({name}))"
+    else:
+        value = name
 
-
-def _to_payload_scalar_lines(
-    name: str, field: NormalizedField, indent: str
-) -> list[str]:
-    if field.required:
-        return [f'{indent}payload.put("{name}", {name});']
+    put = f'payload.put("{name}", {value});'
+    if field.required and not field.enum_values:
+        return [f"{indent}{put}"]
     return [
         f"{indent}if ({name} != null) {{",
-        f'{indent}    payload.put("{name}", {name});',
-        f"{indent}}}",
-    ]
-
-
-def _to_payload_enum_lines(name: str, indent: str) -> list[str]:
-    return [
-        f"{indent}if ({name} != null) {{",
-        f'{indent}    payload.put("{name}", {name}.toString());',
-        f"{indent}}}",
-    ]
-
-
-def _to_payload_ref_lines(
-    name: str, field: NormalizedField, indent: str
-) -> list[str]:
-    if field.shape == FieldShape.ARRAY:
-        return _to_payload_ref_array_lines(name, indent)
-    if field.required:
-        return [f'{indent}payload.put("{name}", {name}.toPayload());']
-    return [
-        f"{indent}if ({name} != null) {{",
-        f'{indent}    payload.put("{name}", {name}.toPayload());',
-        f"{indent}}}",
-    ]
-
-
-def _to_payload_array_lines(
-    name: str, field: NormalizedField, indent: str
-) -> list[str]:
-    if field.required:
-        return [f'{indent}payload.put("{name}", List.copyOf({name}));']
-    return [
-        f"{indent}if ({name} != null) {{",
-        f'{indent}    payload.put("{name}", List.copyOf({name}));',
+        f"{indent}    {put}",
         f"{indent}}}",
     ]
 
@@ -948,17 +870,5 @@ def _to_payload_ref_array_lines(name: str, indent: str) -> list[str]:
         f"            .map(item -> item.toPayload())",
         f"            .toList()",
         f"    );",
-        f"{indent}}}",
-    ]
-
-
-def _to_payload_map_lines(
-    name: str, field: NormalizedField, indent: str
-) -> list[str]:
-    if field.required:
-        return [f'{indent}payload.put("{name}", java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>({name})));']
-    return [
-        f"{indent}if ({name} != null) {{",
-        f'{indent}    payload.put("{name}", java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>({name})));',
         f"{indent}}}",
     ]
