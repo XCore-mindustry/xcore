@@ -68,22 +68,29 @@ public class BanMenu extends Menu {
         var session = sessionService.get(admin);
         if (session == null || session.data == null || target == null) return;
 
-        var targetData = sessionService.getOrLoadFromDb(target.uuid());
-        if (targetData == null) {
-            session.locale().send("error-player-not-found", args());
-            return;
-        }
-
         var state = new BanFlowState();
         state.targetUuid = target.uuid();
-        state.targetPid = targetData.pid;
         state.targetColoredName = target.coloredName();
         state.targetPlainName = target.plainName();
         state.step = BanFlowState.Step.DURATION;
 
-        session.clear();
-        session.setDraft(BanFlowState.class, state);
-        session.menuService.renderRoute(session, MenuRoute.of(ROUTE_FLOW));
+        async.onMain(sessionService.getOrLoadFromDbAsync(state.targetUuid), (targetData, error) -> {
+            if (sessionService.get(session.data.uuid) != session) return;
+            if (error != null) {
+                Log.err("Ban menu: lookup of @ failed", state.targetUuid);
+                Log.err(error);
+                session.locale().send("error-internal", args());
+                return;
+            }
+            if (targetData == null) {
+                session.locale().send("error-player-not-found", args());
+                return;
+            }
+            state.targetPid = targetData.pid;
+            session.clear();
+            session.setDraft(BanFlowState.class, state);
+            session.menuService.renderRoute(session, MenuRoute.of(ROUTE_FLOW));
+        });
     }
 
     private final class BanFlow extends BaseMenuFlow<BanFlowState> {

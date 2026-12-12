@@ -94,43 +94,50 @@ public class AdminModIntegration {
                 return;
             }
 
-            var targetData = playerDataRepository.findByPid(req.pid);
-
-            if (targetData == null) {
-                session.locale().send("error-player-not-found", args());
-                Call.clientPacketReliable(player.con, "give_ban_data", content);
-                return;
-            }
-
-            hierarchy.whenAllowed(session, targetData.uuid, PermissionNodes.MODERATION_BAN, () -> {
-                var duration = moderationService.parsePeriod(req.duration, TimeUnit.DAYS);
-
-                if (duration == null) {
-                    session.locale().send("error-wrong-period-format", args());
+            async.onMain(playerDataRepository.findByPidAsync(req.pid), (targetData, lookupError) -> {
+                if (sessionService.get(player) != session) return;
+                if (lookupError != null) {
+                    PLog.err("Ban lookup of pid " + req.pid + " failed", lookupError);
+                    session.locale().send("error-processing-request", args());
+                    Call.clientPacketReliable(player.con, "give_ban_data", content);
+                    return;
+                }
+                if (targetData == null) {
+                    session.locale().send("error-player-not-found", args());
                     Call.clientPacketReliable(player.con, "give_ban_data", content);
                     return;
                 }
 
-                var actor = ModerationActor.of(new Actor.PlayerActor(player.uuid(), session));
-                async.onMain(moderationService.ban(() -> targetData, actor, req.reason, duration, true), (result, error) -> {
-                    if (error != null || !result.isSuccess() || result.getData().isEmpty()) {
-                        if (error != null) PLog.err("Ban of " + targetData.uuid + " failed", error);
-                        session.locale().send("error-processing-request", args());
+                hierarchy.whenAllowed(session, targetData.uuid, PermissionNodes.MODERATION_BAN, () -> {
+                    var duration = moderationService.parsePeriod(req.duration, TimeUnit.DAYS);
+
+                    if (duration == null) {
+                        session.locale().send("error-wrong-period-format", args());
                         Call.clientPacketReliable(player.con, "give_ban_data", content);
                         return;
                     }
 
-                    clearPendingVanillaBan(targetData.uuid);
-                    sessionService.broadcast("tempban-player-banned", args(
-                            "adminName", player.coloredName(),
-                            "playerName", req.name != null ? req.name : targetData.nickname
-                    ));
-                    PLog.info("@ banned @ (@) for @", player.plainName(), targetData.nickname, targetData.uuid, req.duration);
-                    session.locale().send("commands-ban-success", args("nickname", targetData.nickname));
+                    var actor = ModerationActor.of(new Actor.PlayerActor(player.uuid(), session));
+                    async.onMain(moderationService.ban(() -> targetData, actor, req.reason, duration, true), (result, error) -> {
+                        if (error != null || !result.isSuccess() || result.getData().isEmpty()) {
+                            if (error != null) PLog.err("Ban of " + targetData.uuid + " failed", error);
+                            session.locale().send("error-processing-request", args());
+                            Call.clientPacketReliable(player.con, "give_ban_data", content);
+                            return;
+                        }
+
+                        clearPendingVanillaBan(targetData.uuid);
+                        sessionService.broadcast("tempban-player-banned", args(
+                                "adminName", player.coloredName(),
+                                "playerName", req.name != null ? req.name : targetData.nickname
+                        ));
+                        PLog.info("@ banned @ (@) for @", player.plainName(), targetData.nickname, targetData.uuid, req.duration);
+                        session.locale().send("commands-ban-success", args("nickname", targetData.nickname));
+                    });
+                }, () -> {
+                    session.locale().send(TargetHierarchy.DENIED_KEY, args());
+                    Call.clientPacketReliable(player.con, "give_ban_data", content);
                 });
-            }, () -> {
-                session.locale().send(TargetHierarchy.DENIED_KEY, args());
-                Call.clientPacketReliable(player.con, "give_ban_data", content);
             });
         });
 
@@ -152,14 +159,17 @@ public class AdminModIntegration {
                 return;
             }
 
-            var targetData = playerDataRepository.findByPid(req.pid);
-            if (targetData != null) {
+            async.onMain(playerDataRepository.findByPidAsync(req.pid), (targetData, error) -> {
+                if (error != null) {
+                    PLog.err("Ban cancellation lookup of pid " + req.pid + " failed", error);
+                    return;
+                }
+                if (targetData == null) return;
                 clearPendingVanillaBan(targetData.uuid);
-            }
-
-            if (session != null && targetData != null) {
-                session.locale().send("ban-cancelled", args("nickname", targetData.nickname));
-            }
+                if (session != null && sessionService.get(player) == session) {
+                    session.locale().send("ban-cancelled", args("nickname", targetData.nickname));
+                }
+            });
         });
 
         netServer.addPacketHandler("adm_mod_end", (player, content) -> {

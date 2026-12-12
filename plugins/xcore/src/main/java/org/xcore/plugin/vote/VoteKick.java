@@ -80,10 +80,8 @@ public class VoteKick extends VoteSession {
     @Override
     public void vote(Player player, int sign) {
         super.vote(player, sign);
-        var playerSession = sessionService.get(player.uuid());
-        var targetSession = sessionService.get(target.uuid());
-        PlayerData playerData = playerSession != null ? playerSession.data : sessionService.getOrLoadFromDb(player.uuid());
-        PlayerData targetData = targetSession != null ? targetSession.data : sessionService.getOrLoadFromDb(target.uuid());
+        PlayerData playerData = dataOf(player);
+        PlayerData targetData = dataOf(target);
 
         int playerPid = PlayerPids.of(playerData);
         int targetPid = PlayerPids.of(targetData);
@@ -115,8 +113,8 @@ public class VoteKick extends VoteSession {
     }
 
     private ModerationVoteKickCreatedV1 buildVoteKickEvent() {
-        var targetData = sessionService.getOrLoadFromDb(target.uuid());
-        var starterData = sessionService.getOrLoadFromDb(starter.uuid());
+        var targetData = dataOf(target);
+        var starterData = dataOf(starter);
 
         var votesFor = new ArrayList<VoteKickParticipantV1>();
         var votesAgainst = new ArrayList<VoteKickParticipantV1>();
@@ -149,6 +147,12 @@ public class VoteKick extends VoteSession {
                 config.server.name,
                 Instant.now()
         );
+    }
+
+    /** Both players are on the server, so their session is all there is to know; no storage read on the game thread. */
+    private PlayerData dataOf(Player player) {
+        var session = sessionService.get(player);
+        return session != null ? session.data : null;
     }
 
     private VoteKickParticipantV1 toParticipant(PlayerData data) {

@@ -75,7 +75,7 @@ class BanMenuTest {
 
         when(sessionService.get(session.player)).thenReturn(session);
         when(sessionService.get(session.data.uuid)).thenReturn(session);
-        when(sessionService.getOrLoadFromDb("target-uuid")).thenReturn(targetData);
+        when(sessionService.getOrLoadFromDbAsync("target-uuid")).thenReturn(CompletableFuture.completedFuture(targetData));
         when(timeService.parsePeriod("2d", java.util.concurrent.TimeUnit.DAYS)).thenReturn(Instant.ofEpochMilli(Duration.ofDays(2).toMillis()));
     }
 

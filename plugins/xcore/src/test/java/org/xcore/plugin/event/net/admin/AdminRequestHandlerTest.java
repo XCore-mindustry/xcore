@@ -56,7 +56,8 @@ class AdminRequestHandlerTest {
                 new ObserverService(sessionService, observerStateStore,
                         new Async(InlineStorageExecutor.create(), Runnable::run)),
                 banMenu, mock(AdminModIntegration.class), new Gson(),
-                RolesWorld.permissions(() -> registry), moderationService);
+                RolesWorld.permissions(() -> registry), moderationService,
+                new Async(InlineStorageExecutor.create(), Runnable::run));
     }
 
     /** An online player; an admin holds the role admin and has logged in. */
