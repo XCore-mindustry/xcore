@@ -65,7 +65,7 @@ class MapMenuTest {
     private TomlSecretsConfig secretsConfig;
     private GameState originalState;
 
-    private MapMenu menu(TomlXcoreConfig config, SessionService sessions, Provider<EventMenu> eventMenu,
+    private MapMenu menu(TomlXcoreConfig config, SessionService sessions, EventMenu eventMenu,
                          MenuService menus) {
         var fixture = new MapMenuFixture();
         fixture.config = config;
@@ -97,7 +97,7 @@ class MapMenuTest {
         secretsConfig = new TomlSecretsConfig();
         secretsConfig.pagination.mapsPerPage = 2;
 
-        Provider<EventMenu> eventMenu = mock(Provider.class);
+        EventMenu eventMenu = mock(EventMenu.class);
 
         mapMenu = menu(config, sessionService, eventMenu, menuService);
 
@@ -165,9 +165,7 @@ class MapMenuTest {
                 new EventBrowseView(Clock.systemDefaultZone()),
                 new EventEditorView(Clock.systemDefaultZone(), secretsConfig));
 
-        Provider<EventMenu> eventMenuProvider = mock(Provider.class);
-        when(eventMenuProvider.get()).thenReturn(realEventMenu);
-        MapMenu eventMapMenu = menu(eventConfig, localSessionService, eventMenuProvider, localMenuService);
+        MapMenu eventMapMenu = menu(eventConfig, localSessionService, realEventMenu, localMenuService);
         when(localMapProvider.get()).thenReturn(eventMapMenu);
 
         MapData mapData = new MapData("Map1", "Map1.msav", "author", "pvp");

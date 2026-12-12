@@ -3,7 +3,6 @@ package org.xcore.plugin.ui.menu;
 import com.ospx.flubundle.Bundle;
 import io.avaje.inject.PostConstruct;
 import jakarta.inject.Inject;
-import jakarta.inject.Provider;
 import jakarta.inject.Singleton;
 import org.xcore.plugin.permission.TargetHierarchy;
 import org.xcore.plugin.concurrent.Async;
@@ -36,7 +35,7 @@ public class PlayerMenu extends Menu {
     private final Async async;
     private final AuditHistoryMenu auditHistoryMenu;
     private final ProfileSectionRegistry profileSections;
-    private final Provider<MatchHistoryMenu> matchHistory;
+    private final MatchHistoryMenu matchHistory;
     private final PlayerProfileView profileView;
 
     @Inject
@@ -52,7 +51,7 @@ public class PlayerMenu extends Menu {
                       Async async,
                       ProfileSectionRegistry profileSections,
                       TargetHierarchy hierarchy,
-                      Provider<MatchHistoryMenu> matchHistory,
+                      MatchHistoryMenu matchHistory,
                       PlayerProfileView profileView) {
         super(secretsConfig, sessionService);
         this.profileView = profileView;
@@ -150,20 +149,14 @@ public class PlayerMenu extends Menu {
         return new ProfileDetails(stats, hexedTop, profileSections.load(target));
     }
 
-    /** Whether the profile can offer the viewer's own match history. */
-    public boolean hasMatchHistory() {
-        return matchHistory.get() != null;
-    }
-
     /**
      * Opens the viewer's own match history from their profile; its back button returns to the
      * profile as it was.
      */
     public void openMatches(Session session, PlayerData self, PlayerProfileUiController.Tab returnTab,
                             ProfileDetails cached) {
-        MatchHistoryMenu menu = matchHistory.get();
-        if (menu == null || session == null || session.data == null || !session.data.uuid.equals(self.uuid)) return;
-        menu.open(session, null, () -> openProfileUi(session, self, returnTab, cached));
+        if (session == null || session.data == null || !session.data.uuid.equals(self.uuid)) return;
+        matchHistory.open(session, null, () -> openProfileUi(session, self, returnTab, cached));
     }
 
     public void players(String uuid, int page) {

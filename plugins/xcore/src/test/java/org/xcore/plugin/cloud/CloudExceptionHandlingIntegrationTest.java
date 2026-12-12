@@ -87,7 +87,7 @@ class CloudExceptionHandlingIntegrationTest {
                 RolesWorld.permissions(() -> sessionService), new RemoteConsoleScope(), new CloudCaptionConfigurer(bundle));
         manager = factory.createManager(new CommandHandler(""));
         new CloudParserConfigurer(mock(TimeService.class), mock(TranslatorLanguagesProvider.class)).configure(manager);
-        new CloudExceptionConfigurer(bundle, () -> sessionService).configure(manager);
+        new CloudExceptionConfigurer(bundle, sessionService).configure(manager);
         manager.registerCommandPostProcessor(ctx -> {
             RuntimeException failure = guardFailure.get();
             if (failure != null) {

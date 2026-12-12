@@ -210,7 +210,7 @@ public final class RolesWorld {
             io.execute(call.getArgument(0));
             return null;
         }).when(storage).execute(any());
-        this.sessions = new PermissionSessions(roles, store, () -> sessionService, staff, storage, main::execute);
+        this.sessions = new PermissionSessions(roles, store, sessionService, staff, storage, main::execute);
 
         when(sessionService.get(anyString())).thenAnswer(call -> online.get(call.<String>getArgument(0)));
         when(sessionService.get(any(Player.class))).thenAnswer(call -> online.get(call.<Player>getArgument(0).uuid()));

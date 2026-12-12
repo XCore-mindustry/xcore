@@ -30,6 +30,7 @@ import org.xcore.testkit.fixtures.junit.WithHeadlessWorld;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.ExecutorService;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.*;
@@ -48,7 +49,12 @@ class SmartMapSelectorHistoryTest {
     }
 
     private static Settings settingsIn(Path dir) {
-        var settings = new Settings();
+        // Arc copies a backup on its own thread, which would still write while the temp dir is deleted.
+        var settings = new Settings() {
+            {
+                executor = mock(ExecutorService.class);
+            }
+        };
         settings.setDataDirectory(new Fi(dir.toFile()));
         settings.load();
         return settings;

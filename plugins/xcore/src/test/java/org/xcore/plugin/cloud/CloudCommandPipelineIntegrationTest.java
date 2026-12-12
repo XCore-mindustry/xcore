@@ -82,8 +82,8 @@ class CloudCommandPipelineIntegrationTest {
 
         DisabledCommandPolicy policy = new DisabledCommandPolicy(config);
         CloudGuardConfigurer guardConfigurer = new CloudGuardConfigurer(
-                () -> securityService,
-                () -> sessionService,
+                securityService,
+                sessionService,
                 secretsConfig,
                 policy,
                 metricsService,

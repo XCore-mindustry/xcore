@@ -3,7 +3,6 @@ package org.xcore.plugin.command.controller.server;
 import arc.util.CommandHandler;
 import arc.util.Strings;
 import jakarta.inject.Inject;
-import jakarta.inject.Provider;
 import jakarta.inject.Singleton;
 import mindustry.server.ServerControl;
 import org.incendo.cloud.annotation.specifier.Greedy;
@@ -27,10 +26,10 @@ import java.util.*;
 @Singleton
 public class ServerHelpController implements CloudServerController {
 
-    private final Provider<CloudService> cloud;
+    private final CloudService cloud;
 
     @Inject
-    public ServerHelpController(Provider<CloudService> cloud) {
+    public ServerHelpController(CloudService cloud) {
         this.cloud = cloud;
     }
 
@@ -60,11 +59,11 @@ public class ServerHelpController implements CloudServerController {
 
     private void showQuery(XCoreSender sender, String query) {
         List<UnifiedCommand> allCommands = collectAllCommands(sender);
-        HelpHandler<XCoreSender> helpHandler = cloud.get().getServerHelpHandler();
+        HelpHandler<XCoreSender> helpHandler = cloud.getServerHelpHandler();
         HelpQueryResult<XCoreSender> result = helpHandler.query(org.incendo.cloud.help.HelpQuery.of(sender, query));
 
         if (result instanceof VerboseCommandResult<XCoreSender> verbose) {
-            if (cloud.get().isCommandDisabled(verbose.entry().command())) {
+            if (cloud.isCommandDisabled(verbose.entry().command())) {
                 PLog.err("&lrCommand '&w@&lr' not found.", query);
                 return;
             }
@@ -88,7 +87,7 @@ public class ServerHelpController implements CloudServerController {
 
         // If not found in cloud (or it's just an index result), check vanilla commands specifically
         CommandHandler.Command legacyCmd = findLegacyCommand(query);
-        if (legacyCmd != null && !cloud.get().isCommandDisabled(legacyCmd.text)) {
+        if (legacyCmd != null && !cloud.isCommandDisabled(legacyCmd.text)) {
             printEntryDetails(UnifiedCommand.fromLegacy(legacyCmd));
         } else {
             PLog.err("&lrCommand '&w@&lr' not found.", query);
@@ -163,8 +162,7 @@ public class ServerHelpController implements CloudServerController {
     private List<UnifiedCommand> collectAllCommands(XCoreSender sender) {
         Map<String, UnifiedCommandBuilder> commandMap = new LinkedHashMap<>();
         var handler = ServerControl.instance.handler;
-        CloudService cloudService = cloud.get();
-        HelpHandler<XCoreSender> helpHandler = cloudService.getServerHelpHandler();
+        HelpHandler<XCoreSender> helpHandler = cloud.getServerHelpHandler();
 
         IndexCommandResult<XCoreSender> index = helpHandler.queryRootIndex(sender);
         Set<String> cloudNames = new HashSet<>();
@@ -177,7 +175,7 @@ public class ServerHelpController implements CloudServerController {
                 cloudNames.add(alias.toLowerCase(Locale.ROOT));
             }
 
-            if (cloudService.isCommandDisabled(entry.command())) {
+            if (cloud.isCommandDisabled(entry.command())) {
                 continue;
             }
 
@@ -192,7 +190,7 @@ public class ServerHelpController implements CloudServerController {
                 continue;
             }
 
-            if (cloudService.isCommandDisabled(cmd.text)) {
+            if (cloud.isCommandDisabled(cmd.text)) {
                 continue;
             }
 

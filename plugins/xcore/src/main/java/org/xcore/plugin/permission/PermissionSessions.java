@@ -1,6 +1,5 @@
 package org.xcore.plugin.permission;
 
-import jakarta.inject.Provider;
 import jakarta.inject.Singleton;
 import lombok.RequiredArgsConstructor;
 import org.xcore.plugin.common.PLog;
@@ -38,7 +37,7 @@ public class PermissionSessions {
 
     private final PermissionRoles roles;
     private final GrantStore store;
-    private final Provider<SessionService> sessions;
+    private final SessionService sessions;
     private final StaffAccess staffAccess;
     private final StorageExecutor io;
     private final MainThreadDispatcher main;
@@ -83,7 +82,7 @@ public class PermissionSessions {
             return;
         }
         main.execute(() -> {
-            Session session = sessions.get().get(uuid);
+            Session session = sessions.get(uuid);
             if (session == null) {
                 return;
             }
@@ -113,7 +112,7 @@ public class PermissionSessions {
     public void refreshAll() {
         List<String> uuids = new ArrayList<>();
         List<Boolean> nativeAdmins = new ArrayList<>();
-        for (Session session : sessions.get().getAllCachedSnapshot()) {
+        for (Session session : sessions.getAllCachedSnapshot()) {
             if (session.player != null) {
                 uuids.add(session.player.uuid());
                 nativeAdmins.add(session.nativeAdmin);
@@ -149,14 +148,14 @@ public class PermissionSessions {
      * so this cannot wait for the store to answer.
      */
     public void reapplyAll() {
-        for (Session session : sessions.get().getAllCachedSnapshot()) {
+        for (Session session : sessions.getAllCachedSnapshot()) {
             staffAccess.apply(session);
         }
     }
 
     /** Game thread. A set older than the one in use is dropped: it was read before a newer change. */
     private void replace(String uuid, PermissionSet loaded) {
-        Session session = sessions.get().get(uuid);
+        Session session = sessions.get(uuid);
         if (session == null) {
             return;
         }

@@ -50,7 +50,7 @@ class ModerationControllerTest {
         when(sender.session()).thenReturn(admin);
         when(sender.actor()).thenReturn(new Actor.PlayerActor("admin", admin));
         var async = new Async(storage.executor(), world.main::execute);
-        var hierarchy = new TargetHierarchy(world.permissions, world.grants, () -> world.sessionService, async);
+        var hierarchy = new TargetHierarchy(world.permissions, world.grants, world.sessionService, async);
         controller = new ModerationController(moderation, find, world.sessionService,
                 mock(AuditHistoryMenu.class), hierarchy, async);
     }

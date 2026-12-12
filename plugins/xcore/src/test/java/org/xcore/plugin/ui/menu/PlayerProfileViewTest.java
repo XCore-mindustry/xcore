@@ -38,9 +38,9 @@ class PlayerProfileViewTest {
         return new PlayerProfileUiControllerFixture(session).build();
     }
 
-    /** The window as {@code screen} sees it, for a viewer without match history. */
+    /** The window as {@code screen} sees it. */
     private static VNode window(ProfileModel model, Screen screen, Session session) {
-        return VIEW.window(model, screen, session, false);
+        return VIEW.window(model, screen, session);
     }
 
     @Test

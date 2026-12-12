@@ -1,6 +1,5 @@
 package org.xcore.plugin.ui.menu;
 
-import jakarta.inject.Provider;
 import org.xcore.plugin.config.TomlSecretsConfig;
 import org.xcore.plugin.config.TomlXcoreConfig;
 import org.xcore.plugin.database.repository.MapDataRepository;
@@ -34,7 +33,7 @@ public final class MapMenuFixture {
     public org.xcore.plugin.service.map.MapReputationService reputation = mock(org.xcore.plugin.service.map.MapReputationService.class);
     public org.xcore.plugin.service.map.MapCatalogService catalog = mock(org.xcore.plugin.service.map.MapCatalogService.class);
     @SuppressWarnings("unchecked")
-    public Provider<EventMenu> eventMenu = mock(Provider.class);
+    public EventMenu eventMenu = mock(EventMenu.class);
     public MenuService menuService = mock(MenuService.class);
     public MapPreviewService previews = mock(MapPreviewService.class);
     public MapVoteObserverService observers = mock(MapVoteObserverService.class);

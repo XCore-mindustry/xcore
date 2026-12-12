@@ -1,7 +1,6 @@
 package org.xcore.plugin.ui.menu;
 
 import com.ospx.flubundle.Bundle;
-import jakarta.inject.Provider;
 import org.xcore.plugin.concurrent.Async;
 import org.xcore.plugin.config.TomlSecretsConfig;
 import org.xcore.plugin.database.repository.GameDataRepository;
@@ -33,8 +32,7 @@ public final class PlayerMenuFixture {
     public Async async = mock(Async.class);
     public ProfileSectionRegistry sections = new ProfileSectionRegistry();
     public TargetHierarchy hierarchy = TargetHierarchy.none();
-    /** No match history unless a test gives one. */
-    public Provider<MatchHistoryMenu> matchHistory = () -> null;
+    public MatchHistoryMenu matchHistory = mock(MatchHistoryMenu.class);
     public PlayerProfileView profileView = PlayerProfileUiControllerFixture.view();
 
     public PlayerMenu build() {

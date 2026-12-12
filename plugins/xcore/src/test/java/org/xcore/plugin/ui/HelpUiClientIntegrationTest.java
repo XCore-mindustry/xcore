@@ -101,7 +101,7 @@ class HelpUiClientIntegrationTest {
         when(cloudService.isCommandDisabled(any(Command.class))).thenReturn(false);
         when(cloudService.isCommandDisabled(anyString())).thenReturn(false);
 
-        helpMenu = new HelpMenu(new TomlSecretsConfig(), sessionService, () -> cloudService, menuService);
+        helpMenu = new HelpMenu(new TomlSecretsConfig(), sessionService, cloudService, menuService);
 
         originalNetServer = Vars.netServer;
         NetServer netServer = mock(NetServer.class);

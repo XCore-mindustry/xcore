@@ -44,7 +44,7 @@ class TargetHierarchyTest {
             });
             return future;
         });
-        hierarchy = new TargetHierarchy(world.permissions, world.grants, () -> world.sessionService,
+        hierarchy = new TargetHierarchy(world.permissions, world.grants, world.sessionService,
                 new Async(executor, world.main::execute));
 
         world.grants.addRole(RolesWorld.data("mod"), "moderator", null, null, "r", Actor.LOCAL_CONSOLE);

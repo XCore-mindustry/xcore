@@ -72,7 +72,7 @@ public class ModerationService {
     private final AuditService auditService;
     private final TomlXcoreConfig config;
     private final Async async;
-    private final jakarta.inject.Provider<SecurityService> securityService;
+    private final SecurityService securityService;
 
     /** Bans the player {@code target} finds, by UUID and last IP. */
     public CompletableFuture<ModerationResult<BanData>> ban(Callable<PlayerData> target, ModerationActor actor,
@@ -287,7 +287,7 @@ public class ModerationService {
             network.post(ModerationProtocolMapper.toMuteCreated(mute, config.server.name, eventOccurredAt(audit)));
             postAuditEvent(audit);
 
-            securityService.get().setMuted(player.uuid, mute);
+            securityService.setMuted(player.uuid, mute);
 
             return ModerationResult.success("Player '" + player.nickname + "' muted successfully", mute);
         });
@@ -302,7 +302,7 @@ public class ModerationService {
 
             auditAndPublishPardon(AuditAction.UNMUTE, player.uuid, player.pid, player.nickname, null, actor, new AuditDetails());
 
-            securityService.get().clearMute(player.uuid);
+            securityService.clearMute(player.uuid);
 
             return ModerationResult.success("Player '" + player.nickname + "' unmuted successfully", player);
         });

@@ -3,7 +3,6 @@ package org.xcore.plugin.cloud.config;
 import arc.util.Log;
 import com.ospx.flubundle.Bundle;
 import jakarta.inject.Inject;
-import jakarta.inject.Provider;
 import jakarta.inject.Singleton;
 import mindustry.gen.Player;
 import org.incendo.cloud.context.CommandContext;
@@ -30,11 +29,11 @@ import static com.ospx.flubundle.Bundle.args;
 public class CloudExceptionConfigurer {
 
     private final Bundle bundle;
-    private final Provider<SessionService> sessionService;
+    private final SessionService sessionService;
 
     @Inject
     public CloudExceptionConfigurer(Bundle bundle,
-                                    Provider<SessionService> sessionService) {
+                                    SessionService sessionService) {
         this.bundle = bundle;
         this.sessionService = sessionService;
     }
@@ -141,7 +140,7 @@ public class CloudExceptionConfigurer {
     }
 
     private void sendToPlayer(Player player, String key, Map<String, Object> args) {
-        var session = sessionService.get().get(player);
+        var session = sessionService.get(player);
         if (session != null) {
             session.locale().send(key, args);
             return;

@@ -66,10 +66,8 @@ class HelpMenuTest {
         when(cloudService.isCommandDisabled(any(Command.class))).thenReturn(false);
         when(cloudService.isCommandDisabled(anyString())).thenReturn(false);
 
-        Provider<CloudService> cloudProvider = mock(Provider.class);
-        when(cloudProvider.get()).thenReturn(cloudService);
 
-        helpMenu = new HelpMenu(secretsConfig, sessionService, cloudProvider, menuService);
+        helpMenu = new HelpMenu(secretsConfig, sessionService, cloudService, menuService);
 
         previousNetServer = Vars.netServer;
         NetServer netServer = mock(NetServer.class);

@@ -80,7 +80,6 @@ class PlayerProfileUiControllerTest {
         Session session = session("uuid-1", false);
         var fixture = new PlayerProfileUiControllerFixture(session);
         PlayerMenu playerMenu = fixture.menu;
-        when(playerMenu.hasMatchHistory()).thenReturn(true);
         PlayerProfileUiController own = fixture.build();
         ProfileModel ownModel = own.createInitialModel(
                 Tab.STATS, null);

@@ -382,7 +382,6 @@ public class PlayerProfileUiController implements UiController<PlayerProfileUiCo
 
     @Override
     public VNode render(ProfileModel model) {
-        boolean matchHistory = playerMenu.hasMatchHistory();
-        return Screen.each(screen -> view.window(model, screen, session, matchHistory));
+        return Screen.each(screen -> view.window(model, screen, session));
     }
 }

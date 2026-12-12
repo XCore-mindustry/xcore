@@ -2,7 +2,6 @@ package org.xcore.plugin.service;
 
 import arc.util.Nullable;
 import jakarta.inject.Inject;
-import jakarta.inject.Provider;
 import jakarta.inject.Singleton;
 import mindustry.gen.Player;
 import org.xcore.plugin.database.repository.MuteDataRepository;
@@ -22,11 +21,11 @@ public class SecurityService {
     static final long UNMUTED_CACHE_TTL_MS = 30_000L;
 
     private final MuteDataRepository muteDataRepository;
-    private final Provider<SessionService> sessionService;
+    private final SessionService sessionService;
     private final Map<String, CachedMute> muteCache = new ConcurrentHashMap<>();
 
     @Inject
-    public SecurityService(MuteDataRepository muteDataRepository, Provider<SessionService> sessionService) {
+    public SecurityService(MuteDataRepository muteDataRepository, SessionService sessionService) {
         this.muteDataRepository = muteDataRepository;
         this.sessionService = sessionService;
     }
@@ -110,7 +109,7 @@ public class SecurityService {
     public boolean checkAndNotifyMuted(Player player) {
         var result = checkMute(player);
         if (!result.muted()) return false;
-        Session session = sessionService.get().get(player);
+        Session session = sessionService.get(player);
         if (session != null && session.data != null) {
             if (result.muteData() == null) session.locale().send("error-processing-request");
             else session.locale().send("you-are-muted", muteMessageArgs(result.muteData().adminName, result.muteData().reason, result.remaining()));

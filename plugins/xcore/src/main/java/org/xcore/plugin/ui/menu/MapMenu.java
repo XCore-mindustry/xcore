@@ -1,7 +1,6 @@
 package org.xcore.plugin.ui.menu;
 
 import jakarta.inject.Inject;
-import jakarta.inject.Provider;
 import jakarta.inject.Singleton;
 import mindustry.game.Team;
 import mindustry.gen.Groups;
@@ -27,7 +26,7 @@ public class MapMenu extends Menu {
     private final SkipVoteService skipVotes;
     private final MapReputationService reputation;
     private final MapCatalogService catalog;
-    private final Provider<EventMenu> eventMenu;
+    private final EventMenu eventMenu;
     private final MenuService menuService;
     private final TomlXcoreConfig config;
     private final org.xcore.plugin.service.map.MapPreviewService mapPreviewService;
@@ -41,7 +40,7 @@ public class MapMenu extends Menu {
     public MapMenu(TomlXcoreConfig config, TomlSecretsConfig secretsConfig, SessionService sessionService,
                    MapDataRepository mapDataRepository,
                    MapService mapService, SkipVoteService skipVotes, MapReputationService reputation,
-                   MapCatalogService catalog, Provider<EventMenu> eventMenu, MenuService menuService,
+                   MapCatalogService catalog, EventMenu eventMenu, MenuService menuService,
                    org.xcore.plugin.service.map.MapPreviewService mapPreviewService,
                    org.xcore.plugin.service.map.MapVoteObserverService mapVoteObserverService,
                    org.xcore.plugin.service.map.MapContentHashService hashService,
@@ -110,7 +109,7 @@ public class MapMenu extends Menu {
     private org.xcore.plugin.ui.menu.map.MapUiController controller(Session session) {
         var controller = new org.xcore.plugin.ui.menu.map.MapUiController(mapService, skipVotes, reputation, mapDataRepository, mapPreviewService, mapVoteObserverService, hashService, summaryCache, view, session);
         if (config.server != null && "event".equals(config.server.name)) {
-            controller.offerEvent(map -> eventMenu.get().createStart(getUuid(session), map));
+            controller.offerEvent(map -> eventMenu.createStart(getUuid(session), map));
         }
         return controller;
     }

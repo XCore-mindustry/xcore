@@ -36,7 +36,7 @@ public class PlayerProfileView {
     private final ProfilePlayersView players;
 
     /** The window as one {@link Screen} sees it. */
-    VNode window(ProfileModel model, Screen screen, Session session, boolean matchHistory) {
+    VNode window(ProfileModel model, Screen screen, Session session) {
         float width = screen.width();
         Localization local = locale(session);
         boolean onPlayers = model.tab() == Tab.PLAYERS;
@@ -83,7 +83,7 @@ public class PlayerProfileView {
                 })).row();
             }
 
-            List<Kit.Action> actions = actions(model, local, session, matchHistory);
+            List<Kit.Action> actions = actions(model, local, session);
             if (!actions.isEmpty()) {
                 window.add(Ui.table(bar -> {
                     bar.layout(l -> l.padTop(GAP));
@@ -102,7 +102,7 @@ public class PlayerProfileView {
     }
 
     /** The way back, and what the viewer may do with the profile on screen. The client's own button closes the dialog. */
-    private static List<Kit.Action> actions(ProfileModel model, Localization local, Session session, boolean matchHistory) {
+    private static List<Kit.Action> actions(ProfileModel model, Localization local, Session session) {
         List<Kit.Action> actions = new ArrayList<>();
         if (session.hasHistory()) {
             actions.add(new Kit.Action("[lightgray]" + Iconc.left + "[] " + t(local, "back"), "action:back"));
@@ -110,7 +110,7 @@ public class PlayerProfileView {
             actions.add(new Kit.Action("[lightgray]" + Iconc.left + "[] " + t(local, "back"), "action:back_to_players"));
         }
         if (model.tab() != Tab.PLAYERS) {
-            if (model.isSelf() && matchHistory) {
+            if (model.isSelf()) {
                 actions.add(new Kit.Action("[accent]" + Iconc.list + "[] " + t(local, "player-stats-btn-matches"),
                         "action:matches"));
             }

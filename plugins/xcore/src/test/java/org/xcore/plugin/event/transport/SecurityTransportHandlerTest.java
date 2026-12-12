@@ -188,7 +188,7 @@ class SecurityTransportHandlerTest {
         // No right to ban, and no acting on an admin.
         assertThat(main.world.has(onMain, PermissionNodes.MODERATION_BAN)).isFalse();
         TargetHierarchy hierarchy = new TargetHierarchy(main.world.permissions, main.world.grants,
-                () -> main.world.sessionService, null);
+                main.world.sessionService, null);
         assertThat(hierarchy.mayTarget(onMain, ADMIN)).isFalse();
         assertThat(hierarchy.mayTarget(admin, MODERATOR)).isTrue();
 
