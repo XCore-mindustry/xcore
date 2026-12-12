@@ -98,4 +98,18 @@ class SmartMapSelectorHistoryTest {
                 .as("both maps sharing a file name are remembered apart, and the one running at the restart is skipped")
                 .isSameAs(c);
     }
+
+    @Test
+    void anEventMapCreatedAfterTheRoundStartIsReadFromStorage() {
+        var maps = mock(MapDataRepository.class);
+        when(maps.findAll()).thenReturn(java.util.List.of());
+        var id = new org.bson.types.ObjectId();
+        var created = new org.xcore.plugin.model.MapData();
+        created.id = id;
+        when(maps.findById(id)).thenReturn(created);
+        var selector = new SmartMapSelector(new TomlXcoreConfig(), mock(EventDataRepository.class), maps,
+                mock(EventService.class), new Async(InlineStorageExecutor.create(), Runnable::run));
+
+        assertThat(selector.record(id)).isSameAs(created);
+    }
 }

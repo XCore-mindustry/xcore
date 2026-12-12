@@ -81,13 +81,18 @@ public class SmartMapSelector implements MapProvider {
         });
     }
 
-    /** The record with this id as read at the start of the round, or {@code null}. */
+    /**
+     * The record with this id as read at the start of the round. A record created since then, or one
+     * asked for before the first read finished, is read from storage.
+     */
     public MapData record(ObjectId id) {
         if (id == null) return null;
         for (MapData record : records) {
             if (id.equals(record.id)) return record;
         }
-        return null;
+        // shortcut: blocks the game thread on a miss; only the event server asks for event maps, and its
+        // event state is still read synchronously too. Move both off the game thread together.
+        return mapDataRepository.findById(id);
     }
 
     @PreDestroy(priority = ShutdownOrder.STOP_PRODUCERS)
