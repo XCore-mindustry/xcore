@@ -146,38 +146,6 @@ public class FindService {
         return null;
     }
 
-    /**
-     * Універсальний пошук гравця за будь-яким ідентифікатором:
-     * #12 / 12 (PID), @username / username, UUID.
-     * Спочатку перевіряє швидкий кеш онлайну, потім звертається до MongoDB.
-     */
-    public PlayerData resolvePlayerData(String target) {
-        if (target == null || target.isBlank()) {
-            return null;
-        }
-        target = target.trim();
-
-        if (target.startsWith("@") && target.length() > 1) {
-            String name = target.substring(1);
-            Session online = findOnlineByUsername(name);
-            if (online != null && online.data != null) return online.data;
-            return playerDataRepository.findByUsername(name);
-        }
-
-        Integer pid = PlayerPids.parse(target);
-        if (pid != null) {
-            PlayerData data = getOrLoadFromDb(pid);
-            if (data != null) return data;
-        }
-
-        Session online = findOnlineByUsername(target);
-        if (online != null && online.data != null) return online.data;
-        PlayerData byUser = playerDataRepository.findByUsername(target);
-        if (byUser != null) return byUser;
-
-        return sessionService.getOrLoadFromDb(target);
-    }
-
     /** Looks up the in-memory session cache on the calling game thread before starting storage I/O. */
     public CompletionStage<PlayerData> resolvePlayerDataAsync(String target) {
         if (target == null || target.isBlank()) {

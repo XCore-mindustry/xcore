@@ -132,6 +132,17 @@ public class PlayerMenu extends Menu {
         };
     }
 
+    /** Reads who holds {@code username} off the game thread and hands the answer to the settings dialog saving it. */
+    Effect<PlayerSettingsUiController.SettingsEvent> checkUsername(String username, PlayerSettingsUiController.SettingsModel saving) {
+        return dialog -> async.onMain(playerDataRepository.findByUsernameAsync(username), (holder, error) -> {
+            if (error != null) {
+                arc.util.Log.err("Username lookup of '" + username + "' failed", error);
+            }
+            dialog.dispatch(new PlayerSettingsUiController.SettingsEvent.UsernameChecked(
+                    saving, error != null, holder == null ? null : holder.uuid));
+        });
+    }
+
     /** Blocking. */
     private ProfileDetails details(PlayerData target) {
         Integer hexedTop = playerDataRepository.findTopRank(TopCategory.HEXED, target);

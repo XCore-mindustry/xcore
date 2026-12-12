@@ -181,14 +181,14 @@ class DataControllerTest {
         player.hexedPoints = 123;
         player.id = new ObjectId();
 
-        when(fx.find.playerData("#0")).thenReturn(player);
-        when(fx.repository.save(org.mockito.ArgumentMatchers.any(PlayerData.class))).thenReturn(true);
+        when(fx.find.playerDataAsync("#0")).thenReturn(java.util.concurrent.CompletableFuture.completedFuture(player));
+        when(fx.repository.saveAsync(org.mockito.ArgumentMatchers.any(PlayerData.class))).thenReturn(java.util.concurrent.CompletableFuture.completedFuture(true));
 
         var controller = fx.build();
         controller.editData(sender, "#0", "hexedPoints", "0");
 
         var captor = ArgumentCaptor.forClass(PlayerData.class);
-        verify(fx.repository).save(captor.capture());
+        verify(fx.repository).saveAsync(captor.capture());
 
         var saved = captor.getValue();
         assertThat(saved.id).isEqualTo(player.id);

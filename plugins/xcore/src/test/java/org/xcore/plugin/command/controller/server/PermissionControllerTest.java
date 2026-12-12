@@ -71,7 +71,8 @@ class PermissionControllerTest {
         };
 
         PlayerData target = RolesWorld.data("uuid-1");
-        when(find.resolvePlayerData("uuid-1")).thenReturn(target);
+        when(find.resolvePlayerDataAsync(anyString())).thenReturn(java.util.concurrent.CompletableFuture.completedFuture(null));
+        when(find.resolvePlayerDataAsync("uuid-1")).thenReturn(java.util.concurrent.CompletableFuture.completedFuture(target));
 
         Async async = mock(Async.class);
         doAnswer(call -> {
@@ -166,7 +167,7 @@ class PermissionControllerTest {
         assertThat(grants()).isEmpty();
         verify(credentials, never()).resetPassword(any(), any());
         verify(players, never()).findDiscordRoleAdmins();
-        verify(find).resolvePlayerData("uuid-1");
+        verify(find).resolvePlayerDataAsync("uuid-1");
     }
 
     @Test
@@ -180,7 +181,7 @@ class PermissionControllerTest {
     @Test
     @DisplayName("enroll sends a code to the online player's own connection, and refuses one already holding a password")
     void enroll() {
-        PlayerData target = find.resolvePlayerData("uuid-1");
+        PlayerData target = find.resolvePlayerDataAsync("uuid-1").toCompletableFuture().join();
         world.grants.addRole(target, "moderator", null, null, "r", Actor.LOCAL_CONSOLE);
 
         console("perm user uuid-1 enroll");

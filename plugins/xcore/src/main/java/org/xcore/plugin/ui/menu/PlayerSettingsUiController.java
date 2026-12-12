@@ -5,7 +5,6 @@ import mindustry.gen.Iconc;
 import mindustry.gen.Player;
 import mindustry.ui.builder.MenuResult;
 import org.xcore.plugin.localization.Localization;
-import org.xcore.plugin.database.repository.PlayerDataRepository;
 import org.xcore.plugin.model.PlayerData;
 import org.xcore.plugin.model.enums.IdentityDisplayMode;
 import org.xcore.plugin.player.Badge;
@@ -182,7 +181,11 @@ public class PlayerSettingsUiController implements UiController<PlayerSettingsUi
         record SelectLanguage(String code, MenuResult result) implements SettingsEvent {}
         record SelectTranslatorLanguage(String code, MenuResult result) implements SettingsEvent {}
         record Close() implements SettingsEvent {}
+        /** Who holds the username being saved, read off the game thread; {@code holderUuid} is null when nobody does. */
+        record UsernameChecked(SettingsModel saving, boolean failed, String holderUuid) implements SettingsEvent {}
     }
+
+    static final String USERNAME_CHECK = "username-check";
 
     private final PlayerMenu menu;
     private final PlayerProfileSettingsService profileSettings;
@@ -392,6 +395,26 @@ public class PlayerSettingsUiController implements UiController<PlayerSettingsUi
         return sb.toString();
     }
 
+    /** Saves what the profile tab holds; {@code renamed} once the new username is known to be free. */
+    private UpdateResult<SettingsModel> commitSave(SettingsModel updated, boolean renamed) {
+        String newNick = updated.customNickname() != null ? updated.customNickname().trim() : "";
+        updated = updated.withCustomNickname(newNick);
+
+        if (renamed) {
+            String newUsername = updated.usernameDraft().trim();
+            profileSettings.updateUsername(targetData, newUsername);
+            updated = updated.withUsername(newUsername).withCanChangeUsername(false);
+        }
+
+        if (profileSettings != null) {
+            profileSettings.updateCustomNickname(targetData, newNick, true, true);
+            profileSettings.updateDescription(targetData, updated.description() != null ? updated.description().trim() : "");
+        }
+
+        String successMsg = t(session, "player-settings-saved");
+        return UpdateResult.rerender(updated.withFeedback(successMsg, true));
+    }
+
     @Override
     public UpdateResult<SettingsModel> update(SettingsModel model, SettingsEvent event, ControllerContext ctx) {
         return switch (event) {
@@ -417,30 +440,22 @@ public class PlayerSettingsUiController implements UiController<PlayerSettingsUi
                         yield UpdateResult.rerender(updated.withFeedback(
                                 "[scarlet]⚠ " + t(session, validation.errorKey()) + "[]", false));
                     }
-                    PlayerDataRepository players = session != null ? session.playerDataRepository : null;
-                    if (players != null) {
-                        PlayerData holder = players.findByUsername(newUsername);
-                        if (holder != null && !Objects.equals(holder.uuid, targetData.uuid)) {
-                            yield UpdateResult.rerender(updated.withFeedback(
-                                    "[scarlet]⚠ " + t(session, "error-username-taken") + "[]", false));
-                        }
-                    }
+                    // Whether another player holds the name is read off the game thread; the save goes on in UsernameChecked.
+                    yield UpdateResult.of(updated).effect(USERNAME_CHECK, menu.checkUsername(newUsername, updated));
                 }
+                yield commitSave(updated, false);
+            }
 
-                updated = updated.withCustomNickname(newNick);
-
-                if (renamed) {
-                    profileSettings.updateUsername(targetData, newUsername);
-                    updated = updated.withUsername(newUsername).withCanChangeUsername(false);
+            case SettingsEvent.UsernameChecked(SettingsModel saving, boolean failed, String holderUuid) -> {
+                if (failed) {
+                    yield UpdateResult.rerender(saving.withFeedback(
+                            "[scarlet]⚠ " + t(session, "error-processing-request") + "[]", false));
                 }
-
-                if (profileSettings != null) {
-                    profileSettings.updateCustomNickname(targetData, newNick, true, true);
-                    profileSettings.updateDescription(targetData, updated.description() != null ? updated.description().trim() : "");
+                if (holderUuid != null && !Objects.equals(holderUuid, targetData.uuid)) {
+                    yield UpdateResult.rerender(saving.withFeedback(
+                            "[scarlet]⚠ " + t(session, "error-username-taken") + "[]", false));
                 }
-
-                String successMsg = t(session, "player-settings-saved");
-                yield UpdateResult.rerender(updated.withFeedback(successMsg, true));
+                yield commitSave(saving, true);
             }
 
             case SettingsEvent.ResetNickname(var result) -> {

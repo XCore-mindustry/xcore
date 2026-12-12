@@ -236,16 +236,6 @@ public class PlayerDataRepository extends DataRepository<PlayerData> {
         return MongoAsync.first(reactiveCollection.find(eq("pid", id)));
     }
 
-    public PlayerData findByUsername(String username) {
-        if (username == null || username.isBlank()) return null;
-        return collection.find(Filters.eq("username", username))
-                .collation(com.mongodb.client.model.Collation.builder()
-                        .locale("en")
-                        .collationStrength(com.mongodb.client.model.CollationStrength.SECONDARY)
-                        .build())
-                .first();
-    }
-
     public java.util.concurrent.CompletionStage<PlayerData> findByUsernameAsync(String username) {
         if (username == null || username.isBlank()) {
             return java.util.concurrent.CompletableFuture.completedFuture(null);
@@ -451,8 +441,8 @@ public class PlayerDataRepository extends DataRepository<PlayerData> {
         return updateByUuid(uuid, Updates.set("event_votes." + eventId, like));
     }
 
-    public boolean replaceUnlockedBadges(String uuid, Set<String> unlockedBadges) {
-        return updateByUuid(uuid, Updates.set("unlocked_badges", unlockedBadges));
+    public java.util.concurrent.CompletionStage<Boolean> replaceUnlockedBadgesAsync(String uuid, Set<String> unlockedBadges) {
+        return updateByUuidAsync(uuid, Updates.set("unlocked_badges", unlockedBadges));
     }
 
     public java.util.concurrent.CompletionStage<Boolean> updateByUuidAsync(String uuid, Bson update) {

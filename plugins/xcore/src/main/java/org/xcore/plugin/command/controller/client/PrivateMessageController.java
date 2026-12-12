@@ -89,9 +89,10 @@ public class PrivateMessageController implements CloudClientController {
             return;
         }
 
-        if (privateMessageService.block(session, id)) {
-            messageMenu.blocked(sender.player().uuid(), 1);
-        }
+        String uuid = sender.player().uuid();
+        privateMessageService.block(session, id).thenAccept(changed -> {
+            if (changed) messageMenu.blocked(uuid, 1);
+        });
     }
 
     @Command("inbox unblock <id>")
@@ -101,8 +102,9 @@ public class PrivateMessageController implements CloudClientController {
             return;
         }
 
-        if (privateMessageService.unblock(session, id)) {
-            messageMenu.blocked(sender.player().uuid(), 1);
-        }
+        String uuid = sender.player().uuid();
+        privateMessageService.unblock(session, id).thenAccept(changed -> {
+            if (changed) messageMenu.blocked(uuid, 1);
+        });
     }
 }
