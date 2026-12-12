@@ -212,10 +212,10 @@ public class BanMenu extends Menu {
         long uiVersion = session.uiVersion();
         String adminName = session.player.coloredName();
         // Asked again here, not only when the menu was opened: roles may have changed since.
-        hierarchy.whenAllowed(session, state.targetUuid, PermissionNodes.MODERATION_BAN, () -> async.onMain(moderationService.ban(
-                () -> sessionService.getOrLoadFromDb(state.targetUuid),
+        hierarchy.whenAllowed(session, state.targetUuid, PermissionNodes.MODERATION_BAN, () -> async.onMain(sessionService.getOrLoadFromDbAsync(state.targetUuid).thenCompose(target -> moderationService.ban(
+                () -> target,
                 ModerationActor.of(new Actor.PlayerActor(session.player.uuid(), session)),
-                state.reason, state.duration, true), (result, error) -> {
+                state.reason, state.duration, true)), (result, error) -> {
             if (error != null) {
                 Log.err("Ban menu: ban of pid @ failed", state.targetPid);
                 Log.err(error);
