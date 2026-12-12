@@ -1,7 +1,6 @@
 package org.xcore.plugin.ui.menu.map;
 
 import arc.util.Strings;
-import lombok.RequiredArgsConstructor;
 import mindustry.maps.Map;
 import mindustry.ui.builder.MenuResult;
 import org.bson.types.ObjectId;
@@ -30,21 +29,17 @@ import org.xcore.ui.runtime.UpdateResult;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
-import static com.ospx.flubundle.Bundle.args;
 import static mindustry.Vars.state;
-import static org.xcore.plugin.ui.kit.Texts.t;
 
 /**
  * Coordinates the maps menu of one player: the list, the page of a map with its preview and
  * stored numbers, the votes on it and the vote to play it. {@link MapUiView} draws it.
  */
-@RequiredArgsConstructor
 public class MapUiController implements UiController<MapUiModel, MapUiEvent> {
 
     public static final SlotKey<Object> SLOT_MAP_TABLE = SlotKey.of("slot_map_table");
@@ -68,8 +63,27 @@ public class MapUiController implements UiController<MapUiModel, MapUiEvent> {
     private final MapSummaryCache summaryCache;
     private final MapUiView view;
     private final Session session;
+    private final MapDetails mapDetails;
+
     /** Opens the editor of a new event for a map; {@code null} on a server that holds no events. */
     private Consumer<MapData> eventCreator;
+
+    public MapUiController(MapService mapService, SkipVoteService skipVotes, MapReputationService reputation,
+                           MapDataRepository mapDataRepository, MapPreviewService previewService,
+                           MapVoteObserverService observerService, MapContentHashService hashService,
+                           MapSummaryCache summaryCache, MapUiView view, Session session) {
+        this.mapService = mapService;
+        this.skipVotes = skipVotes;
+        this.reputation = reputation;
+        this.mapDataRepository = mapDataRepository;
+        this.previewService = previewService;
+        this.observerService = observerService;
+        this.hashService = hashService;
+        this.summaryCache = summaryCache;
+        this.view = view;
+        this.session = session;
+        this.mapDetails = new MapDetails(mapService, previewService, session);
+    }
 
     /**
      * Gives the map a button that starts an event for it.
@@ -85,14 +99,14 @@ public class MapUiController implements UiController<MapUiModel, MapUiEvent> {
     public UpdateResult<MapUiModel> update(MapUiModel model, MapUiEvent event, ControllerContext ctx) {
         return switch (event) {
             case MapUiEvent.DetailsReady(var mapId, var data) -> {
-                if (model.mode() != MapUiModel.ViewMode.DETAILS || !isSameMap(mapId, model.selectedMapId())) {
+                if (model.mode() != MapUiModel.ViewMode.DETAILS || !mapDetails.isSameMap(mapId, model.selectedMapId())) {
                     yield UpdateResult.of(model);
                 }
-                yield UpdateResult.rerender(loadDetailsModel(model, model.selectedMapId(), data));
+                yield UpdateResult.rerender(mapDetails.build(model, model.selectedMapId(), data));
             }
             case MapUiEvent.DetailsFailed(var mapId) -> {
                 if (model.mode() == MapUiModel.ViewMode.DETAILS
-                        && isSameMap(mapId, model.selectedMapId())) {
+                        && mapDetails.isSameMap(mapId, model.selectedMapId())) {
                     session.locale().send("error-map-not-found");
                 }
                 yield UpdateResult.of(model);
@@ -110,7 +124,7 @@ public class MapUiController implements UiController<MapUiModel, MapUiEvent> {
 
             // --- Navigation: Browser -> Details ---
             case MapUiEvent.OpenMapDetails(var mapId) -> {
-                MapUiModel details = loadDetailsModel(model, mapId);
+                MapUiModel details = mapDetails.build(model, mapId);
                 String selectedId = details.selectedMapId();
                 observerService.registerViewing(model.playerUuid(), selectedId);
                 // Keyed: opening another map supersedes what is still loading for this one.
@@ -166,7 +180,7 @@ public class MapUiController implements UiController<MapUiModel, MapUiEvent> {
 
             // --- Live RTV Vote Observer Callbacks ---
             case MapUiEvent.RtvVoteUpdated(var mapId, int votes, int req, int remainingSec) -> {
-                if (!isSameMap(mapId, model.selectedMapId())) yield UpdateResult.of(model);
+                if (!mapDetails.isSameMap(mapId, model.selectedMapId())) yield UpdateResult.of(model);
                 yield UpdateResult.patch(model.withRtvStatus(true, votes, req, remainingSec), Screen.slots(SLOT_RTV));
             }
             case MapUiEvent.RtvVoteEnded() ->
@@ -221,12 +235,8 @@ public class MapUiController implements UiController<MapUiModel, MapUiEvent> {
         return model.mode() == MapUiModel.ViewMode.BROWSER
                 ? view.browser(model, screen, session)
                 : view.details(model, screen, session,
-                        findMindustryMap(model.selectedMapId(), model.resolvedDetails()), eventCreator != null);
+                        mapDetails.findMindustryMap(model.selectedMapId(), model.resolvedDetails()), eventCreator != null);
     }
-
-    // ==================================================================
-    // Event Parsing
-    // ==================================================================
 
     private static final ActionRouter<MapUiEvent> ACTIONS = ActionRouter.<MapUiEvent>create()
             .onResult("action:search", result -> new MapUiEvent.SearchChanged(result.getString("field_search", "")))
@@ -251,13 +261,13 @@ public class MapUiController implements UiController<MapUiModel, MapUiEvent> {
     }
 
     private UpdateResult<MapUiModel> showPreview(MapUiModel model, String mapId, @Nullable String region) {
-        if (!isSameMap(mapId, model.selectedMapId())) return UpdateResult.of(model);
+        if (!mapDetails.isSameMap(mapId, model.selectedMapId())) return UpdateResult.of(model);
         return UpdateResult.patch(model.withPreview(region, false), Screen.slots(SLOT_PREVIEW));
     }
 
     /** Starts the vote to play the map on screen; {@code force} changes the map without one. */
     private void startRtv(MapUiModel model, boolean force) {
-        Map mindustryMap = findMindustryMap(model.selectedMapId(), model.resolvedDetails());
+        Map mindustryMap = mapDetails.findMindustryMap(model.selectedMapId(), model.resolvedDetails());
         if (mindustryMap != null && session.player != null) {
             skipVotes.startRtvSession(session.player, mindustryMap, true, force);
         }
@@ -269,20 +279,14 @@ public class MapUiController implements UiController<MapUiModel, MapUiEvent> {
         observerService.unregisterViewing(model.playerUuid());
     }
 
-    // ==================================================================
-    // State Builders & Helpers
-    // ==================================================================
-
     public MapUiModel createInitialBrowserModel(int initialPage) {
         return filterAndPaginate(blank(MapUiModel.ViewMode.BROWSER, initialPage, "", null), initialPage);
     }
 
     public MapUiModel createInitialDetailsModel(MapData mapData) {
         Map mindustryMap = mapService.findPersistedMap(mapData);
-        String mapId = mindustryMap != null
-                ? (mindustryMap.file != null ? mindustryMap.file.name() : mindustryMap.plainName())
-                : (mapData != null && mapData.id != null ? mapData.id.toHexString() : "");
-        return loadDetailsModel(blank(MapUiModel.ViewMode.DETAILS, 1, mapId, mapData), mapId, mapData);
+        String mapId = MapDetails.idOf(mindustryMap, mapData, "");
+        return mapDetails.build(blank(MapUiModel.ViewMode.DETAILS, 1, mapId, mapData), mapId, mapData);
     }
 
     /** The dialog of this player before anything is loaded into it. */
@@ -395,116 +399,11 @@ public class MapUiController implements UiController<MapUiModel, MapUiEvent> {
         return list;
     }
 
-    private MapUiModel loadDetailsModel(MapUiModel current, String mapId) {
-        return loadDetailsModel(current, mapId, null);
-    }
-
-    private MapUiModel loadDetailsModel(MapUiModel current, String mapId, MapData preloadedData) {
-        MapData data = preloadedData;
-        if (data == null && current.resolvedDetails() != null) {
-            MapData existing = current.resolvedDetails();
-            if (isSameMap(mapId, existing.fileName) || (existing.id != null && mapId.equals(existing.id.toHexString()))) {
-                data = existing;
-            }
-        }
-        Map mindustryMap = findMindustryMap(mapId, data);
-        if (mindustryMap == null && data != null) {
-            mindustryMap = mapService.findPersistedMap(data);
-        }
-
-        String name = data != null ? data.name : (mindustryMap != null ? mindustryMap.plainName() : t(session, "unknown"));
-        String author = data != null ? data.author : (mindustryMap != null ? mindustryMap.author() : t(session, "unknown"));
-        String desc = mindustryMap != null ? mindustryMap.description() : "";
-        int w = mindustryMap != null ? mindustryMap.width : 0;
-        int h = mindustryMap != null ? mindustryMap.height : 0;
-        String rawMode = (state.rules != null && state.rules.mode() != null)
-                ? state.rules.mode().name()
-                : (data != null && data.gameMode != null && !data.gameMode.isBlank() ? data.gameMode : "survival");
-        String mode = rawMode;
-        String modeKey = "gamemode-" + rawMode.toLowerCase();
-        String localizedMode = session.locale().t(modeKey);
-        if (localizedMode != null && !localizedMode.equals(modeKey)) {
-            mode = localizedMode;
-        }
-        boolean isCur = mindustryMap != null && state.map != null && Objects.equals(mindustryMap.file, state.map.file);
-
-        long plays = data != null ? data.playedTimes : 0L;
-        long playsYear = data != null ? data.playedTimesYear : 0L;
-        String last = (data == null || data.playedTimes == 0)
-                ? t(session, "never")
-                : formatDuration((int) ((System.currentTimeMillis() - data.lastPlayedTime) / 60000));
-
-        String minTime = data != null ? formatDuration((int) (data.minimumGameTime / 60000)) : "-";
-        String avgTime = data != null ? formatDuration((int) (data.averageGameTime / 60000)) : "-";
-        String maxTime = data != null ? formatDuration((int) (data.maximumGameTime / 60000)) : "-";
-
-        int rep = data != null ? data.reputation : 0;
-        double pop = data != null ? data.popularity : 0.0;
-        double interest = data != null ? data.interest : 0.0;
-        int likes = data != null ? data.like : 0;
-        int dislikes = data != null ? data.dislike : 0;
-        int approval = (likes + dislikes == 0) ? 0 : (int) Math.round((double) likes * 100 / (likes + dislikes));
-
-        Boolean vote = (session.data != null && session.data.mapVotes != null && data != null && data.id != null)
-                ? session.data.mapVotes.get(data.id.toString()) : null;
-
-        String cachedRegion = previewService.getCachedRegionName(mindustryMap);
-        boolean loading = (cachedRegion == null && mindustryMap != null);
-
-        String canonicalMapId = mindustryMap != null
-                ? (mindustryMap.file != null ? mindustryMap.file.name() : mindustryMap.plainName())
-                : (data != null && data.id != null ? data.id.toHexString() : mapId);
-
-        boolean sameMap = isSameMap(canonicalMapId, current.selectedMapId());
-        boolean rtvActive = sameMap && current.rtvActive();
-        int rtvVotes = sameMap ? current.rtvVotes() : 0;
-        int rtvVotesReq = sameMap ? current.rtvVotesRequired() : 0;
-        int rtvSec = sameMap ? current.rtvRemainingSeconds() : 0;
-        boolean adminConfirming = sameMap && current.adminForceConfirming();
-        long adminExpire = sameMap ? current.adminConfirmExpireMillis() : 0L;
-
-        return new MapUiModel(
-                MapUiModel.ViewMode.DETAILS,
-                current.playerUuid(),
-                current.isAdmin(),
-                current.searchQuery(),
-                current.page(),
-                current.totalPages(),
-                current.displayedMaps(),
-                current.totalMapsCount(),
-                canonicalMapId,
-                name,
-                author,
-                desc,
-                w, h,
-                mode,
-                isCur,
-                plays,
-                playsYear,
-                last,
-                minTime,
-                avgTime,
-                maxTime,
-                rep,
-                pop,
-                interest,
-                likes,
-                dislikes,
-                approval,
-                vote,
-                loading,
-                cachedRegion,
-                rtvActive, rtvVotes, rtvVotesReq, rtvSec,
-                adminConfirming, adminExpire,
-                data
-        );
-    }
-
     /** Streams the preview of {@code mapId} to the player and shows it once it has arrived. */
     public Effect<MapUiEvent> loadPreview(String mapId) {
         return dialog -> {
             if (session.player == null) return;
-            Map mindustryMap = findMindustryMap(mapId);
+            Map mindustryMap = mapDetails.findMindustryMap(mapId);
             if (mindustryMap == null) return;
 
             BiConsumer<String, Throwable> deliver = (region, error) ->
@@ -520,25 +419,13 @@ public class MapUiController implements UiController<MapUiModel, MapUiEvent> {
         };
     }
 
-    private boolean isSameMap(String id1, String id2) {
-        if (Objects.equals(id1, id2)) return true;
-        if (id1 == null || id2 == null) return false;
-        Map m1 = findMindustryMap(id1);
-        Map m2 = findMindustryMap(id2);
-        if (m1 != null && m2 != null) {
-            return m1 == m2
-                    || (m1.file != null && m2.file != null && Objects.equals(m1.file, m2.file));
-        }
-        return false;
-    }
-
     /** Reads what storage holds on {@code mapId}; the details view fills in once it is back. */
     private Effect<MapUiEvent> loadDetails(String mapId) {
         return dialog -> resolveMapData(mapId).whenComplete((data, error) ->
                 MainThreadDispatcher.mindustry().execute(() -> {
                     if (error == null && data != null) {
                         dialog.dispatch(new MapUiEvent.DetailsReady(mapId, data));
-                    } else if (findMindustryMap(mapId) == null) {
+                    } else if (mapDetails.findMindustryMap(mapId) == null) {
                         dialog.dispatch(new MapUiEvent.DetailsFailed(mapId));
                     }
                 }));
@@ -549,10 +436,10 @@ public class MapUiController implements UiController<MapUiModel, MapUiEvent> {
             return CompletableFuture.completedFuture(null);
         }
         if (ObjectId.isValid(mapId)) {
-            return mapDataRepository.findByIdAsync(new org.bson.types.ObjectId(mapId));
+            return mapDataRepository.findByIdAsync(new ObjectId(mapId));
         }
 
-        Map mindustryMap = findMindustryMap(mapId);
+        Map mindustryMap = mapDetails.findMindustryMap(mapId);
         String mode = (state.rules != null && state.rules.mode() != null)
                 ? state.rules.mode().name()
                 : "survival";
@@ -566,7 +453,7 @@ public class MapUiController implements UiController<MapUiModel, MapUiEvent> {
                                 ? existingData
                                 : new MapData(mindustryMap.plainName(), fileName, mindustryMap.author(), mode);
                         if (data.id == null) {
-                            data.id = new org.bson.types.ObjectId();
+                            data.id = new ObjectId();
                         }
                         if (data.contentHash == null && file != null && !mapDataRepository.isReadOnly()) {
                             var id = data.id;
@@ -580,42 +467,5 @@ public class MapUiController implements UiController<MapUiModel, MapUiEvent> {
                     });
         }
         return CompletableFuture.completedFuture(null);
-    }
-
-    private Map findMindustryMap(String mapId) {
-        return findMindustryMap(mapId, null);
-    }
-
-    private Map findMindustryMap(String mapId, MapData details) {
-        if (mapId == null || mapId.isBlank()) return null;
-        Map byFile = mapService.findMapByFileName(mapId);
-        if (byFile != null) return byFile;
-        Map byName = mapService.findMap(mapId);
-        if (byName != null) return byName;
-        if (details != null && details.id != null && mapId.equals(details.id.toHexString())) {
-            return mapService.findPersistedMap(details);
-        }
-        return null;
-    }
-
-    private String formatDuration(int minutes) {
-        if (minutes < 0) return "-";
-        if (minutes == 0) {
-            return t(session, "player-menu-time-minutes", args("value", 0));
-        }
-        int days = minutes / (60 * 24);
-        int hours = (minutes / 60) % 24;
-        int mins = minutes % 60;
-        StringBuilder result = new StringBuilder();
-        if (days > 0) {
-            result.append(t(session, "player-menu-time-days", args("value", days))).append(" ");
-        }
-        if (hours > 0) {
-            result.append(t(session, "player-menu-time-hours", args("value", hours))).append(" ");
-        }
-        if (mins > 0 || result.isEmpty()) {
-            result.append(t(session, "player-menu-time-minutes", args("value", mins)));
-        }
-        return result.toString().trim();
     }
 }
