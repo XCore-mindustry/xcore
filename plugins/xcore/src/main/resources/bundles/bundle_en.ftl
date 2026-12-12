@@ -205,8 +205,8 @@ private-message-menu-content =
     [white]Page [green]{ $page }[] of [green]{ $total }[]
     [white]Unread: [accent]{ $unread }[]
 private-message-menu-empty = [lightgray]Your inbox is empty.
-private-message-menu-entry-unread = [accent]Unread[] [white]{ $author } [gray]#{ $pid }[] [lightgray]({ $time })[]: [white]{ $message }
-private-message-menu-entry-read = [gray]Read[] [white]{ $author } [gray]#{ $pid }[] [lightgray]({ $time })[]: [white]{ $message }
+private-message-menu-entry-unread = [accent]Unread[][white] { $author }[gray] #{ $pid }[][lightgray] ({ $time }):[white] { $message }
+private-message-menu-entry-read = [gray]Read[][white] { $author }[gray] #{ $pid }[][lightgray] ({ $time }):[white] { $message }
 private-message-details-title = [orange]{ -xcore } — Message
 private-message-details-content =
     [white]From: [accent]{ $author } [gray]#{ $pid }[]

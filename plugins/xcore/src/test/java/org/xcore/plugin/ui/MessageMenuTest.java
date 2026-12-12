@@ -8,6 +8,9 @@ import org.bson.types.ObjectId;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.xcore.plugin.concurrent.Async;
+import org.xcore.plugin.concurrent.InlineStorageExecutor;
+import org.xcore.plugin.service.PrivateMessageService.InboxPage;
 import org.xcore.plugin.config.TomlSecretsConfig;
 import org.xcore.plugin.database.repository.PlayerDataRepository;
 import org.xcore.plugin.localization.Localization;
@@ -22,6 +25,9 @@ import org.xcore.plugin.ui.menu.MessageMenu;
 import java.util.List;
 import java.util.Locale;
 
+import java.util.concurrent.CompletableFuture;
+
+import static java.util.concurrent.CompletableFuture.completedFuture;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -56,12 +62,13 @@ class MessageMenuTest {
         TomlSecretsConfig secretsConfig = new TomlSecretsConfig();
         secretsConfig.messages.privateMessages.maxLength = 300;
         secretsConfig.pagination.privateMessagesPerPage = 10;
-        messageMenu = new MessageMenu(secretsConfig, sessionService, privateMessageService, menuService);
+        messageMenu = new MessageMenu(secretsConfig, sessionService, privateMessageService, menuService,
+                new Async(InlineStorageExecutor.create(), Runnable::run));
         messageMenu.init();
 
         session = session();
         when(sessionService.get("viewer-1")).thenReturn(session);
-        when(privateMessageService.send(any(), anyInt(), any())).thenReturn(java.util.concurrent.CompletableFuture.completedFuture(true));
+        when(privateMessageService.send(any(), anyInt(), any())).thenReturn(completedFuture(true));
 
         message = new PrivateMessage();
         message.id = new ObjectId();
@@ -70,15 +77,15 @@ class MessageMenuTest {
         message.fromName = "Author";
         message.toUuid = session.data.uuid;
         message.message = "hello";
-        when(privateMessageService.getMessage(message.id, session.data.uuid)).thenReturn(message);
-        when(privateMessageService.inbox(session.data.uuid, 1)).thenReturn(List.of());
+        when(privateMessageService.getMessage(message.id, session.data.uuid)).thenReturn(completedFuture(message));
+        when(privateMessageService.markRead(message, session.data.uuid)).thenReturn(completedFuture(message));
+        when(privateMessageService.softDelete(message.id, session.data.uuid)).thenReturn(completedFuture(true));
+        when(privateMessageService.inbox(session.data.uuid, 1)).thenReturn(completedFuture(new InboxPage(1, 1, 0, List.of())));
     }
 
     @Test
     @DisplayName("inbox renders through route-backed flow runtime")
     void inbox_rendersThroughRouteBackedFlowRuntime() {
-        when(privateMessageService.countInbox(session.data.uuid)).thenReturn(0L);
-        when(privateMessageService.countUnread(session.data.uuid)).thenReturn(0L);
 
         messageMenu.inbox("viewer-1", 1);
 
@@ -90,9 +97,7 @@ class MessageMenuTest {
     @Test
     @DisplayName("inbox blocked action uses route history and opens blocked route")
     void inbox_blockedActionUsesRouteHistoryAndOpensBlockedRoute() {
-        when(privateMessageService.countInbox(session.data.uuid)).thenReturn(0L);
-        when(privateMessageService.countUnread(session.data.uuid)).thenReturn(0L);
-        when(privateMessageService.listBlocked(session)).thenReturn(List.of());
+        when(privateMessageService.listBlocked(session)).thenReturn(completedFuture(List.of()));
 
         messageMenu.inbox("viewer-1", 1);
         menuService.onMenuOption(session, 1);
@@ -106,9 +111,7 @@ class MessageMenuTest {
     @Test
     @DisplayName("inbox message selection uses route history and opens details")
     void inbox_messageSelectionUsesRouteHistoryAndOpensDetails() {
-        when(privateMessageService.countInbox(session.data.uuid)).thenReturn(1L);
-        when(privateMessageService.countUnread(session.data.uuid)).thenReturn(1L);
-        when(privateMessageService.inbox(session.data.uuid, 1)).thenReturn(List.of(message));
+        when(privateMessageService.inbox(session.data.uuid, 1)).thenReturn(completedFuture(new InboxPage(1, 1, 1, List.of(message))));
 
         messageMenu.inbox("viewer-1", 1);
         menuService.onMenuOption(session, 0);
@@ -123,10 +126,8 @@ class MessageMenuTest {
     @DisplayName("details not found renders routed fallback screen when opened from routed inbox")
     void details_notFoundRendersRoutedFallbackScreenWhenOpenedFromRoutedInbox() {
         ObjectId missingId = new ObjectId();
-        when(privateMessageService.countInbox(session.data.uuid)).thenReturn(1L);
-        when(privateMessageService.countUnread(session.data.uuid)).thenReturn(1L);
-        when(privateMessageService.inbox(session.data.uuid, 1)).thenReturn(List.of(message));
-        when(privateMessageService.getMessage(missingId, session.data.uuid)).thenReturn(null);
+        when(privateMessageService.inbox(session.data.uuid, 1)).thenReturn(completedFuture(new InboxPage(1, 1, 1, List.of(message))));
+        when(privateMessageService.getMessage(missingId, session.data.uuid)).thenReturn(completedFuture(null));
 
         message.id = missingId;
         messageMenu.inbox("viewer-1", 1);
@@ -154,9 +155,7 @@ class MessageMenuTest {
     @Test
     @DisplayName("details delete returns through route history when opened from routed inbox")
     void details_deleteReturnsThroughRouteHistoryWhenOpenedFromRoutedInbox() {
-        when(privateMessageService.countInbox(session.data.uuid)).thenReturn(1L);
-        when(privateMessageService.countUnread(session.data.uuid)).thenReturn(1L);
-        when(privateMessageService.inbox(session.data.uuid, 1)).thenReturn(List.of(message));
+        when(privateMessageService.inbox(session.data.uuid, 1)).thenReturn(completedFuture(new InboxPage(1, 1, 1, List.of(message))));
 
         messageMenu.inbox("viewer-1", 1);
         menuService.onMenuOption(session, 0);
@@ -197,8 +196,6 @@ class MessageMenuTest {
     @Test
     @DisplayName("compose opens target prompt then body prompt")
     void compose_opensTargetPromptThenBodyPrompt() {
-        when(privateMessageService.countInbox(session.data.uuid)).thenReturn(0L);
-        when(privateMessageService.countUnread(session.data.uuid)).thenReturn(0L);
         messageMenu.inbox("viewer-1", 1);
         menuService.onMenuOption(session, 0);
 
@@ -215,8 +212,6 @@ class MessageMenuTest {
     @Test
     @DisplayName("compose body submit sends message and returns")
     void composeBodySubmit_sendsMessageAndReturns() {
-        when(privateMessageService.countInbox(session.data.uuid)).thenReturn(0L);
-        when(privateMessageService.countUnread(session.data.uuid)).thenReturn(0L);
         messageMenu.inbox("viewer-1", 1);
         menuService.onMenuOption(session, 0);
         when(privateMessageService.parseMenuPid("#55")).thenReturn(55);
@@ -232,8 +227,6 @@ class MessageMenuTest {
     @Test
     @DisplayName("compose target cancel returns without opening stale handler")
     void composeTargetCancel_returnsWithoutOpeningStaleHandler() {
-        when(privateMessageService.countInbox(session.data.uuid)).thenReturn(0L);
-        when(privateMessageService.countUnread(session.data.uuid)).thenReturn(0L);
         messageMenu.inbox("viewer-1", 1);
         menuService.onMenuOption(session, 0);
 
@@ -249,8 +242,6 @@ class MessageMenuTest {
     @Test
     @DisplayName("compose invalid target returns without leaving stale prompt")
     void composeInvalidTarget_returnsWithoutLeavingStalePrompt() {
-        when(privateMessageService.countInbox(session.data.uuid)).thenReturn(0L);
-        when(privateMessageService.countUnread(session.data.uuid)).thenReturn(0L);
         messageMenu.inbox("viewer-1", 1);
         menuService.onMenuOption(session, 0);
         when(privateMessageService.parseMenuPid("bad")).thenReturn(null);
@@ -262,6 +253,79 @@ class MessageMenuTest {
         assertThat(session.textHandler).isNull();
         assertThat(session.activeScreen()).isNotNull();
         verify(session.localization).send(eq("error-private-message-invalid-pid"), anyMap());
+    }
+
+    @Test
+    void failedLoadReportsErrorWithoutShowingAnEmptyInbox() {
+        when(privateMessageService.inbox("viewer-1", 1))
+                .thenReturn(CompletableFuture.failedFuture(new IllegalStateException("storage failed")));
+        messageMenu.inbox("viewer-1", 1);
+        assertThat(session.activeScreen()).isNull();
+        verify(session.localization).send("error-processing-request");
+    }
+
+    @Test
+    void unblockLastItemReloadsPreviousPageAndBackRefreshesInbox() {
+        var players = java.util.stream.IntStream.rangeClosed(1, 11)
+                .<PlayerData>mapToObj(pid -> PlayerData.builder().pid(pid).nickname("player" + pid).build()).toList();
+        when(privateMessageService.listBlocked(session)).thenReturn(completedFuture(players),
+                completedFuture(players), completedFuture(players.subList(0, 10)));
+        when(privateMessageService.unblock(session, 11)).thenReturn(completedFuture(true));
+        messageMenu.inbox("viewer-1", 1);
+        menuService.onMenuOption(session, 1);
+        menuService.onMenuOption(session, 0);
+        assertThat(session.activeScreen().route().param("page")).isEqualTo("2");
+        menuService.onMenuOption(session, 1);
+        assertThat(session.activeScreen().route().param("page")).isEqualTo("1");
+        menuService.onMenuOption(session, 10);
+        assertThat(session.activeScreen().route().id()).isEqualTo("message.inbox");
+        assertThat(session.hasRouteHistory()).isFalse();
+    }
+
+    @Test
+    void lateInboxCannotReplaceNewerMenu() {
+        var pending = new CompletableFuture<InboxPage>();
+        when(privateMessageService.inbox("viewer-1", 2)).thenReturn(pending);
+        messageMenu.inbox("viewer-1", 2);
+        assertThat(session.activeScreen()).isNull();
+        messageMenu.details("viewer-1", message.id, 1);
+        var details = session.activeScreen();
+        pending.complete(new InboxPage(2, 2, 0, List.of(message)));
+        assertThat(session.activeScreen()).isSameAs(details);
+    }
+
+    @Test
+    void reconnectDuringDetailsLookupDoesNotMarkReadOrPushHistory() {
+        var pending = new CompletableFuture<PrivateMessage>();
+        when(privateMessageService.getMessage(message.id, "viewer-1")).thenReturn(pending);
+        when(privateMessageService.inbox("viewer-1", 1))
+                .thenReturn(completedFuture(new InboxPage(1, 1, 1, List.of(message))));
+        messageMenu.inbox("viewer-1", 1);
+        menuService.onMenuOption(session, 0);
+        Session replacement = session();
+        when(sessionService.get("viewer-1")).thenReturn(replacement);
+        pending.complete(message);
+        verify(privateMessageService, never()).markRead(any(), anyString());
+        assertThat(session.hasRouteHistory()).isFalse();
+        assertThat(session.activeScreen()).isNull();
+    }
+
+    @Test
+    void deleteWaitsForWriteAndReloadsClampedReturnPage() {
+        var pending = new CompletableFuture<Boolean>();
+        when(privateMessageService.softDelete(message.id, "viewer-1")).thenReturn(pending);
+        when(privateMessageService.inbox("viewer-1", 99))
+                .thenReturn(completedFuture(new InboxPage(2, 2, 1, List.of(message))));
+        when(privateMessageService.inbox("viewer-1", 2))
+                .thenReturn(completedFuture(new InboxPage(1, 1, 0, List.of())));
+        messageMenu.inbox("viewer-1", 99);
+        menuService.onMenuOption(session, 1);
+        menuService.onMenuOption(session, 1);
+        verify(privateMessageService, never()).inbox("viewer-1", 2);
+        pending.complete(true);
+        verify(privateMessageService).inbox("viewer-1", 2);
+        assertThat(session.activeScreen().route().param("page")).isEqualTo("1");
+        assertThat(session.hasRouteHistory()).isFalse();
     }
 
     private Session session() {

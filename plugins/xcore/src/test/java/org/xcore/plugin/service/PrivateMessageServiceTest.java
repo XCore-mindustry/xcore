@@ -238,22 +238,32 @@ class PrivateMessageServiceTest {
     }
 
     @Test
-    @DisplayName("softDelete marks message as recipient deleted")
-    void softDelete_marksMessageAsRecipientDeleted() {
-        ObjectId messageId = new ObjectId();
-        PrivateMessage message = PrivateMessage.builder()
-                .id(messageId)
-                .toUuid("target-uuid")
-                .recipientDeleted(false)
-                .build();
+    void messageLookupRejectsForeignAndDeletedMessages() {
+        ObjectId id = new ObjectId();
+        var foreign = PrivateMessage.builder().toUuid("other").build();
+        var deleted = PrivateMessage.builder().toUuid("target").recipientDeleted(true).build();
+        when(privateMessageRepository.findByIdAsync(id)).thenReturn(completedFuture(foreign), completedFuture(deleted));
+        assertThat(privateMessageService.getMessage(id, "target").toCompletableFuture().join()).isNull();
+        assertThat(privateMessageService.getMessage(id, "target").toCompletableFuture().join()).isNull();
+    }
 
-        when(privateMessageRepository.findById(messageId)).thenReturn(message);
+    @Test
+    void lostReadRaceRechecksWhetherMessageStillExists() {
+        var message = PrivateMessage.builder().id(new ObjectId()).toUuid("viewer").build();
+        when(privateMessageRepository.markReadAsync(eq(message.id), eq("viewer"), anyLong()))
+                .thenReturn(completedFuture(false));
+        when(privateMessageRepository.findByIdAsync(message.id)).thenReturn(completedFuture(null));
+        assertThat(privateMessageService.markRead(message, "viewer").toCompletableFuture().join()).isNull();
+    }
 
-        boolean result = privateMessageService.softDelete(messageId, "target-uuid");
-
-        assertThat(result).isTrue();
-        assertThat(message.recipientDeleted).isTrue();
-        verify(privateMessageRepository).save(message);
+    @Test
+    void inboxClampsPageBeforeQueryingMessages() {
+        int limit = scope.get(TomlSecretsConfig.class).pagination.privateMessagesPerPage;
+        when(privateMessageRepository.countInboxAsync("target")).thenReturn(completedFuture(limit + 1L));
+        when(privateMessageRepository.findInboxAsync("target", limit, limit)).thenReturn(completedFuture(List.of()));
+        when(privateMessageRepository.countUnreadAsync("target")).thenReturn(completedFuture(3L));
+        var page = privateMessageService.inbox("target", 99).toCompletableFuture().join();
+        assertThat(page).isEqualTo(new PrivateMessageService.InboxPage(2, 2, 3, List.of()));
     }
 
     @Test
@@ -264,10 +274,10 @@ class PrivateMessageServiceTest {
         sender.data.blockedPrivateUuids.add("uuid-b");
         sender.data.blockedPrivateUuids.add("uuid-a");
 
-        when(sessionService.getOrLoadFromDb("uuid-a")).thenReturn(PlayerData.builder().uuid("uuid-a").pid(1).nickname("A").build());
-        when(sessionService.getOrLoadFromDb("uuid-b")).thenReturn(PlayerData.builder().uuid("uuid-b").pid(2).nickname("B").build());
+        when(sessionService.getOrLoadFromDbAsync("uuid-a")).thenReturn(completedFuture(PlayerData.builder().uuid("uuid-a").pid(1).nickname("A").build()));
+        when(sessionService.getOrLoadFromDbAsync("uuid-b")).thenReturn(completedFuture(PlayerData.builder().uuid("uuid-b").pid(2).nickname("B").build()));
 
-        List<PlayerData> blocked = privateMessageService.listBlocked(sender);
+        List<PlayerData> blocked = privateMessageService.listBlocked(sender).toCompletableFuture().join();
 
         assertThat(blocked).extracting(data -> data.pid).containsExactly(1, 2);
     }

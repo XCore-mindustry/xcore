@@ -208,8 +208,8 @@ private-message-menu-content =
     [white]Pagina [green]{ $page }[] di [green]{ $total }[]
     [white]Non letti: [accent]{ $unread }[]
 private-message-menu-empty = [lightgray]La tua casella dei messaggi è vuota.
-private-message-menu-entry-unread = [accent]Non letto[] [white]{ $author } [gray]#{ $pid }[] [lightgray]({ $time })[]: [white]{ $message }
-private-message-menu-entry-read = [gray]Letto[] [white]{ $author } [gray]#{ $pid }[] [lightgray]({ $time })[]: [white]{ $message }
+private-message-menu-entry-unread = [accent]Non letto[][white] { $author }[gray] #{ $pid }[][lightgray] ({ $time }):[white] { $message }
+private-message-menu-entry-read = [gray]Letto[][white] { $author }[gray] #{ $pid }[][lightgray] ({ $time }):[white] { $message }
 private-message-details-title = [orange]{ -xcore } — Messaggio
 private-message-details-content =
     [white]Da: [accent]{ $author } [gray]#{ $pid }[]

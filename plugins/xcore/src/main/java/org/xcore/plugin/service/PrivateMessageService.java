@@ -5,6 +5,7 @@ import jakarta.inject.Singleton;
 import org.bson.types.ObjectId;
 import org.xcore.plugin.model.PlayerPids;
 import org.xcore.protocol.generated.messages.chat.ChatMessages.ChatPrivateV1;
+import org.xcore.plugin.common.CustomGatherers;
 import org.xcore.plugin.common.PLog;
 import org.xcore.plugin.concurrent.Async;
 import org.xcore.plugin.config.TomlSecretsConfig;
@@ -16,7 +17,6 @@ import org.xcore.plugin.model.PrivateMessage;
 import org.xcore.plugin.session.Session;
 import org.xcore.plugin.session.SessionService;
 
-import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
@@ -187,45 +187,38 @@ public class PrivateMessageService {
         return privateMessageRepository.countUnread(uuid);
     }
 
-    public long countInbox(String uuid) {
-        return privateMessageRepository.countInbox(uuid);
-    }
+    public record InboxPage(int page, int pages, long unread, List<PrivateMessage> messages) {}
 
-    public List<PrivateMessage> inbox(String uuid, int page) {
-        int safePage = Math.max(1, page);
+    public CompletionStage<InboxPage> inbox(String uuid, int requestedPage) {
         int limit = Math.max(1, secretsConfig.pagination.privateMessagesPerPage);
-        int skip = (safePage - 1) * limit;
-        return privateMessageRepository.findInbox(uuid, skip, limit);
+        return privateMessageRepository.countInboxAsync(uuid).thenCompose(total -> {
+            if (total == 0) return CompletableFuture.completedFuture(new InboxPage(1, 1, 0, List.of()));
+            var pagination = CustomGatherers.calculatePagination(total, limit);
+            int page = pagination.clampPage(requestedPage);
+            return privateMessageRepository.findInboxAsync(uuid, (page - 1) * limit, limit)
+                    .thenCombine(privateMessageRepository.countUnreadAsync(uuid),
+                            (messages, unread) -> new InboxPage(page, pagination.totalPages(), unread, messages));
+        });
     }
 
-    public PrivateMessage getMessage(ObjectId id, String recipientUuid) {
-        var message = privateMessageRepository.findById(id);
-        if (message == null || !Objects.equals(message.toUuid, recipientUuid) || message.recipientDeleted) {
-            return null;
-        }
-        return message;
+    public CompletionStage<PrivateMessage> getMessage(ObjectId id, String recipientUuid) {
+        return privateMessageRepository.findByIdAsync(id).thenApply(message ->
+                message != null && Objects.equals(message.toUuid, recipientUuid) && !message.recipientDeleted
+                        ? message : null);
     }
 
-    public boolean markRead(ObjectId messageId, String recipientUuid) {
-        PrivateMessage message = getMessage(messageId, recipientUuid);
-        if (message == null || message.readAt > 0) {
-            return false;
-        }
-
-        message.readAt = System.currentTimeMillis();
-        privateMessageRepository.save(message);
-        return true;
+    public CompletionStage<PrivateMessage> markRead(PrivateMessage message, String recipientUuid) {
+        long time = System.currentTimeMillis();
+        return privateMessageRepository.markReadAsync(message.id, recipientUuid, time).thenCompose(changed -> {
+            // Another client may have read or deleted this message during the lookup.
+            if (!changed) return getMessage(message.id, recipientUuid);
+            message.readAt = time;
+            return CompletableFuture.completedFuture(message);
+        });
     }
 
-    public boolean softDelete(ObjectId messageId, String recipientUuid) {
-        PrivateMessage message = getMessage(messageId, recipientUuid);
-        if (message == null) {
-            return false;
-        }
-
-        message.recipientDeleted = true;
-        privateMessageRepository.save(message);
-        return true;
+    public CompletionStage<Boolean> softDelete(ObjectId id, String recipientUuid) {
+        return privateMessageRepository.softDeleteAsync(id, recipientUuid);
     }
 
     public CompletableFuture<Boolean> block(Session session, int targetPid) {
@@ -291,21 +284,20 @@ public class PrivateMessageService {
         }, async::main);
     }
 
-    public List<PlayerData> listBlocked(Session session) {
-        if (session == null || session.data == null || session.data.blockedPrivateUuids == null || session.data.blockedPrivateUuids.isEmpty()) {
-            return List.of();
+    public CompletionStage<List<PlayerData>> listBlocked(Session session) {
+        if (session.data.blockedPrivateUuids == null || session.data.blockedPrivateUuids.isEmpty()) {
+            return CompletableFuture.completedFuture(List.of());
         }
 
-        List<PlayerData> result = new ArrayList<>();
-        for (String uuid : session.data.blockedPrivateUuids) {
-            PlayerData data = sessionService.getOrLoadFromDb(uuid);
-            if (data != null) {
-                result.add(data);
-            }
-        }
-
-        result.sort(Comparator.comparingInt(value -> value.pid));
-        return result;
+        var lookups = session.data.blockedPrivateUuids.stream()
+                .map(uuid -> sessionService.getOrLoadFromDbAsync(uuid).toCompletableFuture())
+                .toList();
+        return CompletableFuture.allOf(lookups.toArray(CompletableFuture[]::new))
+                .thenApplyAsync(ignored -> lookups.stream()
+                        .map(CompletableFuture::resultNow)
+                        .filter(Objects::nonNull)
+                        .sorted(Comparator.comparingInt(data -> data.pid))
+                        .toList(), async::main);
     }
 
     /** Called on the game thread: the pid written to last, else the other side of the latest conversation. */

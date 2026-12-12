@@ -204,8 +204,8 @@ private-message-menu-content =
     [white]Página [green]{ $page }[] de [green]{ $total }[]
     [white]Sin leer: [accent]{ $unread }[]
 private-message-menu-empty = [lightgray]Tu bandeja de entrada está vacía.
-private-message-menu-entry-unread = [accent]Sin leer[] [white]{ $author } [gray]#{ $pid }[] [lightgray]({ $time })[]: [white]{ $message }
-private-message-menu-entry-read = [gray]Leído[] [white]{ $author } [gray]#{ $pid }[] [lightgray]({ $time })[]: [white]{ $message }
+private-message-menu-entry-unread = [accent]Sin leer[][white] { $author }[gray] #{ $pid }[][lightgray] ({ $time }):[white] { $message }
+private-message-menu-entry-read = [gray]Leído[][white] { $author }[gray] #{ $pid }[][lightgray] ({ $time }):[white] { $message }
 private-message-details-title = [orange]{ -xcore } — Mensaje
 private-message-details-content =
     [white]De: [accent]{ $author } [gray]#{ $pid }[]

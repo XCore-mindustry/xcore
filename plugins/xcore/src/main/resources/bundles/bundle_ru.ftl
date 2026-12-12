@@ -209,8 +209,8 @@ private-message-menu-content =
     [white]Страница [green]{ $page }[] из [green]{ $total }[]
     [white]Непрочитано: [accent]{ $unread }[]
 private-message-menu-empty = [lightgray]У вас пока нет личных сообщений.
-private-message-menu-entry-unread = [accent]Непрочитано[] [white]{ $author } [gray]#{ $pid }[] [lightgray]({ $time })[]: [white]{ $message }
-private-message-menu-entry-read = [gray]Прочитано[] [white]{ $author } [gray]#{ $pid }[] [lightgray]({ $time })[]: [white]{ $message }
+private-message-menu-entry-unread = [accent]Непрочитано[][white] { $author }[gray] #{ $pid }[][lightgray] ({ $time }):[white] { $message }
+private-message-menu-entry-read = [gray]Прочитано[][white] { $author }[gray] #{ $pid }[][lightgray] ({ $time }):[white] { $message }
 private-message-details-title = [orange]{ -xcore } — Сообщение
 private-message-details-content =
     [white]От: [accent]{ $author } [gray]#{ $pid }[]

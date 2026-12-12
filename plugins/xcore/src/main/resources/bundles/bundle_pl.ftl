@@ -208,8 +208,8 @@ private-message-menu-content =
     [white]Strona [green]{ $page }[] z [green]{ $total }[]
     [white]Nieprzeczytane: [accent]{ $unread }[]
 private-message-menu-empty = [lightgray]Twoja skrzynka jest pusta.
-private-message-menu-entry-unread = [accent]Nieprzeczytana[] [white]{ $author } [gray]#{ $pid }[] [lightgray]({ $time })[]: [white]{ $message }
-private-message-menu-entry-read = [gray]Przeczytana[] [white]{ $author } [gray]#{ $pid }[] [lightgray]({ $time })[]: [white]{ $message }
+private-message-menu-entry-unread = [accent]Nieprzeczytana[][white] { $author }[gray] #{ $pid }[][lightgray] ({ $time }):[white] { $message }
+private-message-menu-entry-read = [gray]Przeczytana[][white] { $author }[gray] #{ $pid }[][lightgray] ({ $time }):[white] { $message }
 private-message-details-title = [orange]{ -xcore } — Wiadomość
 private-message-details-content =
     [white]Od: [accent]{ $author } [gray]#{ $pid }[]

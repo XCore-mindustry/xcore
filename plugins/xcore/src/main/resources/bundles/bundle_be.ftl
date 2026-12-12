@@ -208,8 +208,8 @@ private-message-menu-content =
     [white]Старонка [green]{ $page }[] з [green]{ $total }[]
     [white]Непрачытаных: [accent]{ $unread }[]
 private-message-menu-empty = [lightgray]Вашая скрынка пустая.
-private-message-menu-entry-unread = [accent]Непрачытанае[] [white]{ $author } [gray]#{ $pid }[] [lightgray]({ $time })[]: [white]{ $message }
-private-message-menu-entry-read = [gray]Прачытанае[] [white]{ $author } [gray]#{ $pid }[] [lightgray]({ $time })[]: [white]{ $message }
+private-message-menu-entry-unread = [accent]Непрачытанае[][white] { $author }[gray] #{ $pid }[][lightgray] ({ $time }):[white] { $message }
+private-message-menu-entry-read = [gray]Прачытанае[][white] { $author }[gray] #{ $pid }[][lightgray] ({ $time }):[white] { $message }
 private-message-details-title = [orange]{ -xcore } — Паведамленне
 private-message-details-content =
     [white]Ад: [accent]{ $author } [gray]#{ $pid }[]

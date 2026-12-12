@@ -201,8 +201,8 @@ private-message-menu-content =
     [white]Seite [green]{ $page }[] von [green]{ $total }[]
     [white]Ungelesen: [accent]{ $unread }[]
 private-message-menu-empty = [lightgray]Dein Posteingang ist leer.
-private-message-menu-entry-unread = [accent]Ungelesen[] [white]{ $author } [gray]#{ $pid }[] [lightgray]({ $time })[]: [white]{ $message }
-private-message-menu-entry-read = [gray]Gelesen[] [white]{ $author } [gray]#{ $pid }[] [lightgray]({ $time })[]: [white]{ $message }
+private-message-menu-entry-unread = [accent]Ungelesen[][white] { $author }[gray] #{ $pid }[][lightgray] ({ $time }):[white] { $message }
+private-message-menu-entry-read = [gray]Gelesen[][white] { $author }[gray] #{ $pid }[][lightgray] ({ $time }):[white] { $message }
 private-message-details-title = [orange]{ -xcore } — Nachricht
 private-message-details-content =
     [white]Von: [accent]{ $author } [gray]#{ $pid }[]

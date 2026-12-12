@@ -8,6 +8,7 @@ import mindustry.core.GameState;
 import mindustry.gen.MenuBuilderCallPacket;
 import mindustry.gen.Player;
 import mindustry.net.NetConnection;
+import org.bson.types.ObjectId;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
@@ -29,7 +30,10 @@ import org.xcore.plugin.model.AggregatedPlayerStats;
 import org.xcore.plugin.model.ModeStatsSummary;
 import org.xcore.plugin.model.PlayerData;
 import org.xcore.plugin.model.PlayerStatsOverview;
+import org.xcore.plugin.model.PrivateMessage;
 import org.xcore.plugin.permission.RolesWorld;
+import org.xcore.plugin.service.PrivateMessageService;
+import org.xcore.plugin.ui.menu.MessageMenu;
 import org.xcore.plugin.session.Session;
 import org.xcore.plugin.session.SessionService;
 import org.xcore.plugin.ui.kit.LayoutAssert;
@@ -51,6 +55,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
+import static java.util.concurrent.CompletableFuture.completedFuture;
 import static mindustry.Vars.state;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.*;
@@ -114,6 +119,38 @@ class MenuRenderFixtureTest {
     void tearDown() {
         Core.app = previousApp;
         state = previousState;
+    }
+
+    @ParameterizedTest
+    @FieldSource("org.xcore.plugin.ui.kit.LayoutAssert#LANGUAGES")
+    void exportPrivateMessages(String language) {
+        session.localization = LayoutAssert.localization(language);
+        var service = mock(PrivateMessageService.class);
+        var config = new TomlSecretsConfig();
+        var menu = new MessageMenu(config, sessions, service, menus,
+                new Async(InlineStorageExecutor.create(), Runnable::run));
+        menu.init();
+        var messages = new ArrayList<PrivateMessage>();
+        var blocked = new ArrayList<PlayerData>();
+        for (int i = 0; i < config.pagination.privateMessagesPerPage; i++) {
+            messages.add(PrivateMessage.builder().id(new ObjectId()).fromName("Player" + i).fromPid(1234 + i)
+                    .message("Meet me at the northern bridge before the next wave.").createdModelTime(1700000000000L)
+                    .readAt(i % 2).build());
+            blocked.add(PlayerData.builder().nickname("Player" + i).pid(1234 + i).build());
+        }
+        String uuid = session.data.uuid;
+        when(service.inbox(uuid, 2)).thenReturn(completedFuture(new PrivateMessageService.InboxPage(2, 3, 5, messages)));
+        when(service.getMessage(messages.get(1).id, uuid)).thenReturn(completedFuture(messages.get(1)));
+        when(service.listBlocked(session)).thenReturn(completedFuture(blocked));
+        fixture = "messages-" + language + "-inbox";
+        menu.inbox(uuid, 2);
+        assertThat(output.resolve(fixture + ".packet")).isNotEmptyFile();
+        fixture = "messages-" + language + "-details";
+        menus.onMenuOption(session, 3);
+        assertThat(output.resolve(fixture + ".packet")).isNotEmptyFile();
+        fixture = "messages-" + language + "-blocked";
+        menu.blocked(uuid, 1);
+        assertThat(output.resolve(fixture + ".packet")).isNotEmptyFile();
     }
 
     @ParameterizedTest

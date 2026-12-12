@@ -213,8 +213,8 @@ private-message-menu-content =
     [white]Сторінка [green]{ $page }[] з [green]{ $total }[]
     [white]Непрочитано: [accent]{ $unread }[]
 private-message-menu-empty = [lightgray]У вас поки немає приватних повідомлень.
-private-message-menu-entry-unread = [accent]Непрочитано[] [white]{ $author } [gray]#{ $pid }[] [lightgray]({ $time })[]: [white]{ $message }
-private-message-menu-entry-read = [gray]Прочитано[] [white]{ $author } [gray]#{ $pid }[] [lightgray]({ $time })[]: [white]{ $message }
+private-message-menu-entry-unread = [accent]Непрочитано[][white] { $author }[gray] #{ $pid }[][lightgray] ({ $time }):[white] { $message }
+private-message-menu-entry-read = [gray]Прочитано[][white] { $author }[gray] #{ $pid }[][lightgray] ({ $time }):[white] { $message }
 private-message-details-title = [orange]{ -xcore } — Повідомлення
 private-message-details-content =
     [white]Від: [accent]{ $author } [gray]#{ $pid }[]

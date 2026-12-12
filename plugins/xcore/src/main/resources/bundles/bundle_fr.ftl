@@ -204,8 +204,8 @@ private-message-menu-content =
     [white]Page [green]{ $page }[] sur [green]{ $total }[]
     [white]Non lus : [accent]{ $unread }[]
 private-message-menu-empty = [lightgray]Votre boîte de réception est vide.
-private-message-menu-entry-unread = [accent]Non lu[] [white]{ $author } [gray]#{ $pid }[] [lightgray]({ $time })[]: [white]{ $message }
-private-message-menu-entry-read = [gray]Lu[] [white]{ $author } [gray]#{ $pid }[] [lightgray]({ $time })[]: [white]{ $message }
+private-message-menu-entry-unread = [accent]Non lu[][white] { $author }[gray] #{ $pid }[][lightgray] ({ $time }):[white] { $message }
+private-message-menu-entry-read = [gray]Lu[][white] { $author }[gray] #{ $pid }[][lightgray] ({ $time }):[white] { $message }
 private-message-details-title = [orange]{ -xcore } — Message
 private-message-details-content =
     [white]De : [accent]{ $author } [gray]#{ $pid }[]

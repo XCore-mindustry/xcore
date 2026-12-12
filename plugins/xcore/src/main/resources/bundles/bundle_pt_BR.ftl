@@ -208,8 +208,8 @@ private-message-menu-content =
     [white]Página [green]{ $page }[] de [green]{ $total }[]
     [white]Não lidas: [accent]{ $unread }[]
 private-message-menu-empty = [lightgray]Sua caixa de entrada está vazia.
-private-message-menu-entry-unread = [accent]Não lida[] [white]{ $author } [gray]#{ $pid }[] [lightgray]({ $time })[]: [white]{ $message }
-private-message-menu-entry-read = [gray]Lida[] [white]{ $author } [gray]#{ $pid }[] [lightgray]({ $time })[]: [white]{ $message }
+private-message-menu-entry-unread = [accent]Não lida[][white] { $author }[gray] #{ $pid }[][lightgray] ({ $time }):[white] { $message }
+private-message-menu-entry-read = [gray]Lida[][white] { $author }[gray] #{ $pid }[][lightgray] ({ $time }):[white] { $message }
 private-message-details-title = [orange]{ -xcore } — Mensagem
 private-message-details-content =
     [white]De: [accent]{ $author } [gray]#{ $pid }[]

@@ -206,8 +206,8 @@ private-message-menu-content =
     [white]Strana [green]{ $page }[] z [green]{ $total }[]
     [white]Nepřečtené: [accent]{ $unread }[]
 private-message-menu-empty = [lightgray]Tvoje schránka je prázdná.
-private-message-menu-entry-unread = [accent]Nepřečtená[] [white]{ $author } [gray]#{ $pid }[] [lightgray]({ $time })[]: [white]{ $message }
-private-message-menu-entry-read = [gray]Přečtená[] [white]{ $author } [gray]#{ $pid }[] [lightgray]({ $time })[]: [white]{ $message }
+private-message-menu-entry-unread = [accent]Nepřečtená[][white] { $author }[gray] #{ $pid }[][lightgray] ({ $time }):[white] { $message }
+private-message-menu-entry-read = [gray]Přečtená[][white] { $author }[gray] #{ $pid }[][lightgray] ({ $time }):[white] { $message }
 private-message-details-title = [orange]{ -xcore } — Zpráva
 private-message-details-content =
     [white]Od: [accent]{ $author } [gray]#{ $pid }[]
