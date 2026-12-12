@@ -1,8 +1,7 @@
 package org.xcore.plugin.command.controller.client;
 
-import jakarta.inject.Inject;
-import jakarta.inject.Provider;
 import jakarta.inject.Singleton;
+import lombok.RequiredArgsConstructor;
 import mindustry.Vars;
 import mindustry.maps.Map;
 import org.incendo.cloud.annotations.Argument;
@@ -16,39 +15,22 @@ import org.xcore.plugin.concurrent.Async;
 import org.xcore.plugin.database.repository.MapDataRepository;
 import org.xcore.plugin.model.MapData;
 import org.xcore.plugin.service.MapService;
+import org.xcore.plugin.service.map.MapReputationService;
 import org.xcore.plugin.ui.menu.MapMenu;
+import org.xcore.plugin.vote.SkipVoteService;
 
 import static com.ospx.flubundle.Bundle.args;
 
 @Singleton
+@RequiredArgsConstructor
 public class MapController implements CloudClientController {
 
     private final MapDataRepository mapDataRepository;
     private final MapService mapService;
+    private final SkipVoteService skipVotes;
+    private final MapReputationService reputation;
     private final MapMenu menu;
     private final Async async;
-
-    @Inject
-    public MapController(
-            MapDataRepository mapDataRepository,
-            MapService mapService,
-            MapMenu menu,
-            Async async
-    ) {
-        this.mapDataRepository = mapDataRepository;
-        this.mapService = mapService;
-        this.menu = menu;
-        this.async = async;
-    }
-
-    public MapController(
-            MapDataRepository mapDataRepository,
-            MapService mapService,
-            Provider<MapMenu> menuProvider,
-            Async async
-    ) {
-        this(mapDataRepository, mapService, menuProvider != null ? menuProvider.get() : null, async);
-    }
 
     @Command("map|map-stats|map-statistics")
     public void map(XCoreSender sender) {
@@ -92,34 +74,34 @@ public class MapController implements CloudClientController {
     @Command("rtv [map]")
     public void rtv(XCoreSender sender, @Argument("map") Map map) {
         Map target = map != null ? map : mapService.resolveNextMap(Vars.state.rules.mode(), Vars.state.map);
-        mapService.startRtvSession(sender.player(), target, map != null, false);
+        skipVotes.startRtvSession(sender.player(), target, map != null, false);
     }
 
     @Permission(PermissionNodes.MAPS_FORCE_RTV)
     @Command("artv [map]")
     public void artv(XCoreSender sender, @Argument("map") Map map) {
         Map target = map != null ? map : mapService.resolveNextMap(Vars.state.rules.mode(), Vars.state.map);
-        mapService.startRtvSession(sender.player(), target, map != null, true);
+        skipVotes.startRtvSession(sender.player(), target, map != null, true);
     }
 
     @Command("vnw")
     public void vnw(XCoreSender sender) {
-        mapService.startNewWaveSession(sender.player(), false);
+        skipVotes.startNewWaveSession(sender.player(), false);
     }
 
     @Permission(PermissionNodes.MAPS_FORCE_VNW)
     @Command("avnw")
     public void avnw(XCoreSender sender) {
-        mapService.startNewWaveSession(sender.player(), true);
+        skipVotes.startNewWaveSession(sender.player(), true);
     }
 
     @Command("like|+")
     public void like(XCoreSender sender) {
-        mapService.handleReputation(sender.player(), true);
+        reputation.handleReputation(sender.player(), true);
     }
 
     @Command("dislike|-")
     public void dislike(XCoreSender sender) {
-        mapService.handleReputation(sender.player(), false);
+        reputation.handleReputation(sender.player(), false);
     }
 }

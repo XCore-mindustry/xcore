@@ -38,6 +38,7 @@ class BanDataRepositoryIntegrationTest {
 
     private static MongoClient client;
     private MongoDatabase database;
+    private final BanDataRepositoryFixture bans = new BanDataRepositoryFixture();
     private BanDataRepository repository;
     private TomlSecretsConfig config;
 
@@ -61,7 +62,9 @@ class BanDataRepositoryIntegrationTest {
                 getDefaultCodecRegistry(), fromProviders(PojoCodecProvider.builder().automatic(true).build())));
         database.drop();
         config = new TomlSecretsConfig();
-        repository = new BanDataRepository(database, config);
+        bans.database = database;
+        bans.secrets = config;
+        repository = bans.build();
         new V7__AssignBanIds().up(database);
         database.getCollection("players").insertOne(new Document("uuid", "target").append("pid", 567));
     }
@@ -111,7 +114,7 @@ class BanDataRepositoryIntegrationTest {
         assertThat(second.banId).isGreaterThan(first.banId);
         assertThat(repository.findByBanId(first.banId)).isNull();
         assertThat(repository.findByBanId(second.banId).pid).isEqualTo(567);
-        assertThat(repository.count()).isEqualTo(1);
+        assertThat(database.getCollection("bans").countDocuments()).isEqualTo(1);
     }
 
     @Test
@@ -120,7 +123,8 @@ class BanDataRepositoryIntegrationTest {
         config.database.name = database.getName();
         var store = new ReactiveMongoStore(config);
         try {
-            var reactiveRepository = new BanDataRepository(database, store, config);
+            bans.reactive = store;
+            var reactiveRepository = bans.build();
             var first = BanData.builder().uuid("target").build();
             var second = BanData.builder().uuid("target").build();
 
@@ -138,7 +142,7 @@ class BanDataRepositoryIntegrationTest {
 
     @Test
     void concurrentAllocationsAcrossRepositoriesAreUnique() throws Exception {
-        var peer = new BanDataRepository(database, config);
+        var peer = bans.build();
         var start = new CountDownLatch(1);
         try (var executor = Executors.newFixedThreadPool(8)) {
             List<Callable<Integer>> allocations = new ArrayList<>();
@@ -211,24 +215,30 @@ class BanDataRepositoryIntegrationTest {
 
     @Test
     void banAndUnbanAuditPersistTheBanIdAsAString() {
-        var auditRepository = new AuditRecordRepository(database, config);
-        var auditService = new org.xcore.plugin.service.moderation.DefaultAuditService(auditRepository,
+        var audit = new AuditRecordRepositoryFixture();
+        audit.database = database;
+        audit.secrets = config;
+        var auditRepository = audit.build();
+        var players = new PlayerDataRepositoryFixture();
+        players.database = database;
+        players.secrets = config;
+        var auditService = new org.xcore.plugin.service.moderation.AuditService(auditRepository,
                 new org.xcore.plugin.config.TomlXcoreConfig());
         var service = new org.xcore.plugin.service.moderation.ModerationService(
-                new PlayerDataRepository(database, config), repository,
+                players.build(), repository,
                 org.mockito.Mockito.mock(MuteDataRepository.class),
-                org.mockito.Mockito.mock(org.xcore.plugin.session.SessionService.class),
                 org.mockito.Mockito.mock(org.xcore.plugin.service.NetworkService.class),
-                org.mockito.Mockito.mock(org.xcore.plugin.service.FindService.class),
                 org.mockito.Mockito.mock(org.xcore.plugin.service.TimeService.class), auditService,
-                new org.xcore.plugin.config.TomlXcoreConfig());
+                new org.xcore.plugin.config.TomlXcoreConfig(),
+                new org.xcore.plugin.concurrent.Async(org.xcore.plugin.concurrent.InlineStorageExecutor.create(), Runnable::run),
+                () -> org.mockito.Mockito.mock(org.xcore.plugin.service.SecurityService.class));
         var target = org.xcore.plugin.model.PlayerData.builder().uuid("target").pid(567).nickname("Target").build();
 
-        var result = service.tempBanByUuidOrIp("target", null, "Target", java.time.Duration.ofHours(1),
-                "reason", "console", null);
+        var result = service.banUuidOrIp("target", null, "Target", org.xcore.plugin.service.moderation.ModerationActor.CONSOLE,
+                "reason", java.time.Duration.ofHours(1)).join();
         assertThat(result.isSuccess()).isTrue();
         int banId = result.getData().orElseThrow().banId;
-        assertThat(service.unbanPlayer(target, "console", null).isSuccess()).isTrue();
+        assertThat(service.unban(() -> target, org.xcore.plugin.service.moderation.ModerationActor.CONSOLE).join().isSuccess()).isTrue();
 
         var records = database.getCollection("moderation_audit").find().into(new ArrayList<>());
         assertThat(records).hasSize(2);

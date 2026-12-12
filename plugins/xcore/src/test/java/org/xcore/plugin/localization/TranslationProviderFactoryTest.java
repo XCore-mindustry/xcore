@@ -65,7 +65,7 @@ class TranslationProviderFactoryTest {
     }
 
     private GoogleTranslationProvider googleTranslationProvider() {
-        return new GoogleTranslationProvider(translationExecutor());
+        return new GoogleTranslationProvider(translationExecutor(), GoogleTranslationProvider.ENDPOINT);
     }
 
     private TranslationSafetyService translationSafetyService() {

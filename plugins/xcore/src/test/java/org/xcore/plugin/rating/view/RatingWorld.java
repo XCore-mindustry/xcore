@@ -1,25 +1,19 @@
 package org.xcore.plugin.rating.view;
 
+import org.xcore.plugin.rating.season.SeasonLifecycleServiceFixture;
+import org.xcore.plugin.rating.ladder.LadderServiceFixture;
 import org.xcore.plugin.rating.prize.InMemoryPrizeGrantRepository;
-import org.xcore.plugin.rating.season.SeasonPrizes;
-import org.xcore.plugin.concurrent.Async;
-import org.xcore.plugin.concurrent.InlineStorageExecutor;
-import org.xcore.plugin.config.TomlSecretsConfig;
 import org.xcore.plugin.database.repository.PlayerDataRepository;
-import org.xcore.plugin.integration.idempotency.InMemoryIdempotencyLedger;
 import org.xcore.plugin.localization.Localization;
 import org.xcore.plugin.rating.RatingPolicy;
 import org.xcore.plugin.rating.ladder.InMemoryLadderStore;
 import org.xcore.plugin.rating.ladder.Ladder;
 import org.xcore.plugin.rating.ladder.LadderDefinition;
-import org.xcore.plugin.rating.ladder.LadderService;
 import org.xcore.plugin.rating.ladder.LadderStanding;
 import org.xcore.plugin.rating.season.InMemorySeasonStore;
 import org.xcore.plugin.rating.season.SeasonFinalizer;
 import org.xcore.plugin.rating.season.SeasonLifecycleService;
 import org.xcore.plugin.rating.season.SeasonResolver;
-import org.xcore.plugin.rating.season.SeasonSchedule;
-import org.xcore.plugin.service.moderation.AuditService;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -76,15 +70,26 @@ final class RatingWorld {
 
     RatingWorld() {
         when(players.findByUuids(anyCollection())).thenReturn(List.of());
-        TomlSecretsConfig config = new TomlSecretsConfig();
-        SeasonSchedule schedule = SeasonSchedule.from(config.rating.seasons);
-        InMemoryIdempotencyLedger ledger = new InMemoryIdempotencyLedger();
-        lifecycle = new SeasonLifecycleService(seasons, resolver, schedule,
-                new SeasonFinalizer(standings, players, schedule), SeasonPrizes.NONE, ledger, mock(AuditService.class), config,
-                new Async(InlineStorageExecutor.create(), Runnable::run), clock);
-        ladder = new LadderService(standings, ledger, lifecycle)
+        var seasonFixture = new SeasonLifecycleServiceFixture();
+        seasonFixture.seasons = seasons;
+        seasonFixture.resolver = resolver;
+        seasonFixture.finalizer = new SeasonFinalizer(standings, players, seasonFixture.schedule);
+        seasonFixture.clock = clock;
+        lifecycle = seasonFixture.build();
+        var ladderFixture = new LadderServiceFixture();
+        ladderFixture.store = standings;
+        ladderFixture.ledger = seasonFixture.ledger;
+        ladderFixture.seasons = lifecycle;
+        ladder = ladderFixture.build()
                 .register(new LadderDefinition("duel", "top-menu-category-duel", RatingPolicy.teamEloV1()));
-        views = new LadderViews(seasons, resolver, schedule, players, grants, clock);
+        var viewFixture = new LadderViewsFixture();
+        viewFixture.seasons = seasons;
+        viewFixture.resolver = resolver;
+        viewFixture.schedule = seasonFixture.schedule;
+        viewFixture.players = players;
+        viewFixture.grants = grants;
+        viewFixture.clock = clock;
+        views = viewFixture.build();
     }
 
     void setTime(Instant instant) {

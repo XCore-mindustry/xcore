@@ -1,7 +1,6 @@
 package org.xcore.plugin.rating.prize;
 
 import arc.util.Log;
-import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import org.jspecify.annotations.Nullable;
 import org.xcore.plugin.common.PLog;
@@ -18,7 +17,6 @@ import java.time.Clock;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 
 /**
  * Turns the prizes of a finished season into grants and gives the ones a handler can give.
@@ -34,15 +32,10 @@ public class PrizeService implements SeasonPrizes {
     private final Map<PrizeKind, PrizeHandler> handlers = new EnumMap<>(PrizeKind.class);
     private final Clock clock;
 
-    public PrizeService(PrizeGrantRepository grants, SeasonStore seasons, List<PrizeHandler> handlers) {
-        this(grants, seasons, handlers, Clock.systemUTC());
-    }
-
-    @Inject
     public PrizeService(PrizeGrantRepository grants, SeasonStore seasons, List<PrizeHandler> handlers, Clock clock) {
-        this.grants = Objects.requireNonNull(grants, "grants");
-        this.seasons = Objects.requireNonNull(seasons, "seasons");
-        this.clock = Objects.requireNonNull(clock, "clock");
+        this.grants = grants;
+        this.seasons = seasons;
+        this.clock = clock;
         for (PrizeHandler handler : handlers) {
             if (this.handlers.put(handler.kind(), handler) != null) {
                 throw new IllegalArgumentException("Two handlers for prize kind " + handler.kind());

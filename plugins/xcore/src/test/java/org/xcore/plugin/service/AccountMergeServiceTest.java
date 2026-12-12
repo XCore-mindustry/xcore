@@ -23,13 +23,13 @@ import org.xcore.plugin.database.repository.MuteDataRepository;
 import org.xcore.plugin.database.repository.PunishmentTransfer;
 import org.xcore.plugin.database.repository.PlayerDataRepository;
 import org.xcore.plugin.gamemode.hexed.HexedRanks;
-import org.xcore.plugin.permission.grant.InMemoryGrantStore;
+import org.xcore.plugin.localization.TranslatorLanguagesProvider;
 import org.xcore.plugin.model.*;
 import org.xcore.plugin.rating.ladder.LadderService;
 import org.xcore.plugin.service.moderation.AuditService;
 import org.xcore.plugin.session.SessionService;
+import org.xcore.plugin.session.SessionServiceFixture;
 import org.xcore.plugin.session.Session;
-import org.xcore.plugin.session.SessionFactory;
 import org.xcore.protocol.generated.messages.server.ServerMessages.PlayerDataCacheReloadCommandV1;
 import org.xcore.testkit.core.DeterministicQueue;
 
@@ -80,21 +80,25 @@ class AccountMergeServiceTest {
         when(banDataRepository.save(any(BanData.class))).thenReturn(true);
         when(muteDataRepository.save(any(MuteData.class))).thenReturn(true);
 
-        service = new AccountMergeService(
-                playerDataRepository,
-                gameDataRepository,
-                banDataRepository,
-                muteDataRepository,
-                new InMemoryGrantStore(),
-                auditService,
-                sessionService,
-                playerDisplayService,
-                networkService,
-                findService,
-                topMenuCacheService,
-                ladderService,
-                config
-        );
+        service = fixture().build();
+    }
+
+    /** A fixture over this test's mocks. */
+    private AccountMergeServiceFixture fixture() {
+        var fixture = new AccountMergeServiceFixture();
+        fixture.players = playerDataRepository;
+        fixture.games = gameDataRepository;
+        fixture.bans = banDataRepository;
+        fixture.mutes = muteDataRepository;
+        fixture.audit = auditService;
+        fixture.sessions = sessionService;
+        fixture.display = playerDisplayService;
+        fixture.network = networkService;
+        fixture.find = findService;
+        fixture.topMenuCache = topMenuCacheService;
+        fixture.ladder = ladderService;
+        fixture.config = config;
+        return fixture;
     }
 
     private PlayerData createPlayer(int pid, String uuid, String name, int playtime, int rating, int points) {
@@ -136,16 +140,19 @@ class AccountMergeServiceTest {
         }
         PlayerData expectedBinding = targetLinked ? storedTarget : storedSource;
 
-        var onlineSessions = new SessionService(mock(SessionFactory.class), playerDataRepository);
+        var onlineSessionsFixture = new SessionServiceFixture();
+        onlineSessionsFixture.players = playerDataRepository;
+        var onlineSessions = onlineSessionsFixture.build();
         Session sourceSession = mock(Session.class);
         sourceSession.data = source;
-        onlineSessions.update(sourceSession);
+        onlineSessionsFixture.login(sourceSession);
         Session targetSession = mock(Session.class);
         targetSession.data = target;
-        onlineSessions.update(targetSession);
-        var onlineService = new AccountMergeService(playerDataRepository, gameDataRepository,
-                banDataRepository, muteDataRepository, new InMemoryGrantStore(), auditService, onlineSessions, playerDisplayService,
-                networkService, new FindService(onlineSessions, null), topMenuCacheService, ladderService, config);
+        onlineSessionsFixture.login(targetSession);
+        var onlineFixture = fixture();
+        onlineFixture.sessions = onlineSessions;
+        onlineFixture.find = new FindService(onlineSessions, playerDataRepository, mock(TranslatorLanguagesProvider.class));
+        var onlineService = onlineFixture.build();
         when(playerDataRepository.saveMergedPlayer(isNull(), any(PlayerData.class), any(PlayerData.class)))
                 .thenAnswer(invocation -> {
                     PlayerData before = invocation.getArgument(1);
@@ -440,22 +447,9 @@ class AccountMergeServiceTest {
         when(muteDataRepository.save(eq(session), any(MuteData.class))).thenReturn(true);
         when(gameDataRepository.reassignPlayerMatches(eq(session), anyString(), anyString())).thenReturn(3L);
 
-        AccountMergeService txService = new AccountMergeService(
-                mongoClient,
-                playerDataRepository,
-                gameDataRepository,
-                banDataRepository,
-                muteDataRepository,
-                new InMemoryGrantStore(),
-                auditService,
-                sessionService,
-                playerDisplayService,
-                networkService,
-                findService,
-                topMenuCacheService,
-                ladderService,
-                config
-        );
+        var txFixture = fixture();
+        txFixture.mongo = mongoClient;
+        AccountMergeService txService = txFixture.build();
 
         PlayerData source = createPlayer(10, "uuid-source", "SourcePlayer", 100, 1500, 10);
         PlayerData target = createPlayer(20, "uuid-target", "TargetPlayer", 50, 1600, 20);
@@ -495,22 +489,9 @@ class AccountMergeServiceTest {
         when(playerDataRepository.saveMergedPlayer(eq(session), argThat(b -> b != null && "uuid-target".equals(b.uuid)), argThat(p -> p.pid == 20)))
                 .thenAnswer(invocation -> invocation.<PlayerData>getArgument(1).discordLinkedAt == currentTarget.discordLinkedAt);
 
-        AccountMergeService txService = new AccountMergeService(
-                mongoClient,
-                playerDataRepository,
-                gameDataRepository,
-                banDataRepository,
-                muteDataRepository,
-                new InMemoryGrantStore(),
-                auditService,
-                sessionService,
-                playerDisplayService,
-                networkService,
-                findService,
-                topMenuCacheService,
-                ladderService,
-                config
-        );
+        var txFixture = fixture();
+        txFixture.mongo = mongoClient;
+        AccountMergeService txService = txFixture.build();
 
         PlayerData source = createPlayer(10, "uuid-source", "SourcePlayer", 100, 1500, 10);
         PlayerData target = createPlayer(20, "uuid-target", "TargetPlayer", 50, 1600, 20);
@@ -561,22 +542,9 @@ class AccountMergeServiceTest {
         when(session.withTransaction(any())).thenThrow(standaloneEx);
         when(gameDataRepository.reassignPlayerMatches("uuid-source", "uuid-target")).thenReturn(2L);
 
-        AccountMergeService txService = new AccountMergeService(
-                mongoClient,
-                playerDataRepository,
-                gameDataRepository,
-                banDataRepository,
-                muteDataRepository,
-                new InMemoryGrantStore(),
-                auditService,
-                sessionService,
-                playerDisplayService,
-                networkService,
-                findService,
-                topMenuCacheService,
-                ladderService,
-                config
-        );
+        var txFixture = fixture();
+        txFixture.mongo = mongoClient;
+        AccountMergeService txService = txFixture.build();
 
         PlayerData source = createPlayer(10, "uuid-source", "SourcePlayer", 60, 1300, 5);
         PlayerData target = createPlayer(20, "uuid-target", "TargetPlayer", 40, 1500, 10);

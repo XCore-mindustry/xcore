@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 import org.xcore.plugin.database.repository.MapDataRepository;
 import org.xcore.plugin.model.MapData;
 
+import java.time.Clock;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicLong;
@@ -21,7 +22,9 @@ class MapSummaryCacheTest {
         var failed = new CompletableFuture<List<MapData>>();
         when(repository.findAllAsync()).thenReturn(CompletableFuture.completedFuture(List.of(row)), failed,
                 CompletableFuture.completedFuture(List.of()));
-        var cache = new MapSummaryCache(repository, time::get);
+        var clock = mock(Clock.class);
+        when(clock.millis()).thenAnswer(invocation -> time.get());
+        var cache = new MapSummaryCache(repository, clock);
         cache.refresh().toCompletableFuture().join();
         time.set(60_001);
         var refresh = cache.refresh();
@@ -37,7 +40,7 @@ class MapSummaryCacheTest {
         var repository = mock(MapDataRepository.class);
         var pending = new CompletableFuture<List<MapData>>();
         when(repository.findAllAsync()).thenReturn(pending);
-        var cache = new MapSummaryCache(repository, new AtomicLong()::get);
+        var cache = new MapSummaryCache(repository, mock(Clock.class));
 
         var first = cache.refresh();
         var second = cache.refresh();
@@ -63,7 +66,7 @@ class MapSummaryCacheTest {
         row.like = 5;
         row.dislike = 1;
         when(repository.findAllAsync()).thenReturn(CompletableFuture.completedFuture(List.of(row)));
-        var cache = new MapSummaryCache(repository);
+        var cache = new MapSummaryCache(repository, Clock.systemUTC());
         cache.refresh().toCompletableFuture().join();
 
         assertEquals(5, cache.snapshot().getFirst().likes());
@@ -86,7 +89,7 @@ class MapSummaryCacheTest {
         var pvpRow = new MapData("Arena", "arena.msav", "Author", "pvp");
         pvpRow.like = 10;
         when(repository.findAllAsync()).thenReturn(CompletableFuture.completedFuture(List.of(survivalRow, pvpRow)));
-        var cache = new MapSummaryCache(repository);
+        var cache = new MapSummaryCache(repository, Clock.systemUTC());
         cache.refresh().toCompletableFuture().join();
 
         // Patch only survival

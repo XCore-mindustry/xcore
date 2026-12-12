@@ -9,6 +9,8 @@ import mindustry.net.Packets;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.xcore.plugin.concurrent.Async;
+import org.xcore.plugin.concurrent.InlineStorageExecutor;
 import org.xcore.plugin.integration.AdminModIntegration;
 import org.xcore.plugin.model.PlayerPids;
 import org.xcore.plugin.permission.RolesWorld;
@@ -51,9 +53,11 @@ class AdminRequestHandlerTest {
         moderationService = mock(ModerationService.class);
         observerStateStore = mock(RedisObserverStateStore.class);
         handler = new AdminRequestHandler(sessionService,
-                new ObserverService(sessionService, observerStateStore),
+                new ObserverService(sessionService, observerStateStore,
+                        new Async(InlineStorageExecutor.create(), Runnable::run)),
                 banMenu, mock(AdminModIntegration.class), new Gson(),
-                RolesWorld.permissions(() -> registry), moderationService);
+                RolesWorld.permissions(() -> registry), moderationService,
+                new Async(InlineStorageExecutor.create(), Runnable::run));
     }
 
     /** An online player; an admin holds the role admin and has logged in. */
@@ -103,7 +107,7 @@ class AdminRequestHandlerTest {
 
         verify(target).kick(Packets.KickReason.kick);
         verify(sessionService).broadcast(anyString(), any());
-        verify(moderationService).recordKick("target", PlayerPids.NONE, "target", "admin", null);
+        verify(moderationService).recordKick("target", PlayerPids.NONE, "target", org.xcore.plugin.service.moderation.ModerationActor.of("admin", null));
     }
 
     @Test

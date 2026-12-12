@@ -14,7 +14,7 @@ import java.util.Objects;
  * Updates server-local config values using TOML-oriented dotted paths.
  */
 public final class ServerLocalConfigPathEditor {
-    private static final Map<String, PathBinding> PATH_BINDINGS = createPathBindings();
+    private static final Map<String, ValueType> PATH_TYPES = createPathTypes();
 
     private final Gson prettyGson;
 
@@ -27,8 +27,9 @@ public final class ServerLocalConfigPathEditor {
         Objects.requireNonNull(fieldPath, "fieldPath must not be null");
         Objects.requireNonNull(value, "value must not be null");
 
-        PathBinding binding = PATH_BINDINGS.get(fieldPath.trim());
-        if (binding == null) {
+        String path = fieldPath.trim();
+        ValueType valueType = PATH_TYPES.get(path);
+        if (valueType == null) {
             return null;
         }
 
@@ -36,12 +37,12 @@ public final class ServerLocalConfigPathEditor {
         workingCopy.normalize();
 
         JsonObject root = JsonParser.parseString(prettyGson.toJson(workingCopy)).getAsJsonObject();
-        PathLocation target = resolvePath(root, binding.canonicalPath());
+        PathLocation target = resolvePath(root, path);
         if (target == null) {
             return null;
         }
 
-        binding.valueType().apply(target.parent(), target.key(), value, prettyGson);
+        valueType.apply(target.parent(), target.key(), value, prettyGson);
 
         TomlXcoreConfig updatedToml = prettyGson.fromJson(root, TomlXcoreConfig.class);
         updatedToml.normalize();
@@ -79,77 +80,71 @@ public final class ServerLocalConfigPathEditor {
         return new PathLocation(current, key);
     }
 
-    private static Map<String, PathBinding> createPathBindings() {
-        Map<String, PathBinding> bindings = new LinkedHashMap<>();
+    /** The keys {@code xconfig} may change; the rest of xcore.toml is edited by hand. */
+    private static Map<String, ValueType> createPathTypes() {
+        Map<String, ValueType> bindings = new LinkedHashMap<>();
 
-        bind(bindings, "server.name", ValueType.STRING);
-        bind(bindings, "server.public_host_override", ValueType.STRING);
-        bind(bindings, "server.player_limit", ValueType.INT);
-        bind(bindings, "server.game_started_timer", ValueType.BOOLEAN);
-        bind(bindings, "server.auto_start", ValueType.BOOLEAN);
-        bind(bindings, "server.auto_start_gamemode", ValueType.STRING);
+        bindings.put("server.name", ValueType.STRING);
+        bindings.put("server.public_host_override", ValueType.STRING);
+        bindings.put("server.player_limit", ValueType.INT);
+        bindings.put("server.game_started_timer", ValueType.BOOLEAN);
+        bindings.put("server.auto_start", ValueType.BOOLEAN);
+        bindings.put("server.auto_start_gamemode", ValueType.STRING);
 
-        bind(bindings, "paths.global_config_directory", ValueType.STRING);
-        bind(bindings, "discord.website_link_url", ValueType.STRING);
-        bind(bindings, "discord.channel_id", ValueType.DISCORD_SNOWFLAKE);
+        bindings.put("paths.global_config_directory", ValueType.STRING);
+        bindings.put("discord.website_link_url", ValueType.STRING);
+        bindings.put("discord.channel_id", ValueType.DISCORD_SNOWFLAKE);
 
-        bind(bindings, "transport.redis.url", ValueType.STRING);
-        bind(bindings, "transport.redis.group_prefix", ValueType.STRING);
-        bind(bindings, "transport.redis.consumer_name", ValueType.STRING);
-        bind(bindings, "transport.redis.reclaim.enabled", ValueType.BOOLEAN);
-        bind(bindings, "transport.redis.reclaim.min_idle_ms", ValueType.LONG);
-        bind(bindings, "transport.redis.reclaim.batch", ValueType.INT);
-        bind(bindings, "transport.redis.dlq.enabled", ValueType.BOOLEAN);
-        bind(bindings, "transport.redis.dlq.max_delivery_attempts", ValueType.INT);
-        bind(bindings, "transport.redis.dlq.prefix", ValueType.STRING);
+        bindings.put("transport.redis.url", ValueType.STRING);
+        bindings.put("transport.redis.group_prefix", ValueType.STRING);
+        bindings.put("transport.redis.consumer_name", ValueType.STRING);
+        bindings.put("transport.redis.reclaim.enabled", ValueType.BOOLEAN);
+        bindings.put("transport.redis.reclaim.min_idle_ms", ValueType.LONG);
+        bindings.put("transport.redis.reclaim.batch", ValueType.INT);
+        bindings.put("transport.redis.dlq.enabled", ValueType.BOOLEAN);
+        bindings.put("transport.redis.dlq.max_delivery_attempts", ValueType.INT);
+        bindings.put("transport.redis.dlq.prefix", ValueType.STRING);
 
-        bind(bindings, "event_hub.enabled", ValueType.BOOLEAN);
-        bind(bindings, "event_hub.map_id", ValueType.STRING);
+        bindings.put("event_hub.enabled", ValueType.BOOLEAN);
+        bindings.put("event_hub.map_id", ValueType.STRING);
 
-        bind(bindings, "permissions.trust_native_admins", ValueType.BOOLEAN);
+        bindings.put("permissions.trust_native_admins", ValueType.BOOLEAN);
 
-        bind(bindings, "translation.enabled", ValueType.BOOLEAN);
-        bind(bindings, "translation.pipeline", ValueType.STRING_LIST);
-        bind(bindings, "translation.delivery.mode", ValueType.STRING);
-        bind(bindings, "translation.delivery.deadline_millis", ValueType.INT);
-        bind(bindings, "translation.delivery.late_translation_millis", ValueType.INT);
-        bind(bindings, "translation.limits.max_concurrent_requests", ValueType.INT);
-        bind(bindings, "translation.limits.author_burst", ValueType.INT);
-        bind(bindings, "translation.limits.author_refill_per_minute", ValueType.INT);
-        bind(bindings, "translation.limits.request_timeout_seconds", ValueType.INT);
-        bind(bindings, "translation.prefilter.enabled", ValueType.BOOLEAN);
-        bind(bindings, "translation.prefilter.min_letters", ValueType.INT);
-        bind(bindings, "translation.prefilter.skip_words", ValueType.STRING_LIST);
-        bind(bindings, "translation.channels.remote_global", ValueType.BOOLEAN);
-        bind(bindings, "translation.channels.discord", ValueType.BOOLEAN);
-        bind(bindings, "translation.cache.enabled", ValueType.BOOLEAN);
-        bind(bindings, "translation.cache.ttl_seconds", ValueType.INT);
-        bind(bindings, "translation.cache.max_text_length", ValueType.INT);
-        bind(bindings, "translation.cache.memory_entries", ValueType.INT);
-        bind(bindings, "translation.cache.memory_ttl_seconds", ValueType.INT);
-        bind(bindings, "translation.metrics.enabled", ValueType.BOOLEAN);
-        bind(bindings, "translation.metrics.minute_buckets_enabled", ValueType.BOOLEAN);
-        bind(bindings, "translation.metrics.minute_bucket_ttl_seconds", ValueType.INT);
-        bind(bindings, "translation.llm.preserve_formatting_tokens", ValueType.BOOLEAN);
-        bind(bindings, "translation.llm.structured_output_required", ValueType.BOOLEAN);
-        bind(bindings, "translation.llm.max_input_chars", ValueType.INT);
-        bind(bindings, "translation.llm.max_output_chars", ValueType.INT);
-        bind(bindings, "translation.llm.strip_control_characters", ValueType.BOOLEAN);
+        bindings.put("translation.enabled", ValueType.BOOLEAN);
+        bindings.put("translation.pipeline", ValueType.STRING_LIST);
+        bindings.put("translation.delivery.mode", ValueType.STRING);
+        bindings.put("translation.delivery.deadline_millis", ValueType.INT);
+        bindings.put("translation.delivery.late_translation_millis", ValueType.INT);
+        bindings.put("translation.limits.max_concurrent_requests", ValueType.INT);
+        bindings.put("translation.limits.author_burst", ValueType.INT);
+        bindings.put("translation.limits.author_refill_per_minute", ValueType.INT);
+        bindings.put("translation.limits.request_timeout_seconds", ValueType.INT);
+        bindings.put("translation.prefilter.enabled", ValueType.BOOLEAN);
+        bindings.put("translation.prefilter.min_letters", ValueType.INT);
+        bindings.put("translation.prefilter.skip_words", ValueType.STRING_LIST);
+        bindings.put("translation.channels.remote_global", ValueType.BOOLEAN);
+        bindings.put("translation.channels.discord", ValueType.BOOLEAN);
+        bindings.put("translation.cache.enabled", ValueType.BOOLEAN);
+        bindings.put("translation.cache.ttl_seconds", ValueType.INT);
+        bindings.put("translation.cache.max_text_length", ValueType.INT);
+        bindings.put("translation.cache.memory_entries", ValueType.INT);
+        bindings.put("translation.cache.memory_ttl_seconds", ValueType.INT);
+        bindings.put("translation.metrics.enabled", ValueType.BOOLEAN);
+        bindings.put("translation.metrics.minute_buckets_enabled", ValueType.BOOLEAN);
+        bindings.put("translation.metrics.minute_bucket_ttl_seconds", ValueType.INT);
+        bindings.put("translation.llm.preserve_formatting_tokens", ValueType.BOOLEAN);
+        bindings.put("translation.llm.structured_output_required", ValueType.BOOLEAN);
+        bindings.put("translation.llm.max_input_chars", ValueType.INT);
+        bindings.put("translation.llm.max_output_chars", ValueType.INT);
+        bindings.put("translation.llm.strip_control_characters", ValueType.BOOLEAN);
 
-        bind(bindings, "announcements.enabled", ValueType.BOOLEAN);
-        bind(bindings, "announcements.interval_seconds", ValueType.INT);
-        bind(bindings, "announcements.first_delay_seconds", ValueType.INT);
-        bind(bindings, "announcements.use_custom_list", ValueType.BOOLEAN);
-        bind(bindings, "announcements.messages", ValueType.STRING_LIST);
+        bindings.put("announcements.enabled", ValueType.BOOLEAN);
+        bindings.put("announcements.interval_seconds", ValueType.INT);
+        bindings.put("announcements.first_delay_seconds", ValueType.INT);
+        bindings.put("announcements.use_custom_list", ValueType.BOOLEAN);
+        bindings.put("announcements.messages", ValueType.STRING_LIST);
 
         return bindings;
-    }
-
-    private static void bind(Map<String, PathBinding> bindings, String canonicalPath, ValueType type) {
-        bindings.put(canonicalPath, new PathBinding(canonicalPath, type));
-    }
-
-    private record PathBinding(String canonicalPath, ValueType valueType) {
     }
 
     private record PathLocation(JsonObject parent, String key) {

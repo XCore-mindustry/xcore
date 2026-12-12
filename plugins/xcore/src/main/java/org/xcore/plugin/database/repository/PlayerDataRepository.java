@@ -52,7 +52,7 @@ public class PlayerDataRepository extends DataRepository<PlayerData> {
 
         super(database, reactiveMongoStore, "players", PlayerData.class, secretsConfig);
         this.counters = database.getCollection("counters");
-        this.reactiveCounters = reactiveMongoStore != null ? reactiveMongoStore.collection("counters", Document.class) : null;
+        this.reactiveCounters = reactiveMongoStore.collection("counters", Document.class);
 
         collection.createIndex(new Document("uuid", 1), new IndexOptions().unique(true));
         collection.createIndex(new Document("pid", 1));
@@ -66,10 +66,6 @@ public class PlayerDataRepository extends DataRepository<PlayerData> {
         collection.createIndex(new Document("discord_id", 1));
         collection.createIndex(new Document("total_play_time", -1).append("pid", 1));
         collection.createIndex(new Document("hexed_rank", -1).append("hexed_points", -1).append("pid", 1));
-    }
-
-    public PlayerDataRepository(MongoDatabase database, TomlSecretsConfig secretsConfig) {
-        this(database, null, secretsConfig);
     }
 
     @Override
@@ -103,8 +99,6 @@ public class PlayerDataRepository extends DataRepository<PlayerData> {
     @Override
     public java.util.concurrent.CompletionStage<Boolean> saveAsync(PlayerData data) {
         if (data == null || isReadOnly()) return java.util.concurrent.CompletableFuture.completedFuture(false);
-        if (reactiveCollection == null) return java.util.concurrent.CompletableFuture.failedFuture(
-                new IllegalStateException("Reactive MongoDB store is required for saveAsync"));
         var pid = !PlayerPids.isAssigned(data.pid) ? generatePidAsync()
                 : java.util.concurrent.CompletableFuture.completedFuture(data.pid);
         return pid.thenCompose(value -> {
@@ -165,10 +159,6 @@ public class PlayerDataRepository extends DataRepository<PlayerData> {
     }
 
     public java.util.concurrent.CompletionStage<Integer> generatePidAsync() {
-        if (reactiveCounters == null) {
-            return java.util.concurrent.CompletableFuture.failedFuture(new IllegalStateException(
-                    "Reactive MongoDB store is required for generatePidAsync"));
-        }
         Document find = new Document("_id", "player_id");
         Document update = new Document("$inc", new Document("seq", 1));
         var options = new FindOneAndUpdateOptions().upsert(true).returnDocument(ReturnDocument.AFTER);
@@ -235,10 +225,6 @@ public class PlayerDataRepository extends DataRepository<PlayerData> {
         if (uuid == null || uuid.isBlank()) {
             return java.util.concurrent.CompletableFuture.completedFuture(null);
         }
-        if (reactiveCollection == null) {
-            return java.util.concurrent.CompletableFuture.failedFuture(new IllegalStateException(
-                    "Reactive MongoDB store is required for findByUuidAsync"));
-        }
         return MongoAsync.first(reactiveCollection.find(eq("uuid", uuid)));
     }
 
@@ -247,30 +233,12 @@ public class PlayerDataRepository extends DataRepository<PlayerData> {
     }
 
     public java.util.concurrent.CompletionStage<PlayerData> findByPidAsync(int id) {
-        if (reactiveCollection == null) {
-            return java.util.concurrent.CompletableFuture.failedFuture(new IllegalStateException(
-                    "Reactive MongoDB store is required for findByPidAsync"));
-        }
         return MongoAsync.first(reactiveCollection.find(eq("pid", id)));
-    }
-
-    public PlayerData findByUsername(String username) {
-        if (username == null || username.isBlank()) return null;
-        return collection.find(Filters.eq("username", username))
-                .collation(com.mongodb.client.model.Collation.builder()
-                        .locale("en")
-                        .collationStrength(com.mongodb.client.model.CollationStrength.SECONDARY)
-                        .build())
-                .first();
     }
 
     public java.util.concurrent.CompletionStage<PlayerData> findByUsernameAsync(String username) {
         if (username == null || username.isBlank()) {
             return java.util.concurrent.CompletableFuture.completedFuture(null);
-        }
-        if (reactiveCollection == null) {
-            return java.util.concurrent.CompletableFuture.failedFuture(new IllegalStateException(
-                    "Reactive MongoDB store is required for findByUsernameAsync"));
         }
 
         return MongoAsync.first(
@@ -303,7 +271,7 @@ public class PlayerDataRepository extends DataRepository<PlayerData> {
      * Called once on plugin startup, before any session is registered.
      */
     public java.util.concurrent.CompletionStage<Long> clearOnlineFlagsAsync() {
-        if (reactiveCollection == null || isReadOnly()) {
+        if (isReadOnly()) {
             return java.util.concurrent.CompletableFuture.completedFuture(0L);
         }
 
@@ -369,20 +337,8 @@ public class PlayerDataRepository extends DataRepository<PlayerData> {
                         .append("updated_at", System.currentTimeMillis())))).getMatchedCount() > 0;
     }
 
-    public boolean incrementPlayTime(String uuid, int delta) {
-        return updateByUuid(uuid, Updates.inc("total_play_time", delta));
-    }
-
     public java.util.concurrent.CompletionStage<Boolean> incrementPlayTimeAsync(String uuid, int delta) {
         return updateByUuidAsync(uuid, Updates.inc("total_play_time", delta));
-    }
-
-    public boolean updateIp(String uuid, String ip) {
-        return updateByUuid(uuid, Updates.set("last_ip", ip));
-    }
-
-    public java.util.concurrent.CompletionStage<Boolean> updateIpAsync(String uuid, String ip) {
-        return updateByUuidAsync(uuid, Updates.set("last_ip", ip));
     }
 
     public boolean updateConnectionData(String uuid, String ip, String nickname) {
@@ -414,72 +370,36 @@ public class PlayerDataRepository extends DataRepository<PlayerData> {
         ));
     }
 
-    public boolean updateLanguage(String uuid, String language) {
-        return updateByUuid(uuid, Updates.set("local_language", language));
-    }
-
     public java.util.concurrent.CompletionStage<Boolean> updateLanguageAsync(String uuid, String language) {
         return updateByUuidAsync(uuid, Updates.set("local_language", language));
-    }
-
-    public boolean updateTranslatorLanguage(String uuid, String language) {
-        return updateByUuid(uuid, Updates.set("translator_language", language));
     }
 
     public java.util.concurrent.CompletionStage<Boolean> updateTranslatorLanguageAsync(String uuid, String language) {
         return updateByUuidAsync(uuid, Updates.set("translator_language", language));
     }
 
-    public boolean updateGlobalChatVisible(String uuid, boolean visible) {
-        return updateByUuid(uuid, Updates.set("show_global_chat", visible));
-    }
-
     public java.util.concurrent.CompletionStage<Boolean> updateGlobalChatVisibleAsync(String uuid, boolean visible) {
         return updateByUuidAsync(uuid, Updates.set("show_global_chat", visible));
-    }
-
-    public boolean updateDiscordRelayVisible(String uuid, boolean visible) {
-        return updateByUuid(uuid, Updates.set("show_discord_relay", visible));
     }
 
     public java.util.concurrent.CompletionStage<Boolean> updateDiscordRelayVisibleAsync(String uuid, boolean visible) {
         return updateByUuidAsync(uuid, Updates.set("show_discord_relay", visible));
     }
 
-    public boolean updateLeaderboard(String uuid, boolean leaderboard) {
-        return updateByUuid(uuid, Updates.set("leaderboard", leaderboard));
-    }
-
     public java.util.concurrent.CompletionStage<Boolean> updateLeaderboardAsync(String uuid, boolean leaderboard) {
         return updateByUuidAsync(uuid, Updates.set("leaderboard", leaderboard));
-    }
-
-    public boolean updateCustomNickname(String uuid, String customNickname) {
-        return updateByUuid(uuid, Updates.set("custom_nickname", customNickname));
     }
 
     public java.util.concurrent.CompletionStage<Boolean> updateCustomNicknameAsync(String uuid, String customNickname) {
         return updateByUuidAsync(uuid, Updates.set("custom_nickname", customNickname));
     }
 
-    public boolean updateDescription(String uuid, String description) {
-        return updateByUuid(uuid, Updates.set("description", description));
-    }
-
     public java.util.concurrent.CompletionStage<Boolean> updateDescriptionAsync(String uuid, String description) {
         return updateByUuidAsync(uuid, Updates.set("description", description));
     }
 
-    public boolean setActiveBadge(String uuid, String badgeId) {
-        return updateByUuid(uuid, Updates.set("active_badge", badgeId));
-    }
-
     public java.util.concurrent.CompletionStage<Boolean> setActiveBadgeAsync(String uuid, String badgeId) {
         return updateByUuidAsync(uuid, Updates.set("active_badge", badgeId));
-    }
-
-    public boolean updateBadgeSymbolColorMode(String uuid, String mode) {
-        return updateByUuid(uuid, Updates.set("badge_symbol_color_mode", mode));
     }
 
     public java.util.concurrent.CompletionStage<Boolean> updateBadgeSymbolColorModeAsync(String uuid, String mode) {
@@ -494,24 +414,12 @@ public class PlayerDataRepository extends DataRepository<PlayerData> {
         return updateByUuidAsync(uuid, Updates.addToSet("unlocked_badges", badgeId));
     }
 
-    public boolean removeUnlockedBadge(String uuid, String badgeId) {
-        return updateByUuid(uuid, Updates.pull("unlocked_badges", badgeId));
-    }
-
     public java.util.concurrent.CompletionStage<Boolean> removeUnlockedBadgeAsync(String uuid, String badgeId) {
         return updateByUuidAsync(uuid, Updates.pull("unlocked_badges", badgeId));
     }
 
-    public boolean addBlockedPrivateUuid(String uuid, String blockedUuid) {
-        return updateByUuid(uuid, Updates.addToSet("blocked_private_uuids", blockedUuid));
-    }
-
     public java.util.concurrent.CompletionStage<Boolean> addBlockedPrivateUuidAsync(String uuid, String blockedUuid) {
         return updateByUuidAsync(uuid, Updates.addToSet("blocked_private_uuids", blockedUuid));
-    }
-
-    public boolean removeBlockedPrivateUuid(String uuid, String blockedUuid) {
-        return updateByUuid(uuid, Updates.pull("blocked_private_uuids", blockedUuid));
     }
 
     public java.util.concurrent.CompletionStage<Boolean> removeBlockedPrivateUuidAsync(String uuid, String blockedUuid) {
@@ -525,26 +433,25 @@ public class PlayerDataRepository extends DataRepository<PlayerData> {
         ));
     }
 
-    public boolean putMapVote(String uuid, String mapId, boolean like) {
-        return updateByUuid(uuid, Updates.set("map_votes." + mapId, like));
+    public java.util.concurrent.CompletionStage<Boolean> putMapVoteAsync(String uuid, String mapId, boolean like) {
+        return updateByUuidAsync(uuid, Updates.set("map_votes." + mapId, like));
+    }
+
+    public java.util.concurrent.CompletionStage<Boolean> removeMapVoteAsync(String uuid, String mapId) {
+        return updateByUuidAsync(uuid, Updates.unset("map_votes." + mapId));
     }
 
     public boolean putEventVote(String uuid, String eventId, boolean like) {
         return updateByUuid(uuid, Updates.set("event_votes." + eventId, like));
     }
 
-    public boolean replaceUnlockedBadges(String uuid, Set<String> unlockedBadges) {
-        return updateByUuid(uuid, Updates.set("unlocked_badges", unlockedBadges));
+    public java.util.concurrent.CompletionStage<Boolean> replaceUnlockedBadgesAsync(String uuid, Set<String> unlockedBadges) {
+        return updateByUuidAsync(uuid, Updates.set("unlocked_badges", unlockedBadges));
     }
 
     public java.util.concurrent.CompletionStage<Boolean> updateByUuidAsync(String uuid, Bson update) {
         if (uuid == null || uuid.isBlank() || update == null || isReadOnly()) {
             return java.util.concurrent.CompletableFuture.completedFuture(false);
-        }
-
-        if (reactiveCollection == null) {
-            return java.util.concurrent.CompletableFuture.failedFuture(new IllegalStateException(
-                    "Reactive MongoDB store is required for updateByUuidAsync"));
         }
 
         return MongoAsync.first(reactiveCollection.updateOne(
@@ -553,7 +460,11 @@ public class PlayerDataRepository extends DataRepository<PlayerData> {
                         update,
                         Updates.set("updated_at", System.currentTimeMillis())
                 )
-        )).thenApply(result -> result != null && result.getMatchedCount() > 0);
+        )).thenApply(result -> result != null && result.getMatchedCount() > 0)
+                // Game-thread callers fire and forget, so a failed write must still be visible.
+                .whenComplete((updated, error) -> {
+                    if (error != null) arc.util.Log.warn("[XCore-DB] Failed to update player @: @", uuid, error.getMessage());
+                });
     }
 
     private boolean updateByUuid(String uuid, Bson update) {
@@ -592,17 +503,9 @@ public class PlayerDataRepository extends DataRepository<PlayerData> {
         return collection.countDocuments(getQuery(filters));
     }
 
-    public long deleteBots() {
-        return collection.deleteMany(lt("total_play_time", 2)).getDeletedCount();
-    }
-
     public java.util.concurrent.CompletionStage<Long> deleteBotsAsync() {
         if (isReadOnly()) {
             return java.util.concurrent.CompletableFuture.completedFuture(0L);
-        }
-        if (reactiveCollection == null) {
-            return java.util.concurrent.CompletableFuture.failedFuture(new IllegalStateException(
-                    "Reactive MongoDB store is required for deleteBotsAsync"));
         }
         return MongoAsync.first(reactiveCollection.deleteMany(lt("total_play_time", 2)))
                 .thenApply(result -> result == null ? 0L : result.getDeletedCount());
@@ -731,13 +634,6 @@ public class PlayerDataRepository extends DataRepository<PlayerData> {
 
     public List<PlayerData> findAllWithMapVotes() {
         return collection.find(Filters.exists("map_votes", true)).into(new ArrayList<>());
-    }
-
-    public boolean updateUsername(String uuid, String username, boolean canChangeUsername) {
-        return updateByUuid(uuid, Updates.combine(
-                Updates.set("username", username == null ? "" : username),
-                Updates.set("can_change_username", canChangeUsername)
-        ));
     }
 
     public java.util.concurrent.CompletionStage<Boolean> updateUsernameAsync(String uuid, String username, boolean canChangeUsername) {

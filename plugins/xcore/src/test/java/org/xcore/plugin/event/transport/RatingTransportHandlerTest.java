@@ -18,6 +18,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.xcore.plugin.config.TomlXcoreConfig;
 import org.xcore.plugin.integration.idempotency.InMemoryIdempotencyLedger;
+import org.xcore.plugin.integration.idempotency.PluginIdempotencyLedgerFactory;
 import org.xcore.protocol.generated.messages.server.ServerMessages.PlayerDataCacheReloadCommandV1;
 import org.xcore.plugin.model.AuditActor;
 import org.xcore.plugin.model.AuditActorType;
@@ -67,8 +68,9 @@ class RatingTransportHandlerTest {
     void setUp() {
         TomlXcoreConfig config = new TomlXcoreConfig();
         config.server.name = "mini-pvp";
-        handler = new RatingTransportHandler(network, config, lifecycle, ladders, prizes,
-                new InMemoryIdempotencyLedger());
+        PluginIdempotencyLedgerFactory ledgers = mock(PluginIdempotencyLedgerFactory.class);
+        when(ledgers.create("rating")).thenReturn(new InMemoryIdempotencyLedger());
+        handler = new RatingTransportHandler(network, config, lifecycle, ladders, prizes, ledgers);
     }
 
     private static Season season(Instant endsAt, List<SeasonReschedule> history, SeasonStatus status) {

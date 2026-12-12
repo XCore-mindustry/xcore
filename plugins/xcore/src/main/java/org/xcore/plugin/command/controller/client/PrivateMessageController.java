@@ -8,6 +8,8 @@ import org.incendo.cloud.annotations.Command;
 import org.xcore.plugin.cloud.XCoreSender;
 import org.xcore.plugin.cloud.annotation.RequiresMuteCheck;
 import org.xcore.plugin.command.controller.CloudClientController;
+import org.xcore.plugin.concurrent.Async;
+import org.xcore.plugin.database.repository.PrivateMessageRepository;
 import org.xcore.plugin.service.PrivateMessageService;
 import org.xcore.plugin.session.Session;
 import org.xcore.plugin.session.SessionService;
@@ -21,14 +23,20 @@ public class PrivateMessageController implements CloudClientController {
     private final SessionService sessionService;
     private final PrivateMessageService privateMessageService;
     private final MessageMenu messageMenu;
+    private final PrivateMessageRepository privateMessageRepository;
+    private final Async async;
 
     @Inject
     public PrivateMessageController(SessionService sessionService,
                                     PrivateMessageService privateMessageService,
-                                    MessageMenu messageMenu) {
+                                    MessageMenu messageMenu,
+                                    PrivateMessageRepository privateMessageRepository,
+                                    Async async) {
         this.sessionService = sessionService;
         this.privateMessageService = privateMessageService;
         this.messageMenu = messageMenu;
+        this.privateMessageRepository = privateMessageRepository;
+        this.async = async;
     }
 
     @RequiresMuteCheck
@@ -65,8 +73,8 @@ public class PrivateMessageController implements CloudClientController {
             return;
         }
 
-        long unread = privateMessageService.countUnread(session.data.uuid);
-        session.locale().send("private-message-unread-count", args("count", unread));
+        async.onMainForPlayer(sender.player(), privateMessageRepository.countUnreadAsync(session.data.uuid),
+                (player, unread) -> session.locale().send("private-message-unread-count", args("count", unread)));
     }
 
     @Command("inbox blocked")
@@ -81,9 +89,10 @@ public class PrivateMessageController implements CloudClientController {
             return;
         }
 
-        if (privateMessageService.block(session, id)) {
-            messageMenu.blocked(sender.player().uuid(), 1);
-        }
+        String uuid = sender.player().uuid();
+        privateMessageService.block(session, id).thenAccept(changed -> {
+            if (changed) messageMenu.blocked(uuid, 1);
+        });
     }
 
     @Command("inbox unblock <id>")
@@ -93,8 +102,9 @@ public class PrivateMessageController implements CloudClientController {
             return;
         }
 
-        if (privateMessageService.unblock(session, id)) {
-            messageMenu.blocked(sender.player().uuid(), 1);
-        }
+        String uuid = sender.player().uuid();
+        privateMessageService.unblock(session, id).thenAccept(changed -> {
+            if (changed) messageMenu.blocked(uuid, 1);
+        });
     }
 }

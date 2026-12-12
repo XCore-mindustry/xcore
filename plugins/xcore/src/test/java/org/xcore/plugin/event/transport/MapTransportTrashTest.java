@@ -12,17 +12,13 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.mockito.ArgumentCaptor;
-import org.xcore.plugin.concurrent.Async;
-import org.xcore.plugin.concurrent.InlineStorageExecutor;
-import org.xcore.plugin.config.TomlSecretsConfig;
 import org.xcore.plugin.config.TomlXcoreConfig;
-import org.xcore.plugin.database.repository.MapDataRepository;
 import org.xcore.plugin.database.repository.MapUploadRepository;
 import org.xcore.plugin.map.domain.MapContentHash;
 import org.xcore.plugin.model.MapDiscordUpload;
 import org.xcore.plugin.service.MapService;
+import org.xcore.plugin.service.map.MapCatalogService;
 import org.xcore.plugin.service.NetworkService;
-import org.xcore.plugin.service.map.MapInspectionService;
 import org.xcore.plugin.service.map.MapTrash;
 import org.xcore.plugin.service.network.RedisNetworkBackend;
 import org.xcore.protocol.generated.messages.maps.MapsMessages.MapsRemoveRequestV1;
@@ -68,6 +64,7 @@ class MapTransportTrashTest {
     private Fi maps;
     private final NetworkService network = mock(NetworkService.class);
     private final MapService service = mock(MapService.class);
+    private final MapCatalogService catalog = mock(MapCatalogService.class);
     private final MapUploadRepository uploads = mock(MapUploadRepository.class);
     private final Maps registry = mock(Maps.class);
     private final Map<Class<?>, Cons<?>> listeners = new HashMap<>();
@@ -84,8 +81,8 @@ class MapTransportTrashTest {
         Vars.state = new mindustry.core.GameState();
         Vars.state.rules = mock(Rules.class);
         when(Vars.state.rules.mode()).thenReturn(Gamemode.pvp);
-        when(service.rebuildIdentityCatalogAsync()).thenReturn(CompletableFuture.completedFuture(null));
-        when(service.refreshAttribution()).thenReturn(CompletableFuture.completedFuture(null));
+        when(catalog.rebuildIdentityCatalogAsync()).thenReturn(CompletableFuture.completedFuture(null));
+        when(catalog.refreshAttribution()).thenReturn(CompletableFuture.completedFuture(null));
         when(uploads.save(anyString(), any(), any())).thenReturn(true);
         doAnswer(call -> {
             listeners.put(call.getArgument(0), call.getArgument(1));
@@ -93,10 +90,14 @@ class MapTransportTrashTest {
         }).when(network).subscribe(any(), any());
         var config = new TomlXcoreConfig();
         config.server.name = "mini-pvp";
-        trash = new MapTrash(new TomlSecretsConfig());
-        new MapTransportHandler(network, config, service, mock(MapDataRepository.class),
-                new Async(InlineStorageExecutor.create(), Runnable::run), uploads, mock(MapInspectionService.class), trash)
-                .registerListeners();
+        var fixture = new MapTransportHandlerFixture();
+        fixture.network = network;
+        fixture.config = config;
+        fixture.mapService = service;
+        fixture.catalog = catalog;
+        fixture.uploads = uploads;
+        trash = fixture.trash;
+        fixture.build().registerListeners();
     }
 
     @AfterEach
@@ -203,7 +204,7 @@ class MapTransportTrashTest {
     @Test
     void aRemovedFileIsKeptAsideWithItsAttribution() {
         var map = installed("starwars.msav", OLD);
-        when(service.discordUploadFor(map)).thenReturn(new MapDiscordUpload("1", "Reviewer", 5, "42", "RiTr"));
+        when(catalog.discordUploadFor(map)).thenReturn(new MapDiscordUpload("1", "Reviewer", 5, "42", "RiTr"));
         send(MapsRemoveRequestV1.class, new MapsRemoveRequestV1("mini-pvp", "starwars.msav", sha(OLD)));
         var answer = answer(MapsRemoveResponseV1.class);
         assertThat(answer.status()).isEqualTo(MapsRemoveResponseV1Status.REMOVED);

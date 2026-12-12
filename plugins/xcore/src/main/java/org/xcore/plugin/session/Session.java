@@ -37,8 +37,8 @@ public class Session {
     public PlayerData data;
     public Localization localization;
     public XCoreSender sender;
-    /** Replaced by the shared service when the session is registered. */
-    public PermissionService permissions = new PermissionService();
+    /** Set to the shared service when the session is registered. */
+    public PermissionService permissions;
     /** What the player is granted on this server; replaced as a whole when the grants change. Roles mode only. */
     public volatile PermissionSet permissionSet = PermissionSet.EMPTY;
     /** Whether the player has logged in as staff on this connection. A role alone proves nothing about who holds the uuid. */
@@ -347,28 +347,6 @@ public class Session {
 
     public void clearSortStatus() {
         sortStatus.clear();
-    }
-
-    public boolean updateLanguage(String language) {
-        String normalized = language == null || language.isBlank() ? "auto" : language;
-        data.language = normalized;
-        return playerDataRepository.updateLanguage(data.uuid, normalized);
-    }
-
-    public boolean updateTranslatorLanguage(String language) {
-        String normalized = language == null || language.isBlank() ? "off" : language;
-        data.translatorLanguage = normalized;
-        return playerDataRepository.updateTranslatorLanguage(data.uuid, normalized);
-    }
-
-    public boolean updateGlobalChatVisible(boolean visible) {
-        data.globalChatVisible = visible;
-        return playerDataRepository.updateGlobalChatVisible(data.uuid, visible);
-    }
-
-    public boolean updateDiscordRelayVisible(boolean visible) {
-        data.discordRelayVisible = visible;
-        return playerDataRepository.updateDiscordRelayVisible(data.uuid, visible);
     }
 
     public void setNextStatus(String key) {

@@ -55,7 +55,8 @@ class AdminModIntegrationTest {
                 mock(DiscordMenu.class),
                 new Gson(),
                 mock(org.xcore.plugin.concurrent.Async.class),
-                new org.xcore.plugin.permission.PermissionService()
+                mock(org.xcore.plugin.permission.PermissionService.class),
+                mock(org.xcore.plugin.permission.TargetHierarchy.class)
         );
 
         integration.holdVanillaBan("uuid-1");
@@ -72,7 +73,8 @@ class AdminModIntegrationTest {
         var links = mock(DiscordLinkService.class);
         var integration = new AdminModIntegration(mock(PlayerDataRepository.class), sessions, mock(ModerationService.class),
                 mock(AdminAuthService.class), links, mock(DiscordMenu.class), new Gson(),
-                mock(org.xcore.plugin.concurrent.Async.class), new org.xcore.plugin.permission.PermissionService());
+                mock(org.xcore.plugin.concurrent.Async.class), mock(org.xcore.plugin.permission.PermissionService.class),
+                mock(org.xcore.plugin.permission.TargetHierarchy.class));
         integration.init();
         var handler = org.mockito.ArgumentCaptor.forClass(arc.func.Cons2.class);
         verify(netServer).addPacketHandler(eq("adm_discord_link_req"), handler.capture());

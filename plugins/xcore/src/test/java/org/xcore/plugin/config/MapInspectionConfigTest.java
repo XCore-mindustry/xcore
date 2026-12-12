@@ -110,7 +110,7 @@ class MapInspectionConfigTest {
     }
 
     @Test
-    void absentAndNullPolicyFieldsKeepDefaultsAndCannotRaiseHardSafetyCaps() throws Exception {
+    void absentAndClearedPolicyFieldsKeepDefaultsAndCannotRaiseHardSafetyCaps() throws Exception {
         var config = PluginConfigLoader.lenientTomlMapper().readValue("[maps.checks]\n", TomlSecretsConfig.class);
         assertThat(config.maps.checks.severities).isEmpty();
         var defaults = InspectionSettings.capture(config.maps.checks);
@@ -118,7 +118,7 @@ class MapInspectionConfigTest {
         var profile = defaults.profiles().get("tower-defense");
         assertThat(profile.minWidth()).isZero(); assertThat(profile.maxWidth()).isZero();
         assertThat(profile.minHeight()).isZero(); assertThat(profile.maxHeight()).isZero();
-        config.maps.checks.severities = null; config.maps.checks.profiles = null;
+        config.maps.checks.severities.clear(); config.maps.checks.profiles.clear();
         config.normalize();
         assertThat(InspectionSettings.capture(config.maps.checks)).isEqualTo(defaults);
         config.maps.checks.maxFileBytes = Integer.MAX_VALUE; config.maps.checks.maxTiles = Integer.MAX_VALUE;

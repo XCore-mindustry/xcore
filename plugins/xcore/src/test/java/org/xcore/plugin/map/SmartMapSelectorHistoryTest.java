@@ -13,6 +13,8 @@ import mindustry.maps.Maps;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.xcore.plugin.concurrent.Async;
+import org.xcore.plugin.concurrent.InlineStorageExecutor;
 import org.xcore.plugin.config.TomlXcoreConfig;
 import org.xcore.plugin.database.repository.EventDataRepository;
 import org.xcore.plugin.database.repository.MapDataRepository;
@@ -48,7 +50,29 @@ class SmartMapSelectorHistoryTest {
     private static SmartMapSelector selector() {
         var maps = mock(MapDataRepository.class);
         when(maps.findAll()).thenReturn(java.util.List.of());
-        return new SmartMapSelector(new TomlXcoreConfig(), mock(EventDataRepository.class), maps, mock(EventService.class));
+        return new SmartMapSelector(new TomlXcoreConfig(), mock(EventDataRepository.class), maps, mock(EventService.class),
+                new Async(InlineStorageExecutor.create(), Runnable::run));
+    }
+
+    @Test
+    void choosingTheNextMapReadsTheRecordsLoadedAtRoundStartNotStorage(@TempDir Path dir) {
+        Map a = map("a.msav"), b = map("b.msav");
+        Vars.maps = new Maps();
+        Vars.maps.all().addAll(a, b);
+        Core.settings = settingsIn(dir);
+        var records = mock(MapDataRepository.class);
+        when(records.findAll()).thenReturn(java.util.List.of());
+        var selector = new SmartMapSelector(new TomlXcoreConfig(), mock(EventDataRepository.class), records,
+                mock(EventService.class), new Async(InlineStorageExecutor.create(), Runnable::run));
+
+        selector.start();
+        Vars.state.map = a;
+        Events.fire(new PlayEvent());
+        org.mockito.Mockito.verify(records, org.mockito.Mockito.times(2)).findAll();
+
+        assertThat(selector.next(Gamemode.survival, a)).isSameAs(b);
+        org.mockito.Mockito.verify(records, org.mockito.Mockito.times(2)).findAll();
+        selector.stop();
     }
 
     @Test
@@ -73,5 +97,19 @@ class SmartMapSelectorHistoryTest {
         assertThat(selector().next(Gamemode.survival, null))
                 .as("both maps sharing a file name are remembered apart, and the one running at the restart is skipped")
                 .isSameAs(c);
+    }
+
+    @Test
+    void anEventMapCreatedAfterTheRoundStartIsReadFromStorage() {
+        var maps = mock(MapDataRepository.class);
+        when(maps.findAll()).thenReturn(java.util.List.of());
+        var id = new org.bson.types.ObjectId();
+        var created = new org.xcore.plugin.model.MapData();
+        created.id = id;
+        when(maps.findById(id)).thenReturn(created);
+        var selector = new SmartMapSelector(new TomlXcoreConfig(), mock(EventDataRepository.class), maps,
+                mock(EventService.class), new Async(InlineStorageExecutor.create(), Runnable::run));
+
+        assertThat(selector.record(id)).isSameAs(created);
     }
 }

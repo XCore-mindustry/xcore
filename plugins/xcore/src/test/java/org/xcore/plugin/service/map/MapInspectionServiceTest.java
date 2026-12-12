@@ -241,10 +241,11 @@ class MapInspectionServiceTest {
         var secrets = new TomlSecretsConfig();
         try (var scope = BeanScope.builder().bean(TomlSecretsConfig.class, secrets)
                 .modules(new AvajeModule() {
-                    @Override public Class<?>[] classes() { return new Class<?>[]{MapInspectionService.class, MapPreviewService.class, DetachedMapReadLock.class, MapDownloader.class}; }
+                    @Override public Class<?>[] classes() { return new Class<?>[]{MapInspectionService.class, MapPreviewService.class, DetachedMapReadLock.class, org.xcore.plugin.service.map.inspect.MapInspectionBeans.class, MapDownloader.class}; }
                     @Override public void build(Builder builder) {
                         org.xcore.plugin.service.map.inspect.DetachedMapReadLock$DI.build(builder);
-                        org.xcore.plugin.service.map.inspect.MapDownloader$DI.build(builder);
+                        org.xcore.plugin.service.map.inspect.MapInspectionBeans$DI.build(builder);
+                        org.xcore.plugin.service.map.inspect.MapInspectionBeans$DI.build_mapDownloader(builder);
                         MapInspectionService$DI.build(builder); MapPreviewService$DI.build(builder);
                     }
                 }).forTesting().mock(Async.class).mock(XcoreImageService.class).build()) {

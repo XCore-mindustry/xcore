@@ -9,8 +9,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
-import org.xcore.plugin.database.repository.AdminDataRepository;
 import org.xcore.plugin.database.repository.PlayerDataRepository;
+import mindustry.gen.Player;
 import org.xcore.plugin.model.PlayerData;
 import org.xcore.plugin.model.enums.AuthResultStatus;
 import org.xcore.plugin.permission.Actor;
@@ -66,7 +66,7 @@ class SecurityTransportHandlerTest {
             world = new RolesWorld(name, clock, store, false);
             StaffCredentials credentials = new StaffCredentials(players, world.grants);
             handler = new SecurityTransportHandler(network, world.roles, world.grants, world.sessions, credentials, players);
-            auth = new AdminAuthService(mock(AdminDataRepository.class), world.sessionService,
+            auth = new AdminAuthService(mock(PlayerDataRepository.class), world.sessionService,
                     mock(PlayerDisplayService.class), mock(AuthStatusBroadcaster.class), world.staff);
             // What one server posts, every server hears - the sender included.
             doAnswer(call -> {
@@ -74,6 +74,15 @@ class SecurityTransportHandlerTest {
                 return null;
             }).when(network).post(any());
             servers.add(this);
+        }
+
+        /** A password login as the game runs it: the refusals, the hash on a copy, then the result applied. */
+        AdminAuthService.AuthResult login(Player player, String password) {
+            var rejected = auth.rejectLogin(player, password);
+            if (rejected != null) return rejected;
+            var live = world.sessionService.get(player.uuid()).data;
+            var credentials = PlayerData.builder().uuid(live.uuid).password(live.password).build();
+            return auth.applyLogin(player, credentials, auth.checkPassword(credentials, password), false);
         }
     }
 
@@ -166,10 +175,10 @@ class SecurityTransportHandlerTest {
         assertThat(pvp.world.staff.mayLogIn(onPvp)).as("the other server heard of it").isTrue();
 
         // The uuid alone sets no password; /staff-setup does, with a code from the console.
-        assertThat(main.auth.authenticate(onMain.player, "first-password").status()).isEqualTo(AuthResultStatus.SETUP_REQUIRED);
+        assertThat(main.login(onMain.player, "first-password").status()).isEqualTo(AuthResultStatus.SETUP_REQUIRED);
         assertThat(main.world.has(onMain, PermissionNodes.MODERATION_MUTE)).isFalse();
         main.auth.createPassword(onMain.data, "first-password");
-        assertThat(main.auth.authenticate(onMain.player, "first-password").status()).isEqualTo(AuthResultStatus.SUCCESS);
+        assertThat(main.login(onMain.player, "first-password").status()).isEqualTo(AuthResultStatus.SUCCESS);
         assertThat(stored.get(MODERATOR).password).isNotEmpty();
         assertThat(main.world.has(onMain, PermissionNodes.MODERATION_MUTE)).isTrue();
         assertThat(main.world.has(onMain, PermissionNodes.MODERATION_KICK)).isTrue();
@@ -185,9 +194,9 @@ class SecurityTransportHandlerTest {
 
         // The other server asks for its own login: a wrong password gives nothing, the right one does.
         assertThat(pvp.world.has(onPvp, PermissionNodes.MODERATION_MUTE)).isFalse();
-        assertThat(pvp.auth.authenticate(onPvp.player, "wrong-password").status()).isEqualTo(AuthResultStatus.WRONG_PASSWORD);
+        assertThat(pvp.login(onPvp.player, "wrong-password").status()).isEqualTo(AuthResultStatus.WRONG_PASSWORD);
         assertThat(pvp.world.has(onPvp, PermissionNodes.MODERATION_MUTE)).isFalse();
-        assertThat(pvp.auth.authenticate(onPvp.player, "first-password").status()).isEqualTo(AuthResultStatus.SUCCESS);
+        assertThat(pvp.login(onPvp.player, "first-password").status()).isEqualTo(AuthResultStatus.SUCCESS);
         assertThat(pvp.world.has(onPvp, PermissionNodes.MODERATION_MUTE)).isTrue();
 
         // The Discord role is taken away; the bot happens to tell the other server.
@@ -200,7 +209,7 @@ class SecurityTransportHandlerTest {
         assertThat(main.world.has(onMain, PermissionNodes.MODERATION_MUTE)).isFalse();
         assertThat(pvp.world.has(onPvp, PermissionNodes.MODERATION_MUTE)).isFalse();
         assertThat(main.world.staff.mayLogIn(onMain)).isFalse();
-        assertThat(main.auth.authenticate(onMain.player, "first-password").status())
+        assertThat(main.login(onMain.player, "first-password").status())
                 .isEqualTo(AuthResultStatus.DISCORD_APPROVAL_REQUIRED);
     }
 
@@ -296,7 +305,7 @@ class SecurityTransportHandlerTest {
         main.world.grants.addRole(stored.get(MODERATOR), "moderator", null, null, "r", Actor.LOCAL_CONSOLE);
         Session session = join(main, MODERATOR);
         main.auth.createPassword(session.data, "first-password");
-        main.auth.authenticate(session.player, "first-password");
+        main.login(session.player, "first-password");
         assertThat(main.world.has(session, PermissionNodes.MODERATION_MUTE)).isTrue();
         int auditedBefore = main.world.audited.size();
 

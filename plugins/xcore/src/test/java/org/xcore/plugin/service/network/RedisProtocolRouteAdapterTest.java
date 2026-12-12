@@ -4,6 +4,9 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.xcore.protocol.generated.messages.chat.ChatMessages.ChatDiscordIngressCommandV1;
 import org.xcore.protocol.generated.messages.chat.ChatMessages.ChatMessageV1;
+import org.xcore.protocol.generated.messages.identity.IdentityMessages.PlayerCustomNicknameChangedCommandV1;
+import org.xcore.protocol.generated.messages.security.SecurityMessages.SecurityStaffResetPasswordRequestV1;
+import org.xcore.protocol.generated.messages.security.SecurityMessages.SecurityStaffResetPasswordResponseV1;
 import org.xcore.protocol.generated.messages.server.ServerMessages.ServerHeartbeatV1;
 import org.xcore.protocol.generated.messages.discord.DiscordMessages.DiscordLinkConfirmCommandV1;
 import org.xcore.protocol.generated.messages.maps.MapsMessages.MapsListRequestV1;
@@ -13,6 +16,7 @@ import org.xcore.protocol.generated.messages.moderation.ModerationMessages.Moder
 import org.xcore.protocol.generated.shared.DiscordIdentityRefV1;
 import org.xcore.protocol.generated.shared.MapFileSourceV1;
 import org.xcore.protocol.generated.shared.PlayerRefV1;
+import org.xcore.protocol.generated.routes.ProtocolRoutes;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -20,7 +24,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class RedisProtocolRouteAdapterTest {
 
     private final RedisProtocolRouteAdapter routeAdapter = new RedisProtocolRouteAdapter();
-    private final RedisStreamRouter router = new RedisStreamRouter(routeAdapter);
 
     @Test
     @DisplayName("chat message resolves to chat stream descriptor")
@@ -92,7 +95,7 @@ class RedisProtocolRouteAdapterTest {
     @DisplayName("unsupported payloads throw when routing")
     void testUnregisteredPayloadThrows() {
         assertThat(routeAdapter.routeDescriptorFor(new Object())).isNull();
-        assertThatThrownBy(() -> router.route(new Object(), "mini-pvp"))
+        assertThatThrownBy(() -> routeAdapter.route(new Object(), "mini-pvp"))
                 .isInstanceOf(UnsupportedOperationException.class)
                 .hasMessageContaining(Object.class.getName());
     }
@@ -152,5 +155,55 @@ class RedisProtocolRouteAdapterTest {
         assertThat(rpcRoute.responseType()).isEqualTo(MapsListResponseV1.class);
         assertThat(rpcRoute.streamBindings()).containsEntry("server", "payload.server");
         assertThat(rpcRoute.responseStreamPattern()).isEqualTo("xcore:rpc:resp:{requester}");
+    }
+
+    @Test
+    @DisplayName("routes resolve commands and rpc requests to their server streams")
+    void routesResolveCommandsAndRpcRequestsToTheirServerStreams() {
+        var nickname = routeAdapter.route(new PlayerCustomNicknameChangedCommandV1("uuid-7", "Commander", "survival"), "mini-pvp");
+        assertThat(nickname.streamKey()).isEqualTo("xcore:cmd:player-custom-nickname:survival");
+        assertThat(nickname.messageType()).isEqualTo("player.custom-nickname.changed.command");
+        assertThat(routeAdapter.isMutatingType(PlayerCustomNicknameChangedCommandV1.class)).isTrue();
+
+        var reset = routeAdapter.route(new SecurityStaffResetPasswordRequestV1("survival", "reset-7", "uuid-7"), "mini-pvp");
+        assertThat(reset.streamKey()).isEqualTo("xcore:rpc:req:survival");
+        assertThat(reset.messageType()).isEqualTo("security.staff.reset-password.request");
+        assertThat(routeAdapter.isRpcRequestType(SecurityStaffResetPasswordRequestV1.class)).isTrue();
+        assertThat(routeAdapter.isMutatingType(SecurityStaffResetPasswordRequestV1.class)).isFalse();
+        assertThat(routeAdapter.responseTypeForRequest(SecurityStaffResetPasswordRequestV1.class))
+                .isEqualTo(SecurityStaffResetPasswordResponseV1.class);
+
+        assertThat(routeAdapter.subscribeStreamsFor(MapsListRequestV1.class, "mini-pvp")).containsExactly("xcore:rpc:req:mini-pvp");
+        assertThat(routeAdapter.rpcTypeForRequestClass(MapsListRequestV1.class)).isEqualTo("maps.list.request");
+        assertThat(routeAdapter.responseStreamKeyForRequest(new MapsListRequestV1("survival"), "mini-pvp", "discord-bot"))
+                .isEqualTo("xcore:rpc:resp:discord-bot");
+        assertThat(routeAdapter.responseTypeForRequest(ChatMessageV1.class)).isNull();
+    }
+
+    @Test
+    @DisplayName("redis route adapter mirrors generated protocol routes")
+    void redisRouteAdapterMirrorsGeneratedProtocolRoutes() {
+        for (ProtocolRoutes.RouteDescriptor protocolRoute : ProtocolRoutes.ROUTES_BY_PAYLOAD_TYPE.values()) {
+            RedisRouteDescriptor redisRoute = routeAdapter.routeDescriptorFor(protocolRoute.payloadType());
+
+            assertThat(redisRoute)
+                    .as("redis route for %s", protocolRoute.messageType())
+                    .isNotNull();
+            assertThat(redisRoute.streamPattern()).isEqualTo(protocolRoute.stream());
+            assertThat(redisRoute.streamBindings()).isEqualTo(protocolRoute.bindings());
+            assertThat(redisRoute.messageType()).isEqualTo(protocolRoute.messageType());
+            assertThat(redisRoute.ttlMillis()).isEqualTo(protocolRoute.ttlMs());
+            assertThat(redisRoute.shouldClaimIdempotency())
+                    .isEqualTo(protocolRoute.idempotentConsumerRecommended());
+
+            if (protocolRoute.response() == null) {
+                assertThat(redisRoute.responseType()).isNull();
+                assertThat(redisRoute.responseStreamPattern()).isNull();
+            } else {
+                assertThat(redisRoute.responseType()).isEqualTo(protocolRoute.response().payloadType());
+                assertThat(redisRoute.responseStreamPattern()).isEqualTo(protocolRoute.response().stream());
+                assertThat(redisRoute.responseStreamBindings()).isEqualTo(protocolRoute.response().bindings());
+            }
+        }
     }
 }

@@ -8,7 +8,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.xcore.plugin.database.repository.AdminDataRepository;
+import org.xcore.plugin.database.repository.PlayerDataRepository;
 import org.xcore.plugin.model.PlayerData;
 import org.xcore.plugin.model.enums.AuthResultStatus;
 import org.xcore.plugin.permission.RolesWorld;
@@ -23,7 +23,7 @@ import static org.mockito.Mockito.*;
 class AdminAuthServiceTest {
 
     private NetServer previousNetServer;
-    private AdminDataRepository adminDataRepository;
+    private PlayerDataRepository playerDataRepository;
     private SessionService sessionService;
     private PlayerDisplayService playerDisplayService;
     private PermissionSet staffSet;
@@ -37,7 +37,7 @@ class AdminAuthServiceTest {
         netServer.admins = mock(Administration.class);
         Vars.netServer = netServer;
 
-        adminDataRepository = mock(AdminDataRepository.class);
+        playerDataRepository = mock(PlayerDataRepository.class);
         sessionService = mock(SessionService.class);
         playerDisplayService = mock(PlayerDisplayService.class);
         // The game's admin list is trusted here, so a set read with it holds the role admin.
@@ -46,7 +46,7 @@ class AdminAuthServiceTest {
         authStatusBroadcaster = mock(AuthStatusBroadcaster.class);
 
         authService = new AdminAuthService(
-                adminDataRepository,
+                playerDataRepository,
                 sessionService,
                 playerDisplayService,
                 authStatusBroadcaster,
@@ -67,7 +67,7 @@ class AdminAuthServiceTest {
         session.data = new PlayerData();
         when(sessionService.get("uuid-1")).thenReturn(session);
 
-        var result = authService.authenticate(player, "123");
+        var result = login(player, "123", false);
         assertThat(result.status()).isEqualTo(AuthResultStatus.PASSWORD_TOO_SHORT);
     }
 
@@ -82,10 +82,10 @@ class AdminAuthServiceTest {
         liveSession(player, data);
         mayLogIn(data, true);
 
-        var result = authService.authenticate(player, "secret123");
+        var result = login(player, "secret123", false);
         assertThat(result.status()).isEqualTo(AuthResultStatus.SETUP_REQUIRED);
         assertThat(data.password).isEmpty();
-        verify(adminDataRepository, never()).save(any());
+        verify(playerDataRepository, never()).save(any());
         verify(player, never()).admin(true);
     }
 
@@ -114,7 +114,7 @@ class AdminAuthServiceTest {
         Session session = liveSession(player, data);
         mayLogIn(data, true);
 
-        var result = authService.authenticate(player, "wrongPassword");
+        var result = login(player, "wrongPassword", false);
         assertThat(result.status()).isEqualTo(AuthResultStatus.WRONG_PASSWORD);
         assertThat(result.isSuccess()).isFalse();
         verify(player, never()).admin(true);
@@ -132,10 +132,10 @@ class AdminAuthServiceTest {
         Session session = liveSession(player, data);
         mayLogIn(data, false);
 
-        var result = authService.authenticate(player, "secret123");
+        var result = login(player, "secret123", false);
         assertThat(result.status()).isEqualTo(AuthResultStatus.DISCORD_APPROVAL_REQUIRED);
         assertThat(data.password).isEmpty();
-        verify(adminDataRepository, never()).save(any());
+        verify(playerDataRepository, never()).save(any());
         verify(player, never()).admin(true);
     }
 
@@ -151,13 +151,13 @@ class AdminAuthServiceTest {
         Session session = liveSession(player, data);
         mayLogIn(data, false);
 
-        var result = authService.authenticate(player, "correctPassword");
+        var result = login(player, "correctPassword", false);
         assertThat(result.status()).isEqualTo(AuthResultStatus.DISCORD_APPROVAL_REQUIRED);
         verify(player, never()).admin(true);
     }
 
     @Test
-    @DisplayName("Login with rememberDevice mints token and authenticateToken succeeds")
+    @DisplayName("Login with rememberDevice mints token and resumeWithToken succeeds")
     void rememberDeviceMintsTokenAndAllowsTokenLogin() {
         Player player = RolesWorld.player("uuid-1");
         Administration.PlayerInfo info = new Administration.PlayerInfo();
@@ -171,14 +171,14 @@ class AdminAuthServiceTest {
         Session session = liveSession(player, data);
         mayLogIn(data, true);
 
-        var result = authService.authenticate(player, "correctPassword", true);
+        var result = login(player, "correctPassword", true);
         assertThat(result.status()).isEqualTo(AuthResultStatus.SUCCESS);
         assertThat(result.token()).isNotNull().isNotEmpty();
         assertThat(data.deviceTokenHashes).isNotEmpty();
 
         // Now test token login
         String token = result.token();
-        var tokenResult = authService.authenticateToken(player, token);
+        var tokenResult = authService.resumeWithToken(player, token);
         assertThat(tokenResult.status()).isEqualTo(AuthResultStatus.SUCCESS);
         assertThat(tokenResult.isSuccess()).isTrue();
 
@@ -188,8 +188,17 @@ class AdminAuthServiceTest {
         verify(player).admin(false);
 
         // Next token login must fail
-        var failedResult = authService.authenticateToken(player, token);
+        var failedResult = authService.resumeWithToken(player, token);
         assertThat(failedResult.status()).isEqualTo(AuthResultStatus.TOKEN_INVALID);
+    }
+
+    /** A password login as the game runs it: the refusals, the hash on a copy, then the result applied. */
+    private AdminAuthService.AuthResult login(Player player, String password, boolean rememberDevice) {
+        var rejected = authService.rejectLogin(player, password);
+        if (rejected != null) return rejected;
+        var live = sessionService.get(player.uuid()).data;
+        var credentials = PlayerData.builder().uuid(live.uuid).password(live.password).build();
+        return authService.applyLogin(player, credentials, authService.checkPassword(credentials, password), rememberDevice);
     }
 
     private Session liveSession(Player player, PlayerData data) {
@@ -232,7 +241,7 @@ class AdminAuthServiceTest {
         assertThat(verified.success()).isTrue();
         assertThat(verified.created()).isFalse();
         assertThat(wrong.success()).isFalse();
-        verifyNoInteractions(adminDataRepository);
+        verifyNoInteractions(playerDataRepository);
     }
 
     @Test
@@ -255,7 +264,7 @@ class AdminAuthServiceTest {
         assertThat(data.hasDeviceToken(AdminAuthService.hashToken(result.token()))).isTrue();
         verify(player).admin(true);
         verify(playerDisplayService).refresh(session);
-        verifyNoInteractions(adminDataRepository);
+        verifyNoInteractions(playerDataRepository);
     }
 
     @Test
@@ -355,6 +364,6 @@ class AdminAuthServiceTest {
 
         assertThat(result.status()).isEqualTo(AuthResultStatus.SUCCESS);
         verify(player).admin(true);
-        verifyNoInteractions(adminDataRepository);
+        verifyNoInteractions(playerDataRepository);
     }
 }

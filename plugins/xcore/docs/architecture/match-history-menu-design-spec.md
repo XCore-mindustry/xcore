@@ -33,7 +33,7 @@
 | Для Mini-PvP запись из `MiniPvPRatingSettler.recordMatchHistory`, судя по коду, не сохраняется: `recordMatch` возвращает `false`, пока `currentBag != null`, а слушатель конца игры к этому моменту уже начал следующую игру. В `games_v2` остаётся документ старого жизненного цикла с другим `match_id`. На dev-базе это не проверить: рейтинговых матчей Mini-PvP там нет | `GameDataService.recordMatch`, `MapVoteHandler.getGameOverListener` |
 | Матчи, которые Mini-PvP считает нерейтинговыми (короче 15 с, меньше двух команд), не оставляют следа вообще: `settle` выходит до обращения к лестнице | `MiniPvPRatingSettler.settle` |
 | Профиль открыт всем: `/stats <игрок>` показывает чужой рейтинг, лигу, победы. Настройки приватности нет | `PlayerController.player`, `PlayerData` |
-| Меню `/top` и вкладка игроков профиля кладут UUID других игроков в строку действия кнопки (`action:inspect:<uuid>`), а она уходит клиенту в пакете диалога | `TopUiController.entryRow`, `PlayerProfileUiController`, `HexedMenuFlow` |
+| Меню `/top` и вкладка игроков профиля кладут UUID других игроков в строку действия кнопки (`action:inspect:<uuid>`), а она уходит клиенту в пакете диалога | `TopUiController.entryRow`, `ProfilePlayersView`, `HexedMenuFlow` |
 
 Вывод: `games_v2` как источник не годится (нет дельт, для Mini-PvP нет связи с рейтинговым матчем).
 Нужна отдельная запись матча, которую пишет тот же путь, что меняет рейтинг.
@@ -321,7 +321,7 @@ org.xcore.plugin.command.controller.client.MatchController   /matches
   `MatchLoaded`, `ParticipantsPage(n)`, `BackToList`, `InspectPlayer(index)`, `Loaded(data)`,
   `LoadFailed`, `Back`, `Close`. Возврат из матча не перечитывает список: он остаётся в модели.
 - Слоты, как в `TopUiController`: список и пейджер, свои для каждого `Screen`.
-- Точки входа: действие `action:matches` в `PlayerProfileUiController.actions` (только `isSelf`);
+- Точки входа: действие `action:matches` в `PlayerProfileView.actions` (только `isSelf`);
   в `HexedCore-plugin` строка `matches` в `HexedMenuFlow` (экраны `MAIN` и `END_GAME_SUMMARY`), которая
   вызывает `MatchHistoryMenu.open(session, HexedLadder.LADDER_ID)`.
 - Тексты: ключи `match-history-*` в бандлах `XCore-plugin` (en, ru, uk_UA); ключи `hexed_match_*`

@@ -115,12 +115,12 @@ class PlayerProfileSettingsServiceTest {
         Session onlineSession = mock(Session.class);
         onlineSession.data = targetData;
         when(sessionService.get("uuid-1")).thenReturn(onlineSession);
-        when(repository.updateCustomNickname("uuid-1", "new")).thenReturn(true);
+        when(repository.updateCustomNicknameAsync("uuid-1", "new")).thenReturn(java.util.concurrent.CompletableFuture.completedFuture(true));
 
         service.updateCustomNickname(targetData, "new", true, true);
 
         assertThat(onlineSession.data.customNickname).isEqualTo("new");
-        verify(repository).updateCustomNickname("uuid-1", "new");
+        verify(repository).updateCustomNicknameAsync("uuid-1", "new");
         verify(displayService).refresh(onlineSession);
         verify(network).post(any(PlayerCustomNicknameChangedCommandV1.class));
     }
@@ -141,12 +141,12 @@ class PlayerProfileSettingsServiceTest {
         PlayerData targetData = new PlayerData("uuid-1", true);
         targetData.customNickname = "old";
         when(sessionService.get("uuid-1")).thenReturn(null);
-        when(repository.updateCustomNickname("uuid-1", "new")).thenReturn(true);
+        when(repository.updateCustomNicknameAsync("uuid-1", "new")).thenReturn(java.util.concurrent.CompletableFuture.completedFuture(true));
 
         service.updateCustomNickname(targetData, "new", true, true);
 
         assertThat(targetData.customNickname).isEqualTo("new");
-        verify(repository).updateCustomNickname("uuid-1", "new");
+        verify(repository).updateCustomNicknameAsync("uuid-1", "new");
         verify(displayService, never()).refresh(any());
         verify(network).post(any(PlayerCustomNicknameChangedCommandV1.class));
     }
@@ -176,8 +176,8 @@ class PlayerProfileSettingsServiceTest {
     }
 
     @Test
-    @DisplayName("updateLanguage for online session delegates to session helper")
-    void updateLanguage_onlineSession_delegatesToSessionHelper() {
+    @DisplayName("updateLanguage for online session writes the cached data and normalizes a blank language")
+    void updateLanguage_onlineSession_writesCachedDataAndNormalizesBlank() {
         SessionService sessionService = mock(SessionService.class);
         PlayerDataRepository repository = mock(PlayerDataRepository.class);
         PlayerDisplayService displayService = mock(PlayerDisplayService.class);
@@ -189,14 +189,18 @@ class PlayerProfileSettingsServiceTest {
 
         PlayerData targetData = new PlayerData("uuid-1", true);
         Session onlineSession = mock(Session.class);
-        onlineSession.data = targetData;
+        onlineSession.data = new PlayerData("uuid-1", true);
         when(sessionService.get("uuid-1")).thenReturn(onlineSession);
-        when(onlineSession.updateLanguage("uk_UA")).thenReturn(true);
 
         service.updateLanguage(targetData, "uk_UA");
 
-        verify(onlineSession).updateLanguage("uk_UA");
-        verify(repository, never()).updateLanguage(any(), any());
+        assertThat(onlineSession.data.language).isEqualTo("uk_UA");
+        verify(repository).updateLanguageAsync("uuid-1", "uk_UA");
+
+        service.updateLanguage(targetData, " ");
+
+        assertThat(onlineSession.data.language).isEqualTo("auto");
+        verify(repository).updateLanguageAsync("uuid-1", "auto");
     }
 
     @Test
@@ -214,12 +218,12 @@ class PlayerProfileSettingsServiceTest {
         PlayerData targetData = new PlayerData("uuid-1", true);
         targetData.language = "auto";
         when(sessionService.get("uuid-1")).thenReturn(null);
-        when(repository.updateLanguage("uuid-1", "uk_UA")).thenReturn(true);
+        when(repository.updateLanguageAsync("uuid-1", "uk_UA")).thenReturn(java.util.concurrent.CompletableFuture.completedFuture(true));
 
         service.updateLanguage(targetData, "uk_UA");
 
         assertThat(targetData.language).isEqualTo("uk_UA");
-        verify(repository).updateLanguage("uuid-1", "uk_UA");
+        verify(repository).updateLanguageAsync("uuid-1", "uk_UA");
     }
 
     @Test
@@ -242,7 +246,7 @@ class PlayerProfileSettingsServiceTest {
         service.updateDescription(targetData, "new desc");
 
         assertThat(onlineSession.data.description).isEqualTo("new desc");
-        verify(repository).updateDescription("uuid-1", "new desc");
+        verify(repository).updateDescriptionAsync("uuid-1", "new desc");
     }
 
     @Test
@@ -263,7 +267,7 @@ class PlayerProfileSettingsServiceTest {
         service.updateDescription(targetData, "new desc");
 
         assertThat(targetData.description).isEqualTo("new desc");
-        verify(repository).updateDescription("uuid-1", "new desc");
+        verify(repository).updateDescriptionAsync("uuid-1", "new desc");
     }
 
     @Test
@@ -287,7 +291,7 @@ class PlayerProfileSettingsServiceTest {
         service.updateLeaderboard(targetData, true);
 
         assertThat(onlineSession.data.leaderboard).isTrue();
-        verify(repository).updateLeaderboard("uuid-1", true);
+        verify(repository).updateLeaderboardAsync("uuid-1", true);
     }
 
     @Test
@@ -311,7 +315,7 @@ class PlayerProfileSettingsServiceTest {
         service.updateActiveBadge(targetData, "developer", true, true);
 
         assertThat(onlineSession.data.activeBadge).isEqualTo("developer");
-        verify(repository).setActiveBadge("uuid-1", "developer");
+        verify(repository).setActiveBadgeAsync("uuid-1", "developer");
         verify(displayService).refresh(onlineSession);
         verify(network).post(any(org.xcore.protocol.generated.messages.identity.IdentityMessages.PlayerActiveBadgeChangedCommandV1.class));
     }
@@ -335,7 +339,7 @@ class PlayerProfileSettingsServiceTest {
         service.updateBadgeSymbolColorMode(targetData, "player-color", false, false);
 
         assertThat(targetData.badgeSymbolColorMode).isEqualTo("player-color");
-        verify(repository).updateBadgeSymbolColorMode("uuid-1", "player-color");
+        verify(repository).updateBadgeSymbolColorModeAsync("uuid-1", "player-color");
         verify(displayService, never()).refresh(any());
         verify(network, never()).post(any());
     }

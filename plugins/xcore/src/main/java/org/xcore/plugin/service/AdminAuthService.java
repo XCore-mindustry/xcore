@@ -3,7 +3,7 @@ package org.xcore.plugin.service;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import mindustry.gen.Player;
-import org.xcore.plugin.database.repository.AdminDataRepository;
+import org.xcore.plugin.database.repository.PlayerDataRepository;
 import org.xcore.protocol.packet.auth.AuthStatusPacket;
 import org.xcore.plugin.model.PlayerData;
 import org.xcore.plugin.model.enums.AuthResultStatus;
@@ -33,7 +33,7 @@ public class AdminAuthService {
     public static final int MIN_PASSWORD_LENGTH = 8;
     public static final long TOKEN_TTL_MILLIS = 60L * 24 * 3600 * 1000L; // 60 days
 
-    private final AdminDataRepository adminDataRepository;
+    private final PlayerDataRepository playerDataRepository;
     private final SessionService sessionService;
     private final PlayerDisplayService playerDisplayService;
     private final AuthStatusBroadcaster authStatusBroadcaster;
@@ -63,12 +63,12 @@ public class AdminAuthService {
     }
 
     @Inject
-    public AdminAuthService(AdminDataRepository adminDataRepository,
+    public AdminAuthService(PlayerDataRepository playerDataRepository,
                             SessionService sessionService,
                             PlayerDisplayService playerDisplayService,
                             AuthStatusBroadcaster authStatusBroadcaster,
                             StaffAccess staffAccess) {
-        this.adminDataRepository = adminDataRepository;
+        this.playerDataRepository = playerDataRepository;
         this.sessionService = sessionService;
         this.playerDisplayService = playerDisplayService;
         this.authStatusBroadcaster = authStatusBroadcaster;
@@ -134,10 +134,6 @@ public class AdminAuthService {
         boolean mayLogIn = mayLogInAsStaff(data);
         boolean hasPassword = data.password != null && !data.password.isEmpty();
         authStatusBroadcaster.pushStatus(player, isLinked, data.discordUsername, mayLogIn, hasPassword, player.admin);
-    }
-
-    public AuthResult authenticate(Player player, String password) {
-        return authenticate(player, password, false);
     }
 
     public record PasswordVerificationResult(boolean success, boolean created, String messageKey) {}
@@ -303,53 +299,9 @@ public class AdminAuthService {
         return liveHasPassword && live.password.equals(credentials.password);
     }
 
-    public AuthResult authenticate(Player player, String password, boolean rememberDevice) {
-        AuthResult rejected = rejectLogin(player, password);
-        if (rejected != null) {
-            return rejected;
-        }
-
-        Session session = sessionService.get(player.uuid());
-        PlayerData data = session.data;
-
-        PasswordVerificationResult verification = checkPassword(data, password);
-
-        if (verification.success()) {
-            rateLimits.remove(player.uuid());
-
-            grantAdmin(player, session);
-
-            String mintedToken = null;
-            if (rememberDevice) {
-                mintedToken = generateDeviceToken();
-                String tokenHash = hashToken(mintedToken);
-                long expiresAt = System.currentTimeMillis() + TOKEN_TTL_MILLIS;
-                data.addDeviceToken(tokenHash, expiresAt);
-                adminDataRepository.save(data);
-            }
-
-            return new AuthResult(
-                verification.created() ? AuthResultStatus.PASSWORD_CREATED : AuthResultStatus.SUCCESS,
-                verification.messageKey(),
-                mintedToken
-            );
-        } else {
-            return new AuthResult(AuthResultStatus.WRONG_PASSWORD, verification.messageKey());
-        }
-    }
-
-    public AuthResult authenticateToken(Player player, String token) {
-        AuthResult result = resumeWithToken(player, token);
-        if (result.isSuccess()) {
-            // Save in case expired tokens got purged during hasDeviceToken
-            adminDataRepository.save(sessionService.get(player.uuid()).data);
-        }
-        return result;
-    }
-
     /**
-     * {@link #authenticateToken} without the write: nothing here leaves the game thread or
-     * waits on the database. After a success the caller stores the player's data, because
+     * Resumes a staff login with a remembered device token. Nothing here leaves the game thread
+     * or waits on the database. After a success the caller stores the player's data, because
      * looking the token up drops the expired ones.
      */
     public AuthResult resumeWithToken(Player player, String token) {
@@ -398,7 +350,7 @@ public class AdminAuthService {
             if (tokenToRevoke != null && !tokenToRevoke.isBlank()) {
                 String tokenHash = hashToken(tokenToRevoke);
                 session.data.removeDeviceToken(tokenHash);
-                adminDataRepository.save(session.data);
+                playerDataRepository.save(session.data);
             }
         }
 
@@ -419,7 +371,7 @@ public class AdminAuthService {
         Session session = sessionService.get(player.uuid());
         if (session != null && session.data != null) {
             session.data.clearDeviceTokens();
-            adminDataRepository.save(session.data);
+            playerDataRepository.save(session.data);
         }
 
         dropAdmin(player, session);

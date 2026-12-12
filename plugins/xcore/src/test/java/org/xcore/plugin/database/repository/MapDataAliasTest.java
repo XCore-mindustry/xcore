@@ -5,7 +5,6 @@ import com.mongodb.client.MongoCollection;
 import com.mongodb.client.MongoDatabase;
 import org.bson.conversions.Bson;
 import org.junit.jupiter.api.Test;
-import org.xcore.plugin.config.TomlSecretsConfig;
 import org.xcore.plugin.model.MapData;
 
 import java.util.ArrayList;
@@ -82,8 +81,10 @@ class MapDataAliasTest {
         FindIterable<MapData> none = query(List.of());
         FindIterable<MapData> titled = query(stored);
         when(collection.find(any(Bson.class))).thenReturn(none, none, titled, titled);
-        var repository = new MapDataRepository(database, new TomlSecretsConfig());
-        repository.installedFiles(installed("asteroid_-843.msav", "asteroid_-843_1.msav"));
+        var fixture = new MapDataRepositoryFixture();
+        fixture.database = database;
+        var repository = fixture.build();
+        repository.installedCustomMaps(List.of("asteroid_-843.msav", "asteroid_-843_1.msav"));
 
         MapData data = repository.findOrCreate("asteroid C-843", "asteroid_-843_1.msav", "andrpearl", "pvp");
 
@@ -111,7 +112,7 @@ class MapDataAliasTest {
             var directory = new arc.files.Fi(folder.toFile());
             mindustry.Vars.customMapDirectory = directory;
             directory.child("on-disk.msav").writeBytes(new byte[] {1}, false);
-            var repository = new MapDataRepository(mock(MongoDatabase.class, RETURNS_DEEP_STUBS), new TomlSecretsConfig());
+            var repository = new MapDataRepositoryFixture().build();
 
             // Before the engine's first load, the folder is all there is.
             assertThat(repository.customMapInstalled("on-disk.msav")).isTrue();

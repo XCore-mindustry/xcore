@@ -94,11 +94,6 @@ public class PlayerTotalsStore {
         this.metrics = metrics;
     }
 
-    public PlayerTotalsStore(MongoDatabase database, MongoTransactions transactions, StorageExecutor storage,
-                             TomlXcoreConfig config, TomlSecretsConfig secrets) {
-        this(database, transactions, storage, config, secrets, null);
-    }
-
     public boolean enabled() {
         return config.statistics.enabled && !secrets.database.readOnly;
     }

@@ -6,6 +6,7 @@ import com.mongodb.client.MongoDatabase;
 import org.bson.BsonDocument;
 import org.bson.Document;
 import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -13,11 +14,15 @@ import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.xcore.plugin.config.TomlSecretsConfig;
+import org.xcore.plugin.database.ReactiveMongoStore;
 import org.xcore.plugin.database.migration.V7__AssignBanIds;
 import org.xcore.plugin.database.repository.BanDataRepository;
-import org.xcore.plugin.database.repository.MapDataRepository;
+import org.xcore.plugin.database.repository.BanDataRepositoryFixture;
+import org.xcore.plugin.database.repository.MapDataRepositoryFixture;
 import org.xcore.plugin.database.repository.MuteDataRepository;
+import org.xcore.plugin.database.repository.MuteDataRepositoryFixture;
 import org.xcore.plugin.database.repository.PlayerDataRepository;
+import org.xcore.plugin.database.repository.PlayerDataRepositoryFixture;
 import org.xcore.plugin.model.BanData;
 import org.xcore.plugin.model.MuteData;
 import org.xcore.plugin.model.PlayerData;
@@ -35,6 +40,7 @@ class StorageRepositoryContractIntegrationTest {
 
     private static MongoClient client;
     private MongoDatabase database;
+    private ReactiveMongoStore reactive;
     private PlayerDataRepository players;
     private BanDataRepository bans;
     private MuteDataRepository mutes;
@@ -53,10 +59,25 @@ class StorageRepositoryContractIntegrationTest {
     void setUp() {
         database = client.getDatabase("storage_contract").withCodecRegistry(StorageContract.CODECS);
         database.drop();
-        var config = new TomlSecretsConfig();
-        players = new PlayerDataRepository(database, config);
-        bans = new BanDataRepository(database, config);
-        mutes = new MuteDataRepository(database, config);
+        var secrets = new TomlSecretsConfig();
+        secrets.database.mongoConnectionString = "mongodb://" + MONGO.getHost() + ":" + MONGO.getMappedPort(27017);
+        secrets.database.name = database.getName();
+        reactive = new ReactiveMongoStore(secrets);
+        var playerRepository = new PlayerDataRepositoryFixture();
+        playerRepository.database = database;
+        playerRepository.reactive = reactive;
+        players = playerRepository.build();
+        var banRepository = new BanDataRepositoryFixture();
+        banRepository.database = database;
+        bans = banRepository.build();
+        var muteRepository = new MuteDataRepositoryFixture();
+        muteRepository.database = database;
+        mutes = muteRepository.build();
+    }
+
+    @AfterEach
+    void closeReactive() {
+        reactive.close();
     }
 
     @Test
@@ -114,7 +135,7 @@ class StorageRepositoryContractIntegrationTest {
         assertThat(database.getCollection("players").find(new Document("uuid", "uuid-written")).first().getString("discord_id"))
                 .isEmpty();
         players.updateConnectionData("uuid-written", "203.0.113.30", "Renamed");
-        players.incrementPlayTime("uuid-written", 5);
+        players.incrementPlayTimeAsync("uuid-written", 5).toCompletableFuture().join();
         var legacy = players.findByUuid("uuid-old-admin");
         legacy.description = "saved by this jar";
         players.save(legacy);
@@ -127,7 +148,9 @@ class StorageRepositoryContractIntegrationTest {
         new V7__AssignBanIds().up(database);
         mutes.save(MuteData.builder().uuid("uuid-written").name("Written").adminName("Mod").reason("r")
                 .expireDate(Instant.parse("2026-06-01T00:00:00Z")).build());
-        new MapDataRepository(database, new TomlSecretsConfig()).checkMapDecay();
+        var maps = new MapDataRepositoryFixture();
+        maps.database = database;
+        maps.build().checkMapDecay();
         assertThat(database.getCollection("counters").find(new Document("_id", "last_map_decay")).first()).isNotNull();
 
         for (var collection : List.of("players", "bans", "mutes", "counters")) {

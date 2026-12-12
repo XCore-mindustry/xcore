@@ -1,6 +1,5 @@
 package org.xcore.plugin.gamemode.pvp.rating;
 
-import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import org.xcore.plugin.config.TomlXcoreConfig;
 import mindustry.gen.Iconc;
@@ -28,16 +27,6 @@ public class MiniPvPLadder {
 
     private final Ladder ladder;
 
-    public MiniPvPLadder(LadderService ladders,
-                         TopCategoryRegistry topCategories,
-                         ProfileSectionRegistry profileSections,
-                         LadderViews views,
-                         SeasonAnnouncer seasonAnnouncer,
-                         TomlXcoreConfig config) {
-        this(ladders, topCategories, profileSections, views, seasonAnnouncer, config, new MatchPresenters());
-    }
-
-    @Inject
     public MiniPvPLadder(LadderService ladders,
                          TopCategoryRegistry topCategories,
                          ProfileSectionRegistry profileSections,

@@ -3,7 +3,6 @@ package org.xcore.plugin.rating.ladder;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.xcore.plugin.integration.idempotency.InMemoryIdempotencyLedger;
 import org.xcore.plugin.rating.RatingPolicy;
 
 import java.util.List;
@@ -19,7 +18,9 @@ class LadderServiceTest {
     @BeforeEach
     void setUp() {
         store = new InMemoryLadderStore();
-        service = new LadderService(store, new InMemoryIdempotencyLedger());
+        var ladders = new LadderServiceFixture();
+        ladders.store = store;
+        service = ladders.build();
     }
 
     @Test

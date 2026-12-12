@@ -13,7 +13,7 @@ import com.ospx.flubundle.Text;
 import com.ospx.flubundle.mindustry.ContentNames;
 import com.ospx.flubundle.mindustry.Messenger;
 import io.avaje.inject.PostConstruct;
-import jakarta.inject.Inject;
+import lombok.RequiredArgsConstructor;
 import jakarta.inject.Singleton;
 import mindustry.Vars;
 import mindustry.core.NetServer;
@@ -44,6 +44,7 @@ import static com.ospx.flubundle.Bundle.args;
 import static org.xcore.plugin.common.PLog.info;
 
 @Singleton
+@RequiredArgsConstructor
 public class MiniPvP {
     private final EventSubscriptions subscriptions = new EventSubscriptions();
     public final Seq<String> defeatedPlayers = new Seq<>();
@@ -62,42 +63,6 @@ public class MiniPvP {
     private long lastHudUpdate = 0L;
     private NetServer.TeamAssigner vanillaAssigner;
 
-    @Inject
-    public MiniPvP(
-            TomlXcoreConfig config,
-            SessionService sessionService,
-            PlayerDataRepository playerDataRepository,
-            LeaderboardService leaderboardService,
-            TopMenuCacheService topMenuCacheService,
-            ObserverService observerService,
-            Async async,
-            MiniPvPMatchTracker matchTracker,
-            MiniPvPRatingSettler ratingSettler
-    ) {
-        this.config = config;
-        this.sessionService = sessionService;
-        this.playerDataRepository = playerDataRepository;
-        this.leaderboardService = leaderboardService;
-        this.topMenuCacheService = topMenuCacheService;
-        this.observerService = observerService;
-        this.async = async;
-        this.matchTracker = matchTracker;
-        this.ratingSettler = ratingSettler;
-    }
-
-    public MiniPvP(
-            TomlXcoreConfig config,
-            SessionService sessionService,
-            PlayerDataRepository playerDataRepository,
-            LeaderboardService leaderboardService,
-            TopMenuCacheService topMenuCacheService,
-            ObserverService observerService,
-            Async async
-    ) {
-        this(config, sessionService, playerDataRepository, leaderboardService, topMenuCacheService, observerService, async,
-                new MiniPvPMatchTracker(), null);
-    }
-
     @PostConstruct
     public void init() {
         if (!"mini-pvp".equals(config.server.name)) return;
@@ -107,23 +72,19 @@ public class MiniPvP {
         subscriptions.on(EventType.ResetEvent.class, e -> clearRoundState());
 
         subscriptions.on(EventType.PlayEvent.class, e -> {
-            if (matchTracker != null) {
-                matchTracker.startMatch(observerService);
-            }
-            if (ratingSettler != null) {
-                ratingSettler.onNewRound();
-            }
+            matchTracker.startMatch(observerService);
+            ratingSettler.onNewRound();
         });
 
         subscriptions.on(EventType.PlayerConnectionConfirmed.class, e -> onConnectionConfirmed(e.player));
 
         subscriptions.on(EventType.PlayerLeave.class, e -> {
-            if (matchTracker != null && e.player != null) {
+            if (e.player != null) {
                 matchTracker.onPlayerLeave(e.player);
             }
         });
 
-        if (Vars.netServer != null && matchTracker != null) {
+        if (Vars.netServer != null) {
             vanillaAssigner = Vars.netServer.assigner;
             // A reconnect returns to the team the match rates the player for, not the smallest one.
             Vars.netServer.assigner = (player, players) -> {
@@ -136,7 +97,7 @@ public class MiniPvP {
             if (!roundHadMultipleTeams && Vars.state != null && Vars.state.isPlaying() && Vars.state.rules.pvp) {
                 updateRoundTeamsPresence();
             }
-            if (matchTracker != null && Groups.player != null) {
+            if (Groups.player != null) {
                 Groups.player.each(p -> matchTracker.onObserving(p, observerService.isObserving(p)));
             }
             updateHud();
@@ -145,9 +106,7 @@ public class MiniPvP {
         subscriptions.on(EventType.GameOverEvent.class, e -> {
             if (e.winner == Team.derelict) return;
 
-            if (ratingSettler != null) {
-                ratingSettler.settle(e.winner);
-            }
+            ratingSettler.settle(e.winner);
             try {
                 Call.hideHudText();
             } catch (Exception ignored) {
@@ -161,15 +120,13 @@ public class MiniPvP {
                 updateRoundTeamsPresence();
 
                 if (team != Team.derelict && team.cores().size <= 1) {
-                    if (matchTracker != null) {
-                        int aliveTeams = countAliveTeamsWithCores();
-                        matchTracker.onTeamEliminated(team.id, aliveTeams);
+                    int aliveTeams = countAliveTeamsWithCores();
+                    matchTracker.onTeamEliminated(team.id, aliveTeams);
 
-                        // Mark all players who participated on this team (including disconnected leavers) as defeated
-                        for (var p : matchTracker.participants().values()) {
-                            if (p.teamId() == team.id && outWithTeam(p.uuid(), team)) {
-                                defeatedPlayers.add(p.uuid());
-                            }
+                    // Mark all players who participated on this team (including disconnected leavers) as defeated
+                    for (var p : matchTracker.participants().values()) {
+                        if (p.teamId() == team.id && outWithTeam(p.uuid(), team)) {
+                            defeatedPlayers.add(p.uuid());
                         }
                     }
 
@@ -209,7 +166,7 @@ public class MiniPvP {
             Session session = sessionService.get(player);
             if (session == null || session.data == null) return;
             session.locale().send("pvp-you-spectator", args());
-        } else if (matchTracker != null) {
+        } else {
             matchTracker.onPlayerJoin(player);
         }
     }
@@ -241,7 +198,7 @@ public class MiniPvP {
         }
         lastHudUpdate = now;
 
-        long started = matchTracker != null ? matchTracker.startedAt() : now;
+        long started = matchTracker.startedAt();
         long durationSeconds = Math.max(0L, (now - started) / 1000L);
         String timeStr = String.format("%02d:%02d", durationSeconds / 60, durationSeconds % 60);
 
@@ -276,7 +233,7 @@ public class MiniPvP {
 
     /** How long the running round has been going, 0 between rounds. */
     public int roundSeconds() {
-        if (matchTracker == null || !matchTracker.isInProgress()
+        if (!matchTracker.isInProgress()
                 || Vars.state == null || Vars.state.isMenu() || Vars.state.gameOver) {
             return 0;
         }

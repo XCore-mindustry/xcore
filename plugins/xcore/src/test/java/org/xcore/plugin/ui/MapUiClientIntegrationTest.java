@@ -16,6 +16,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.xcore.plugin.permission.RolesWorld;
 import org.xcore.plugin.config.TomlSecretsConfig;
 import org.xcore.plugin.config.TomlXcoreConfig;
 import org.xcore.plugin.database.repository.MapDataRepository;
@@ -29,6 +30,7 @@ import org.xcore.plugin.service.map.MapVoteObserverService;
 import org.xcore.plugin.session.Session;
 import org.xcore.plugin.session.SessionService;
 import org.xcore.plugin.ui.menu.MapMenu;
+import org.xcore.plugin.ui.menu.MapMenuFixture;
 import org.xcore.plugin.ui.menu.map.MapUiController;
 import org.xcore.plugin.ui.menu.map.MapUiModel;
 import org.xcore.testkit.ui.DeterministicUiLoop;
@@ -78,7 +80,7 @@ class MapUiClientIntegrationTest {
         mapDataRepository = mock(MapDataRepository.class);
         previewService = mock(MapPreviewService.class);
         observerService = mock(MapVoteObserverService.class);
-        summaryCache = new MapSummaryCache(mapDataRepository);
+        summaryCache = new MapSummaryCache(mapDataRepository, java.time.Clock.systemUTC());
 
         PlayerData data = new PlayerData("test-uuid", true);
         data.mapVotes = new HashMap<>();
@@ -110,6 +112,7 @@ class MapUiClientIntegrationTest {
                 player,
                 data
         );
+        session.permissions = RolesWorld.permissionsFor(session);
         when(sessionService.get(anyString())).thenReturn(session);
 
         // Wire client->server packet delivery into MenuService
@@ -120,11 +123,17 @@ class MapUiClientIntegrationTest {
         TomlSecretsConfig secretsConfig = new TomlSecretsConfig();
         secretsConfig.pagination.mapsPerPage = 10;
 
-        mapMenu = new MapMenu(
-                xcoreConfig, secretsConfig, sessionService,
-                mapDataRepository, null, mapService, null, menuService,
-                previewService, observerService, null, summaryCache
-        );
+        var fixture = new MapMenuFixture();
+        fixture.config = xcoreConfig;
+        fixture.secrets = secretsConfig;
+        fixture.sessions = sessionService;
+        fixture.maps = mapDataRepository;
+        fixture.mapService = mapService;
+        fixture.menuService = menuService;
+        fixture.previews = previewService;
+        fixture.observers = observerService;
+        fixture.summaryCache = summaryCache;
+        mapMenu = fixture.build();
     }
 
     @AfterEach

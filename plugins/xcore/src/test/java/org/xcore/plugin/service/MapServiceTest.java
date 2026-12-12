@@ -11,16 +11,11 @@ import org.bson.types.ObjectId;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.xcore.plugin.config.TomlSecretsConfig;
 import org.xcore.plugin.config.TomlXcoreConfig;
 import org.xcore.plugin.database.repository.EventDataRepository;
-import org.xcore.plugin.database.repository.MapDataRepository;
+import org.xcore.plugin.map.SmartMapSelector;
 import org.xcore.plugin.model.EventData;
 import org.xcore.plugin.model.MapData;
-import org.xcore.plugin.session.SessionService;
-import org.xcore.plugin.vote.VoteNewWaveFactory;
-import org.xcore.plugin.vote.VoteRtvFactory;
-import org.xcore.plugin.vote.VoteService;
 
 import java.util.Optional;
 
@@ -47,9 +42,8 @@ class MapServiceTest {
         var upper = new Map(new Fi("Arena.msav"), 10, 10, StringMap.of("name", "Arena", "author", "Author"), true);
         var lower = new Map(new Fi("arena.msav"), 10, 10, StringMap.of("name", "Arena", "author", "Author"), true);
         when(registry.customMaps()).thenReturn(Seq.with(upper, lower));
-        var service = new MapService(mock(EventDataRepository.class), mock(MapDataRepository.class),
-                mock(SessionService.class), new TomlXcoreConfig(), new TomlSecretsConfig(), mock(VoteService.class),
-                mock(VoteNewWaveFactory.class), mock(VoteRtvFactory.class), mock(GameStateService.class));
+        var fixture = new MapServiceFixture();
+        var service = fixture.build();
         assertThat(service.findMapByFileName("arena.msav")).isSameAs(lower);
         assertThat(service.findMapByFileName("Arena.msav")).isSameAs(upper);
         assertThat(service.findMapByFileName("ARENA.msav")).isNull();
@@ -77,29 +71,23 @@ class MapServiceTest {
         when(maps.customMaps()).thenReturn(Seq.with(eventMap));
 
         EventDataRepository eventDataRepository = mock(EventDataRepository.class);
-        MapDataRepository mapDataRepository = mock(MapDataRepository.class);
+        SmartMapSelector mapSelector = mock(SmartMapSelector.class);
         MapData eventMapData = new MapData("Event Map", "event-map.msav", "Author", "pvp");
         EventData eventData = new EventData("Event", new ObjectId(), new ObjectId());
         eventData.id = new ObjectId();
         eventData.isActive = true;
 
         when(eventDataRepository.findActive()).thenReturn(Optional.of(eventData));
-        when(mapDataRepository.findById(eventData.map)).thenReturn(eventMapData);
+        when(mapSelector.record(eventData.map)).thenReturn(eventMapData);
 
         TomlXcoreConfig config = new TomlXcoreConfig();
         config.server.name = "event";
 
-        MapService service = new MapService(
-                eventDataRepository,
-                mapDataRepository,
-                mock(SessionService.class),
-                config,
-                new TomlSecretsConfig(),
-                mock(VoteService.class),
-                mock(VoteNewWaveFactory.class),
-                mock(VoteRtvFactory.class),
-                mock(GameStateService.class)
-        );
+        var fixture = new MapServiceFixture();
+        fixture.events = eventDataRepository;
+        fixture.mapSelector = mapSelector;
+        fixture.config = config;
+        var service = fixture.build();
 
         Map resolved = service.resolveNextMap(Gamemode.pvp, eventMap);
 
@@ -122,17 +110,9 @@ class MapServiceTest {
         TomlXcoreConfig config = new TomlXcoreConfig();
         config.server.name = "mini-pvp";
 
-        MapService service = new MapService(
-                mock(EventDataRepository.class),
-                mock(MapDataRepository.class),
-                mock(SessionService.class),
-                config,
-                new TomlSecretsConfig(),
-                mock(VoteService.class),
-                mock(VoteNewWaveFactory.class),
-                mock(VoteRtvFactory.class),
-                mock(GameStateService.class)
-        );
+        var fixture = new MapServiceFixture();
+        fixture.config = config;
+        var service = fixture.build();
 
         Map resolved = service.resolveNextMap(Gamemode.pvp, previous);
 
@@ -165,17 +145,8 @@ class MapServiceTest {
 
         when(maps.customMaps()).thenReturn(Seq.with(wrongSubstringMatch, exactPersistedMap));
 
-        MapService service = new MapService(
-                mock(EventDataRepository.class),
-                mock(MapDataRepository.class),
-                mock(SessionService.class),
-                new TomlXcoreConfig(),
-                new TomlSecretsConfig(),
-                mock(VoteService.class),
-                mock(VoteNewWaveFactory.class),
-                mock(VoteRtvFactory.class),
-                mock(GameStateService.class)
-        );
+        var fixture = new MapServiceFixture();
+        var service = fixture.build();
 
         MapData persisted = new MapData("Tower", "tower.msav", "Correct Author", "pvp");
 

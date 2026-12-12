@@ -91,7 +91,7 @@ public final class Variants {
     }
 
     /** Whole thresholds without a trailing {@code .0}; the client parses either. */
-    private static String format(float value) {
+    static String format(float value) {
         if (value == Math.rint(value) && !Float.isInfinite(value)) {
             return Long.toString((long) value);
         }

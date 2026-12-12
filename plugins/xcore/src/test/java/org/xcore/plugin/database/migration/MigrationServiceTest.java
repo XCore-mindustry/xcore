@@ -65,13 +65,21 @@ class MigrationServiceTest {
         lenient().when(migrationV2.getDescription()).thenReturn("Add fields");
     }
 
+    private MigrationService service(List<Migration> migrations) {
+        var fixture = new MigrationServiceFixture();
+        fixture.database = database;
+        fixture.secrets = secretsConfig;
+        fixture.config = config;
+        fixture.redis = redisConnectionManager;
+        fixture.migrations = migrations;
+        return fixture.build();
+    }
+
     @Test
     @DisplayName("Should skip migrations when database is in read-only mode")
     void shouldSkipWhenReadOnly() {
         secretsConfig.database.readOnly = true;
-        MigrationService service = new MigrationService(
-                database, secretsConfig, config, redisConnectionManager, List.of(migrationV1)
-        );
+        MigrationService service = service(List.of(migrationV1));
 
         boolean result = service.run();
 
@@ -85,9 +93,7 @@ class MigrationServiceTest {
         Document versionDoc = new Document("_id", "db_version").append("version", 2);
         when(findIterable.first()).thenReturn(versionDoc);
 
-        MigrationService service = new MigrationService(
-                database, secretsConfig, config, redisConnectionManager, List.of(migrationV1, migrationV2)
-        );
+        MigrationService service = service(List.of(migrationV1, migrationV2));
 
         boolean result = service.run();
 
@@ -103,9 +109,7 @@ class MigrationServiceTest {
         Document versionDoc = new Document("_id", "db_version").append("version", 5);
         when(findIterable.first()).thenReturn(versionDoc);
 
-        MigrationService service = new MigrationService(
-                database, secretsConfig, config, redisConnectionManager, List.of(migrationV1, migrationV2)
-        );
+        MigrationService service = service(List.of(migrationV1, migrationV2));
 
         boolean result = service.run();
 
@@ -120,9 +124,7 @@ class MigrationServiceTest {
         when(findIterable.first()).thenReturn(versionDoc);
         secretsConfig.database.migrationEnabled = false;
 
-        MigrationService service = new MigrationService(
-                database, secretsConfig, config, redisConnectionManager, List.of(migrationV1)
-        );
+        MigrationService service = service(List.of(migrationV1));
 
         boolean result = service.run();
 
@@ -142,9 +144,7 @@ class MigrationServiceTest {
         when(redisCommands.set(eq(MigrationService.REDIS_LOCK_KEY), anyString(), any(SetArgs.class)))
                 .thenReturn("OK");
 
-        MigrationService service = new MigrationService(
-                database, secretsConfig, config, redisConnectionManager, List.of(migrationV1, migrationV2)
-        );
+        MigrationService service = service(List.of(migrationV1, migrationV2));
 
         boolean result = service.run();
 
@@ -190,9 +190,7 @@ class MigrationServiceTest {
 
         doThrow(new RuntimeException("Schema corruption simulated")).when(migrationV1).up(any());
 
-        MigrationService service = new MigrationService(
-                database, secretsConfig, config, redisConnectionManager, List.of(migrationV1)
-        );
+        MigrationService service = service(List.of(migrationV1));
 
         boolean result = service.run();
 
@@ -214,7 +212,7 @@ class MigrationServiceTest {
         Document completedDoc = new Document("_id", "db_version").append("version", 2);
 
         // First check at start returns v0, next check during polling returns v2 (completed by peer)
-        when(findIterable.first()).thenReturn(initialDoc, initialDoc, completedDoc);
+        when(findIterable.first()).thenReturn(initialDoc, completedDoc);
 
         when(redisConnectionManager.ensureConnected()).thenReturn(true);
         when(redisConnectionManager.commands()).thenReturn(redisCommands);
@@ -223,10 +221,7 @@ class MigrationServiceTest {
                 .thenReturn(null);
         when(redisCommands.get(MigrationService.REDIS_LOCK_KEY)).thenReturn("peer-server-99:token");
 
-        MigrationService service = new MigrationService(
-                database, secretsConfig, config, redisConnectionManager, List.of(migrationV1, migrationV2)
-        );
-        service.setWaitTimingForTesting(5000, 10);
+        MigrationService service = service(List.of(migrationV1, migrationV2));
 
         boolean result = service.run();
 
@@ -250,9 +245,7 @@ class MigrationServiceTest {
         when(settingsCollection.findOneAndUpdate(any(Bson.class), any(Bson.class), any()))
                 .thenReturn(lockedDoc);
 
-        MigrationService service = new MigrationService(
-                database, secretsConfig, config, redisConnectionManager, List.of(migrationV1)
-        );
+        MigrationService service = service(List.of(migrationV1));
 
         boolean result = service.run();
 

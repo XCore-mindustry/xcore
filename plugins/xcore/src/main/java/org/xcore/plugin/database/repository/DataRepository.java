@@ -36,15 +36,11 @@ public abstract class DataRepository<T extends ModelData> {
                              TomlSecretsConfig secretsConfig) {
         this.database = database;
         this.collection = database.getCollection(collectionName, clazz);
-        this.reactiveCollection = reactiveMongoStore != null ? reactiveMongoStore.collection(collectionName, clazz) : null;
+        this.reactiveCollection = reactiveMongoStore.collection(collectionName, clazz);
         this.secretsConfig = secretsConfig;
 
         collection.createIndex(new Document("version", -1));
         collection.createIndex(new Document("is_visible", -1));
-    }
-
-    protected DataRepository(MongoDatabase database, String collectionName, Class<T> clazz, TomlSecretsConfig secretsConfig) {
-        this(database, null, collectionName, clazz, secretsConfig);
     }
 
     public boolean save(T data) {
@@ -95,11 +91,6 @@ public abstract class DataRepository<T extends ModelData> {
 
         data.editModelTime = System.currentTimeMillis();
 
-        if (reactiveCollection == null) {
-            return CompletableFuture.failedFuture(new IllegalStateException(
-                    "Reactive MongoDB store is required for saveAsync"));
-        }
-
         if (data.id == null) {
             return MongoAsync.first(reactiveCollection.insertOne(data))
                     .thenApply(result -> true);
@@ -123,10 +114,6 @@ public abstract class DataRepository<T extends ModelData> {
 
     public CompletionStage<T> findByIdAsync(ObjectId id) {
         if (id == null) return CompletableFuture.completedFuture(null);
-        if (reactiveCollection == null) {
-            return CompletableFuture.failedFuture(new IllegalStateException(
-                    "Reactive MongoDB store is required for findByIdAsync"));
-        }
         return MongoAsync.first(reactiveCollection.find(eq("_id", id)));
     }
 
@@ -176,30 +163,6 @@ public abstract class DataRepository<T extends ModelData> {
     }
 
     public boolean isReadOnly() {
-        return secretsConfig != null && secretsConfig.database != null && secretsConfig.database.readOnly;
-    }
-
-    public long count() {
-        return collection.countDocuments();
-    }
-
-    public CompletionStage<Long> countAsync() {
-        if (reactiveCollection == null) {
-            return CompletableFuture.failedFuture(new IllegalStateException(
-                    "Reactive MongoDB store is required for countAsync"));
-        }
-        return MongoAsync.first(reactiveCollection.countDocuments());
-    }
-
-    public long count(Bson filter) {
-        return collection.countDocuments(filter);
-    }
-
-    public CompletionStage<Long> countAsync(Bson filter) {
-        if (reactiveCollection == null) {
-            return CompletableFuture.failedFuture(new IllegalStateException(
-                    "Reactive MongoDB store is required for countAsync"));
-        }
-        return MongoAsync.first(reactiveCollection.countDocuments(filter));
+        return secretsConfig.database != null && secretsConfig.database.readOnly;
     }
 }

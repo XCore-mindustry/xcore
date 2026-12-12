@@ -32,14 +32,8 @@ public class TopMenuService {
         this.config = config;
         this.playerDataRepository = playerDataRepository;
         this.topMenuCacheService = topMenuCacheService;
-        this.categoryRegistry = categoryRegistry != null ? categoryRegistry : new TopCategoryRegistry();
+        this.categoryRegistry = categoryRegistry;
         registerBuiltInProviders();
-    }
-
-    public TopMenuService(TomlXcoreConfig config,
-                          PlayerDataRepository playerDataRepository,
-                          TopMenuCacheService topMenuCacheService) {
-        this(config, playerDataRepository, topMenuCacheService, new TopCategoryRegistry());
     }
 
     private void registerBuiltInProviders() {

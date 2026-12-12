@@ -11,7 +11,7 @@ class XcoreImageServiceTest {
     @Test
     @DisplayName("registers PNG bytes with content-addressed SHA-256 hash")
     void registersPngBytes() {
-        XcoreImageService service = new XcoreImageService();
+        XcoreImageService service = new XcoreImageService(new NetworkTextureSender());
 
         byte[] png1 = new byte[]{1, 2, 3, 4};
         byte[] png2 = new byte[]{1, 2, 3, 4};
@@ -29,7 +29,7 @@ class XcoreImageServiceTest {
     @Test
     @DisplayName("ensureDelivered safely tolerates null player or null connection")
     void ensureDeliveredToleratesNull() {
-        XcoreImageService service = new XcoreImageService();
+        XcoreImageService service = new XcoreImageService(new NetworkTextureSender());
 
         assertThat(service.ensureDelivered(null, new byte[]{1})).isNull();
 
@@ -74,7 +74,7 @@ class XcoreImageServiceTest {
     @Test
     @DisplayName("a texture for a player who is not online stays undelivered, so its next use sends it")
     void textureForAPlayerWhoIsNotOnlineStaysUndelivered() {
-        var sender = new XcoreImageService.NetworkSender();
+        var sender = new NetworkTextureSender();
 
         assertThat(sender.trySend("not-online", "net-xcore_0011223344556677", new byte[]{1})).isFalse();
     }

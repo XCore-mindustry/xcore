@@ -11,7 +11,6 @@ import org.xcore.msav.DetachedMsavReader;
 import org.xcore.plugin.concurrent.*;
 import org.xcore.plugin.config.TomlSecretsConfig;
 import org.xcore.plugin.config.TomlXcoreConfig;
-import org.xcore.plugin.database.repository.*;
 import org.xcore.plugin.service.*;
 import org.xcore.plugin.service.map.MapInspectionService;
 import org.xcore.plugin.service.map.inspect.*;
@@ -43,16 +42,24 @@ class MapInspectTransportTest {
     private final BlockingQueue<Object> replies = new LinkedBlockingQueue<>();
     private final AtomicReference<Cons<MapsInspectRequestV1>> listener = new AtomicReference<>();
     private StorageExecutor storage;
-    private MapTransportHandler handler;
+    private MapInspectTransportHandler handler;
     private final MapInspectionService.Context context = new MapInspectionService.Context(MsavFixture.registry(), MsavFixture.settings());
+
+    private MapInspectTransportHandler handler(Async async, MapInspectionService inspection) {
+        var fixture = new MapInspectTransportHandlerFixture();
+        fixture.network = network;
+        fixture.config = config;
+        fixture.async = async;
+        fixture.inspection = inspection;
+        return fixture.build();
+    }
 
     @BeforeEach
     void start() {
         GameThread.setGameThreadOverride(Thread.currentThread());
         config.server.name = "survival";
-        storage = new StorageExecutor(8);
-        handler = new MapTransportHandler(network, config, mock(MapService.class), mock(MapDataRepository.class),
-                new Async(storage, main::add), mock(MapUploadRepository.class), service);
+        storage = RealStorageExecutor.create();
+        handler = handler(new Async(storage, main::add), service);
         doAnswer(invocation -> { listener.set(invocation.getArgument(1)); return null; }).when(network).subscribe(eq(MapsInspectRequestV1.class), any());
         doAnswer(invocation -> {
             assertThat(GameThread.isGameThread()).isFalse(); replies.add(invocation.getArgument(1)); return null;
@@ -170,8 +177,7 @@ class MapInspectTransportTest {
             var content = Vars.content;
             var rules = state.rules;
             var actualService = new MapInspectionService(new TomlSecretsConfig(), downloader, new DetachedMapReadLock());
-            var actualHandler = new MapTransportHandler(network, config, mock(MapService.class), mock(MapDataRepository.class),
-                    new Async(storage, main::add), mock(MapUploadRepository.class), actualService);
+            var actualHandler = handler(new Async(storage, main::add), actualService);
             actualHandler.registerListeners();
             var file = new MapFileSourceV1("http://127.0.0.1:" + http.getAddress().getPort() + "/map", "fixture.msav", null, null, null);
             redis(() -> listener.get().get(new MapsInspectRequestV1("survival", file, null)));

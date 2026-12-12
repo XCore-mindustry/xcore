@@ -1,34 +1,20 @@
 package org.xcore.plugin.concurrent;
 
-import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
+import lombok.RequiredArgsConstructor;
 import mindustry.gen.Player;
 
 import java.util.Objects;
-import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CompletionStage;
 import java.util.function.BiConsumer;
 
 /** Entry point for concise, thread-safe asynchronous plugin work. */
 @Singleton
+@RequiredArgsConstructor
 public class Async {
     private final StorageExecutor storageExecutor;
     private final MainThreadDispatcher mainThread;
-
-    @Inject
-    public Async(StorageExecutor storageExecutor) {
-        this(storageExecutor, MainThreadDispatcher.mindustry());
-    }
-
-    /**
-     * Explicit composition root, used by tests that need to control the main-thread hop.
-     * Prefer the single-argument constructor in production wiring.
-     */
-    public Async(StorageExecutor storageExecutor, MainThreadDispatcher mainThread) {
-        this.storageExecutor = Objects.requireNonNull(storageExecutor, "storageExecutor");
-        this.mainThread = Objects.requireNonNull(mainThread, "mainThread");
-    }
 
     /** Starts a fire-and-forget task on the bounded storage executor. */
     public void run(Runnable task) {

@@ -2,6 +2,7 @@ package org.xcore.plugin.ui.menu;
 
 import arc.util.Log;
 import jakarta.inject.Inject;
+import jakarta.inject.Named;
 import jakarta.inject.Provider;
 import jakarta.inject.Singleton;
 import mindustry.Vars;
@@ -27,7 +28,8 @@ import org.xcore.plugin.service.map.MapPreviewService;
 import org.xcore.plugin.session.Session;
 import org.xcore.plugin.session.SessionService;
 import org.xcore.plugin.ui.MenuService;
-import org.xcore.plugin.ui.menu.event.EventUiBackend;
+import org.xcore.plugin.ui.menu.event.EventBrowseView;
+import org.xcore.plugin.ui.menu.event.EventEditorView;
 import org.xcore.plugin.ui.menu.event.EventUiController;
 import org.xcore.plugin.ui.menu.event.EventUiModel.Catalog;
 import org.xcore.plugin.ui.menu.event.EventUiModel.Tab;
@@ -39,6 +41,7 @@ import org.xcore.plugin.vote.VoteService;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CompletionStage;
 import java.util.function.BiConsumer;
 
 /**
@@ -46,7 +49,7 @@ import java.util.function.BiConsumer;
  * the server: the events and their votes, the maps an event can be given, the save of an event.
  */
 @Singleton
-public class EventMenu extends Menu implements EventUiBackend {
+public class EventMenu extends Menu {
 
     private final MapService mapService;
     private final EventService eventService;
@@ -58,21 +61,16 @@ public class EventMenu extends Menu implements EventUiBackend {
     private final MenuService menuService;
     private final Async async;
     private final Clock clock;
+    private final EventBrowseView browseView;
+    private final EventEditorView editorView;
 
+    /** {@code clock} is in the server's own zone: the times of an event are the ones its staff plans by. */
     @Inject
     public EventMenu(TomlSecretsConfig secretsConfig, SessionService sessionService,
                      MapService mapService, EventService eventService, EventEditorService eventEditorService,
                      EventViewService eventViewService, VoteService voteService, Provider<MapMenu> mapMenu,
-                     MapPreviewService mapPreviewService, MenuService menuService, Async async) {
-        // The server's own zone: the times of an event are the ones its staff plans by.
-        this(secretsConfig, sessionService, mapService, eventService, eventEditorService, eventViewService,
-                voteService, mapMenu, mapPreviewService, menuService, async, Clock.systemDefaultZone());
-    }
-
-    public EventMenu(TomlSecretsConfig secretsConfig, SessionService sessionService,
-                     MapService mapService, EventService eventService, EventEditorService eventEditorService,
-                     EventViewService eventViewService, VoteService voteService, Provider<MapMenu> mapMenu,
-                     MapPreviewService mapPreviewService, MenuService menuService, Async async, Clock clock) {
+                     MapPreviewService mapPreviewService, MenuService menuService, Async async,
+                     @Named("serverZone") Clock clock, EventBrowseView browseView, EventEditorView editorView) {
         super(secretsConfig, sessionService);
         this.mapService = mapService;
         this.eventService = eventService;
@@ -84,6 +82,8 @@ public class EventMenu extends Menu implements EventUiBackend {
         this.menuService = menuService;
         this.async = async;
         this.clock = clock;
+        this.browseView = browseView;
+        this.editorView = editorView;
     }
 
     /** {@code /event}: the events to come, with the one that runs and the vote for another above them. */
@@ -101,8 +101,8 @@ public class EventMenu extends Menu implements EventUiBackend {
         Viewer viewer = EventUiController.viewer(session);
         long requested = session.nextUiVersion();
         async.supply(() -> controller.fetch(Tab.UPCOMING, page, viewer)).thenMain((catalog, error) -> {
-            if (session.uiVersion() != requested) {
-                return; // The player opened something else while this was loading.
+            if (session.uiVersion() != requested || sessionService.get(uuid) != session) {
+                return; // The player opened something else or left while this was loading.
             }
             if (error != null || catalog == null) {
                 Log.err("Failed to load the events for " + uuid, error);
@@ -131,14 +131,24 @@ public class EventMenu extends Menu implements EventUiBackend {
     }
 
     EventUiController controller(Session session) {
-        return new EventUiController(this, async, session, clock);
+        return new EventUiController(this, async, session, clock, browseView, editorView);
     }
 
     // =========================================================================
-    // What the menu asks of the server
+    // What the menu asks of the server. The calls marked blocking read or write
+    // storage and are made off the game thread; the rest belong to the game thread.
     // =========================================================================
 
-    @Override
+    /**
+     * An event as storage has it.
+     *
+     * @param map    {@code null} when the event has no map or its record is gone
+     * @param author the author's name, empty when unknown
+     */
+    public record Stored(EventData event, @Nullable MapData map, String author) {
+    }
+
+    /** Blocking. A page of {@code tab} as {@code viewer} sees it, with the event that is running. */
     public Catalog catalog(Tab tab, int page, Viewer viewer) {
         EventData active = eventViewService.activeEvent();
         if (tab == Tab.MINE && viewer.id() == null) {
@@ -149,13 +159,10 @@ public class EventMenu extends Menu implements EventUiBackend {
         return new Catalog(tab, found.page(), found.totalPages(), found.total(), found.events(), active);
     }
 
-    @Override
-    public @Nullable Stored event(ObjectId id) {
-        var details = eventViewService.details(eventViewService.findById(id));
-        if (details.event() == null) {
-            return null;
-        }
-        return new Stored(details.event(), details.map(), name(details.author()));
+    /** Comes back {@code null} when there is no such event any more. */
+    public CompletionStage<@Nullable Stored> event(ObjectId id) {
+        return eventViewService.details(id).thenApply(details -> details.event() == null ? null
+                : new Stored(details.event(), details.map(), name(details.author())));
     }
 
     private static String name(@Nullable PlayerData author) {
@@ -164,17 +171,16 @@ public class EventMenu extends Menu implements EventUiBackend {
         return author.nickname != null ? author.nickname : "";
     }
 
-    @Override
+    /** Blocking. */
     public SaveResult save(Draft draft, Editor editor, String fallbackName) {
         return eventEditorService.save(draft, editor, fallbackName);
     }
 
-    @Override
+    /** Blocking. Ends the event that is running. */
     public void finishActiveEvent() {
         eventService.finishActiveEvent();
     }
 
-    @Override
     public VoteState votes() {
         if (!voteService.isVoting()) {
             return VoteState.NONE;
@@ -187,29 +193,29 @@ public class EventMenu extends Menu implements EventUiBackend {
         return new VoteState(true, null, "", 0, 0);
     }
 
-    @Override
+    /** The event being voted for, {@code null} when no such vote is on. */
     public @Nullable EventData votedEvent() {
         return voteService.getCurrentSession() instanceof VoteEvent vote ? vote.target : null;
     }
 
-    @Override
+    /** Starts the vote for {@code event}; {@code forced} starts the event itself. */
     public void startVote(Player player, EventData event, boolean forced) {
         eventService.startVoteSession(player, event, forced);
     }
 
-    @Override
+    /** Ends the vote for an event, if one is on. */
     public void stopVote() {
         if (voteService.getCurrentSession() instanceof VoteEvent) {
             voteService.endVote();
         }
     }
 
-    @Override
+    /** Counts the player's vote on {@code event}; says whether it changed anything. */
     public boolean rate(Player player, boolean like, EventData event) {
         return eventService.handleReputation(player, like, event);
     }
 
-    @Override
+    /** The maps an event can be given, as the server has them now. */
     public List<MapChoice> maps() {
         Gamemode mode = Vars.state != null && Vars.state.rules != null ? Vars.state.rules.mode() : Gamemode.survival;
         List<MapChoice> choices = new ArrayList<>();
@@ -220,28 +226,22 @@ public class EventMenu extends Menu implements EventUiBackend {
         return choices;
     }
 
-    @Override
-    public int mapsPerPage() {
-        return secretsConfig.pagination.mapsPerPage;
-    }
-
-    @Override
+    /** Opens the menu of {@code map} in place of this one. */
     public void openMap(Session session, MapData map) {
-        MapMenu maps = mapMenu.get();
-        if (maps != null && session.data != null) {
-            maps.map(session.data.uuid, map);
+        if (session.data != null) {
+            mapMenu.get().map(session.data.uuid, map);
         }
     }
 
-    @Override
+    /** The texture of the map's picture if the client already has it, {@code null} otherwise. */
     public @Nullable String cachedPreview(MapData map) {
-        Map file = mapPreviewService == null ? null : mapService.findPersistedMap(map);
+        Map file = mapService.findPersistedMap(map);
         return file == null ? null : mapPreviewService.getCachedRegionName(file);
     }
 
-    @Override
+    /** Sends the map's picture to the player; {@code done} gets its texture, or an error. */
     public void requestPreview(Player player, MapData map, BiConsumer<String, Throwable> done) {
-        Map file = mapPreviewService == null ? null : mapService.findPersistedMap(map);
+        Map file = mapService.findPersistedMap(map);
         if (file == null) {
             done.accept(null, new IllegalStateException("The map is not among the maps of this server"));
             return;

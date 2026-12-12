@@ -48,6 +48,7 @@ public class MapImageService {
     private static final Duration REUSE_MARGIN = Duration.ofMinutes(2);
 
     private final MapService maps;
+    private final MapCatalogService catalog;
     private final Async async;
     private final DetachedMapReadLock readLock;
     private final MapBlobStore blobs;
@@ -61,9 +62,10 @@ public class MapImageService {
     };
 
     @Inject
-    public MapImageService(MapService maps, Async async, DetachedMapReadLock readLock, MapBlobStore blobs,
-                           TomlSecretsConfig secrets) {
+    public MapImageService(MapService maps, MapCatalogService catalog, Async async, DetachedMapReadLock readLock,
+                           MapBlobStore blobs, TomlSecretsConfig secrets) {
         this.maps = maps;
+        this.catalog = catalog;
         this.async = async;
         this.readLock = readLock;
         this.blobs = blobs;
@@ -82,7 +84,7 @@ public class MapImageService {
             if (map == null || map.file == null) return null;
             // A preview drawn for the bytes the catalog hashed is answered without capturing
             // colours on the game thread or reading and hashing the file again.
-            String hash = maps.contentHashFor(map);
+            String hash = catalog.contentHashFor(map);
             MapBlobRefV1 cached = hash == null ? null : cachedPreview(hash, side);
             return cached != null ? new Found(map.file, null, hash, cached)
                     : new Found(map.file, DetachedMapPreview.capture(), null, null);

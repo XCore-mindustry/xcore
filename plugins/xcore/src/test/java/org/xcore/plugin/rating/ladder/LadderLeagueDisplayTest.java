@@ -5,9 +5,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.xcore.plugin.concurrent.Async;
-import org.xcore.plugin.concurrent.StorageExecutor;
+import org.xcore.plugin.concurrent.RealStorageExecutor;
 import org.xcore.plugin.integration.PlayerDisplayRefreshService;
-import org.xcore.plugin.integration.idempotency.InMemoryIdempotencyLedger;
 import org.xcore.plugin.model.PlayerData;
 import org.xcore.plugin.rating.RatingLeague;
 import org.xcore.plugin.rating.RatingPolicy;
@@ -31,7 +30,9 @@ class LadderLeagueDisplayTest {
     @BeforeEach
     void setUp() {
         store = spy(new InMemoryLadderStore());
-        ladder = new LadderService(store, new InMemoryIdempotencyLedger())
+        var ladders = new LadderServiceFixture();
+        ladders.store = store;
+        ladder = ladders.build()
                 .register(new LadderDefinition("duel", "duel-name", RatingPolicy.teamEloV1()));
         refreshService = mock(PlayerDisplayRefreshService.class);
         refreshed = new CountDownLatch(1);
@@ -40,7 +41,7 @@ class LadderLeagueDisplayTest {
             return true;
         });
         display = new LadderLeagueDisplay("duel-league", 10, ladder, refreshService,
-                new Async(new StorageExecutor(2), Runnable::run));
+                new Async(RealStorageExecutor.create(), Runnable::run));
     }
 
     private static Player player(String uuid) {

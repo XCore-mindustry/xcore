@@ -1,31 +1,27 @@
 package org.xcore.plugin.gamemode.pvp.rating;
 
+import org.xcore.plugin.rating.view.MatchPresenters;
+import org.xcore.plugin.rating.view.LadderViewsFixture;
+import org.xcore.plugin.rating.ladder.LadderServiceFixture;
 import org.xcore.plugin.config.TomlSecretsConfig;
 import org.xcore.plugin.integration.profile.ProfileSectionRegistry;
-import org.xcore.plugin.rating.prize.InMemoryPrizeGrantRepository;
-import org.xcore.plugin.rating.season.InMemorySeasonStore;
-import org.xcore.plugin.rating.season.SeasonResolver;
 import org.xcore.plugin.rating.season.SeasonSchedule;
-import org.xcore.plugin.rating.view.LadderViews;
 import mindustry.game.Team;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.xcore.plugin.concurrent.Async;
-import org.xcore.plugin.concurrent.StorageExecutor;
+import org.xcore.plugin.concurrent.RealStorageExecutor;
 import org.xcore.plugin.config.TomlXcoreConfig;
 import org.xcore.plugin.database.repository.PlayerDataRepository;
 import org.xcore.plugin.integration.PlayerDisplayRefreshService;
 import org.xcore.plugin.integration.gamehistory.MatchHistoryRecord;
-import org.xcore.plugin.integration.idempotency.InMemoryIdempotencyLedger;
 import org.xcore.plugin.integration.top.TopCategoryRegistry;
 import org.xcore.plugin.localization.Localization;
 import org.xcore.plugin.model.PlayerData;
 import org.xcore.plugin.rating.ladder.InMemoryLadderStore;
 import org.xcore.plugin.rating.ladder.Ladder;
-import org.xcore.plugin.rating.ladder.LadderService;
 import org.xcore.plugin.rating.season.SeasonAnnouncer;
-import org.xcore.plugin.rating.ladder.LadderSeasons;
 import org.xcore.plugin.rating.ladder.LadderStanding;
 import org.xcore.plugin.rating.match.InMemoryMatchStore;
 import org.xcore.plugin.rating.match.MatchParticipant;
@@ -70,12 +66,15 @@ class MiniPvPRatingSettlerTest {
         TomlXcoreConfig config = new TomlXcoreConfig();
         config.server.name = "mini-pvp";
         SeasonSchedule schedule = SeasonSchedule.from(new TomlSecretsConfig().rating.seasons);
-        MiniPvPLadder miniPvPLadder = new MiniPvPLadder(
-                new LadderService(store, new InMemoryIdempotencyLedger(), LadderSeasons.single(), matches),
-                new TopCategoryRegistry(), new ProfileSectionRegistry(),
-                new LadderViews(new InMemorySeasonStore(), new SeasonResolver(), schedule, playerRepo,
-                        new InMemoryPrizeGrantRepository()),
-                mock(SeasonAnnouncer.class), config);
+        var ladderFixture = new LadderServiceFixture();
+        ladderFixture.store = store;
+        ladderFixture.matches = matches;
+        var viewFixture = new LadderViewsFixture();
+        viewFixture.schedule = schedule;
+        viewFixture.players = playerRepo;
+        MiniPvPLadder miniPvPLadder = new MiniPvPLadder(ladderFixture.build(),
+                new TopCategoryRegistry(), new ProfileSectionRegistry(), viewFixture.build(),
+                mock(SeasonAnnouncer.class), config, new MatchPresenters());
         ladder = miniPvPLadder.ladder();
 
         settler = new MiniPvPRatingSettler(
@@ -85,7 +84,7 @@ class MiniPvPRatingSettlerTest {
                 displayRefresh,
                 gameDataService,
                 // Storage work runs on real threads; the "game thread" continuation runs inline.
-                new Async(new StorageExecutor(4), Runnable::run)
+                new Async(RealStorageExecutor.create(), Runnable::run)
         );
     }
 

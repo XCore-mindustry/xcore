@@ -1,8 +1,8 @@
 package org.xcore.plugin.service;
 
 import arc.util.Strings;
-import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
+import lombok.RequiredArgsConstructor;
 import mindustry.gen.Player;
 import org.xcore.plugin.config.TomlXcoreConfig;
 import org.xcore.plugin.integration.PlayerDisplayRegistry;
@@ -16,20 +16,11 @@ import java.util.List;
 import static mindustry.Vars.netServer;
 
 @Singleton
+@RequiredArgsConstructor
 public class PlayerDisplayService {
 
     private final TomlXcoreConfig config;
     private final PlayerDisplayRegistry displayRegistry;
-
-    @Inject
-    public PlayerDisplayService(TomlXcoreConfig config, PlayerDisplayRegistry displayRegistry) {
-        this.config = config;
-        this.displayRegistry = displayRegistry;
-    }
-
-    public PlayerDisplayService(TomlXcoreConfig config) {
-        this(config, new PlayerDisplayRegistry());
-    }
 
     public String buildDisplayName(PlayerData data, Player player) {
         List<String> parts = new ArrayList<>();

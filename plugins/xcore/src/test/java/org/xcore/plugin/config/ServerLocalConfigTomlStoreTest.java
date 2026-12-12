@@ -65,8 +65,8 @@ class ServerLocalConfigTomlStoreTest {
         ServerLocalConfigTomlStore store = new ServerLocalConfigTomlStore(tomlFile);
 
         TomlXcoreConfig config = new TomlXcoreConfig();
-        config.server.name = null;
-        config.runtime.disabledCommands = null;
+        config.server.name = " ";
+        config.server.autoStartGamemode = "PVP";
 
         store.write(config);
 
@@ -74,7 +74,7 @@ class ServerLocalConfigTomlStoreTest {
                 new Fi(tempDir.toFile())
         );
         assertThat(result.config.server.name).isEqualTo("server");
-        assertThat(result.config.runtime.disabledCommands).isNotNull().isEmpty();
+        assertThat(result.config.server.autoStartGamemode).isEqualTo("pvp");
     }
 
     @Test

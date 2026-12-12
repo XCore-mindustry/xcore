@@ -1,7 +1,9 @@
 package org.xcore.plugin.ui.menu;
 
+import org.xcore.plugin.rating.view.LadderViewsFixture;
+import org.xcore.plugin.rating.season.SeasonLifecycleServiceFixture;
+import org.xcore.plugin.rating.ladder.LadderServiceFixture;
 import org.xcore.plugin.rating.prize.InMemoryPrizeGrantRepository;
-import org.xcore.plugin.rating.season.SeasonPrizes;
 import com.ospx.flubundle.Bundle;
 import com.ospx.flubundle.Localizer;
 import jakarta.inject.Provider;
@@ -15,7 +17,6 @@ import org.xcore.plugin.concurrent.Async;
 import org.xcore.plugin.concurrent.InlineStorageExecutor;
 import org.xcore.plugin.config.TomlSecretsConfig;
 import org.xcore.plugin.database.repository.PlayerDataRepository;
-import org.xcore.plugin.integration.idempotency.InMemoryIdempotencyLedger;
 import org.xcore.plugin.integration.top.TopCategoryRegistry;
 import org.xcore.plugin.model.PlayerData;
 import org.xcore.plugin.rating.RatingPolicy;
@@ -31,7 +32,6 @@ import org.xcore.plugin.rating.season.SeasonAnnouncer;
 import org.xcore.plugin.rating.season.SeasonResolver;
 import org.xcore.plugin.rating.season.SeasonSchedule;
 import org.xcore.plugin.rating.view.LadderViews;
-import org.xcore.plugin.service.moderation.AuditService;
 import org.xcore.plugin.session.Session;
 import org.xcore.plugin.session.SessionService;
 import org.xcore.plugin.ui.MenuService;
@@ -78,16 +78,30 @@ class SeasonMenuTest {
         TomlSecretsConfig config = new TomlSecretsConfig();
         SeasonResolver resolver = new SeasonResolver();
         SeasonSchedule schedule = SeasonSchedule.from(config.rating.seasons);
-        InMemoryIdempotencyLedger ledger = new InMemoryIdempotencyLedger();
         Clock clock = Clock.fixed(START, ZoneOffset.UTC);
-        SeasonLifecycleService lifecycle = new SeasonLifecycleService(seasons, resolver, schedule,
-                new SeasonFinalizer(standings, mock(PlayerDataRepository.class), schedule), SeasonPrizes.NONE, ledger,
-                mock(AuditService.class), config, new Async(InlineStorageExecutor.create(), Runnable::run), clock);
-        ladders = new LadderService(standings, ledger, lifecycle);
+        var seasonFixture = new SeasonLifecycleServiceFixture();
+        seasonFixture.seasons = seasons;
+        seasonFixture.resolver = resolver;
+        seasonFixture.config = config;
+        seasonFixture.schedule = schedule;
+        seasonFixture.finalizer = new SeasonFinalizer(standings, mock(PlayerDataRepository.class), schedule);
+        seasonFixture.clock = clock;
+        SeasonLifecycleService lifecycle = seasonFixture.build();
+        var ladderFixture = new LadderServiceFixture();
+        ladderFixture.store = standings;
+        ladderFixture.ledger = seasonFixture.ledger;
+        ladderFixture.seasons = lifecycle;
+        ladders = ladderFixture.build();
         duel = ladders.register(new LadderDefinition("duel", "top-menu-category-duel", RatingPolicy.teamEloV1()));
         brawl = ladders.register(new LadderDefinition("brawl", "top-menu-category-brawl", RatingPolicy.teamEloV1()));
 
-        views = new LadderViews(seasons, resolver, schedule, mock(PlayerDataRepository.class), grants, clock);
+        var viewFixture = new LadderViewsFixture();
+        viewFixture.seasons = seasons;
+        viewFixture.resolver = resolver;
+        viewFixture.schedule = schedule;
+        viewFixture.grants = grants;
+        viewFixture.clock = clock;
+        views = viewFixture.build();
         announcer = mock(SeasonAnnouncer.class);
         topCategories = new TopCategoryRegistry();
         topCategories.register(views.topCategory("DUEL", 10, duel));

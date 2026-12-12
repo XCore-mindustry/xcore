@@ -4,7 +4,6 @@ import arc.util.Log;
 import io.avaje.inject.PostConstruct;
 import io.avaje.inject.PreDestroy;
 import org.xcore.plugin.startup.ShutdownOrder;
-import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import org.jspecify.annotations.Nullable;
 import org.xcore.plugin.common.PLog;
@@ -79,7 +78,6 @@ public class SeasonLifecycleService implements LadderSeasons {
     private final Set<String> announced = ConcurrentHashMap.newKeySet();
     private final ScheduledTasks tasks = new ScheduledTasks(SeasonLifecycleService.class);
 
-    @Inject
     public SeasonLifecycleService(SeasonStore store,
                                   SeasonResolver resolver,
                                   SeasonSchedule schedule,
@@ -90,30 +88,16 @@ public class SeasonLifecycleService implements LadderSeasons {
                                   TomlSecretsConfig config,
                                   Async async,
                                   Clock clock) {
-        this(store, resolver, schedule, finalizer, prizes, ledgerFactory.create(LEDGER_ID), audit, config, async,
-                clock);
-    }
-
-    public SeasonLifecycleService(SeasonStore store,
-                                  SeasonResolver resolver,
-                                  SeasonSchedule schedule,
-                                  SeasonFinalizer finalizer,
-                                  SeasonPrizes prizes,
-                                  PluginIdempotencyLedger ledger,
-                                  AuditService audit,
-                                  TomlSecretsConfig config,
-                                  Async async,
-                                  Clock clock) {
-        this.store = Objects.requireNonNull(store, "store");
-        this.resolver = Objects.requireNonNull(resolver, "resolver");
-        this.schedule = Objects.requireNonNull(schedule, "schedule");
-        this.finalizer = Objects.requireNonNull(finalizer, "finalizer");
-        this.prizes = Objects.requireNonNull(prizes, "prizes");
-        this.ledger = Objects.requireNonNull(ledger, "ledger");
-        this.audit = Objects.requireNonNull(audit, "audit");
-        this.config = Objects.requireNonNull(config, "config");
-        this.async = Objects.requireNonNull(async, "async");
-        this.clock = Objects.requireNonNull(clock, "clock");
+        this.store = store;
+        this.resolver = resolver;
+        this.schedule = schedule;
+        this.finalizer = finalizer;
+        this.prizes = prizes;
+        this.ledger = ledgerFactory.create(LEDGER_ID);
+        this.audit = audit;
+        this.config = config;
+        this.async = async;
+        this.clock = clock;
     }
 
     @PostConstruct

@@ -45,19 +45,6 @@ public class RedisDiscordLinkCodeStore {
             if redis.call('GET', reverse) == ARGV[2] then redis.call('DEL', reverse) end
             return value
             """;
-    static final String INVALIDATE_SCRIPT = """
-            local code = redis.call('GET', KEYS[1])
-            if not code then return 0 end
-            local key = 'xcore:discord-link:code:' .. code
-            local value = redis.call('GET', key)
-            if value then
-              local p = cjson.decode(value)
-              if p.playerUuid == ARGV[1] and p.server == ARGV[2] then redis.call('DEL', key) end
-            end
-            redis.call('DEL', KEYS[1])
-            return 1
-            """;
-
     private final RedisNetworkBackend backend;
     private final Gson redisGson;
     private final TomlXcoreConfig config;
@@ -157,24 +144,6 @@ public class RedisDiscordLinkCodeStore {
         );
     }
 
-    public boolean invalidatePendingByPlayerUuid(String playerUuid) {
-        if (playerUuid == null || playerUuid.isBlank()) {
-            return false;
-        }
-
-        return invalidatePendingByPlayerUuidAsync(playerUuid).toCompletableFuture().join();
-    }
-
-    public CompletionStage<Boolean> invalidatePendingByPlayerUuidAsync(String playerUuid) {
-        if (playerUuid == null || playerUuid.isBlank()) {
-            return CompletableFuture.completedFuture(false);
-        }
-
-        return backend.withAsyncCommands(commands -> commands.<Long>eval(INVALIDATE_SCRIPT, ScriptOutputType.INTEGER,
-                new String[]{playerKey(playerUuid)}, playerUuid, config.server.name)
-                .toCompletableFuture().orTimeout(500, TimeUnit.MILLISECONDS).thenApply(value -> value == 1L), false);
-    }
-
     public LinkCodePayload claimCode(LinkCodePayload expected) {
         return claimCodeAsync(expected).toCompletableFuture().join();
     }
@@ -185,14 +154,6 @@ public class RedisDiscordLinkCodeStore {
                 new String[]{codeKey(expected.code())}, redisGson.toJson(expected), normalizeCode(expected.code()))
                 .toCompletableFuture().orTimeout(500, TimeUnit.MILLISECONDS)
                 .thenApply(json -> json == null ? null : redisGson.fromJson(json, LinkCodePayload.class)), null);
-    }
-
-    public boolean consumeCode(String code) {
-        return consumeCodeAsync(code).toCompletableFuture().join();
-    }
-
-    public CompletionStage<Boolean> consumeCodeAsync(String code) {
-        return findByCodeAsync(code).thenCompose(payload -> claimCodeAsync(payload).thenApply(value -> value != null));
     }
 
     private String codeKey(String code) {

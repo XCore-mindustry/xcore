@@ -7,6 +7,7 @@ import org.junit.jupiter.api.*;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
+import org.xcore.plugin.concurrent.RealStorageExecutor;
 import org.xcore.plugin.concurrent.StorageExecutor;
 import org.xcore.plugin.config.*;
 import org.xcore.plugin.database.MongoTransactions;
@@ -39,8 +40,8 @@ class PlayerTotalsStoreIntegrationTest {
         new V8__CreatePlayerTotals().up(db);
         db.getCollection("games_v2").createIndex(new Document("match_id", 1), new com.mongodb.client.model.IndexOptions().unique(true).sparse(true));
         var config = new TomlXcoreConfig(); config.statistics.enabled = true;
-        storage = new StorageExecutor(4);
-        store = new PlayerTotalsStore(db, new MongoTransactions(client), storage, config, new TomlSecretsConfig());
+        storage = RealStorageExecutor.create();
+        store = new PlayerTotalsStore(db, new MongoTransactions(client), storage, config, new TomlSecretsConfig(), null);
     }
     @AfterEach void stopStorage() { storage.shutdown(); }
     private Document game(String uuid, long end, boolean win) {
@@ -149,7 +150,8 @@ class PlayerTotalsStoreIntegrationTest {
                 com.mongodb.MongoClientSettings.getDefaultCodecRegistry(),
                 org.bson.codecs.configuration.CodecRegistries.fromProviders(org.bson.codecs.pojo.PojoCodecProvider.builder().automatic(true).build()));
         var typed = db.withCodecRegistry(registry);
-        var repository = new org.xcore.plugin.database.repository.GameDataRepository(typed, null,
+        var repository = new org.xcore.plugin.database.repository.GameDataRepository(typed,
+                org.mockito.Mockito.mock(org.xcore.plugin.database.ReactiveMongoStore.class, org.mockito.Mockito.RETURNS_DEEP_STUBS),
                 new TomlSecretsConfig(), store, storage, null);
         var player = org.xcore.plugin.model.PlayerGameStats.builder().uuid("typed").participantUuid("typed")
                 .joinTime(1_000).playedToEnd(true).isWinner(true).finalTeam("blue")

@@ -7,8 +7,6 @@ import org.xcore.plugin.model.PlayerData;
 import org.xcore.plugin.permission.Actor;
 import org.xcore.plugin.session.Session;
 
-import java.time.Duration;
-
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
@@ -54,9 +52,5 @@ class ModerationActorTest {
     void noFallback() {
         assertThatThrownBy(() -> ModerationActor.of((Actor) null)).isInstanceOf(NullPointerException.class);
         assertThatThrownBy(() -> ModerationActor.of(" ", "42")).isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> MuteCommand.byId(1, null, Duration.ofMinutes(1))).isInstanceOf(NullPointerException.class);
-        assertThatThrownBy(() -> BanCommand.byId(1, null, Duration.ofMinutes(1))).isInstanceOf(NullPointerException.class);
-        assertThatThrownBy(() -> UnmuteCommand.byId(1, null)).isInstanceOf(NullPointerException.class);
-        assertThatThrownBy(() -> UnbanCommand.byId(1, null)).isInstanceOf(NullPointerException.class);
     }
 }

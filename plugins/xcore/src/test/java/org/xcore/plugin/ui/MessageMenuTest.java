@@ -61,6 +61,7 @@ class MessageMenuTest {
 
         session = session();
         when(sessionService.get("viewer-1")).thenReturn(session);
+        when(privateMessageService.send(any(), anyInt(), any())).thenReturn(java.util.concurrent.CompletableFuture.completedFuture(true));
 
         message = new PrivateMessage();
         message.id = new ObjectId();

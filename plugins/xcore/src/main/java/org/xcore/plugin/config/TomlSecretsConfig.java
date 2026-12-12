@@ -26,54 +26,20 @@ public class TomlSecretsConfig implements SelfNormalizing {
     public CasesConfig cases = new CasesConfig();
 
     public void normalize() {
-        if (database == null) {
-            database = new DatabaseConfig();
-        }
-        if (externalLinks == null) {
-            externalLinks = new ExternalLinksConfig();
-        }
-        if (moderation == null) {
-            moderation = new ModerationConfig();
-        }
-        moderation.normalize();
-        if (chat == null) {
-            chat = new ChatConfig();
-        }
-        chat.normalize();
-        if (maps == null) {
-            maps = new MapsConfig();
-        }
         maps.normalize();
-        if (pagination == null) {
-            pagination = new PaginationConfig();
-        }
-        if (messages == null) {
-            messages = new MessagesConfig();
-        }
-        messages.normalize();
-        if (translation == null) {
-            translation = new TranslationSection();
-        }
         translation.normalize();
-        if (rating == null) {
-            rating = new RatingConfig();
-        }
         rating.normalize();
-        if (cases == null) {
-            cases = new CasesConfig();
-        }
         cases.normalize();
     }
 
+    /** Call on a normalized config, as {@link ConfigTomlLoader} returns it. */
     public void validate(Fi secretsFile) {
-        normalize();
-
         var errors = new ArrayList<String>();
 
-        if (database.mongoConnectionString == null || database.mongoConnectionString.isBlank()) {
+        if (database.mongoConnectionString.isBlank()) {
             errors.add("database.mongo_connection_string");
         }
-        if (database.name == null || database.name.isBlank()) {
+        if (database.name.isBlank()) {
             errors.add("database.name");
         }
 
@@ -118,12 +84,6 @@ public class TomlSecretsConfig implements SelfNormalizing {
     public static class ModerationConfig {
         public VotekickConfig votekick = new VotekickConfig();
 
-        public void normalize() {
-            if (votekick == null) {
-                votekick = new VotekickConfig();
-            }
-        }
-
         public static class VotekickConfig {
             public int minPlayTimeMinutes = 60;
             public int banDurationMinutes = 30;
@@ -133,12 +93,6 @@ public class TomlSecretsConfig implements SelfNormalizing {
 
     public static class ChatConfig {
         public GlobalConfig global = new GlobalConfig();
-
-        public void normalize() {
-            if (global == null) {
-                global = new GlobalConfig();
-            }
-        }
 
         public static class GlobalConfig {
             public int minPlayTimeMinutes = 240;
@@ -151,16 +105,7 @@ public class TomlSecretsConfig implements SelfNormalizing {
         public TrashConfig trash = new TrashConfig();
 
         public void normalize() {
-            if (voting == null) {
-                voting = new VotingConfig();
-            }
-            if (checks == null) {
-                checks = new ChecksConfig();
-            }
             checks.normalize();
-            if (trash == null) {
-                trash = new TrashConfig();
-            }
             trash.normalize();
         }
 
@@ -218,7 +163,7 @@ public class TomlSecretsConfig implements SelfNormalizing {
                     maxTiles = defaults.maxTiles;
                 }
                 var normalizedSeverities = new java.util.TreeMap<String, String>();
-                if (severities != null) severities.forEach((code, value) -> {
+                severities.forEach((code, value) -> {
                     String severity = normalizeSeverity(code, value);
                     if (severity != null) {
                         normalizedSeverities.put(code, severity);
@@ -230,12 +175,10 @@ public class TomlSecretsConfig implements SelfNormalizing {
                     }
                 });
                 severities = new LinkedHashMap<>(normalizedSeverities);
-                if (profiles == null) {
-                    profiles = defaultProfiles();
-                }
                 // A profiles table in the file replaces the whole map; bounds added for another profile
                 // must not silently switch the Tower Defence policy off.
                 defaultProfiles().forEach(profiles::putIfAbsent);
+                // `id = ""` under [maps.checks.profiles] leaves a null entry, which stands for a profile with defaults.
                 profiles.replaceAll((id, config) -> {
                     ProfileConfig normalized = config == null ? new ProfileConfig() : config;
                     normalized.repair("profiles." + id, problems);
@@ -269,20 +212,9 @@ public class TomlSecretsConfig implements SelfNormalizing {
                 public int minHeight = 0;
                 public int maxHeight = 0;
 
-                public void normalize() {
-                    repair("profile", new ArrayList<>());
-                }
-
                 void repair(String path, List<String> problems) {
-                    ProfileConfig defaults = new ProfileConfig();
-                    if (roadFloor == null) {
-                        roadFloor = "";
-                    }
-                    if (borderWall == null) {
-                        borderWall = "";
-                    }
                     if (!Double.isFinite(borderTolerance) || borderTolerance < 0 || borderTolerance > 1) {
-                        borderTolerance = defaults.borderTolerance;
+                        borderTolerance = new ProfileConfig().borderTolerance;
                     }
                     minWidth = bound(minWidth, path + ".min_width", problems);
                     maxWidth = bound(maxWidth, path + ".max_width", problems);
@@ -324,15 +256,6 @@ public class TomlSecretsConfig implements SelfNormalizing {
         @JsonProperty("private")
         public PrivateConfig privateMessages = new PrivateConfig();
 
-        public void normalize() {
-            if (history == null) {
-                history = new HistoryConfig();
-            }
-            if (privateMessages == null) {
-                privateMessages = new PrivateConfig();
-            }
-        }
-
         public static class HistoryConfig {
             public int maxHistory = 16;
         }
@@ -349,9 +272,6 @@ public class TomlSecretsConfig implements SelfNormalizing {
         public SeasonsConfig seasons = new SeasonsConfig();
 
         public void normalize() {
-            if (seasons == null) {
-                seasons = new SeasonsConfig();
-            }
             seasons.normalize();
         }
     }
@@ -369,16 +289,13 @@ public class TomlSecretsConfig implements SelfNormalizing {
 
         public void normalize() {
             SeasonsConfig defaults = new SeasonsConfig();
-            if (length == null || length.isBlank()) {
+            if (length.isBlank()) {
                 length = defaults.length;
             }
-            if (timezone == null || timezone.isBlank()) {
+            if (timezone.isBlank()) {
                 timezone = defaults.timezone;
             }
-            if (noticeThresholds == null) {
-                noticeThresholds = defaults.noticeThresholds;
-            }
-            if (settlementGrace == null || settlementGrace.isBlank()) {
+            if (settlementGrace.isBlank()) {
                 settlementGrace = defaults.settlementGrace;
             }
             if (podiumSize <= 0) {
@@ -387,7 +304,7 @@ public class TomlSecretsConfig implements SelfNormalizing {
             if (podiumMinMatches < 0) {
                 podiumMinMatches = defaults.podiumMinMatches;
             }
-            if (reset == null || reset.isBlank()) {
+            if (reset.isBlank()) {
                 reset = defaults.reset;
             }
         }
@@ -399,13 +316,7 @@ public class TomlSecretsConfig implements SelfNormalizing {
         public NoticesConfig notices = new NoticesConfig();
 
         public void normalize() {
-            if (reports == null) {
-                reports = new ReportsConfig();
-            }
             reports.normalize();
-            if (notices == null) {
-                notices = new NoticesConfig();
-            }
             notices.normalize();
         }
 
@@ -468,9 +379,10 @@ public class TomlSecretsConfig implements SelfNormalizing {
         public Map<String, ProviderConfig> providers = defaultProviders();
 
         public void normalize() {
-            if (providers == null || providers.isEmpty()) {
+            if (providers.isEmpty()) {
                 providers = defaultProviders();
             }
+            // `google = ""` in the file leaves a null entry, which stands for a provider with defaults.
             providers.replaceAll((id, config) -> {
                 ProviderConfig normalized = config == null ? new ProviderConfig() : config;
                 normalized.normalize();
@@ -499,28 +411,26 @@ public class TomlSecretsConfig implements SelfNormalizing {
             public Set<String> supportedLanguages = new LinkedHashSet<>();
 
             public void normalize() {
-                if (type == null || type.isBlank()) {
-                    type = "google";
+                ProviderConfig defaults = new ProviderConfig();
+                if (type.isBlank()) {
+                    type = defaults.type;
                 }
                 if ("openai".equalsIgnoreCase(type)) {
-                    if (baseUrl == null || baseUrl.isBlank()) {
+                    if (baseUrl.isBlank()) {
                         baseUrl = "https://api.openai.com/v1";
                     }
-                    if (model == null || model.isBlank()) {
+                    if (model.isBlank()) {
                         model = "gpt-5.4";
                     }
                 }
-                if (apiMode != null && !apiMode.isBlank()) {
+                if (!apiMode.isBlank()) {
                     apiMode = apiMode.trim().toLowerCase();
                 }
                 if (timeoutSeconds <= 0) {
-                    timeoutSeconds = 15;
+                    timeoutSeconds = defaults.timeoutSeconds;
                 }
                 if (maxRetries < 0) {
-                    maxRetries = 1;
-                }
-                if (supportedLanguages == null) {
-                    supportedLanguages = new LinkedHashSet<>();
+                    maxRetries = defaults.maxRetries;
                 }
             }
         }

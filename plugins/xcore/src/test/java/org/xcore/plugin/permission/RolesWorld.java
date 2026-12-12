@@ -2,6 +2,8 @@ package org.xcore.plugin.permission;
 
 import jakarta.inject.Provider;
 import mindustry.gen.Player;
+import org.xcore.plugin.concurrent.StorageExecutor;
+import org.xcore.plugin.config.TomlXcoreConfig;
 import org.xcore.plugin.database.MongoTransactions;
 import org.xcore.plugin.model.AuditAppendCommand;
 import org.xcore.plugin.model.AuditAppendResult;
@@ -9,13 +11,16 @@ import org.xcore.plugin.model.PlayerData;
 import org.xcore.plugin.permission.grant.GrantDocument;
 import org.xcore.plugin.permission.grant.InMemoryGrantStore;
 import org.xcore.plugin.permission.grant.PermissionGrants;
-import org.xcore.plugin.permission.role.PermissionModelLoader;
 import org.xcore.plugin.permission.role.PermissionRoles;
 import org.xcore.plugin.permission.role.PermissionSet;
 import org.xcore.plugin.service.moderation.AuditService;
 import org.xcore.plugin.session.Session;
 import org.xcore.plugin.session.SessionService;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -120,13 +125,43 @@ public final class RolesWorld {
         }
     }
 
+    /** A directory holding {@link #ROLES} as the role file. */
+    private static final String ROLES_DIRECTORY = writeRoles();
+
     /** The roles of {@link #ROLES} on a server called main, for tests that need no world. */
-    private static final PermissionRoles MAIN =
-            PermissionRoles.of(PermissionModelLoader.parse(ROLES), "main", false, new MutableClock());
+    private static final PermissionRoles MAIN = roles("main", false, new MutableClock());
+
+    /** The roles of {@link #ROLES}, read from the role file the way the server reads it. */
+    public static PermissionRoles roles(String serverName, boolean trustNativeAdmins, Clock clock) {
+        TomlXcoreConfig config = new TomlXcoreConfig();
+        config.server.name = serverName;
+        config.permissions.trustNativeAdmins = trustNativeAdmins;
+        config.paths.globalConfigDirectory = ROLES_DIRECTORY;
+        return new PermissionRoles(config, clock);
+    }
+
+    private static String writeRoles() {
+        try {
+            Path directory = Files.createTempDirectory("xcore-roles");
+            Path file = Files.writeString(directory.resolve(PermissionRoles.FILE_NAME), ROLES);
+            file.toFile().deleteOnExit();
+            directory.toFile().deleteOnExit();
+            return directory.toString();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
 
     /** A permission service over the roles of {@link #ROLES} that finds sessions in {@code sessions}. */
     public static PermissionService permissions(Provider<SessionService> sessions) {
         return new PermissionService(sessions, MAIN);
+    }
+
+    /** A permission service whose registry holds {@code session}, for a session a test builds by hand. */
+    public static PermissionService permissionsFor(Session session) {
+        SessionService registry = mock(SessionService.class);
+        when(registry.get((String) any())).thenReturn(session);
+        return permissions(() -> registry);
     }
 
     /** Gives {@code session} the role admin and logs it in, the way a trusted admin joins. */
@@ -167,10 +202,15 @@ public final class RolesWorld {
         this.serverName = serverName;
         this.clock = clock;
         this.store = store;
-        this.roles = PermissionRoles.of(PermissionModelLoader.parse(ROLES), serverName, trustNativeAdmins, clock);
+        this.roles = roles(serverName, trustNativeAdmins, clock);
         this.permissions = new PermissionService(() -> sessionService, roles);
         this.staff = new StaffAccess(roles);
-        this.sessions = new PermissionSessions(roles, store, () -> sessionService, staff, io, main);
+        StorageExecutor storage = mock(StorageExecutor.class);
+        doAnswer(call -> {
+            io.execute(call.getArgument(0));
+            return null;
+        }).when(storage).execute(any());
+        this.sessions = new PermissionSessions(roles, store, () -> sessionService, staff, storage, main::execute);
 
         when(sessionService.get(anyString())).thenAnswer(call -> online.get(call.<String>getArgument(0)));
         when(sessionService.get(any(Player.class))).thenAnswer(call -> online.get(call.<Player>getArgument(0).uuid()));

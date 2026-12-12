@@ -7,10 +7,12 @@ import org.incendo.cloud.annotations.Argument;
 import org.incendo.cloud.annotations.Command;
 import org.xcore.plugin.cloud.XCoreSender;
 import org.xcore.plugin.command.controller.CloudServerController;
+import org.xcore.plugin.concurrent.Async;
 import org.xcore.plugin.config.TomlXcoreConfig;
 import org.xcore.plugin.database.repository.PlayerDataRepository;
 import org.xcore.plugin.model.PlayerData;
 import org.xcore.plugin.player.Badge;
+import org.xcore.plugin.service.FindService;
 import org.xcore.plugin.service.NetworkService;
 import org.xcore.plugin.service.PlayerDisplayService;
 import org.xcore.plugin.session.Session;
@@ -26,22 +28,28 @@ import java.util.stream.Collectors;
 public class BadgeAdminController implements CloudServerController {
 
     private final SessionService sessionService;
+    private final FindService find;
     private final NetworkService network;
     private final PlayerDisplayService playerDisplayService;
     private final PlayerDataRepository playerDataRepository;
     private final TomlXcoreConfig config;
+    private final Async async;
 
     @Inject
     public BadgeAdminController(SessionService sessionService,
+                                FindService find,
                                 NetworkService network,
                                 PlayerDisplayService playerDisplayService,
                                 PlayerDataRepository playerDataRepository,
-                                TomlXcoreConfig config) {
+                                TomlXcoreConfig config,
+                                Async async) {
         this.sessionService = sessionService;
+        this.find = find;
         this.network = network;
         this.playerDisplayService = playerDisplayService;
         this.playerDataRepository = playerDataRepository;
         this.config = config;
+        this.async = async;
     }
 
     @Command("badge grant <player> <id>")
@@ -68,7 +76,26 @@ public class BadgeAdminController implements CloudServerController {
     }
 
     private void changeBadge(XCoreSender sender, String playerRef, String badgeId, boolean grant) {
-        PlayerData target = resolveTarget(playerRef);
+        if (playerRef == null || playerRef.isBlank()) {
+            Log.err("Player not found.");
+            return;
+        }
+        String cleanRef = playerRef.trim();
+        PlayerData online = findOnline(cleanRef);
+        if (online != null) {
+            changeBadge(online, badgeId, grant);
+            return;
+        }
+        async.onMain(find.resolvePlayerDataAsync(cleanRef), (target, error) -> {
+            if (error != null) {
+                Log.err("Player lookup of '" + cleanRef + "' failed", error);
+                return;
+            }
+            changeBadge(target, badgeId, grant);
+        });
+    }
+
+    private void changeBadge(PlayerData target, String badgeId, boolean grant) {
         if (target == null) {
             Log.err("Player not found.");
             return;
@@ -136,17 +163,14 @@ public class BadgeAdminController implements CloudServerController {
     }
 
     private void persistBadgeState(PlayerData target) {
-        playerDataRepository.replaceUnlockedBadges(target.uuid, copyBadges(target.unlockedBadges));
-        playerDataRepository.setActiveBadge(target.uuid, target.activeBadge == null ? "" : target.activeBadge);
+        playerDataRepository.replaceUnlockedBadgesAsync(target.uuid, copyBadges(target.unlockedBadges));
+        playerDataRepository.setActiveBadgeAsync(target.uuid, target.activeBadge == null ? "" : target.activeBadge);
     }
 
     private Set<String> copyBadges(Set<String> badges) {
         return badges == null ? Set.of() : Set.copyOf(badges);
     }
-    private PlayerData resolveTarget(String playerRef) {
-        if (playerRef == null || playerRef.isBlank()) return null;
-        String cleanRef = playerRef.trim();
-
+    private PlayerData findOnline(String cleanRef) {
         for (Session session : sessionService.getAllCachedSnapshot()) {
             if (session == null || session.data == null) continue;
             if (cleanRef.equalsIgnoreCase(session.data.uuid)
@@ -158,6 +182,6 @@ public class BadgeAdminController implements CloudServerController {
             }
         }
 
-        return sessionService.resolvePlayerData(cleanRef);
+        return null;
     }
 }

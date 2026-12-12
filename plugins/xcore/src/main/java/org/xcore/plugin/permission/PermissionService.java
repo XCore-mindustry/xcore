@@ -1,18 +1,16 @@
 package org.xcore.plugin.permission;
 
-import jakarta.inject.Inject;
 import jakarta.inject.Provider;
 import jakarta.inject.Singleton;
+import lombok.RequiredArgsConstructor;
 import mindustry.gen.Player;
 import org.xcore.plugin.cloud.XCoreSender;
 import org.xcore.plugin.cloud.exception.XCoreCommandException;
-import org.xcore.plugin.permission.role.PermissionModel;
 import org.xcore.plugin.permission.role.PermissionRoles;
 import org.xcore.plugin.permission.role.PermissionSet;
 import org.xcore.plugin.session.Session;
 import org.xcore.plugin.session.SessionService;
 
-import java.time.Clock;
 import java.util.Optional;
 
 /**
@@ -22,6 +20,7 @@ import java.util.Optional;
  * safe on the game thread.
  */
 @Singleton
+@RequiredArgsConstructor
 public class PermissionService {
 
     public static final String ACCESS_DENIED_KEY = "error-access-denied";
@@ -32,20 +31,6 @@ public class PermissionService {
 
     private final Provider<SessionService> sessions;
     private final PermissionRoles roles;
-
-    @Inject
-    public PermissionService(Provider<SessionService> sessions, PermissionRoles roles) {
-        this.sessions = sessions;
-        this.roles = roles;
-    }
-
-    /**
-     * Without a session registry or a role file: a session is trusted to be current as long as
-     * its player is connected, and holds what its own set gives.
-     */
-    public PermissionService() {
-        this(null, PermissionRoles.of(PermissionModel.EMPTY, "server", false, Clock.systemUTC()));
-    }
 
     /**
      * The check Cloud runs for a command. An empty permission is Cloud's way of saying the
@@ -128,7 +113,7 @@ public class PermissionService {
         if (!isCurrent(session)) {
             return new Explanation(node, false, "stale session");
         }
-        return explain(session.player, registry() == null ? session : current(session.player), node);
+        return explain(session.player, current(session.player), node);
     }
 
     public Explanation explain(Player player, String node) {
@@ -159,26 +144,17 @@ public class PermissionService {
      * for the player only while the registry holds a session of the very same connection.
      */
     private boolean isCurrent(Session session) {
-        SessionService registry = registry();
-        if (registry == null) {
-            return true;
-        }
-        Session registered = registry.get(session.player.uuid());
+        Session registered = sessions.get().get(session.player.uuid());
         return registered != null && registered.player == session.player;
     }
 
     /** The session that speaks for this very connection, or null. */
     private Session current(Player player) {
-        SessionService registry = registry();
-        if (registry == null || player == null) {
+        if (player == null) {
             return null;
         }
-        Session session = registry.get(player.uuid());
+        Session session = sessions.get().get(player.uuid());
         return session != null && session.player == player ? session : null;
-    }
-
-    private SessionService registry() {
-        return sessions != null ? sessions.get() : null;
     }
 
     private static Explanation undeclared(String node) {

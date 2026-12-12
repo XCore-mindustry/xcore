@@ -149,16 +149,8 @@ public class TranslationMetricsService {
         }, false);
     }
 
-    public Map<String, String> readGlobalTotals() {
-        return readGlobalTotalsAsync().toCompletableFuture().join();
-    }
-
     public CompletionStage<Map<String, String>> readGlobalTotalsAsync() {
         return isEnabled() ? read(globalTotalsKey()) : CompletableFuture.completedFuture(Map.of());
-    }
-
-    public Map<String, String> readProviderTotals(String providerId) {
-        return readProviderTotalsAsync(providerId).toCompletableFuture().join();
     }
 
     public CompletionStage<Map<String, String>> readProviderTotalsAsync(String providerId) {
@@ -168,16 +160,8 @@ public class TranslationMetricsService {
         return read(providerTotalsKey(providerId));
     }
 
-    public Map<String, String> readCurrentMinuteGlobal() {
-        return readCurrentMinuteGlobalAsync().toCompletableFuture().join();
-    }
-
     public CompletionStage<Map<String, String>> readCurrentMinuteGlobalAsync() {
         return isEnabled() ? read(globalMinuteKey()) : CompletableFuture.completedFuture(Map.of());
-    }
-
-    public Map<String, String> readCurrentMinuteProvider(String providerId) {
-        return readCurrentMinuteProviderAsync(providerId).toCompletableFuture().join();
     }
 
     public CompletionStage<Map<String, String>> readCurrentMinuteProviderAsync(String providerId) {

@@ -2,19 +2,19 @@ package org.xcore.plugin.service.map;
 
 import arc.files.Fi;
 import com.google.gson.Gson;
-import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
+import lombok.RequiredArgsConstructor;
 import mindustry.Vars;
 import org.xcore.plugin.common.PLog;
 import org.xcore.plugin.config.TomlSecretsConfig;
 import org.xcore.plugin.map.domain.MapContentHash;
 import org.xcore.plugin.model.MapDiscordUpload;
 
+import java.time.Clock;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
-import java.util.function.LongSupplier;
 
 /**
  * Map files a server set aside instead of deleting them: removed, or replaced by an upload.
@@ -29,22 +29,13 @@ import java.util.function.LongSupplier;
  * transport handler runs where it removes the map.</p>
  */
 @Singleton
+@RequiredArgsConstructor
 public class MapTrash {
     private static final Gson GSON = new Gson();
     private static final int ID_NAME_LENGTH = 100;
 
     private final TomlSecretsConfig secrets;
-    private final LongSupplier clock;
-
-    @Inject
-    public MapTrash(TomlSecretsConfig secrets) {
-        this(secrets, System::currentTimeMillis);
-    }
-
-    MapTrash(TomlSecretsConfig secrets, LongSupplier clock) {
-        this.secrets = secrets;
-        this.clock = clock;
-    }
+    private final Clock clock;
 
     public enum Reason { removed, replaced }
 
@@ -92,7 +83,7 @@ public class MapTrash {
         if (fileName == null || bytes == null) return Optional.empty();
         try {
             if (hash == null) hash = MapContentHash.ofContent(bytes).asHex();
-            long now = clock.getAsLong();
+            long now = clock.millis();
             String id = trashId(now, hash, fileName);
             Fi dir = directory();
             dir.mkdirs();
@@ -146,7 +137,7 @@ public class MapTrash {
     /** Deletes entries past the retention period, and the oldest beyond the size cap. */
     public synchronized void prune() {
         var config = secrets.maps.trash;
-        long cutoff = clock.getAsLong() - config.retentionDays * 86_400_000L;
+        long cutoff = clock.millis() - config.retentionDays * 86_400_000L;
         var entries = list();
         for (int i = 0; i < entries.size(); i++) {
             var entry = entries.get(i);

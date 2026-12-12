@@ -9,6 +9,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.xcore.plugin.permission.RolesWorld;
 import org.xcore.plugin.config.TomlSecretsConfig;
 import org.xcore.plugin.database.repository.GameDataRepository;
 import org.xcore.plugin.database.repository.PlayerDataRepository;
@@ -19,12 +20,11 @@ import org.xcore.plugin.model.PlayerData;
 import org.xcore.plugin.model.PlayerStatsOverview;
 import org.xcore.plugin.player.Badge;
 import org.xcore.plugin.service.PlayerDisplayService;
-import org.xcore.plugin.service.PlayerProfileSettingsService;
 import org.xcore.plugin.session.Session;
 import org.xcore.plugin.session.SessionService;
-import org.xcore.plugin.ui.menu.AuditHistoryMenu;
 import org.xcore.plugin.ui.menu.PlayerMenu;
 import org.xcore.testkit.ui.DeterministicUiLoop;
+import org.xcore.plugin.ui.menu.PlayerMenuFixture;
 
 import java.util.Locale;
 import java.util.Set;
@@ -98,6 +98,7 @@ class PlayerProfileUiClientIntegrationTest {
                 player,
                 data
         );
+        session.permissions = RolesWorld.permissionsFor(session);
         when(sessionService.get(anyString())).thenReturn(session);
         when(sessionService.streamCached()).thenAnswer(inv -> Stream.of(session));
         when(sessionService.getCachedCount()).thenReturn(1);
@@ -120,19 +121,14 @@ class PlayerProfileUiClientIntegrationTest {
         PlayerDisplayService displayService = mock(PlayerDisplayService.class);
         when(displayService.resolveBaseName(any(), any())).thenReturn("TestUser");
 
-        playerMenu = new PlayerMenu(
-                new TomlSecretsConfig(),
-                sessionService,
-                gameDataRepo,
-                playerDataRepo,
-                bundle,
-                displayService,
-                mock(PlayerProfileSettingsService.class),
-                mock(AuditHistoryMenu.class),
-                menuService,
-                null,
-                null
-        );
+        var fixture = new PlayerMenuFixture();
+        fixture.sessions = sessionService;
+        fixture.games = gameDataRepo;
+        fixture.players = playerDataRepo;
+        fixture.bundle = bundle;
+        fixture.display = displayService;
+        fixture.menus = menuService;
+        playerMenu = fixture.build();
     }
 
     @AfterEach

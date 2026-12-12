@@ -29,8 +29,7 @@ import org.xcore.plugin.model.AggregatedPlayerStats;
 import org.xcore.plugin.model.ModeStatsSummary;
 import org.xcore.plugin.model.PlayerData;
 import org.xcore.plugin.model.PlayerStatsOverview;
-import org.xcore.plugin.service.PlayerDisplayService;
-import org.xcore.plugin.service.PlayerProfileSettingsService;
+import org.xcore.plugin.permission.RolesWorld;
 import org.xcore.plugin.session.Session;
 import org.xcore.plugin.session.SessionService;
 import org.xcore.plugin.ui.kit.LayoutAssert;
@@ -40,7 +39,9 @@ import org.xcore.plugin.ui.menu.PlayerSettingsUiController;
 import org.xcore.plugin.ui.menu.ProfileDetails;
 import org.xcore.plugin.ui.menu.TopMenu;
 import org.xcore.plugin.ui.menu.TopUiController;
+import org.xcore.plugin.ui.menu.TopView;
 import org.xcore.testkit.ui.MenuFixtures;
+import org.xcore.plugin.ui.menu.PlayerMenuFixture;
 
 import java.io.IOException;
 import java.nio.file.Path;
@@ -105,6 +106,7 @@ class MenuRenderFixtureTest {
         player.con = mock(NetConnection.class);
         session = new Session(new TomlSecretsConfig(), Bundle.INSTANCE, menus,
                 mock(PlayerDataRepository.class), player, data);
+        session.permissions = RolesWorld.permissionsFor(session);
         when(sessions.get(anyString())).thenReturn(session);
     }
 
@@ -118,9 +120,10 @@ class MenuRenderFixtureTest {
     @FieldSource("org.xcore.plugin.ui.kit.LayoutAssert#LANGUAGES")
     void exportLocalizedMenus(String language) throws IOException {
         session.localization = LayoutAssert.localization(language);
-        PlayerMenu players = new PlayerMenu(new TomlSecretsConfig(), sessions, null, null,
-                Bundle.INSTANCE, mock(PlayerDisplayService.class), mock(PlayerProfileSettingsService.class),
-                null, menus, null, null);
+        var playerMenu = new PlayerMenuFixture();
+        playerMenu.sessions = sessions;
+        playerMenu.menus = menus;
+        PlayerMenu players = playerMenu.build();
         for (var tab : PlayerSettingsUiController.Tab.values()) {
             fixture = "settings-" + language + "-" + tab.name().toLowerCase(Locale.ROOT);
             players.openSettingsUi(session, session.data, tab);
@@ -189,10 +192,10 @@ class MenuRenderFixtureTest {
             });
         }
         var controller = new TopUiController(mock(TopMenu.class), registry, players, sessions,
-                new Async(InlineStorageExecutor.create(), Runnable::run), session);
+                new Async(InlineStorageExecutor.create(), Runnable::run), new TopView(), session);
         fixture = "top-" + language + "-crowded";
-        menus.openUi(session, controller, controller.createInitialModel("MINI_PVP", null, 124,
-                "cursor", new ArrayDeque<>(List.of("previous"))), true);
+        var query = controller.query("MINI_PVP", null, 124, "cursor", new ArrayDeque<>(List.of("previous")));
+        menus.openUi(session, controller, controller.model(controller.fetch(query, session.data)), true);
         assertThat(output.resolve(fixture + ".packet")).isNotEmptyFile();
     }
 

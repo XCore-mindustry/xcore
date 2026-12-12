@@ -19,11 +19,11 @@ import org.xcore.cloud.mindustry.MindustrySender;
 import org.xcore.cloud.mindustry.selector.SelectorKind;
 import org.xcore.cloud.mindustry.selector.annotation.AllowedSelectors;
 import org.xcore.cloud.mindustry.selector.annotation.DenySelectors;
+import org.xcore.plugin.permission.RolesWorld;
 import org.xcore.plugin.cloud.config.CloudCaptionConfigurer;
 import org.xcore.plugin.cloud.config.CloudExceptionConfigurer;
 import org.xcore.plugin.cloud.config.CloudManagerFactory;
 import org.xcore.plugin.cloud.config.CloudParserConfigurer;
-import org.xcore.plugin.permission.PermissionService;
 import org.xcore.plugin.permission.RemoteConsoleScope;
 import org.xcore.plugin.cloud.exception.XCoreCommandException;
 import org.xcore.plugin.config.TomlXcoreConfig;
@@ -84,7 +84,7 @@ class CloudExceptionHandlingIntegrationTest {
 
         var metrics = new DefaultMetricsService(new LocalMetricRegistry(), new TomlXcoreConfig());
         var factory = new CloudManagerFactory(bundle, () -> sessionService, metrics,
-                new PermissionService(), new RemoteConsoleScope(), new CloudCaptionConfigurer(bundle));
+                RolesWorld.permissions(() -> sessionService), new RemoteConsoleScope(), new CloudCaptionConfigurer(bundle));
         manager = factory.createManager(new CommandHandler(""));
         new CloudParserConfigurer(mock(TimeService.class), mock(TranslatorLanguagesProvider.class)).configure(manager);
         new CloudExceptionConfigurer(bundle, () -> sessionService).configure(manager);

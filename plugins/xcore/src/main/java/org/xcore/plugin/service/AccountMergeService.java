@@ -7,8 +7,8 @@ import com.mongodb.MongoCommandException;
 import com.mongodb.MongoException;
 import com.mongodb.client.ClientSession;
 import com.mongodb.client.MongoClient;
-import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
+import lombok.RequiredArgsConstructor;
 import mindustry.gen.Groups;
 import mindustry.gen.Player;
 import org.jspecify.annotations.Nullable;
@@ -40,6 +40,7 @@ import java.util.concurrent.CompletableFuture;
  * Intended ONLY for Server Console and Discord Bot administration.
  */
 @Singleton
+@RequiredArgsConstructor
 public class AccountMergeService {
 
     public record MergeRequest(
@@ -76,7 +77,7 @@ public class AccountMergeService {
         }
     }
 
-    private final @Nullable MongoClient mongoClient;
+    private final MongoClient mongoClient;
     private final PlayerDataRepository playerDataRepository;
     private final GameDataRepository gameDataRepository;
     private final BanDataRepository banDataRepository;
@@ -90,57 +91,6 @@ public class AccountMergeService {
     private final TopMenuCacheService topMenuCacheService;
     private final LadderService ladderService;
     private final TomlXcoreConfig config;
-
-    @Inject
-    public AccountMergeService(
-            @Nullable MongoClient mongoClient,
-            PlayerDataRepository playerDataRepository,
-            GameDataRepository gameDataRepository,
-            BanDataRepository banDataRepository,
-            MuteDataRepository muteDataRepository,
-            GrantStore grantStore,
-            AuditService auditService,
-            SessionService sessionService,
-            PlayerDisplayService playerDisplayService,
-            NetworkService networkService,
-            FindService findService,
-            TopMenuCacheService topMenuCacheService,
-            LadderService ladderService,
-            TomlXcoreConfig config
-    ) {
-        this.mongoClient = mongoClient;
-        this.playerDataRepository = playerDataRepository;
-        this.gameDataRepository = gameDataRepository;
-        this.banDataRepository = banDataRepository;
-        this.muteDataRepository = muteDataRepository;
-        this.grantStore = grantStore;
-        this.auditService = auditService;
-        this.sessionService = sessionService;
-        this.playerDisplayService = playerDisplayService;
-        this.networkService = networkService;
-        this.findService = findService;
-        this.topMenuCacheService = topMenuCacheService;
-        this.ladderService = ladderService;
-        this.config = config;
-    }
-
-    public AccountMergeService(
-            PlayerDataRepository playerDataRepository,
-            GameDataRepository gameDataRepository,
-            BanDataRepository banDataRepository,
-            MuteDataRepository muteDataRepository,
-            GrantStore grantStore,
-            AuditService auditService,
-            SessionService sessionService,
-            PlayerDisplayService playerDisplayService,
-            NetworkService networkService,
-            FindService findService,
-            TopMenuCacheService topMenuCacheService,
-            LadderService ladderService,
-            TomlXcoreConfig config
-    ) {
-        this(null, playerDataRepository, gameDataRepository, banDataRepository, muteDataRepository, grantStore, auditService, sessionService, playerDisplayService, networkService, findService, topMenuCacheService, ladderService, config);
-    }
 
     public CompletableFuture<MergeResult> mergeAsync(MergeRequest request) {
         return CompletableFuture.supplyAsync(() -> merge(request));
@@ -249,18 +199,14 @@ public class AccountMergeService {
         handleOnlinePlayers(oldSourceUuid, targetWorking);
 
         // 5. Sync cluster via Redis
-        if (networkService != null) {
-            try {
-                networkService.post(new PlayerDataCacheReloadCommandV1(config != null && config.server != null ? config.server.name : "server"));
-            } catch (Exception e) {
-                Log.warn("Failed to publish PlayerDataCacheReloadCommandV1: @", e.getMessage());
-            }
+        try {
+            networkService.post(new PlayerDataCacheReloadCommandV1(config.server != null ? config.server.name : "server"));
+        } catch (Exception e) {
+            Log.warn("Failed to publish PlayerDataCacheReloadCommandV1: @", e.getMessage());
         }
 
         // 6. Invalidate top menu cache and re-read the standings this server has cached
-        if (topMenuCacheService != null) {
-            topMenuCacheService.invalidateAllAsync();
-        }
+        topMenuCacheService.invalidateAllAsync();
         try {
             ladderService.reloadCaches();
         } catch (RuntimeException e) {
@@ -350,35 +296,28 @@ public class AccountMergeService {
             MergeRequest request,
             AuditActor actor
     ) {
-        if (config.statistics.enabled && mongoClient == null) {
-            return MergeExecutionOutcome.failure("Materialized statistics require a transactional account merge");
-        }
-        if (mongoClient != null) {
-            try (ClientSession session = mongoClient.startSession()) {
-                try {
-                    return session.withTransaction(() -> executeMergeInSession(session, oldSourceUuid, sourceBefore, targetBefore, sourceWorking, targetWorking, request, actor));
-                } catch (MongoException ex) {
-                    if (!config.statistics.enabled && isTransactionUnsupportedException(ex)) {
-                        Log.warn("[AccountMerge] MongoDB transactions unsupported (standalone mode?); falling back to non-transactional merge: @", ex.getMessage());
-                        return executeMergeInSession(null, oldSourceUuid, sourceBefore, targetBefore, sourceWorking, targetWorking, request, actor);
-                    }
-                    PLog.errTag("AccountMerge", "Failed to merge accounts @ -> @. Transaction aborted: @", oldSourceUuid, targetWorking.uuid, ex.getMessage(), ex);
-                    return MergeExecutionOutcome.failure("Transaction aborted: " + ex.getMessage());
-                } catch (Exception ex) {
-                    PLog.errTag("AccountMerge", "Failed to merge accounts @ -> @. Transaction aborted: @", oldSourceUuid, targetWorking.uuid, ex.getMessage(), ex);
-                    return MergeExecutionOutcome.failure("Transaction aborted: " + ex.getMessage());
-                }
+        try (ClientSession session = mongoClient.startSession()) {
+            try {
+                return session.withTransaction(() -> executeMergeInSession(session, oldSourceUuid, sourceBefore, targetBefore, sourceWorking, targetWorking, request, actor));
             } catch (MongoException ex) {
                 if (!config.statistics.enabled && isTransactionUnsupportedException(ex)) {
-                    Log.warn("[AccountMerge] MongoDB sessions unsupported; falling back to non-transactional merge: @", ex.getMessage());
+                    Log.warn("[AccountMerge] MongoDB transactions unsupported (standalone mode?); falling back to non-transactional merge: @", ex.getMessage());
                     return executeMergeInSession(null, oldSourceUuid, sourceBefore, targetBefore, sourceWorking, targetWorking, request, actor);
                 }
-                PLog.errTag("AccountMerge", "Failed to start MongoDB session for @ -> @: @", oldSourceUuid, targetWorking.uuid, ex.getMessage(), ex);
-                return MergeExecutionOutcome.failure("Failed to start MongoDB session: " + ex.getMessage());
+                PLog.errTag("AccountMerge", "Failed to merge accounts @ -> @. Transaction aborted: @", oldSourceUuid, targetWorking.uuid, ex.getMessage(), ex);
+                return MergeExecutionOutcome.failure("Transaction aborted: " + ex.getMessage());
+            } catch (Exception ex) {
+                PLog.errTag("AccountMerge", "Failed to merge accounts @ -> @. Transaction aborted: @", oldSourceUuid, targetWorking.uuid, ex.getMessage(), ex);
+                return MergeExecutionOutcome.failure("Transaction aborted: " + ex.getMessage());
             }
+        } catch (MongoException ex) {
+            if (!config.statistics.enabled && isTransactionUnsupportedException(ex)) {
+                Log.warn("[AccountMerge] MongoDB sessions unsupported; falling back to non-transactional merge: @", ex.getMessage());
+                return executeMergeInSession(null, oldSourceUuid, sourceBefore, targetBefore, sourceWorking, targetWorking, request, actor);
+            }
+            PLog.errTag("AccountMerge", "Failed to start MongoDB session for @ -> @: @", oldSourceUuid, targetWorking.uuid, ex.getMessage(), ex);
+            return MergeExecutionOutcome.failure("Failed to start MongoDB session: " + ex.getMessage());
         }
-
-        return executeMergeInSession(null, oldSourceUuid, sourceBefore, targetBefore, sourceWorking, targetWorking, request, actor);
     }
 
     private MergeExecutionOutcome executeMergeInSession(
@@ -533,9 +472,7 @@ public class AccountMergeService {
                 Session targetSession = sessionService.get(targetData.uuid);
                 if (targetSession != null) {
                     targetSession.data = targetData;
-                    if (playerDisplayService != null) {
-                        playerDisplayService.refresh(targetSession);
-                    }
+                    playerDisplayService.refresh(targetSession);
                 }
             }
         });

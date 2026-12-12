@@ -9,6 +9,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.xcore.plugin.permission.RolesWorld;
 import org.xcore.plugin.config.TomlSecretsConfig;
 import org.xcore.plugin.database.repository.PlayerDataRepository;
 import org.xcore.plugin.model.AuditAction;
@@ -25,7 +26,10 @@ import org.xcore.plugin.model.Slice;
 import org.xcore.plugin.service.moderation.AuditService;
 import org.xcore.plugin.session.Session;
 import org.xcore.plugin.session.SessionService;
+import org.xcore.plugin.concurrent.Async;
+import org.xcore.plugin.concurrent.InlineStorageExecutor;
 import org.xcore.plugin.ui.menu.AuditHistoryMenu;
+import org.xcore.plugin.ui.menu.AuditHistoryView;
 import org.xcore.plugin.ui.menu.AuditHistoryUiController;
 import org.xcore.testkit.ui.DeterministicUiLoop;
 
@@ -33,6 +37,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
 
 import static mindustry.Vars.state;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -40,7 +45,9 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.when;
 
 class AuditHistoryUiClientIntegrationTest {
@@ -93,12 +100,17 @@ class AuditHistoryUiClientIntegrationTest {
                 new TomlSecretsConfig(),
                 sessionService,
                 auditService,
-                menuService
+                menuService,
+                new Async(InlineStorageExecutor.create(), Runnable::run),
+                new AuditHistoryView()
         );
 
-        Player player = Player.create();
+        // Online, so that the record read for the viewer comes back to the dialog.
+        Player player = spy(Player.create());
+        doReturn(true).when(player).isAdded();
         player.admin = true;
         player.con = mock(NetConnection.class);
+        when(player.con.isConnected()).thenReturn(true);
 
         session = new Session(
                 new TomlSecretsConfig(),
@@ -108,6 +120,7 @@ class AuditHistoryUiClientIntegrationTest {
                 player,
                 viewerData
         );
+        session.permissions = RolesWorld.permissionsFor(session);
 
         when(sessionService.get(anyString())).thenReturn(session);
 
@@ -141,7 +154,7 @@ class AuditHistoryUiClientIntegrationTest {
                 .details(AuditDetails.builder().durationMs(3600000L).expiresAt(Instant.now().plusSeconds(3600)).build())
                 .occurredAt(Instant.now())
                 .build();
-        when(auditService.findByAuditId("audit-1")).thenReturn(Optional.of(detailRecord));
+        when(auditService.findByAuditIdAsync("audit-1")).thenReturn(CompletableFuture.completedFuture(Optional.of(detailRecord)));
 
         // 1. Server opens Audit History UI
         auditHistoryMenu.openAuditHistoryUi(session, targetData, AuditHistoryUiController.AuditViewMode.TARGET);

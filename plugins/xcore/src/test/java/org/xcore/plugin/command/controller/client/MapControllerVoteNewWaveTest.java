@@ -1,12 +1,13 @@
 package org.xcore.plugin.command.controller.client;
 
-import jakarta.inject.Provider;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.xcore.plugin.cloud.XCoreSender;
 import org.xcore.plugin.database.repository.MapDataRepository;
 import org.xcore.plugin.service.MapService;
+import org.xcore.plugin.service.map.MapReputationService;
 import org.xcore.plugin.ui.menu.MapMenu;
+import org.xcore.plugin.vote.SkipVoteService;
 
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -14,13 +15,15 @@ import static org.mockito.Mockito.verify;
 class MapControllerVoteNewWaveTest {
 
     @Test
-    @DisplayName("vnw delegates to map service non-forced path")
+    @DisplayName("vnw delegates to the skip vote service non-forced path")
     void vnwDelegatesToService() {
-        MapService mapService = mock(MapService.class);
+        SkipVoteService skipVotes = mock(SkipVoteService.class);
         MapController controller = new MapController(
                 mock(MapDataRepository.class),
-                mapService,
-                provider(),
+                mock(MapService.class),
+                skipVotes,
+                mock(MapReputationService.class),
+                mock(MapMenu.class),
                 async()
         );
 
@@ -30,17 +33,19 @@ class MapControllerVoteNewWaveTest {
 
         controller.vnw(sender);
 
-        verify(mapService).startNewWaveSession(player, false);
+        verify(skipVotes).startNewWaveSession(player, false);
     }
 
     @Test
-    @DisplayName("avnw delegates to map service forced path")
+    @DisplayName("avnw delegates to the skip vote service forced path")
     void avnwDelegatesToService() {
-        MapService mapService = mock(MapService.class);
+        SkipVoteService skipVotes = mock(SkipVoteService.class);
         MapController controller = new MapController(
                 mock(MapDataRepository.class),
-                mapService,
-                provider(),
+                mock(MapService.class),
+                skipVotes,
+                mock(MapReputationService.class),
+                mock(MapMenu.class),
                 async()
         );
 
@@ -50,17 +55,12 @@ class MapControllerVoteNewWaveTest {
 
         controller.avnw(sender);
 
-        verify(mapService).startNewWaveSession(player, true);
-    }
-
-    @SuppressWarnings("unchecked")
-    private static Provider<MapMenu> provider() {
-        return mock(Provider.class);
+        verify(skipVotes).startNewWaveSession(player, true);
     }
 
     /** Not exercised by these cases, but the constructor requires one. */
     private static org.xcore.plugin.concurrent.Async async() {
         return new org.xcore.plugin.concurrent.Async(
-                new org.xcore.plugin.concurrent.StorageExecutor(1), Runnable::run);
+                org.xcore.plugin.concurrent.RealStorageExecutor.create(), Runnable::run);
     }
 }

@@ -2,8 +2,7 @@ package org.xcore.plugin.chat;
 
 import arc.util.Strings;
 import com.ospx.flubundle.mindustry.Markup;
-import io.avaje.inject.PreDestroy;
-import jakarta.inject.Inject;
+import jakarta.inject.Named;
 import jakarta.inject.Singleton;
 import mindustry.gen.Player;
 import org.xcore.plugin.concurrent.Async;
@@ -59,51 +58,18 @@ public class ChatDeliveryService {
     private final TranslationMetricsService metrics;
     private final Async async;
     private final ScheduledTasks scheduledTasks;
-    private final DeliveryScheduler scheduler;
     private final LongSupplier nanoTime;
     private final Map<String, ArrayDeque<PendingLine>> lanes = new HashMap<>();
 
-    /** Runs a task on the game thread after a delay. */
-    @FunctionalInterface
-    interface DeliveryScheduler {
-        void after(long delayMillis, Runnable task);
-    }
-
-    @Inject
     public ChatDeliveryService(TomlXcoreConfig config,
                                SessionService sessionService,
                                ChatFormatService chatFormatService,
                                ClientCompatibilityService clientCompatibilityService,
                                ChatTranslationService translations,
                                TranslationMetricsService metrics,
-                               Async async) {
-        this(config, sessionService, chatFormatService, clientCompatibilityService, translations, metrics, async,
-                new ScheduledTasks(ChatDeliveryService.class), null, System::nanoTime);
-    }
-
-    ChatDeliveryService(TomlXcoreConfig config,
-                        SessionService sessionService,
-                        ChatFormatService chatFormatService,
-                        ClientCompatibilityService clientCompatibilityService,
-                        ChatTranslationService translations,
-                        TranslationMetricsService metrics,
-                        Async async,
-                        DeliveryScheduler scheduler,
-                        LongSupplier nanoTime) {
-        this(config, sessionService, chatFormatService, clientCompatibilityService, translations, metrics, async,
-                null, scheduler, nanoTime);
-    }
-
-    private ChatDeliveryService(TomlXcoreConfig config,
-                                SessionService sessionService,
-                                ChatFormatService chatFormatService,
-                                ClientCompatibilityService clientCompatibilityService,
-                                ChatTranslationService translations,
-                                TranslationMetricsService metrics,
-                                Async async,
-                                ScheduledTasks scheduledTasks,
-                                DeliveryScheduler scheduler,
-                                LongSupplier nanoTime) {
+                               Async async,
+                               @Named("chatDelivery") ScheduledTasks scheduledTasks,
+                               @Named("nanoTime") LongSupplier nanoTime) {
         this.config = config;
         this.sessionService = sessionService;
         this.chatFormatService = chatFormatService;
@@ -112,17 +78,7 @@ public class ChatDeliveryService {
         this.metrics = metrics;
         this.async = async;
         this.scheduledTasks = scheduledTasks;
-        this.scheduler = scheduler != null
-                ? scheduler
-                : (delayMillis, task) -> scheduledTasks.after(delayMillis / 1000f, task);
         this.nanoTime = nanoTime;
-    }
-
-    @PreDestroy
-    void shutdown() {
-        if (scheduledTasks != null) {
-            scheduledTasks.close();
-        }
     }
 
     /** Global chat from a local player. The author has already seen their own line. */
@@ -210,7 +166,7 @@ public class ChatDeliveryService {
                     now + TimeUnit.MILLISECONDS.toNanos(deadlineMillis)));
             translation.whenComplete((ignored, error) -> async.main(() -> drain(language)));
             if (deadlineMillis > 0) {
-                scheduler.after(deadlineMillis, () -> drain(language));
+                scheduledTasks.after(deadlineMillis / 1000f, () -> drain(language));
             } else {
                 drain(language);
             }

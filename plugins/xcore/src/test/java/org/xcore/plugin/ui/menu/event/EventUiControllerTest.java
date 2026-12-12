@@ -4,7 +4,6 @@ import com.ospx.flubundle.Bundle;
 import com.ospx.flubundle.Localizer;
 import mindustry.gen.Player;
 import mindustry.net.NetConnection;
-import mindustry.ui.builder.MenuResult;
 import org.bson.types.ObjectId;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
@@ -32,6 +31,8 @@ import org.xcore.plugin.session.Session;
 import org.xcore.plugin.ui.MenuService;
 import org.xcore.plugin.ui.kit.LayoutAssert;
 import org.xcore.plugin.ui.kit.Screen;
+import org.xcore.plugin.ui.menu.EventMenu;
+import org.xcore.plugin.ui.menu.EventMenu.Stored;
 import org.xcore.plugin.ui.menu.event.EventUiEvent.EditorAction;
 import org.xcore.plugin.ui.menu.event.EventUiEvent.Fields;
 import org.xcore.plugin.ui.menu.event.EventUiModel.Catalog;
@@ -58,13 +59,17 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionStage;
 import java.util.function.BiConsumer;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.AdditionalAnswers.delegatesTo;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -80,6 +85,8 @@ class EventUiControllerTest {
     private static final long DAY = 24 * HOUR;
 
     private FakeBackend backend;
+    /** Every call the controller makes of the menu is answered by {@link #backend}. */
+    private EventMenu menu;
     private Deque<Runnable> mainThread;
     private Async async;
     private Session session;
@@ -91,6 +98,7 @@ class EventUiControllerTest {
     @SuppressWarnings("unchecked")
     void setUp() {
         backend = new FakeBackend();
+        menu = mock(EventMenu.class, delegatesTo(backend));
         mainThread = new ArrayDeque<>();
         async = new Async(InlineStorageExecutor.create(), mainThread::add);
 
@@ -105,6 +113,7 @@ class EventUiControllerTest {
         when(bundle.localizer(any(java.util.function.Supplier.class))).thenReturn(localizer);
         Player player = Player.create();
         player.con = mock(NetConnection.class);
+        when(player.con.isConnected()).thenReturn(true);
         menuService = mock(MenuService.class);
         session = new Session(new TomlSecretsConfig(), bundle, menuService, mock(PlayerDataRepository.class),
                 player, data);
@@ -126,8 +135,8 @@ class EventUiControllerTest {
     // What the tests are made of
     // =========================================================================
 
-    /** The server as the menu sees it, kept in memory. */
-    private static final class FakeBackend implements EventUiBackend {
+    /** The server as the menu sees it, kept in memory; {@link #menu} answers from it. */
+    private static final class FakeBackend {
         final List<EventData> events = new ArrayList<>();
         final Map<ObjectId, MapData> storedMaps = new HashMap<>();
         final List<MapChoice> maps = new ArrayList<>();
@@ -143,9 +152,7 @@ class EventUiControllerTest {
         boolean forgetsId;
         /** Storage is down: what it is asked for comes back empty. */
         boolean failing;
-        int mapsPerPage = 10;
 
-        @Override
         public Catalog catalog(Tab tab, int page, Viewer viewer) {
             calls.add("catalog:" + tab.id() + ":" + page);
             if (failing) {
@@ -164,19 +171,17 @@ class EventUiControllerTest {
                     events.stream().filter(event -> event.isActive).findFirst().orElse(null));
         }
 
-        @Override
-        public @Nullable Stored event(ObjectId id) {
+        public CompletionStage<@Nullable Stored> event(ObjectId id) {
             calls.add("event");
             if (failing) {
-                return null;
+                return CompletableFuture.completedFuture(null);
             }
-            return events.stream().filter(event -> id.equals(event.id)).findFirst()
+            return CompletableFuture.completedFuture(events.stream().filter(event -> id.equals(event.id)).findFirst()
                     .map(event -> new Stored(event, event.map == null ? null : storedMaps.get(event.map),
                             "ОченьДлинныйНикнеймАвтораСобытияБезПробелов"))
-                    .orElse(null);
+                    .orElse(null));
         }
 
-        @Override
         public SaveResult save(Draft draft, Editor editor, String fallbackName) {
             saved.add(draft);
             if (failing) {
@@ -206,7 +211,6 @@ class EventUiControllerTest {
             return new SaveResult(event, null);
         }
 
-        @Override
         public void finishActiveEvent() {
             calls.add("finish");
             for (EventData event : events) {
@@ -218,55 +222,41 @@ class EventUiControllerTest {
             }
         }
 
-        @Override
         public VoteState votes() {
             return votes;
         }
 
-        @Override
         public @Nullable EventData votedEvent() {
             return voted;
         }
 
-        @Override
         public void startVote(Player player, EventData event, boolean forced) {
             calls.add((forced ? "force:" : "vote:") + event.name);
         }
 
-        @Override
         public void stopVote() {
             calls.add("stop_vote");
             votes = VoteState.NONE;
             voted = null;
         }
 
-        @Override
         public boolean rate(Player player, boolean like, EventData event) {
             calls.add(like ? "like" : "dislike");
             return rateChanges;
         }
 
-        @Override
         public List<MapChoice> maps() {
             return maps;
         }
 
-        @Override
-        public int mapsPerPage() {
-            return mapsPerPage;
-        }
-
-        @Override
         public void openMap(Session session, MapData map) {
             calls.add("map:" + map.name);
         }
 
-        @Override
         public @Nullable String cachedPreview(MapData map) {
             return cachedPreview;
         }
 
-        @Override
         public void requestPreview(Player player, MapData map, BiConsumer<String, Throwable> done) {
             previews.add(done);
         }
@@ -274,7 +264,7 @@ class EventUiControllerTest {
 
     /** A dialog of the menu: what it shows, and the answers of storage coming back to it. */
     private final class Dialog {
-        final EventUiController controller = new EventUiController(backend, async, session, CLOCK);
+        final EventUiController controller = controller();
         final List<EventUiEvent> delivered = new ArrayList<>();
         private final Deque<EventUiEvent> dispatched = new ArrayDeque<>();
         final UiSession<EventUiModel, EventUiEvent> ui;
@@ -326,8 +316,13 @@ class EventUiControllerTest {
         }
     }
 
+    private EventUiController controller() {
+        return new EventUiController(menu, async, session, CLOCK, new EventBrowseView(CLOCK),
+                new EventEditorView(CLOCK, new TomlSecretsConfig()));
+    }
+
     private Dialog open() {
-        EventUiController controller = new EventUiController(backend, async, session, CLOCK);
+        EventUiController controller = controller();
         Viewer viewer = EventUiController.viewer(session);
         return new Dialog(controller.model(viewer, controller.fetch(Tab.UPCOMING, 1, viewer)));
     }
@@ -593,7 +588,6 @@ class EventUiControllerTest {
         granted.add(PermissionNodes.EVENTS_EDIT_OTHERS);
         assertThat(EventUiController.viewer(session))
                 .isEqualTo(new Viewer(session.data.id, false, false, true, false, true));
-        assertThat(EventUiController.viewer(null)).isEqualTo(Viewer.GUEST);
     }
 
     @Test
@@ -708,6 +702,73 @@ class EventUiControllerTest {
         assertThat(dialog.model.details().previewLoading()).isFalse();
 
         assertThat(dialog.send(new EventUiEvent.OpenEvent(99)).isNoop()).isTrue();
+    }
+
+    @Test
+    @DisplayName("native detail reads wait for the main thread and report failures in the current view")
+    void detailReads_completeOnMainAndReportFailure() {
+        EventData event = event("pending");
+        Dialog dialog = open();
+        CompletableFuture<Stored> pending = new CompletableFuture<>();
+        doReturn(pending).when(menu).event(event.id);
+
+        dialog.press(new EventUiEvent.OpenEvent(0));
+        assertThat(dialog.model.view()).isEqualTo(View.LIST);
+        assertThat(mainThread).isEmpty();
+        pending.completeExceptionally(new IllegalStateException("storage is down"));
+        assertThat(dialog.delivered).isEmpty();
+        assertThat(dialog.model.feedback()).isEmpty();
+
+        dialog.settle();
+        assertThat(dialog.model.view()).isEqualTo(View.LIST);
+        assertThat(dialog.model.feedback()).contains("event-ui-load-failed");
+        assertThat(dialog.model.success()).isFalse();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"editor", "close", "replace", "disconnect"})
+    @DisplayName("a native detail read cannot replace a screen or reach a disconnected player")
+    void detailReads_dropAfterLeaving(String leave) {
+        EventData event = event("pending");
+        Dialog dialog = open();
+        CompletableFuture<Stored> pending = new CompletableFuture<>();
+        doReturn(pending).when(menu).event(event.id);
+        dialog.press(new EventUiEvent.OpenEvent(0));
+
+        switch (leave) {
+            case "editor" -> dialog.press(new EventUiEvent.Create());
+            case "close" -> dialog.press(new EventUiEvent.Close());
+            case "replace" -> session.setActiveUiSession(mock(UiSession.class));
+            case "disconnect" -> when(session.player.con.isConnected()).thenReturn(false);
+        }
+        EventUiModel left = dialog.model;
+        pending.complete(new Stored(event, null, "author"));
+        dialog.settle();
+
+        assertThat(dialog.model).isSameAs(left);
+        assertThat(dialog.model.details()).isNull();
+    }
+
+    @Test
+    @DisplayName("the latest native detail read wins even when storage answers out of order")
+    void detailReads_latestWins() {
+        EventData first = event("first");
+        EventData second = event("second");
+        Dialog dialog = open();
+        CompletableFuture<Stored> old = new CompletableFuture<>();
+        CompletableFuture<Stored> latest = new CompletableFuture<>();
+        doReturn(old).when(menu).event(first.id);
+        doReturn(latest).when(menu).event(second.id);
+
+        dialog.press(new EventUiEvent.OpenEvent(0));
+        dialog.press(new EventUiEvent.OpenEvent(1));
+        latest.complete(new Stored(second, null, "author"));
+        dialog.settle();
+        assertThat(dialog.model.details().event()).isSameAs(second);
+        old.complete(new Stored(first, null, "author"));
+        dialog.settle();
+        assertThat(dialog.model.details().event()).isSameAs(second);
+        assertThat(dialog.delivered).hasSize(1);
     }
 
     @Test
@@ -1178,7 +1239,7 @@ class EventUiControllerTest {
     @DisplayName("an editor opened from the maps menu leaves to a list that is then read")
     void creating_leavesToTheList() {
         crowded();
-        EventUiController controller = new EventUiController(backend, async, session, CLOCK);
+        EventUiController controller = controller();
         Dialog dialog = new Dialog(controller.creating(EventUiController.viewer(session), backend.maps.getFirst()));
         assertThat(dialog.model.catalog().loaded()).isFalse();
 
@@ -1280,78 +1341,6 @@ class EventUiControllerTest {
     // =========================================================================
     // Presses
     // =========================================================================
-
-    private static MenuResult result(String action) {
-        return new MenuResult(action);
-    }
-
-    @Test
-    @DisplayName("every button of the menu is read back as the event it stands for")
-    void parseEvent() {
-        EventUiController controller = new EventUiController(backend, async, session, CLOCK);
-        Map<String, EventUiEvent> presses = new HashMap<>();
-        presses.put("action:tab:major", new EventUiEvent.SelectTab(Tab.MAJOR));
-        presses.put("action:page:next", new EventUiEvent.NextPage());
-        presses.put("action:page:prev", new EventUiEvent.PrevPage());
-        presses.put("action:refresh", new EventUiEvent.Refresh());
-        presses.put("action:event:7", new EventUiEvent.OpenEvent(7));
-        presses.put("action:active", new EventUiEvent.OpenActive());
-        presses.put("action:voted", new EventUiEvent.OpenVoted());
-        presses.put("action:create", new EventUiEvent.Create());
-        presses.put("action:list", new EventUiEvent.BackToList());
-        presses.put("action:like", new EventUiEvent.Rate(true));
-        presses.put("action:dislike", new EventUiEvent.Rate(false));
-        presses.put("action:vote", new EventUiEvent.StartVote());
-        presses.put("action:force", new EventUiEvent.ForceVote());
-        presses.put("action:stop", new EventUiEvent.StopEvent());
-        presses.put("action:stop_vote", new EventUiEvent.StopVote());
-        presses.put("action:confirm:cancel", new EventUiEvent.CancelConfirm());
-        presses.put("action:map", new EventUiEvent.OpenMap());
-        presses.put("action:edit", new EventUiEvent.Edit());
-        presses.put("action:edit:cancel", new EventUiEvent.CancelEdit());
-        presses.put("action:edit:map", new EventUiEvent.EditorPress(null, EditorAction.PICK_MAP));
-        presses.put("action:edit:start", new EventUiEvent.EditorPress(null, EditorAction.PICK_START));
-        presses.put("action:edit:end", new EventUiEvent.EditorPress(null, EditorAction.PICK_END));
-        presses.put("action:edit:temporary", new EventUiEvent.EditorPress(null, EditorAction.TOGGLE_TEMPORARY));
-        presses.put("action:edit:major", new EventUiEvent.EditorPress(null, EditorAction.TOGGLE_MAJOR));
-        presses.put("action:edit:save", new EventUiEvent.EditorPress(null, EditorAction.SAVE));
-        presses.put("action:maps:search", new EventUiEvent.SearchMaps(""));
-        presses.put("action:maps:prev", new EventUiEvent.MapsPage(-1));
-        presses.put("action:maps:next", new EventUiEvent.MapsPage(1));
-        presses.put("action:maps:pick:12", new EventUiEvent.ChooseMap(12));
-        presses.put("action:editor", new EventUiEvent.BackToEditor());
-        presses.put("action:time:hour_back", new EventUiEvent.TimeStep(EventTime.Step.HOUR_BACK));
-        presses.put("action:time:set:in_hour", new EventUiEvent.TimeShortcut(EventTime.Shortcut.IN_HOUR));
-        presses.put("action:time:clear", new EventUiEvent.ClearTime());
-        presses.put("action:time:apply", new EventUiEvent.ApplyTime());
-        presses.put("action:back", new EventUiEvent.Back());
-        presses.forEach((action, event) ->
-                assertThat(controller.parseEvent(result(action))).as(action).isEqualTo(event));
-
-        // A dialog closed without a press, and a press that is not of this menu.
-        assertThat(controller.parseEvent(new MenuResult())).isEqualTo(new EventUiEvent.Close());
-        assertThat(controller.parseEvent(null)).isEqualTo(new EventUiEvent.Close());
-        for (String unknown : List.of("action:nonsense", "action:tab:nonsense", "action:event:x",
-                "action:maps:pick:", "action:edit:nonsense", "action:time:nonsense", "action:time:set:nonsense")) {
-            assertThat(controller.parseEvent(result(unknown))).as(unknown).isNull();
-        }
-    }
-
-    @Test
-    @DisplayName("a press of the editor and of the search comes with what the fields hold")
-    void parseEvent_readsFields() {
-        EventUiController controller = new EventUiController(backend, async, session, CLOCK);
-
-        MenuResult save = result("action:edit:save");
-        save.values.put(EventUiController.FIELD_NAME, "Турнир");
-        save.values.put(EventUiController.FIELD_DESCRIPTION, "Командный");
-        assertThat(controller.parseEvent(save)).isEqualTo(
-                new EventUiEvent.EditorPress(new Fields("Турнир", "Командный"), EditorAction.SAVE));
-
-        MenuResult search = result("action:maps:search");
-        search.values.put(EventUiController.FIELD_MAP_QUERY, "caldera");
-        assertThat(controller.parseEvent(search)).isEqualTo(new EventUiEvent.SearchMaps("caldera"));
-    }
 
     @Test
     @DisplayName("an event of another screen changes nothing on the one that is open")
