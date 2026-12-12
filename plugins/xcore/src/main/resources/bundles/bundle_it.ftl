@@ -415,29 +415,7 @@ votekick-success =
 # Maps & RTV
 # ==============================================================================
 commands-map-description = Statistiche di una mappa specifica.
-commands-map-title = [orange]{ -xcore } — Mappa
-commands-map-content =
-    [gray]━━━━━━━━━━━━━━━━━━━━━━━━━[]
-    [white]{ $name }[] [sky]{ $authorLabel }[]
-    [lightgray]{ $description }[]
-    [gray]━━━━━━━━━━━━━━━━━━━━━━━━━[]
-    { "" }
-    [accent]■ Panoramica[]
-    [gray]Dimensioni: [white]{ $width }x{ $height } [darkgray]|[gray] Voti: [lime]+{ $like } [darkgray]/[scarlet] -{ $dislike }[]
-    { "" }
-    [accent]■ Attività[]
-    [gray]Partite totali: [white]{ $played } [darkgray]|[gray] Quest'anno: [white]{ $playedYear }[]
-    [gray]Ultima partita: [white]{ $lastPlayed }[]
-    [gray]Popolarità: [white]{ $popularity } [darkgray]|[gray] Interesse: [white]{ $interest } [darkgray]|[gray] Reputazione: [white]{ $reputation }[]
-    { "" }
-    [accent]■ Durata delle partite[]
-    [gray]Min: [white]{ $min } [darkgray]|[gray] Media: [white]{ $avg } [darkgray]|[gray] Max: [white]{ $max }[]
 commands-maps-description = Lista di tutte le mappe su questo server.
-commands-maps-title = [orange]{ -xcore } — Mappe
-commands-maps-content =
-    [gray]Mappa attuale: [accent]{ $current }[]
-    [white]Pagina [green]{ $page }[] di [green]{ $total }[]
-commands-maps-current-row = { $name } ★
 commands-maps-text-description = Lista di tutte le mappe su questo server.
 commands-maps-text-start-content =
     [accent]Mappa attuale: []{ $name }[white]
@@ -467,8 +445,6 @@ map-vote-like = [green]👍 Mi piace
 map-vote-dislike = [red]👎 Non mi piace
 map-vote-like-selected = [gray]Ti è piaciuta
 map-vote-dislike-selected = [gray]Non ti è piaciuta
-map-rtv = [orange]Votazione
-map-artv = [red]Cambio Immediato
 map-maps = Mappe
 map-maps-back = Torna alla lista mappe
 current-map = Mappa attuale
@@ -696,15 +672,6 @@ player-menu-settings-discord-relay-on = [green]Inoltro Discord
 player-menu-settings-discord-relay-off = [red]Inoltro Discord
 audit-menu-open = Cronologia
 audit-menu-actions-open = Azioni
-audit-menu-history-title = [orange]{ -xcore } — Cronologia di audit
-audit-menu-history-content =
-    [gray]━━━━━━━━━━━━━━━━━━━━━━━━━[]
-    [white]{ $player }[] [gray]#{ $pid }[]
-    [gray]Voci mostrate: [accent]{ $entriesShown }[]
-    [gray]{ $pageState } [darkgray]|[] { $nextState }
-    [lightgray]{ $hint }[]
-audit-menu-history-page-first = Voci più recenti
-audit-menu-history-page-older = Voci più vecchie
 audit-menu-tab-sanctions = Sanzioni ricevute
 audit-menu-tab-actions = Azioni dello staff
 audit-menu-filter-all = Tutte
@@ -731,38 +698,10 @@ audit-menu-revoke-success = Sanzione revocata con successo.
 audit-menu-status-active = ATTIVO
 audit-menu-status-expired = SCADUTO
 audit-menu-status-permanent = PERMANENTE
-audit-menu-history-more = Altre voci disponibili
-audit-menu-history-end = Fine della cronologia
 audit-menu-history-empty = Nessuna voce di audit per questo giocatore.
 audit-menu-history-hint = Seleziona una voce sotto per vedere i dettagli.
-audit-menu-actions-title = [orange]{ -xcore } — Azioni di audit
-audit-menu-actions-content =
-    [gray]━━━━━━━━━━━━━━━━━━━━━━━━━[]
-    [white]{ $player }[] [gray]#{ $pid }[]
-    [gray]Voci mostrate: [accent]{ $entriesShown }[]
-    [gray]{ $pageState } [darkgray]|[] { $nextState }
-    [lightgray]{ $hint }[]
 audit-menu-actions-empty = Nessuna azione registrata per questo giocatore.
 audit-menu-actions-hint = Seleziona una voce sotto per vedere cosa ha fatto questo giocatore.
-audit-menu-summary-row = [accent]{ $action }[] [darkgray]•[] [white]{ $actor }[] [gray]— { $reason }
-audit-menu-action-summary-row = [accent]{ $action }[] [darkgray]•[] [white]{ $target }[] [gray]— { $reason }
-audit-menu-details-title = [orange]{ -xcore } — Dettagli audit
-audit-menu-details-content =
-    [gray]━━━━━━━━━━━━━━━━━━━━━━━━━[]
-    [white]{ $player }[] [gray]#{ $pid }[]
-    { "" }
-    [accent]■ Evento di audit[]
-    [gray]Azione: [white]{ $action }[]
-    [gray]Autore: [white]{ $actor }[]
-    [gray]Motivo: [white]{ $reason }[]
-    { "" }
-    [accent]■ Tempo[]
-    [gray]Avvenuto: [white]{ $occurredAt }[]
-    [gray]Durata: [white]{ $duration }[]
-    [gray]Scade il: [white]{ $expiresAt }[]
-    { "" }
-    [accent]■ Metadati[]
-    [gray]Audit ID: [white]{ $auditId }[]
 audit-menu-unknown-actor = Sconosciuto
 audit-menu-unknown-target = Sconosciuto
 audit-menu-reason-unspecified = Non specificato

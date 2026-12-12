@@ -430,29 +430,7 @@ votekick-success =
 # Maps & RTV
 # ==============================================================================
 commands-map-description = Статистика конкретної мапи та швидкі дії.
-commands-map-title = [orange]{ -xcore } — Мапа
-commands-map-content =
-    [gray]━━━━━━━━━━━━━━━━━━━━━━━━━[]
-    [white]{ $name }[] [sky]{ $authorLabel }[]
-    [lightgray]{ $description }[]
-    [gray]━━━━━━━━━━━━━━━━━━━━━━━━━[]
-    { "" }
-    [accent]■ Загальне[]
-    [gray]Розмір: [white]{ $width }x{ $height } [darkgray]|[gray] Голоси: [lime]+{ $like } [darkgray]/[scarlet] -{ $dislike }[]
-    { "" }
-    [accent]■ Активність[]
-    [gray]Зіграно всього: [white]{ $played } [darkgray]|[gray] За рік: [white]{ $playedYear }[]
-    [gray]Остання гра: [white]{ $lastPlayed }[]
-    [gray]Популярність: [white]{ $popularity } [darkgray]|[gray] Інтерес: [white]{ $interest } [darkgray]|[gray] Репутація: [white]{ $reputation }[]
-    { "" }
-    [accent]■ Тривалість партій[]
-    [gray]Мін: [white]{ $min } [darkgray]|[gray] Сер: [white]{ $avg } [darkgray]|[gray] Макс: [white]{ $max }[]
 commands-maps-description = Список усіх мап на цьому сервері.
-commands-maps-title = [orange]{ -xcore } — Мапи
-commands-maps-content =
-    [gray]Поточна мапа: [accent]{ $current }[]
-    [white]Сторінка [green]{ $page }[] з [green]{ $total }[]
-commands-maps-current-row = { $name } ★
 commands-maps-text-description = Список усіх мап на цьому сервері.
 commands-maps-text-start-content =
     [accent]Поточна мапа: []{ $name }[white]
@@ -484,8 +462,6 @@ map-vote-like = [green]👍 Подобається
 map-vote-dislike = [red]👎 Не подобається
 map-vote-like-selected = [gray]Вам вже подобається
 map-vote-dislike-selected = [gray]Вам вже не подобається
-map-rtv = [orange]Голосування
-map-artv = [red]Миттєва зміна
 map-maps = Мапи
 map-maps-back = До списку мап
 current-map = Поточна мапа
@@ -715,15 +691,6 @@ player-menu-settings-discord-relay-on = [green]Discord relay
 player-menu-settings-discord-relay-off = [red]Discord relay
 audit-menu-open = Історія аудиту
 audit-menu-actions-open = Дії
-audit-menu-history-title = [orange]{ -xcore } — Історія аудиту
-audit-menu-history-content =
-    [gray]━━━━━━━━━━━━━━━━━━━━━━━━━[]
-    [white]{ $player }[] [gray]#{ $pid }[]
-    [gray]Показано записів: [accent]{ $entriesShown }[]
-    [gray]{ $pageState } [darkgray]|[] { $nextState }
-    [lightgray]{ $hint }[]
-audit-menu-history-page-first = Новіші записи
-audit-menu-history-page-older = Старіші записи
 audit-menu-tab-sanctions = Отримані санкції
 audit-menu-tab-actions = Дії адміністратора
 audit-menu-filter-all = Всі
@@ -750,38 +717,10 @@ audit-menu-revoke-success = Покарання успішно анульован
 audit-menu-status-active = АКТИВНО
 audit-menu-status-expired = ЗАКІНЧИЛОСЯ
 audit-menu-status-permanent = НАЗАВЖДИ
-audit-menu-history-more = Є ще записи
-audit-menu-history-end = Кінець історії
 audit-menu-history-empty = Для цього гравця ще немає записів аудиту.
 audit-menu-history-hint = Виберіть запис нижче, щоб переглянути деталі.
-audit-menu-actions-title = [orange]{ -xcore } — Дії аудиту
-audit-menu-actions-content =
-    [gray]━━━━━━━━━━━━━━━━━━━━━━━━━[]
-    [white]{ $player }[] [gray]#{ $pid }[]
-    [gray]Показано записів: [accent]{ $entriesShown }[]
-    [gray]{ $pageState } [darkgray]|[] { $nextState }
-    [lightgray]{ $hint }[]
 audit-menu-actions-empty = Для цього гравця ще немає дій аудиту.
 audit-menu-actions-hint = Виберіть запис нижче, щоб переглянути, що робив цей гравець.
-audit-menu-summary-row = [accent]{ $action }[] [darkgray]•[] [white]{ $actor }[] [gray]— { $reason }
-audit-menu-action-summary-row = [accent]{ $action }[] [darkgray]•[] [white]{ $target }[] [gray]— { $reason }
-audit-menu-details-title = [orange]{ -xcore } — Деталі аудиту
-audit-menu-details-content =
-    [gray]━━━━━━━━━━━━━━━━━━━━━━━━━[]
-    [white]{ $player }[] [gray]#{ $pid }[]
-    { "" }
-    [accent]■ Подія аудиту[]
-    [gray]Дія: [white]{ $action }[]
-    [gray]Хто виконав: [white]{ $actor }[]
-    [gray]Причина: [white]{ $reason }[]
-    { "" }
-    [accent]■ Час[]
-    [gray]Коли: [white]{ $occurredAt }[]
-    [gray]Тривалість: [white]{ $duration }[]
-    [gray]Закінчується: [white]{ $expiresAt }[]
-    { "" }
-    [accent]■ Метадані[]
-    [gray]Audit ID: [white]{ $auditId }[]
 audit-menu-unknown-actor = Невідомо
 audit-menu-unknown-target = Невідомо
 audit-menu-reason-unspecified = Не вказано

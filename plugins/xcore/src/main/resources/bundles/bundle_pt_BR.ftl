@@ -415,29 +415,7 @@ votekick-success =
 # Maps & RTV
 # ==============================================================================
 commands-map-description = Estatísticas de um mapa específico.
-commands-map-title = [orange]{ -xcore } — Mapa
-commands-map-content =
-    [gray]━━━━━━━━━━━━━━━━━━━━━━━━━[]
-    [white]{ $name }[] [sky]{ $authorLabel }[]
-    [lightgray]{ $description }[]
-    [gray]━━━━━━━━━━━━━━━━━━━━━━━━━[]
-    { "" }
-    [accent]■ Visão geral[]
-    [gray]Tamanho: [white]{ $width }x{ $height } [darkgray]|[gray] Votos: [lime]+{ $like } [darkgray]/[scarlet] -{ $dislike }[]
-    { "" }
-    [accent]■ Atividade[]
-    [gray]Total jogado: [white]{ $played } [darkgray]|[gray] Este ano: [white]{ $playedYear }[]
-    [gray]Última partida: [white]{ $lastPlayed }[]
-    [gray]Popularidade: [white]{ $popularity } [darkgray]|[gray] Interesse: [white]{ $interest } [darkgray]|[gray] Reputação: [white]{ $reputation }[]
-    { "" }
-    [accent]■ Duração das partidas[]
-    [gray]Mín.: [white]{ $min } [darkgray]|[gray] Média: [white]{ $avg } [darkgray]|[gray] Máx.: [white]{ $max }[]
 commands-maps-description = Lista de todos os mapas neste servidor.
-commands-maps-title = [orange]{ -xcore } — Mapas
-commands-maps-content =
-    [gray]Mapa atual: [accent]{ $current }[]
-    [white]Página [green]{ $page }[] de [green]{ $total }[]
-commands-maps-current-row = { $name } ★
 commands-maps-text-description = Lista de todos os mapas neste servidor.
 commands-maps-text-start-content =
     [accent]Mapa atual: []{ $name }[white]
@@ -467,8 +445,6 @@ map-vote-like = [green]👍 Gostei
 map-vote-dislike = [red]👎 Não gostei
 map-vote-like-selected = [gray]Você gostou
 map-vote-dislike-selected = [gray]Você não gostou
-map-rtv = [orange]Votação
-map-artv = [red]Mudança Imediata
 map-maps = Mapas
 map-maps-back = Voltar à lista de mapas
 current-map = Mapa atual
@@ -696,15 +672,6 @@ player-menu-settings-discord-relay-on = [green]Transmissão do Discord
 player-menu-settings-discord-relay-off = [red]Transmissão do Discord
 audit-menu-open = Histórico
 audit-menu-actions-open = Ações
-audit-menu-history-title = [orange]{ -xcore } — Histórico de auditoria
-audit-menu-history-content =
-    [gray]━━━━━━━━━━━━━━━━━━━━━━━━━[]
-    [white]{ $player }[] [gray]#{ $pid }[]
-    [gray]Registros exibidos: [accent]{ $entriesShown }[]
-    [gray]{ $pageState } [darkgray]|[] { $nextState }
-    [lightgray]{ $hint }[]
-audit-menu-history-page-first = Registros mais recentes
-audit-menu-history-page-older = Registros mais antigos
 audit-menu-tab-sanctions = Sanções recebidas
 audit-menu-tab-actions = Ações da staff
 audit-menu-filter-all = Todas
@@ -731,38 +698,10 @@ audit-menu-revoke-success = Sanção revogada com sucesso.
 audit-menu-status-active = ATIVO
 audit-menu-status-expired = EXPIRADO
 audit-menu-status-permanent = PERMANENTE
-audit-menu-history-more = Mais registros disponíveis
-audit-menu-history-end = Fim do histórico
 audit-menu-history-empty = Nenhum registro de auditoria para este jogador ainda.
 audit-menu-history-hint = Selecione um registro abaixo para ver detalhes.
-audit-menu-actions-title = [orange]{ -xcore } — Ações de auditoria
-audit-menu-actions-content =
-    [gray]━━━━━━━━━━━━━━━━━━━━━━━━━[]
-    [white]{ $player }[] [gray]#{ $pid }[]
-    [gray]Registros exibidos: [accent]{ $entriesShown }[]
-    [gray]{ $pageState } [darkgray]|[] { $nextState }
-    [lightgray]{ $hint }[]
 audit-menu-actions-empty = Nenhuma ação registrada para este jogador ainda.
 audit-menu-actions-hint = Selecione um registro abaixo para ver o que este jogador fez.
-audit-menu-summary-row = [accent]{ $action }[] [darkgray]•[] [white]{ $actor }[] [gray]— { $reason }
-audit-menu-action-summary-row = [accent]{ $action }[] [darkgray]•[] [white]{ $target }[] [gray]— { $reason }
-audit-menu-details-title = [orange]{ -xcore } — Detalhes da auditoria
-audit-menu-details-content =
-    [gray]━━━━━━━━━━━━━━━━━━━━━━━━━[]
-    [white]{ $player }[] [gray]#{ $pid }[]
-    { "" }
-    [accent]■ Evento de auditoria[]
-    [gray]Ação: [white]{ $action }[]
-    [gray]Autor: [white]{ $actor }[]
-    [gray]Motivo: [white]{ $reason }[]
-    { "" }
-    [accent]■ Tempo[]
-    [gray]Ocorrido: [white]{ $occurredAt }[]
-    [gray]Duração: [white]{ $duration }[]
-    [gray]Expira em: [white]{ $expiresAt }[]
-    { "" }
-    [accent]■ Metadados[]
-    [gray]Audit ID: [white]{ $auditId }[]
 audit-menu-unknown-actor = Desconhecido
 audit-menu-unknown-target = Desconhecido
 audit-menu-reason-unspecified = Não especificado

@@ -421,29 +421,7 @@ votekick-success =
 # Maps & RTV
 # ==============================================================================
 commands-map-description = Статистика конкретной карты
-commands-map-title = [orange]{ -xcore } — Карта
-commands-map-content =
-    [gray]━━━━━━━━━━━━━━━━━━━━━━━━━[]
-    [white]{ $name }[] [sky]{ $authorLabel }[]
-    [lightgray]{ $description }[]
-    [gray]━━━━━━━━━━━━━━━━━━━━━━━━━[]
-    { "" }
-    [accent]■ Общее[]
-    [gray]Размер: [white]{ $width }x{ $height } [darkgray]|[gray] Голоса: [lime]+{ $like } [darkgray]/[scarlet] -{ $dislike }[]
-    { "" }
-    [accent]■ Активность[]
-    [gray]Сыграно всего: [white]{ $played } [darkgray]|[gray] За год: [white]{ $playedYear }[]
-    [gray]Последняя игра: [white]{ $lastPlayed }[]
-    [gray]Популярность: [white]{ $popularity } [darkgray]|[gray] Интерес: [white]{ $interest } [darkgray]|[gray] Репутация: [white]{ $reputation }[]
-    { "" }
-    [accent]■ Длительность партий[]
-    [gray]Мин: [white]{ $min } [darkgray]|[gray] Сред: [white]{ $avg } [darkgray]|[gray] Макс: [white]{ $max }[]
 commands-maps-description = Список всех карт на этом сервере.
-commands-maps-title = [orange]{ -xcore } — Карты
-commands-maps-content =
-    [gray]Текущая карта: [accent]{ $current }[]
-    [white]Страница [green]{ $page }[] из [green]{ $total }[]
-commands-maps-current-row = { $name } ★
 commands-maps-text-description = Список всех карт на этом сервере.
 commands-maps-text-start-content =
     [accent]Текущая карта: []{ $name }[white]
@@ -475,8 +453,6 @@ map-vote-like = [green]👍 Нравится
 map-vote-dislike = [red]👎 Не нравится
 map-vote-like-selected = [gray]Вам нравится
 map-vote-dislike-selected = [gray]Вам не нравится
-map-rtv = [orange]Голосование
-map-artv = [red]Мгновенная смена
 map-maps = Карты
 map-maps-back = К списку карт
 current-map = Текущая карта
@@ -1280,15 +1256,6 @@ player-leaderboard-active = [green]Лидерборд: включён[]
 player-leaderboard-inactive = [red]Лидерборд: выключен[]
 audit-menu-open = История аудита
 audit-menu-actions-open = Действия
-audit-menu-history-title = [orange]{ -xcore } — История аудита
-audit-menu-history-content =
-    [gray]━━━━━━━━━━━━━━━━━━━━━━━━━[]
-    [white]{ $player }[] [gray]#{ $pid }[]
-    [gray]Показано записей: [accent]{ $entriesShown }[]
-    [gray]{ $pageState } [darkgray]|[] { $nextState }
-    [lightgray]{ $hint }[]
-audit-menu-history-page-first = Новые записи
-audit-menu-history-page-older = Более старые записи
 audit-menu-tab-sanctions = Полученные санкции
 audit-menu-tab-actions = Административные действия
 audit-menu-filter-all = Все
@@ -1315,38 +1282,10 @@ audit-menu-revoke-success = Наказание успешно аннулиров
 audit-menu-status-active = АКТИВНО
 audit-menu-status-expired = ИСТЕКЛО
 audit-menu-status-permanent = НАВСЕГДА
-audit-menu-history-more = Есть ещё записи
-audit-menu-history-end = Конец истории
 audit-menu-history-empty = Для этого игрока пока нет записей аудита.
 audit-menu-history-hint = Выберите запись ниже, чтобы посмотреть детали.
-audit-menu-actions-title = [orange]{ -xcore } — Действия аудита
-audit-menu-actions-content =
-    [gray]━━━━━━━━━━━━━━━━━━━━━━━━━[]
-    [white]{ $player }[] [gray]#{ $pid }[]
-    [gray]Показано записей: [accent]{ $entriesShown }[]
-    [gray]{ $pageState } [darkgray]|[] { $nextState }
-    [lightgray]{ $hint }[]
 audit-menu-actions-empty = Для этого игрока пока нет действий аудита.
 audit-menu-actions-hint = Выберите запись ниже, чтобы посмотреть, что делал этот игрок.
-audit-menu-summary-row = [accent]{ $action }[] [darkgray]•[] [white]{ $actor }[] [gray]— { $reason }
-audit-menu-action-summary-row = [accent]{ $action }[] [darkgray]•[] [white]{ $target }[] [gray]— { $reason }
-audit-menu-details-title = [orange]{ -xcore } — Детали аудита
-audit-menu-details-content =
-    [gray]━━━━━━━━━━━━━━━━━━━━━━━━━[]
-    [white]{ $player }[] [gray]#{ $pid }[]
-    { "" }
-    [accent]■ Событие аудита[]
-    [gray]Действие: [white]{ $action }[]
-    [gray]Кто выполнил: [white]{ $actor }[]
-    [gray]Причина: [white]{ $reason }[]
-    { "" }
-    [accent]■ Время[]
-    [gray]Когда: [white]{ $occurredAt }[]
-    [gray]Длительность: [white]{ $duration }[]
-    [gray]Истекает: [white]{ $expiresAt }[]
-    { "" }
-    [accent]■ Метаданные[]
-    [gray]Audit ID: [white]{ $auditId }[]
 audit-menu-unknown-actor = Неизвестно
 audit-menu-unknown-target = Неизвестно
 audit-menu-reason-unspecified = Не указано

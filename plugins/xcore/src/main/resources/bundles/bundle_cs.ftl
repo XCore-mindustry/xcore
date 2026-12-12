@@ -411,29 +411,7 @@ votekick-success =
 # Maps & RTV
 # ==============================================================================
 commands-map-description = Statistiky konkrétní mapy.
-commands-map-title = [orange]{ -xcore } — Mapa
-commands-map-content =
-    [gray]━━━━━━━━━━━━━━━━━━━━━━━━━[]
-    [white]{ $name }[] [sky]{ $authorLabel }[]
-    [lightgray]{ $description }[]
-    [gray]━━━━━━━━━━━━━━━━━━━━━━━━━[]
-    { "" }
-    [accent]■ Přehled[]
-    [gray]Velikost: [white]{ $width }x{ $height } [darkgray]|[gray] Hlasy: [lime]+{ $like } [darkgray]/[scarlet] -{ $dislike }[]
-    { "" }
-    [accent]■ Aktivita[]
-    [gray]Odehráno celkem: [white]{ $played } [darkgray]|[gray] Letos: [white]{ $playedYear }[]
-    [gray]Naposledy hráno: [white]{ $lastPlayed }[]
-    [gray]Popularita: [white]{ $popularity } [darkgray]|[gray] Zájem: [white]{ $interest } [darkgray]|[gray] Reputace: [white]{ $reputation }[]
-    { "" }
-    [accent]■ Délka zápasu[]
-    [gray]Min.: [white]{ $min } [darkgray]|[gray] Prům.: [white]{ $avg } [darkgray]|[gray] Max.: [white]{ $max }[]
 commands-maps-description = Seznam všech map na tomto serveru.
-commands-maps-title = [orange]{ -xcore } — Mapy
-commands-maps-content =
-    [gray]Aktuální mapa: [accent]{ $current }[]
-    [white]Strana [green]{ $page }[] z [green]{ $total }[]
-commands-maps-current-row = { $name } ★
 commands-maps-text-description = Seznam všech map na tomto serveru.
 commands-maps-text-start-content =
     [accent]Aktuální mapa: []{ $name }[white]
@@ -464,8 +442,6 @@ map-vote-like = [green]👍 Líbí se mi
 map-vote-dislike = [red]👎 Nelíbí se mi
 map-vote-like-selected = [gray]Líbila se ti
 map-vote-dislike-selected = [gray]Nelíbila se ti
-map-rtv = [orange]Hlasování
-map-artv = [red]Okamžitá změna
 map-maps = Mapy
 map-maps-back = Zpět na seznam map
 current-map = Aktuální mapa
@@ -693,15 +669,6 @@ player-menu-settings-discord-relay-on = [green]Přenos z Discordu
 player-menu-settings-discord-relay-off = [red]Přenos z Discordu
 audit-menu-open = Historie
 audit-menu-actions-open = Akce
-audit-menu-history-title = [orange]{ -xcore } — Historie
-audit-menu-history-content =
-    [gray]━━━━━━━━━━━━━━━━━━━━━━━━━[]
-    [white]{ $player }[] [gray]#{ $pid }[]
-    [gray]Zobrazené záznamy: [accent]{ $entriesShown }[]
-    [gray]{ $pageState } [darkgray]|[] { $nextState }
-    [lightgray]{ $hint }[]
-audit-menu-history-page-first = Nejnovější záznamy
-audit-menu-history-page-older = Starší záznamy
 audit-menu-tab-sanctions = Obdržené tresty
 audit-menu-tab-actions = Provedené akce
 audit-menu-filter-all = Vše
@@ -728,38 +695,10 @@ audit-menu-revoke-success = Trest byl zrušen.
 audit-menu-status-active = AKTIVNÍ
 audit-menu-status-expired = VYPRŠEL
 audit-menu-status-permanent = TRVALÝ
-audit-menu-history-more = Jsou k dispozici další záznamy
-audit-menu-history-end = Konec historie
 audit-menu-history-empty = Pro tohoto hráče zatím nejsou žádné záznamy.
 audit-menu-history-hint = Vyber níže záznam a zobrazí se podrobnosti.
-audit-menu-actions-title = [orange]{ -xcore } — Akce
-audit-menu-actions-content =
-    [gray]━━━━━━━━━━━━━━━━━━━━━━━━━[]
-    [white]{ $player }[] [gray]#{ $pid }[]
-    [gray]Zobrazené záznamy: [accent]{ $entriesShown }[]
-    [gray]{ $pageState } [darkgray]|[] { $nextState }
-    [lightgray]{ $hint }[]
 audit-menu-actions-empty = Tento hráč zatím neprovedl žádné akce.
 audit-menu-actions-hint = Vyber níže záznam a uvidíš, co tento hráč udělal.
-audit-menu-summary-row = [accent]{ $action }[] [darkgray]•[] [white]{ $actor }[] [gray]— { $reason }
-audit-menu-action-summary-row = [accent]{ $action }[] [darkgray]•[] [white]{ $target }[] [gray]— { $reason }
-audit-menu-details-title = [orange]{ -xcore } — Podrobnosti záznamu
-audit-menu-details-content =
-    [gray]━━━━━━━━━━━━━━━━━━━━━━━━━[]
-    [white]{ $player }[] [gray]#{ $pid }[]
-    { "" }
-    [accent]■ Událost[]
-    [gray]Akce: [white]{ $action }[]
-    [gray]Provedl: [white]{ $actor }[]
-    [gray]Důvod: [white]{ $reason }[]
-    { "" }
-    [accent]■ Čas[]
-    [gray]Kdy: [white]{ $occurredAt }[]
-    [gray]Délka: [white]{ $duration }[]
-    [gray]Vyprší: [white]{ $expiresAt }[]
-    { "" }
-    [accent]■ Metadata[]
-    [gray]ID záznamu: [white]{ $auditId }[]
 audit-menu-unknown-actor = Neznámý
 audit-menu-unknown-target = Neznámý
 audit-menu-reason-unspecified = Neuvedeno
