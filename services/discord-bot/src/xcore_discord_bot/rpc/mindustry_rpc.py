@@ -2,19 +2,15 @@ from __future__ import annotations
 
 import asyncio
 import uuid
-from collections.abc import Awaitable, Callable
-from typing import TypeVar
+from collections.abc import Awaitable, Callable, Coroutine
+from typing import Any, ParamSpec, TypeVar
 
-from xcore_protocol.generated.cases import CasesEvidenceResponseV1
 from xcore_protocol.generated.maps import (
     MapsFileResponseV1,
     MapsInspectResponseV1,
     MapsPreviewResponseV1,
     MapsRemoveResponseV1,
-    MapsRenderResponseV1,
-    MapsRestoreResponseV1,
     MapsTrashListResponseV1,
-    MapsUploadResponseV1,
 )
 from xcore_protocol.generated.rating import (
     RatingAccountsMergeResponseV1,
@@ -32,13 +28,8 @@ from xcore_protocol.generated.security import (
 from xcore_protocol.generated.sentinel import (
     SentinelSubnetRulesCheckResponseV1,
     SentinelSubnetRulesListResponseV1,
-    SentinelSubnetRulesResponseV1,
 )
-from xcore_protocol.generated.shared import (
-    MapBlobRefV1,
-    MapBlobRefV1ContentType,
-    SeasonPrizeV1,
-)
+from xcore_protocol.generated.shared import SeasonPrizeV1
 
 from ..bus.cases import CasesBus
 from ..bus.maps import MapsBus
@@ -50,6 +41,19 @@ from ..registry import LiveServerRegistry
 from ..retry import TRANSIENT_EXCEPTIONS, retry_read_rpc
 
 T = TypeVar("T")
+P = ParamSpec("P")
+
+
+def _direct(
+    method: Callable[[], Callable[P, Awaitable[T]]],
+) -> Callable[P, Coroutine[Any, Any, T]]:
+    """Look up the current bus method on each call, without retry or failover."""
+
+    async def call(*args: P.args, **kwargs: P.kwargs) -> T:
+        return await method()(*args, **kwargs)
+
+    return call
+
 
 # A dead server stays in the registry until its heartbeat times out; do not wait out
 # every one of them before giving up.
@@ -73,7 +77,16 @@ class MindustryRpcClient:
         sentinel: SentinelBus,
         servers: LiveServerRegistry,
     ) -> None:
-        self._cases = cases
+        # Never retried or sent to another server: a render, restore or upload that timed out
+        # may still have been applied, and evidence exists only on the server that saw it.
+        self.rpc_case_evidence = _direct(lambda: cases.rpc_case_evidence)
+        self.subnet_rules_command = _direct(lambda: sentinel.rpc_subnet_rules_command)
+        self.render_map = _direct(lambda: maps.rpc_maps_render)
+        self.restore_map = _direct(lambda: maps.rpc_maps_restore)
+        self.upload_maps = _direct(lambda: maps.rpc_upload_maps)
+        self.read_blob = _direct(lambda: maps.read_blob)
+        self.publish_blob = _direct(lambda: maps.write_blob)
+        self.renderer_online = _direct(lambda: maps.renderer_online)
         self._maps = maps
         self._rating = rating
         self._security = security
@@ -282,23 +295,6 @@ class MindustryRpcClient:
             )
         )
 
-    async def rpc_case_evidence(
-        self,
-        *,
-        server: str,
-        player_uuid: str,
-        chat_lines: int = 30,
-        window_seconds: int = 600,
-    ) -> CasesEvidenceResponseV1:
-        # Evidence belongs to this server's recent chat/history; another server
-        # cannot answer for it. An offline target is a valid typed response.
-        return await self._cases.rpc_case_evidence(
-            server=server,
-            player_uuid=player_uuid,
-            chat_lines=chat_lines,
-            window_seconds=window_seconds,
-        )
-
     async def rpc_inspect_map(
         self,
         *,
@@ -345,33 +341,6 @@ class MindustryRpcClient:
             )
         )
 
-    async def render_map(
-        self,
-        *,
-        content_hash: str,
-        file: MapBlobRefV1,
-        timeout_ms: int,
-        layers: dict[str, bool] | None = None,
-    ) -> MapsRenderResponseV1:
-        # Not retried: a render that timed out may still be running.
-        return await self._maps.rpc_maps_render(
-            content_hash=content_hash,
-            file=file,
-            timeout_ms=timeout_ms,
-            layers=layers,
-        )
-
-    async def read_blob(self, ref: MapBlobRefV1) -> bytes:
-        return await self._maps.read_blob(ref)
-
-    async def publish_blob(
-        self, data: bytes, content_type: MapBlobRefV1ContentType
-    ) -> MapBlobRefV1:
-        return await self._maps.write_blob(data, content_type)
-
-    async def renderer_online(self) -> bool:
-        return await self._maps.renderer_online()
-
     async def remove_map(
         self,
         *,
@@ -392,46 +361,6 @@ class MindustryRpcClient:
     ) -> MapsTrashListResponseV1:
         return await retry_read_rpc(
             lambda: self._maps.rpc_maps_trash_list(server=server, timeout_ms=timeout_ms)
-        )
-
-    async def restore_map(
-        self, *, server: str, trash_id: str, file_name: str | None, timeout_ms: int
-    ) -> MapsRestoreResponseV1:
-        # Not retried: a restore that timed out may have been applied.
-        return await self._maps.rpc_maps_restore(
-            server=server, trash_id=trash_id, file_name=file_name, timeout_ms=timeout_ms
-        )
-
-    async def upload_maps(
-        self, *, server: str, files: list[dict[str, object]], timeout_ms: int
-    ) -> MapsUploadResponseV1:
-        return await self._maps.rpc_upload_maps(
-            server=server, files=files, timeout_ms=timeout_ms
-        )
-
-    async def subnet_rules_command(
-        self,
-        *,
-        operation: str,
-        rules: list[str] | tuple[str, ...],
-        discord_id: str,
-        target_server: str,
-        source: str | None = None,
-        reason: str | None = None,
-        discord_username: str | None = None,
-        expires_at: int | None = None,
-        timeout_ms: int,
-    ) -> SentinelSubnetRulesResponseV1:
-        return await self._sentinel.rpc_subnet_rules_command(
-            operation=operation,
-            rules=rules,
-            discord_id=discord_id,
-            target_server=target_server,
-            source=source,
-            reason=reason,
-            discord_username=discord_username,
-            expires_at=expires_at,
-            timeout_ms=timeout_ms,
         )
 
     async def subnet_rules_list(

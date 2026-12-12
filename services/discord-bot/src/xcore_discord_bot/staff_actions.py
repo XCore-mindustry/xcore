@@ -4,7 +4,7 @@ import logging
 import time
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, replace
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 from typing import TYPE_CHECKING
 
 import discord
@@ -18,6 +18,7 @@ from .moderation_logs import post_ban_log, post_mute_log
 from .protocol_outbound import build_maps_upload_request
 from .retry import TRANSIENT_EXCEPTIONS
 from .utils.game_text import code
+from .utils.time import utc
 
 if TYPE_CHECKING:
     from .bot import XCoreDiscordBot
@@ -153,10 +154,6 @@ class MapUploadResult:
 
 def _subject_name(player: PlayerRecord | BanRecord | MuteRecord) -> str:
     return player.nickname if isinstance(player, PlayerRecord) else player.name
-
-
-def _utc(value: datetime) -> datetime:
-    return value.replace(tzinfo=UTC) if value.tzinfo is None else value.astimezone(UTC)
 
 
 def _require_duration(duration: timedelta) -> None:
@@ -383,13 +380,8 @@ async def perform_shorten_ban(
         raise BanNotFound("No active ban found")
     if not isinstance(new_expiry, datetime):
         raise InvalidBanExpiry("The new expiry must be a datetime.")
-    expire = (
-        new_expiry.replace(tzinfo=UTC)
-        if new_expiry.tzinfo is None
-        else new_expiry.astimezone(UTC)
-    )
-    now = bot.store.now_utc()
-    now = now.replace(tzinfo=UTC) if now.tzinfo is None else now.astimezone(UTC)
+    expire = utc(new_expiry)
+    now = utc(bot.store.now_utc())
     if expire <= now:
         raise InvalidBanExpiry("The new expiry must be in the future.")
     if check is not None:
@@ -455,11 +447,11 @@ async def perform_release_ban_ip(
     account stays banned, the address is free again. Other bans on the same IP are kept.
     """
     ban = await bot.container.punishments.find_ban_by_id(ban_id)
-    now = _utc(bot.store.now_utc())
+    now = utc(bot.store.now_utc())
     # An expiry that is not a date (a legacy number) cannot be judged: leave that ban alone.
     if ban is None or (
         ban.expire_date is not None
-        and (not isinstance(ban.expire_date, datetime) or _utc(ban.expire_date) <= now)
+        and (not isinstance(ban.expire_date, datetime) or utc(ban.expire_date) <= now)
     ):
         raise BanNotFound("No active ban found")
     uuid_value, ip_value = record_identifiers(ban)
@@ -604,7 +596,7 @@ async def perform_unmute(
     if (
         not mute.uuid
         or not isinstance(mute.expire_date, datetime)
-        or _utc(mute.expire_date) <= _utc(bot.store.now_utc())
+        or utc(mute.expire_date) <= utc(bot.store.now_utc())
     ):
         raise MuteNotFound("No active mute found")
     if not await bot.container.punishments.delete_mute_if(
@@ -635,11 +627,11 @@ async def perform_shorten_mute(
     """Move ``mute`` to an earlier expiry; ``MuteNotFound`` if it changed since it was read.
     Returns the audit ID."""
 
-    now = _utc(bot.store.now_utc())
+    now = utc(bot.store.now_utc())
     if (
         not mute.uuid
         or not isinstance(mute.expire_date, datetime)
-        or not now < _utc(new_expiry) < _utc(mute.expire_date)
+        or not now < utc(new_expiry) < utc(mute.expire_date)
     ):
         raise InvalidDuration("The new expiry must be between now and the current one.")
     if not await bot.container.punishments.update_mute_expiry(

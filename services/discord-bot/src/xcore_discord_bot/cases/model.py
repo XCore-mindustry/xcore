@@ -1,11 +1,12 @@
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field
-from datetime import UTC, datetime
+from datetime import datetime
 from enum import StrEnum
 from typing import Any
 
 from ..dto import Actor
+from ..utils.time import utc
 
 
 class CaseKind(StrEnum):
@@ -120,10 +121,6 @@ class ActionFailed(CaseError):
     def __init__(self, text: str) -> None:
         self.text = text
         super().__init__(text)
-
-
-def utc(value: datetime) -> datetime:
-    return value.replace(tzinfo=UTC) if value.tzinfo is None else value.astimezone(UTC)
 
 
 def check_transition(before: CaseStatus, after: CaseStatus) -> None:

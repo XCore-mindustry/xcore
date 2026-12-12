@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import UTC, datetime
+from datetime import datetime
 from typing import Any
 
 from pymongo import DESCENDING
@@ -12,6 +12,7 @@ from pymongo.errors import PyMongoError
 
 from .dto import AuditRecordSummary
 from .mongo_store import AuditDoc, MongoStore, to_int
+from .utils.time import utc
 
 
 class AuditStore:
@@ -155,11 +156,7 @@ class AuditStore:
         normalized_target_name = str(target_name or "Unknown").strip() or "Unknown"
         normalized_target_uuid = str(target_uuid or "").strip()
         actor_id = str(actor_discord_id or normalized_actor_name).strip()
-        occurred = (
-            occurred_at.replace(tzinfo=UTC)
-            if occurred_at.tzinfo is None
-            else occurred_at.astimezone(UTC)
-        )
+        occurred = utc(occurred_at)
         created_at_epoch_ms = to_int(occurred.timestamp() * 1000)
 
         document = {

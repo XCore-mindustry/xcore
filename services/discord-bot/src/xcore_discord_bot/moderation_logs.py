@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import datetime
 from typing import TYPE_CHECKING
 
 import discord
@@ -11,6 +11,7 @@ from xcore_protocol.generated.shared import VoteKickParticipantV1
 from .cases.cards import case_secrets, safe_text
 from .dto import record_identifiers
 from .player_pids import is_assigned, or_none
+from .presentation import format_ban_expire_date
 from .utils.game_text import clean
 from .utils.mindustry_colors import strip_mindustry_colors
 
@@ -136,11 +137,7 @@ async def _log_texts(
 def _expiry_text(expire: datetime | None) -> str:
     if expire is None:
         return "Permanent"
-    expire_utc = expire.replace(tzinfo=UTC) if expire.tzinfo is None else expire
-    return (
-        f"{discord.utils.format_dt(expire_utc, style='f')} "
-        f"({discord.utils.format_dt(expire_utc, style='R')})"
-    )
+    return format_ban_expire_date(expire)
 
 
 async def post_ban_log(
@@ -244,11 +241,7 @@ async def post_mute_log(
     violator_value = (
         f"{safe_name} (pid={safe_pid})" if safe_pid is not None else safe_name
     )
-    expire_utc = expire.replace(tzinfo=UTC) if expire.tzinfo is None else expire
-    unmute_value = (
-        f"{discord.utils.format_dt(expire_utc, style='f')} "
-        f"({discord.utils.format_dt(expire_utc, style='R')})"
-    )
+    unmute_value = _expiry_text(expire)
 
     embed = discord.Embed(title=title, color=discord.Color.orange())
     if case_number is not None:

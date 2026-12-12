@@ -15,7 +15,7 @@ from typing import Any
 from pymongo import ASCENDING, DESCENDING
 from pymongo.errors import DuplicateKeyError
 
-from .mongo_store import MongoStore
+from .mongo_store import MongoStore, to_int
 from .player_pids import NO_PID, or_none
 
 logger = logging.getLogger(__name__)
@@ -33,14 +33,7 @@ ACTIVE = "ACTIVE"
 ARCHIVED = "ARCHIVED"
 
 
-def _int(value: Any, default: int = 0) -> int:
-    try:
-        return default if value is None else int(value)
-    except (TypeError, ValueError):
-        return default
-
-
-def _utc(value: Any) -> datetime:
+def _season_time(value: Any) -> datetime:
     if isinstance(value, datetime):
         return value if value.tzinfo is not None else value.replace(tzinfo=UTC)
     return datetime.fromtimestamp(0, UTC)
@@ -150,13 +143,13 @@ def season_from_doc(doc: dict[str, Any]) -> Season:
     summary = doc.get("summary") or {}
     return Season(
         ladder=str(doc.get("ladder") or ""),
-        number=_int(doc.get("number"), 1),
+        number=to_int(doc.get("number"), 1),
         name=str(doc.get("name") or "").strip(),
         status=str(doc.get("status") or ACTIVE),
-        starts_at=_utc(doc.get("starts_at")),
-        ends_at=_utc(doc.get("ends_at")),
-        matches=_int(doc.get("matches")),
-        participants=_int(summary["participants"])
+        starts_at=_season_time(doc.get("starts_at")),
+        ends_at=_season_time(doc.get("ends_at")),
+        matches=to_int(doc.get("matches")),
+        participants=to_int(summary["participants"])
         if "participants" in summary
         else None,
         podium=tuple(_podium_entry(entry) for entry in doc.get("podium") or ()),
@@ -165,10 +158,10 @@ def season_from_doc(doc: dict[str, Any]) -> Season:
 
 
 def _prize(doc: dict[str, Any]) -> Prize:
-    place_from = max(_int(doc.get("place_from"), 1), 1)
+    place_from = max(to_int(doc.get("place_from"), 1), 1)
     return Prize(
         place_from=place_from,
-        place_to=max(_int(doc.get("place_to"), place_from), place_from),
+        place_to=max(to_int(doc.get("place_to"), place_from), place_from),
         kind=str(doc.get("kind") or "custom").lower(),
         value=str(doc.get("value") or ""),
         description=str(doc.get("description") or "").strip() or None,
@@ -179,7 +172,7 @@ def grant_from_doc(doc: dict[str, Any]) -> PrizeGrantRecord:
     prize = doc.get("prize") or {}
     return PrizeGrantRecord(
         season_id=str(doc.get("season_id") or ""),
-        place=_int(doc.get("place")),
+        place=to_int(doc.get("place")),
         player_uuid=str(doc.get("player_uuid") or ""),
         kind=str(prize.get("kind") or "custom").lower(),
         value=str(prize.get("value") or ""),
@@ -193,7 +186,7 @@ def grant_from_doc(doc: dict[str, Any]) -> PrizeGrantRecord:
 def _podium_pid(doc: dict[str, Any]) -> int | None:
     """Entries written before PIDs could be negative stored -1 for "no profile"; the ones the
     game servers write since carry ``signed_pid`` and a real PID, or none at all."""
-    pid = _int(doc.get("pid"), NO_PID)
+    pid = to_int(doc.get("pid"), NO_PID)
     if pid == -1 and doc.get("signed_pid") is not True:
         return None
     return or_none(pid)
@@ -201,14 +194,14 @@ def _podium_pid(doc: dict[str, Any]) -> int | None:
 
 def _podium_entry(doc: dict[str, Any]) -> PodiumEntry:
     return PodiumEntry(
-        place=_int(doc.get("place")),
+        place=to_int(doc.get("place")),
         uuid=str(doc.get("uuid") or ""),
         pid=_podium_pid(doc),
         nickname=str(doc.get("nickname") or "Unknown"),
-        rating=_int(doc.get("rating")),
+        rating=to_int(doc.get("rating")),
         league=str(doc.get("league") or ""),
-        matches=_int(doc.get("matches")),
-        wins=_int(doc.get("wins")),
+        matches=to_int(doc.get("matches")),
+        wins=to_int(doc.get("wins")),
         discord_id=str(doc.get("discord_id") or "").strip() or None,
         discord_username=str(doc.get("discord_username") or "").strip() or None,
     )
@@ -259,7 +252,7 @@ class RatingStore:
     # ---------------------------------------------------------------- standings
 
     async def count(self, ladder: str, season: int) -> int:
-        return _int(
+        return to_int(
             await self._collection(STANDINGS).count_documents(
                 {"ladder": ladder, "season": season}
             )
@@ -286,9 +279,9 @@ class RatingStore:
                     uuid=uuid,
                     nickname=nickname,
                     pid=pid,
-                    rating=_int(doc.get("rating")),
-                    matches=_int(doc.get("matches")),
-                    wins=_int(doc.get("wins")),
+                    rating=to_int(doc.get("rating")),
+                    matches=to_int(doc.get("matches")),
+                    wins=to_int(doc.get("wins")),
                 )
             )
         return ranked
@@ -305,7 +298,7 @@ class RatingStore:
             )
             if doc is None:
                 continue
-            rating = _int(doc.get("rating"))
+            rating = to_int(doc.get("rating"))
             ahead = await self._collection(STANDINGS).count_documents(
                 {
                     "ladder": ladder,
@@ -320,11 +313,11 @@ class RatingStore:
                 Placing(
                     season=season,
                     rating=rating,
-                    matches=_int(doc.get("matches")),
-                    wins=_int(doc.get("wins")),
-                    rank=_int(ahead) + 1,
+                    matches=to_int(doc.get("matches")),
+                    wins=to_int(doc.get("wins")),
+                    rank=to_int(ahead) + 1,
                     participants=await self.count(ladder, season.number),
-                    peak_rating=max(_int(doc.get("peak_rating")), rating),
+                    peak_rating=max(to_int(doc.get("peak_rating")), rating),
                 )
             )
         return placings
@@ -343,7 +336,7 @@ class RatingStore:
         async for doc in cursor:
             names[str(doc.get("uuid"))] = (
                 str(doc.get("nickname") or "Unknown"),
-                or_none(_int(doc.get("pid"), NO_PID)),
+                or_none(to_int(doc.get("pid"), NO_PID)),
             )
         return names
 

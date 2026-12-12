@@ -409,7 +409,10 @@ async def test_stats_actions_view_blocks_non_admin() -> None:
 
 
 @pytest.mark.asyncio
-async def test_stats_actions_view_ban_button_opens_modal() -> None:
+@pytest.mark.parametrize(
+    ("index", "modal_type"), [(0, StatsBanModal), (1, StatsMuteModal)]
+)
+async def test_stats_actions_view_buttons_open_modal(index, modal_type) -> None:
     bot = make_bot(settings=make_settings(discord_admin_role_id=5))
 
     async def _no_op_ban(
@@ -445,13 +448,12 @@ async def test_stats_actions_view_ban_button_opens_modal() -> None:
         user=_User(id=9, display_name="admin", roles=[_Role(5)]),
     )
 
-    ban_button = view.children[0]
-    callback = ban_button.callback
+    callback = view.children[index].callback
     assert callback is not None
     await callback(cast(Any, interaction))
 
     assert len(interaction.response.modals) == 1
-    assert isinstance(interaction.response.modals[0], StatsBanModal)
+    assert isinstance(interaction.response.modals[0], modal_type)
 
 
 @pytest.mark.asyncio

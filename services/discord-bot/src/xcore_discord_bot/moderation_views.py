@@ -28,10 +28,30 @@ PerformBanFn = Callable[..., Awaitable[str]]
 PerformMergeFn = Callable[..., Awaitable[AccountMergeResult]]
 DeleteMuteFn = Callable[..., Awaitable[int]]
 CreateModalFn = Callable[..., discord.ui.Modal]
+ButtonAction = Callable[[Interaction], Awaitable[None]]
 OpenAuditFn = Callable[[Interaction, int, PlayerRecord], Awaitable[None]]
 
 
-class AccountMergeConfirmView(discord.ui.View):
+class _TimedView(discord.ui.View):
+    message: discord.Message | None = None
+
+    async def on_timeout(self) -> None:
+        disable_view_buttons(self)
+        await safe_edit_view_message(self.message, view=self)
+
+
+class _Confirmation(_TimedView):
+    def __init__(self, requester_id: int) -> None:
+        super().__init__(timeout=120)
+        self._requester_id = requester_id
+
+    async def _allowed(self, interaction: Interaction, message: str) -> bool:
+        return await ensure_requester_action_allowed(
+            interaction, requester_id=self._requester_id, denied_message=message
+        )
+
+
+class AccountMergeConfirmView(_Confirmation):
     def __init__(
         self,
         *,
@@ -44,8 +64,7 @@ class AccountMergeConfirmView(discord.ui.View):
         perform_merge: PerformMergeFn,
         keep_pid: str = MERGE_KEEP_PID_TARGET,
     ) -> None:
-        super().__init__(timeout=120)
-        self._requester_id = requester_id
+        super().__init__(requester_id)
         self._source_pid = source_pid
         self._target_pid = target_pid
         self._source_player = source_player
@@ -57,7 +76,6 @@ class AccountMergeConfirmView(discord.ui.View):
             if keep_pid == MERGE_KEEP_PID_SOURCE
             else MERGE_KEEP_PID_TARGET
         )
-        self.message: discord.Message | None = None
 
     def _build_preview_embed(self) -> discord.Embed:
         return build_merge_preview_embed(
@@ -71,12 +89,9 @@ class AccountMergeConfirmView(discord.ui.View):
     async def _confirm(
         self, interaction: Interaction, button: discord.ui.Button
     ) -> None:
-        if not await ensure_requester_action_allowed(
+        if not await self._allowed(
             interaction,
-            requester_id=self._requester_id,
-            denied_message=(
-                "Only the admin who ran the command can confirm this merge."
-            ),
+            ("Only the admin who ran the command can confirm this merge."),
         ):
             return
 
@@ -88,7 +103,7 @@ class AccountMergeConfirmView(discord.ui.View):
             reason=self._reason,
             keep_pid=self._keep_pid,
         )
-        self._disable_all()
+        disable_view_buttons(self)
         if not result.success:
             embed = discord.Embed(
                 title="❌ Account merge failed",
@@ -106,10 +121,9 @@ class AccountMergeConfirmView(discord.ui.View):
     async def _swap_pid(
         self, interaction: Interaction, button: discord.ui.Button
     ) -> None:
-        if not await ensure_requester_action_allowed(
+        if not await self._allowed(
             interaction,
-            requester_id=self._requester_id,
-            denied_message="Only the admin who ran the command can change the merge.",
+            "Only the admin who ran the command can change the merge.",
         ):
             return
 
@@ -126,14 +140,13 @@ class AccountMergeConfirmView(discord.ui.View):
     async def _cancel(
         self, interaction: Interaction, button: discord.ui.Button
     ) -> None:
-        if not await ensure_requester_action_allowed(
+        if not await self._allowed(
             interaction,
-            requester_id=self._requester_id,
-            denied_message="Only the admin who ran the command can cancel this merge.",
+            "Only the admin who ran the command can cancel this merge.",
         ):
             return
 
-        self._disable_all()
+        disable_view_buttons(self)
         embed = discord.Embed(
             title="Merge cancelled",
             description="The account merge was cancelled. No data was changed.",
@@ -141,15 +154,8 @@ class AccountMergeConfirmView(discord.ui.View):
         )
         await interaction.response.edit_message(embed=embed, view=self)
 
-    def _disable_all(self) -> None:
-        disable_view_buttons(self)
 
-    async def on_timeout(self) -> None:
-        self._disable_all()
-        await safe_edit_view_message(self.message, view=self)
-
-
-class BanConfirmView(discord.ui.View):
+class BanConfirmView(_Confirmation):
     def __init__(
         self,
         *,
@@ -161,24 +167,21 @@ class BanConfirmView(discord.ui.View):
         duration: timedelta,
         perform_ban: PerformBanFn,
     ) -> None:
-        super().__init__(timeout=120)
-        self._requester_id = requester_id
+        super().__init__(requester_id)
         self._player_id = player_id
         self._player = player
         self._period = period
         self._reason = reason
         self._duration = duration
         self._perform_ban = perform_ban
-        self.message: discord.Message | None = None
 
     @discord.ui.button(label="Yes", style=discord.ButtonStyle.success)
     async def _confirm(
         self, interaction: Interaction, button: discord.ui.Button
     ) -> None:
-        if not await ensure_requester_action_allowed(
+        if not await self._allowed(
             interaction,
-            requester_id=self._requester_id,
-            denied_message="Only the moderator who started this action can confirm it.",
+            "Only the moderator who started this action can confirm it.",
         ):
             return
 
@@ -191,29 +194,21 @@ class BanConfirmView(discord.ui.View):
             duration=self._duration,
             player=self._player,
         )
-        self._disable_all()
+        disable_view_buttons(self)
         await interaction.response.edit_message(content=result, view=self)
 
     @discord.ui.button(label="No", style=discord.ButtonStyle.danger)
     async def _cancel(
         self, interaction: Interaction, button: discord.ui.Button
     ) -> None:
-        if not await ensure_requester_action_allowed(
+        if not await self._allowed(
             interaction,
-            requester_id=self._requester_id,
-            denied_message="Only the moderator who started this action can cancel it.",
+            "Only the moderator who started this action can cancel it.",
         ):
             return
 
-        self._disable_all()
-        await interaction.response.edit_message(content="Ban cancelled.", view=self)
-
-    async def on_timeout(self) -> None:
-        self._disable_all()
-        await safe_edit_view_message(self.message, view=self)
-
-    def _disable_all(self) -> None:
         disable_view_buttons(self)
+        await interaction.response.edit_message(content="Ban cancelled.", view=self)
 
 
 class MuteUndoView(discord.ui.View):
@@ -256,7 +251,16 @@ class MuteUndoView(discord.ui.View):
         await safe_edit_view_message(self.message, view=None)
 
 
-class StatsActionsView(discord.ui.View):
+class _StatsButton(discord.ui.Button["StatsActionsView"]):
+    def __init__(self, label: str, style: discord.ButtonStyle, action: ButtonAction):
+        super().__init__(label=label, style=style)
+        self._action = action
+
+    async def callback(self, interaction: Interaction) -> None:
+        await self._action(interaction)
+
+
+class StatsActionsView(_TimedView):
     def __init__(
         self,
         *,
@@ -271,18 +275,40 @@ class StatsActionsView(discord.ui.View):
     ) -> None:
         super().__init__(timeout=180)
         self._settings = settings
-        self._player_id = player_id
-        self._player = player
-        self._create_ban_modal = create_ban_modal
-        self._create_mute_modal = create_mute_modal
-        self._open_target_audit = open_target_audit
-        self._open_actor_audit = open_actor_audit
-        self.message: discord.Message | None = None
-        # The buttons sit under the profile, so they follow its language.
-        self._ban_btn.label = t(locale, "stats-button-ban")
-        self._mute_btn.label = t(locale, "stats-button-mute")
-        self._history_btn.label = t(locale, "stats-button-history")
-        self._actions_btn.label = t(locale, "stats-button-actions")
+
+        def modal(create: CreateModalFn) -> ButtonAction:
+            async def show(interaction: Interaction) -> None:
+                await interaction.response.send_modal(
+                    create(player_id=player_id, player=player)
+                )
+
+            return show
+
+        def audit(open_audit: OpenAuditFn) -> ButtonAction:
+            async def show(interaction: Interaction) -> None:
+                await open_audit(interaction, player_id, player)
+
+            return show
+
+        for key, style, callback in (
+            ("stats-button-ban", discord.ButtonStyle.danger, modal(create_ban_modal)),
+            (
+                "stats-button-mute",
+                discord.ButtonStyle.secondary,
+                modal(create_mute_modal),
+            ),
+            (
+                "stats-button-history",
+                discord.ButtonStyle.primary,
+                audit(open_target_audit),
+            ),
+            (
+                "stats-button-actions",
+                discord.ButtonStyle.primary,
+                audit(open_actor_audit),
+            ),
+        ):
+            self.add_item(_StatsButton(t(locale, key), style, callback))
 
     async def interaction_check(self, interaction: Interaction) -> bool:
         return await ensure_any_role(
@@ -290,39 +316,3 @@ class StatsActionsView(discord.ui.View):
             role_ids=admin_role_ids(self._settings),
             denied_message="Access denied. Required admin role.",
         )
-
-    @discord.ui.button(label="Ban", style=discord.ButtonStyle.danger)
-    async def _ban_btn(
-        self, interaction: Interaction, button: discord.ui.Button
-    ) -> None:
-        modal = self._create_ban_modal(
-            player_id=self._player_id,
-            player=self._player,
-        )
-        await interaction.response.send_modal(modal)
-
-    @discord.ui.button(label="Mute", style=discord.ButtonStyle.secondary)
-    async def _mute_btn(
-        self, interaction: Interaction, button: discord.ui.Button
-    ) -> None:
-        modal = self._create_mute_modal(
-            player_id=self._player_id,
-            player=self._player,
-        )
-        await interaction.response.send_modal(modal)
-
-    @discord.ui.button(label="History", style=discord.ButtonStyle.primary)
-    async def _history_btn(
-        self, interaction: Interaction, button: discord.ui.Button
-    ) -> None:
-        await self._open_target_audit(interaction, self._player_id, self._player)
-
-    @discord.ui.button(label="Actions", style=discord.ButtonStyle.primary)
-    async def _actions_btn(
-        self, interaction: Interaction, button: discord.ui.Button
-    ) -> None:
-        await self._open_actor_audit(interaction, self._player_id, self._player)
-
-    async def on_timeout(self) -> None:
-        disable_view_buttons(self)
-        await safe_edit_view_message(self.message, view=self)
