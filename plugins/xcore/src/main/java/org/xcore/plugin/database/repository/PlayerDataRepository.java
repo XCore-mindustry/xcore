@@ -433,8 +433,12 @@ public class PlayerDataRepository extends DataRepository<PlayerData> {
         ));
     }
 
-    public boolean putMapVote(String uuid, String mapId, boolean like) {
-        return updateByUuid(uuid, Updates.set("map_votes." + mapId, like));
+    public java.util.concurrent.CompletionStage<Boolean> putMapVoteAsync(String uuid, String mapId, boolean like) {
+        return updateByUuidAsync(uuid, Updates.set("map_votes." + mapId, like));
+    }
+
+    public java.util.concurrent.CompletionStage<Boolean> removeMapVoteAsync(String uuid, String mapId) {
+        return updateByUuidAsync(uuid, Updates.unset("map_votes." + mapId));
     }
 
     public boolean putEventVote(String uuid, String eventId, boolean like) {

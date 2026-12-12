@@ -72,10 +72,12 @@ public class MapReputationService {
 
         applyVoteDelta(map, delta, 1);
         session.locale().send(delta.messageKey());
-        if (isRevoking) session.data.mapVotes.remove(mapKey);
-        else {
+        if (isRevoking) {
+            session.data.mapVotes.remove(mapKey);
+            playerDataRepository.removeMapVoteAsync(session.data.uuid, mapKey);
+        } else {
             session.data.mapVotes.put(mapKey, like);
-            playerDataRepository.putMapVote(session.data.uuid, mapKey, like);
+            playerDataRepository.putMapVoteAsync(session.data.uuid, mapKey, like);
         }
 
         mapDataRepository.applyVoteAsync(map.id, delta.reputationDelta(), delta.popularityDelta(), delta.likeDelta(), delta.dislikeDelta())

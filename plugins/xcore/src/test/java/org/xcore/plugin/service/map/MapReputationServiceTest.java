@@ -50,9 +50,14 @@ class MapReputationServiceTest {
         assertThat(map.like).isEqualTo(1);
         assertThat(map.reputation).isPositive();
         assertThat(session.data.mapVotes).containsEntry(map.id.toString(), true);
-        verify(fixture.players).putMapVote("voter", map.id.toString(), true);
+        verify(fixture.players).putMapVoteAsync("voter", map.id.toString(), true);
         // ...while persistence is dispatched reactively.
         verify(mapRepository).applyVoteAsync(eq(map.id), anyInt(), anyDouble(), anyInt(), anyInt());
+
+        // A revoked vote is removed from storage too, so it does not come back after a reconnect.
+        service.handleReputation(mindustry.gen.Player.create(), true, true, map);
+        assertThat(session.data.mapVotes).doesNotContainKey(map.id.toString());
+        verify(fixture.players).removeMapVoteAsync("voter", map.id.toString());
     }
 
     @Test
