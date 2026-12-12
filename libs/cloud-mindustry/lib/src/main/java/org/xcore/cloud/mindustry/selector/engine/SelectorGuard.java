@@ -106,8 +106,4 @@ public final class SelectorGuard {
             restrictions.enforce(spec);
         }
     }
-
-    public static void enforce(Command<?> cmd, TargetSelectorSpec spec) {
-        SelectorRestrictions.from(cmd.commandMeta()).enforce(spec);
-    }
 }

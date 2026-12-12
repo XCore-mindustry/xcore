@@ -147,63 +147,87 @@ public final class Ui {
     // Builders
     // ==================================================================
 
-    /** Mutable builder for {@link VTable}; rows carry explicit {@code row()} markers. */
-    public static final class TableBuilder {
-        private String id;
-        private String background;
-        private Float margin;
-        private Boolean wrap;
-        private UiLayout.Builder layout = new UiLayout.Builder();
-        private final List<Object> entries = new ArrayList<>();
+    public abstract static sealed class ContainerBuilder<B extends ContainerBuilder<B>>
+            permits PaneBuilder, StackBuilder, RowBuilder {
+        String id;
+        final UiLayout.Builder layout = new UiLayout.Builder();
 
-        public TableBuilder id(String id) { this.id = id; return this; }
-        public TableBuilder background(String bg) { this.background = bg; return this; }
-        public TableBuilder margin(float m) { this.margin = m; return this; }
-        public TableBuilder wrap() { this.wrap = true; return this; }
-        public TableBuilder layout(Consumer<UiLayout.Builder> l) { l.accept(layout); return this; }
+        abstract B self();
+        public abstract B add(VNode node);
 
-        /** Ends the current row; subsequent children go on a new row. */
-        public TableBuilder row() {
-            entries.add(VTable.RowMarker.ROW);
-            return this;
-        }
+        public B id(String id) { this.id = id; return self(); }
+        public B layout(Consumer<UiLayout.Builder> spec) { spec.accept(layout); return self(); }
 
-        public TableBuilder add(VNode node) {
-            entries.add(node);
-            return this;
-        }
-
-        /** Cell defaults for every cell added after this in the table (the client's {@code defaults}). */
-        public TableBuilder defaults(Consumer<UiLayout.Builder> l) {
-            UiLayout.Builder b = new UiLayout.Builder();
-            l.accept(b);
-            entries.add(new VTable.Defaults(b.build()));
-            return this;
-        }
-
-        public TableBuilder label(Text text, Consumer<? super LabelSpec> spec) {
+        public B label(Text text, Consumer<? super LabelSpec> spec) {
             return add(Ui.label(text, spec));
         }
 
-        public TableBuilder label(Text text) {
+        public B label(Text text) {
             return add(Ui.label(text));
         }
 
-        public TableBuilder labelWrap(Text text, Consumer<? super LabelSpec> spec) {
+        public B labelWrap(Text text, Consumer<? super LabelSpec> spec) {
             return add(Ui.labelWrap(text, spec));
         }
 
-        public TableBuilder labelWrap(Text text) {
+        public B labelWrap(Text text) {
             return add(Ui.labelWrap(text));
         }
 
-        public TableBuilder image(String region, Consumer<? super ImageSpec> spec) {
+        public B image(String region, Consumer<? super ImageSpec> spec) {
             return add(Ui.image(region, spec));
         }
 
-        public TableBuilder image(String region) {
+        public B image(String region) {
             return add(Ui.image(region));
         }
+    }
+
+    public abstract static sealed class RowBuilder<B extends RowBuilder<B>> extends ContainerBuilder<B>
+            permits TableBuilder, ButtonTableBuilder {
+        Float margin;
+        final List<Object> entries = new ArrayList<>();
+
+        public B margin(float margin) { this.margin = margin; return self(); }
+
+        @Override
+        public B add(VNode node) {
+            entries.add(node);
+            return self();
+        }
+
+        /** Cell defaults for every cell added after this in the table (the client's {@code defaults}). */
+        public B defaults(Consumer<UiLayout.Builder> l) {
+            UiLayout.Builder b = new UiLayout.Builder();
+            l.accept(b);
+            entries.add(new VTable.Defaults(b.build()));
+            return self();
+        }
+
+        public B row() {
+            entries.add(VTable.RowMarker.ROW);
+            return self();
+        }
+
+        public B stack(Consumer<StackBuilder> consumer) {
+            return add(Ui.stack(consumer));
+        }
+
+        public B space(Consumer<UiLayout.Builder> layout) {
+            return add(Ui.space(layout));
+        }
+    }
+
+    /** Mutable builder for {@link VTable}; rows carry explicit {@code row()} markers. */
+    public static final class TableBuilder extends RowBuilder<TableBuilder> {
+        private String background;
+        private Boolean wrap;
+
+        @Override
+        TableBuilder self() { return this; }
+
+        public TableBuilder background(String bg) { this.background = bg; return this; }
+        public TableBuilder wrap() { this.wrap = true; return this; }
 
         public TableBuilder button(Text text, String clicked, Consumer<ButtonSpec> spec) {
             return add(Ui.button(text, clicked, spec));
@@ -229,10 +253,6 @@ public final class Ui {
             return add(Ui.slider(min, max, step, spec));
         }
 
-        public TableBuilder space(Consumer<UiLayout.Builder> layout) {
-            return add(Ui.space(layout));
-        }
-
         /** Declares a dynamic slot in this table. */
         public TableBuilder slot(String slotKey, Consumer<TableBuilder> body) {
             return add(UiSlot.slot(slotKey, body));
@@ -241,10 +261,6 @@ public final class Ui {
         /** Declares a dynamic slot in this table under {@code key}, the key a patch names. */
         public TableBuilder slot(org.xcore.ui.runtime.SlotKey<?> key, Consumer<TableBuilder> body) {
             return slot(key.path(), body);
-        }
-
-        public TableBuilder stack(Consumer<StackBuilder> consumer) {
-            return add(Ui.stack(consumer));
         }
 
         public TableBuilder pane(Consumer<PaneBuilder> consumer) {
@@ -261,33 +277,17 @@ public final class Ui {
     }
 
     /** Mutable builder for {@link VPane}. */
-    public static final class PaneBuilder {
-        private String id;
+    public static final class PaneBuilder extends ContainerBuilder<PaneBuilder> {
         private String style;
-        private UiLayout.Builder layout = new UiLayout.Builder();
         private final List<VNode> children = new ArrayList<>();
 
-        public PaneBuilder id(String id) { this.id = id; return this; }
+        @Override
+        PaneBuilder self() { return this; }
+
         public PaneBuilder style(String style) { this.style = style; return this; }
-        public PaneBuilder layout(Consumer<UiLayout.Builder> l) { l.accept(layout); return this; }
 
+        @Override
         public PaneBuilder add(VNode node) { children.add(node); return this; }
-
-        public PaneBuilder label(Text text, Consumer<? super LabelSpec> spec) {
-            return add(Ui.label(text, spec));
-        }
-
-        public PaneBuilder label(Text text) {
-            return add(Ui.label(text));
-        }
-
-        public PaneBuilder labelWrap(Text text, Consumer<? super LabelSpec> spec) {
-            return add(Ui.labelWrap(text, spec));
-        }
-
-        public PaneBuilder labelWrap(Text text) {
-            return add(Ui.labelWrap(text));
-        }
 
         public PaneBuilder table(Consumer<TableBuilder> consumer) {
             return add(Ui.table(consumer));
@@ -299,35 +299,14 @@ public final class Ui {
     }
 
     /** Mutable builder for {@link VStack}. */
-    public static final class StackBuilder {
-        private String id;
-        private UiLayout.Builder layout = new UiLayout.Builder();
+    public static final class StackBuilder extends ContainerBuilder<StackBuilder> {
         private final List<VNode> children = new ArrayList<>();
 
-        public StackBuilder id(String id) { this.id = id; return this; }
-        public StackBuilder layout(Consumer<UiLayout.Builder> l) { l.accept(layout); return this; }
+        @Override
+        StackBuilder self() { return this; }
 
+        @Override
         public StackBuilder add(VNode node) { children.add(node); return this; }
-
-        public StackBuilder label(Text text, Consumer<? super LabelSpec> spec) {
-            return add(Ui.label(text, spec));
-        }
-
-        public StackBuilder label(Text text) {
-            return add(Ui.label(text));
-        }
-
-        public StackBuilder labelWrap(Text text, Consumer<? super LabelSpec> spec) {
-            return add(Ui.labelWrap(text, spec));
-        }
-
-        public StackBuilder labelWrap(Text text) {
-            return add(Ui.labelWrap(text));
-        }
-
-        public StackBuilder image(String region, Consumer<? super ImageSpec> spec) {
-            return add(Ui.image(region, spec));
-        }
 
         VStack build() {
             return new VStack(id, layout.build(), children);
@@ -376,25 +355,40 @@ public final class Ui {
         }
     }
 
-    /** Fluent spec for buttons. */
-    public static final class ButtonSpec {
-        String id;
-        String icon;
-        String iconPlaceholder;
+    public abstract static sealed class ControlSpec<S extends ControlSpec<S>>
+            permits FieldSpec, SliderSpec, ToggleSpec {
         String style;
-        String group;
-        Boolean checked;
         boolean disabled;
         final UiLayout.Builder layout = new UiLayout.Builder();
 
-        public ButtonSpec id(String id) { this.id = id; return this; }
+        abstract S self();
+
+        public S style(String style) { this.style = style; return self(); }
+        public S disabled() { disabled = true; return self(); }
+        public S layout(Consumer<UiLayout.Builder> spec) { spec.accept(layout); return self(); }
+    }
+
+    public abstract static sealed class ToggleSpec<S extends ToggleSpec<S>> extends ControlSpec<S>
+            permits ButtonSpec, ImageButtonSpec, CheckSpec {
+        String id;
+        String group;
+        Boolean checked;
+
+        public S id(String id) { this.id = id; return self(); }
+        public S group(String group) { this.group = group; return self(); }
+        public S checked(boolean checked) { this.checked = checked; return self(); }
+    }
+
+    /** Fluent spec for buttons. */
+    public static final class ButtonSpec extends ToggleSpec<ButtonSpec> {
+        String icon;
+        String iconPlaceholder;
+
+        @Override
+        ButtonSpec self() { return this; }
+
         public ButtonSpec icon(String icon) { this.icon = icon; return this; }
         public ButtonSpec iconPlaceholder(String p) { this.iconPlaceholder = p; return this; }
-        public ButtonSpec style(String style) { this.style = style; return this; }
-        public ButtonSpec group(String group) { this.group = group; return this; }
-        public ButtonSpec checked(boolean c) { this.checked = c; return this; }
-        public ButtonSpec disabled() { this.disabled = true; return this; }
-        public ButtonSpec layout(Consumer<UiLayout.Builder> l) { l.accept(layout); return this; }
         public ButtonSpec width(float w) { layout.width(w); return this; }
         public ButtonSpec height(float h) { layout.height(h); return this; }
         public ButtonSpec size(float s) { layout.size(s); return this; }
@@ -407,22 +401,13 @@ public final class Ui {
     }
 
     /** Fluent spec for image buttons. */
-    public static final class ImageButtonSpec {
-        String id;
+    public static final class ImageButtonSpec extends ToggleSpec<ImageButtonSpec> {
         String iconPlaceholder;
-        String style;
-        String group;
-        Boolean checked;
-        boolean disabled;
-        final UiLayout.Builder layout = new UiLayout.Builder();
 
-        public ImageButtonSpec id(String id) { this.id = id; return this; }
+        @Override
+        ImageButtonSpec self() { return this; }
+
         public ImageButtonSpec placeholder(String p) { this.iconPlaceholder = p; return this; }
-        public ImageButtonSpec style(String style) { this.style = style; return this; }
-        public ImageButtonSpec group(String group) { this.group = group; return this; }
-        public ImageButtonSpec checked(boolean c) { this.checked = c; return this; }
-        public ImageButtonSpec disabled() { this.disabled = true; return this; }
-        public ImageButtonSpec layout(Consumer<UiLayout.Builder> l) { l.accept(layout); return this; }
         public ImageButtonSpec size(float s) { layout.size(s); return this; }
 
         VImageButton toNode(String icon, String clicked) {
@@ -431,24 +416,21 @@ public final class Ui {
     }
 
     /** Fluent spec for text fields. */
-    public static final class FieldSpec {
+    public static final class FieldSpec extends ControlSpec<FieldSpec> {
         Text value = Text.empty();
         Text hint = Text.empty();
         Integer maxLength;
-        String style;
         String enter;
-        boolean disabled;
-        final UiLayout.Builder layout = new UiLayout.Builder();
+
+        @Override
+        FieldSpec self() { return this; }
 
         public FieldSpec value(Text value) { this.value = value; return this; }
         public FieldSpec value(String raw) { this.value = Text.raw(raw); return this; }
         public FieldSpec hint(Text hint) { this.hint = hint; return this; }
         public FieldSpec hint(String raw) { this.hint = Text.raw(raw); return this; }
         public FieldSpec maxLength(int len) { this.maxLength = len; return this; }
-        public FieldSpec style(String style) { this.style = style; return this; }
         public FieldSpec enter(String result) { this.enter = result; return this; }
-        public FieldSpec disabled() { this.disabled = true; return this; }
-        public FieldSpec layout(Consumer<UiLayout.Builder> l) { l.accept(layout); return this; }
         public FieldSpec growX() { layout.growX(); return this; }
         public FieldSpec width(float w) { layout.width(w); return this; }
 
@@ -458,20 +440,10 @@ public final class Ui {
     }
 
     /** Fluent spec for checkboxes. */
-    public static final class CheckSpec {
-        String id;
-        Boolean checked;
-        String style;
-        String group;
-        boolean disabled;
-        final UiLayout.Builder layout = new UiLayout.Builder();
+    public static final class CheckSpec extends ToggleSpec<CheckSpec> {
 
-        public CheckSpec id(String id) { this.id = id; return this; }
-        public CheckSpec checked(boolean c) { this.checked = c; return this; }
-        public CheckSpec style(String style) { this.style = style; return this; }
-        public CheckSpec group(String group) { this.group = group; return this; }
-        public CheckSpec disabled() { this.disabled = true; return this; }
-        public CheckSpec layout(Consumer<UiLayout.Builder> l) { l.accept(layout); return this; }
+        @Override
+        CheckSpec self() { return this; }
 
         VCheck toNode(Text text) {
             return new VCheck(id, layout.build(), text, checked, style, group, disabled);
@@ -479,18 +451,15 @@ public final class Ui {
     }
 
     /** Fluent spec for sliders. */
-    public static final class SliderSpec {
+    public static final class SliderSpec extends ControlSpec<SliderSpec> {
         String id;
         Float defaultValue;
-        String style;
-        boolean disabled;
-        final UiLayout.Builder layout = new UiLayout.Builder();
+
+        @Override
+        SliderSpec self() { return this; }
 
         public SliderSpec id(String id) { this.id = id; return this; }
         public SliderSpec defaultValue(float v) { this.defaultValue = v; return this; }
-        public SliderSpec style(String style) { this.style = style; return this; }
-        public SliderSpec disabled() { this.disabled = true; return this; }
-        public SliderSpec layout(Consumer<UiLayout.Builder> l) { l.accept(layout); return this; }
         public SliderSpec growX() { layout.growX(); return this; }
 
         VSlider toNode(float min, float max, float step) {
@@ -499,30 +468,26 @@ public final class Ui {
     }
 
     /** Fluent builder for clickable container buttons (buttonTable). */
-    public static final class ButtonTableBuilder {
-        private String id;
+    public static final class ButtonTableBuilder extends RowBuilder<ButtonTableBuilder> {
         private String style;
         private String clicked;
-        private Float margin;
         private Boolean disabled;
         private String group;
         private Boolean checked;
-        private final UiLayout.Builder layout = new UiLayout.Builder();
-        private final List<Object> entries = new ArrayList<>();
+
+        @Override
+        ButtonTableBuilder self() { return this; }
 
         public ButtonTableBuilder(String clicked) {
             this.clicked = clicked;
         }
 
-        public ButtonTableBuilder id(String id) { this.id = id; return this; }
         public ButtonTableBuilder style(String style) { this.style = style; return this; }
         public ButtonTableBuilder clicked(String clicked) { this.clicked = clicked; return this; }
-        public ButtonTableBuilder margin(float margin) { this.margin = margin; return this; }
         public ButtonTableBuilder disabled(boolean disabled) { this.disabled = disabled; return this; }
         public ButtonTableBuilder disabled() { this.disabled = true; return this; }
         public ButtonTableBuilder group(String group) { this.group = group; return this; }
         public ButtonTableBuilder checked(boolean checked) { this.checked = checked; return this; }
-        public ButtonTableBuilder layout(Consumer<UiLayout.Builder> l) { l.accept(layout); return this; }
         public ButtonTableBuilder growX() { layout.growX(); return this; }
         public ButtonTableBuilder growY() { layout.growY(); return this; }
         public ButtonTableBuilder pad(float p) { layout.pad(p); return this; }
@@ -538,54 +503,8 @@ public final class Ui {
         public ButtonTableBuilder size(float w, float h) { layout.width(w); layout.height(h); return this; }
         public ButtonTableBuilder uniform() { layout.uniform(); return this; }
 
-        public ButtonTableBuilder row() {
-            entries.add(VTable.RowMarker.ROW);
-            return this;
-        }
-
-        public ButtonTableBuilder add(VNode node) {
-            entries.add(node);
-            return this;
-        }
-
-        public ButtonTableBuilder label(Text text, Consumer<? super LabelSpec> spec) {
-            return add(Ui.label(text, spec));
-        }
-
-        public ButtonTableBuilder label(Text text) {
-            return add(Ui.label(text));
-        }
-
-        public ButtonTableBuilder labelWrap(Text text, Consumer<? super LabelSpec> spec) {
-            return add(Ui.labelWrap(text, spec));
-        }
-
-        /** Cell defaults for every cell added after this in the button (the client's {@code defaults}). */
-        public ButtonTableBuilder defaults(Consumer<UiLayout.Builder> l) {
-            UiLayout.Builder b = new UiLayout.Builder();
-            l.accept(b);
-            entries.add(new VTable.Defaults(b.build()));
-            return this;
-        }
-
-        public ButtonTableBuilder image(String region, Consumer<? super ImageSpec> spec) {
-            return add(Ui.image(region, spec));
-        }
-
-        public ButtonTableBuilder image(String region) {
-            return add(Ui.image(region));
-        }
-
         public ButtonTableBuilder table(Consumer<TableBuilder> consumer) {
             return add(Ui.table(consumer));
-        }
-
-        public ButtonTableBuilder stack(Consumer<StackBuilder> consumer) {
-            return add(Ui.stack(consumer));
-        }
-
-        public ButtonTableBuilder space(Consumer<UiLayout.Builder> layout) {
-            return add(Ui.space(layout));
         }
 
         VButtonTable build() {

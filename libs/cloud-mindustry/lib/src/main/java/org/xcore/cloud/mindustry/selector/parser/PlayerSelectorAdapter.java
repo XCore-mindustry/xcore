@@ -25,7 +25,7 @@ import org.xcore.cloud.mindustry.selector.exception.SelectorParseException;
  */
 public final class PlayerSelectorAdapter<C> implements ArgumentParser<C, Player>, TargetSelectorSuggestionProvider<C> {
 
-    private final TargetSelectorParsers.SinglePlayerSelectorParser<C> delegate;
+    private final ArgumentParser<C, SinglePlayerSelector> delegate;
     private final MindustryCommandManager<C> manager;
 
     public PlayerSelectorAdapter(MindustryCommandManager<C> manager, SpatialSelectorEngine engine) {
@@ -34,7 +34,7 @@ public final class PlayerSelectorAdapter<C> implements ArgumentParser<C, Player>
 
     public PlayerSelectorAdapter(MindustryCommandManager<C> manager, SpatialSelectorEngine engine, SelectorRestrictions restrictions) {
         this.manager = manager;
-        this.delegate = new TargetSelectorParsers.SinglePlayerSelectorParser<>(engine, restrictions);
+        this.delegate = TargetSelectorParsers.<C>singlePlayerSelector(engine, restrictions).parser();
     }
 
     public static <C> ParserDescriptor<C, Player> playerParser(MindustryCommandManager<C> manager, SpatialSelectorEngine engine) {

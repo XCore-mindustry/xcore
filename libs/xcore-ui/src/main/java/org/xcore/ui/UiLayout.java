@@ -145,9 +145,5 @@ public record UiLayout(
                     expand, expandX, expandY, uniform, uniformX, uniformY,
                     colspan, align, color, disabled, condition);
         }
-
-        public UiLayout buildAndReturn() {
-            return build();
-        }
     }
 }

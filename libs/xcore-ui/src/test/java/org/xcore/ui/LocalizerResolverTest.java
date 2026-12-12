@@ -61,6 +61,8 @@ class LocalizerResolverTest {
         // Named map with sequential numeric keys is unpacked to array
         Map<String, Object> numericMap = Map.of("0", "first", "1", "second");
         assertThat(resolver.format("test", numericMap)).isEqualTo("test[first,second]");
+        assertThat(resolver.format("gap", Map.of("0", "first", "2", "third", "arg0", "alias")))
+                .isEqualTo("gap[first]");
     }
 
     @Test
@@ -125,15 +127,24 @@ class LocalizerResolverTest {
     }
 
     @Test
-    void coreSpeaksTheLanguageOfTheCoreBundle() {
+    void coreFollowsBundleChanges() {
         I18NBundle saved = arc.Core.bundle;
         try {
             arc.Core.bundle = null;
-            assertThat(LocalizerResolver.core().locale()).isEqualTo(java.util.Locale.ENGLISH);
+            LocalizerResolver resolver = LocalizerResolver.core();
+            assertThat(resolver.locale()).isEqualTo(java.util.Locale.ENGLISH);
+            assertThat(resolver.has("welcome")).isFalse();
+            assertThat(resolver.format("welcome")).isEqualTo("welcome");
 
             I18NBundle bundle = I18NBundle.createEmptyBundle();
+            ObjectMap<String, String> props = new ObjectMap<>();
+            props.put("welcome", "Hello {0}");
+            bundle.setProperties(props);
             arc.Core.bundle = bundle;
-            assertThat(LocalizerResolver.core().locale()).isEqualTo(LocalizerResolver.from(bundle).locale());
+            assertThat(resolver.locale()).isEqualTo(LocalizerResolver.from(bundle).locale());
+            assertThat(resolver.has("welcome")).isTrue();
+            assertThat(resolver.format("welcome", Map.of("0", "Ada"))).isEqualTo("Hello Ada");
+            assertThat(resolver.formatPositional("welcome", "Sam")).isEqualTo("Hello Sam");
         } finally {
             arc.Core.bundle = saved;
         }

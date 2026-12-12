@@ -24,17 +24,4 @@ public interface Component<P> {
     default VNode with(P props) {
         return VComponentNode.of(this, props);
     }
-
-    /** A component whose props are already fixed. */
-    record BoundComponent<P>(Component<P> component, P props) implements Component<P> {
-        @Override
-        public List<VNode> render(P unused) {
-            return component.render(props);
-        }
-
-        @Override
-        public VNode with(P next) {
-            return component.with(next);
-        }
-    }
 }

@@ -49,6 +49,21 @@ class LeafSpecTest {
     }
 
     @Test
+    void sharedMethodsKeepTheConcreteBuilderInFluentChains() {
+        VTable root = Ui.table(t -> t.id("menu").label(Text.raw("A")).row()
+                .button(Text.raw("B"), "click", b -> b.style("flat").disabled()
+                        .group("tabs").checked(true).icon("play").width(42f)));
+
+        VButton button = (VButton) root.entries().getLast();
+        assertThat(button.style()).isEqualTo("flat");
+        assertThat(button.disabled()).isTrue();
+        assertThat(button.group()).isEqualTo("tabs");
+        assertThat(button.checked()).isTrue();
+        assertThat(button.icon()).isEqualTo("play");
+        assertThat(button.layout().width()).isEqualTo(42f);
+    }
+
+    @Test
     void defaultsApplyToTheCellsAfterThem() {
         String dsl = dsl(Ui.table(t -> {
             t.defaults(l -> l.padRight(4f));

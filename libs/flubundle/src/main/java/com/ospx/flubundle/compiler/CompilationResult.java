@@ -18,10 +18,6 @@ public record CompilationResult(
         messageKeysByFile = Collections.unmodifiableMap(new LinkedHashMap<>(messageKeysByFile));
     }
 
-    public CompilationResult(List<Diagnostic> diagnostics, int filesCount, int messagesCount) {
-        this(diagnostics, filesCount, messagesCount, Collections.emptyMap());
-    }
-
     public Set<String> messageKeysForFile(Path file) {
         if (messageKeysByFile.containsKey(file)) {
             return messageKeysByFile.get(file);
