@@ -25,6 +25,7 @@ import org.xcore.plugin.session.SessionService;
 import org.xcore.plugin.ui.menu.PlayerMenu;
 import org.xcore.plugin.ui.menu.TopMenu;
 import org.xcore.plugin.ui.menu.TopUiController;
+import org.xcore.plugin.ui.menu.TopView;
 
 import java.util.ArrayDeque;
 import java.util.List;
@@ -61,7 +62,7 @@ class TopMenuTest {
         menuService = new MenuService(sessionProvider, gateway);
 
         topMenu = new TopMenu(new TomlSecretsConfig(), sessionService, menuService, topMenuService, playerMenu, registry,
-                new Async(InlineStorageExecutor.create(), Runnable::run));
+                new Async(InlineStorageExecutor.create(), Runnable::run), new TopView());
         topMenu.init();
 
         Player player = Player.create();
@@ -120,7 +121,7 @@ class TopMenuTest {
     /** A menu whose results wait in {@code mainThread} until the test delivers them. */
     private TopMenu deferredMenu(java.util.Deque<Runnable> mainThread) {
         return new TopMenu(new TomlSecretsConfig(), sessionService, menuService, topMenuService, playerMenu, registry,
-                new Async(InlineStorageExecutor.create(), mainThread::add));
+                new Async(InlineStorageExecutor.create(), mainThread::add), new TopView());
     }
 
     @Test
