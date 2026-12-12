@@ -166,9 +166,9 @@ public class MapUiController implements UiController<MapUiModel, MapUiEvent> {
 
                 MapUiModel updated = model.withReputation(next, newRep, newLikes, newDislikes, newApproval);
 
-                // Async persistence to MongoDB and session data
-                if (session.player != null) {
-                    reputation.handleReputation(session.player, like, isRevoking, mapData);
+                if (session.player != null
+                        && !reputation.handleReputation(session.player, like, isRevoking, mapData)) {
+                    yield UpdateResult.of(model);
                 }
 
                 summaryCache.patchVoteOptimistic(model.selectedMapId(), mapData.gameMode, likeDelta, dislikeDelta);

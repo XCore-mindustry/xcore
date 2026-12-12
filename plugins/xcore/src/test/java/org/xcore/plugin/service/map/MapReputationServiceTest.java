@@ -48,6 +48,11 @@ class MapReputationServiceTest {
         // ...while persistence is dispatched reactively.
         verify(mapRepository).applyVoteAsync(eq(map.id), anyInt(), anyDouble(), anyInt(), anyInt());
 
+        // Until the vote is saved another press is refused, so the two cannot be stored out of order.
+        assertThat(service.handleReputation(mindustry.gen.Player.create(), true, true, map)).isFalse();
+        assertThat(map.like).isEqualTo(1);
+        persisted.complete(true);
+
         // A revoked vote is removed from storage too, so it does not come back after a reconnect.
         service.handleReputation(mindustry.gen.Player.create(), true, true, map);
         assertThat(session.data.mapVotes).doesNotContainKey(map.id.toString());
@@ -208,9 +213,32 @@ class MapReputationServiceTest {
 
         service.handleReputation(mindustry.gen.Player.create(), true, false, map);
 
+        // The player's stored vote is taken back too, or the map could be voted on again after a reconnect.
+        var order = inOrder(fixture.players, mapRepository);
+        order.verify(fixture.players).putMapVoteAsync("voter", map.id.toString(), true);
+        order.verify(mapRepository).applyVoteAsync(any(), anyInt(), anyDouble(), anyInt(), anyInt());
+        order.verify(fixture.players).removeMapVoteAsync("voter", map.id.toString());
+
         // Rolled back because persistence failed!
         assertThat(map.like).isZero();
         assertThat(map.reputation).isZero();
         assertThat(session.data.mapVotes).doesNotContainKey(map.id.toString());
+    }
+
+    @Test
+    void aVoteThatCannotBeStoredOnThePlayerIsNotCountedOnTheMap() {
+        var fixture = new MapReputationServiceFixture();
+        var session = SessionFixture.create(null, new PlayerData("voter", true), null, fixture.players);
+        when(fixture.sessions.get(anyString())).thenReturn(session);
+        when(fixture.players.putMapVoteAsync(anyString(), anyString(), anyBoolean()))
+                .thenReturn(CompletableFuture.failedFuture(new RuntimeException("offline")));
+        var map = new MapData("Arena", "arena.msav", "Author", "survival");
+        map.id = new ObjectId();
+
+        fixture.build().handleReputation(mindustry.gen.Player.create(), true, false, map);
+
+        verify(fixture.maps, never()).applyVoteAsync(any(), anyInt(), anyDouble(), anyInt(), anyInt());
+        assertThat(map.like).isZero();
+        assertThat(session.data.mapVotes).isEmpty();
     }
 }

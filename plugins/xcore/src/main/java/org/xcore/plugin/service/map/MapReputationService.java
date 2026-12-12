@@ -9,9 +9,13 @@ import org.xcore.plugin.concurrent.MainThreadDispatcher;
 import org.xcore.plugin.database.repository.MapDataRepository;
 import org.xcore.plugin.database.repository.PlayerDataRepository;
 import org.xcore.plugin.model.MapData;
+import org.xcore.plugin.model.PlayerData;
 import org.xcore.plugin.session.SessionService;
 
+import java.util.HashSet;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionStage;
 import java.util.concurrent.ForkJoinPool;
 
 /** Players' likes and dislikes of a map: applied at once, saved in the background, undone if saving fails. */
@@ -25,6 +29,8 @@ public class MapReputationService {
     private final MapDataRepository mapDataRepository;
     private final SessionService sessionService;
     private final PlayerDataRepository playerDataRepository;
+    /** Game thread. */
+    private final Set<String> votesBeingSaved = new HashSet<>();
 
     /** Rates the map being played, creating its record first if it has none. */
     public void handleReputation(Player player, boolean like) {
@@ -50,49 +56,65 @@ public class MapReputationService {
                 });
     }
 
-    public void handleReputation(Player player, boolean like, boolean isRevoking, MapData map) {
-        if (player == null || map == null || map.id == null) return;
+    /** Returns whether the vote was taken; its counts move at once and go back if it cannot be saved. */
+    public boolean handleReputation(Player player, boolean like, boolean isRevoking, MapData map) {
+        if (player == null || map == null || map.id == null) return false;
         var session = sessionService.get(player.uuid());
-        if (session == null || session.data == null || session.data.mapVotes == null) return;
+        if (session == null || session.data == null || session.data.mapVotes == null) return false;
         String mapKey = map.id.toString();
         Boolean previousVote = session.data.mapVotes.get(mapKey);
 
         VoteDelta delta;
         if (isRevoking) {
-            if (previousVote == null) return;
+            if (previousVote == null) return false;
             int reputationDelta = previousVote ? -NEW_VOTE_REPUTATION_DELTA : NEW_VOTE_REPUTATION_DELTA;
             delta = new VoteDelta(reputationDelta, reputationDelta * POPULARITY_PER_REPUTATION,
                     previousVote ? -1 : 0, previousVote ? 0 : -1, "like-map-revoked");
         } else if (Boolean.valueOf(like).equals(previousVote)) {
             session.locale().send("error-already-voted");
-            return;
+            return false;
         } else {
             delta = buildVoteDelta(previousVote, like);
         }
 
-        applyVoteDelta(map, delta, 1);
-        session.locale().send(delta.messageKey());
-        if (isRevoking) {
-            session.data.mapVotes.remove(mapKey);
-            playerDataRepository.removeMapVoteAsync(session.data.uuid, mapKey);
-        } else {
-            session.data.mapVotes.put(mapKey, like);
-            playerDataRepository.putMapVoteAsync(session.data.uuid, mapKey, like);
+        String uuid = session.data.uuid;
+        String saving = uuid + ":" + mapKey;
+        // A second press would build on a vote that may still be taken back.
+        if (!votesBeingSaved.add(saving)) {
+            session.locale().send("error-processing-request");
+            return false;
         }
 
-        mapDataRepository.applyVoteAsync(map.id, delta.reputationDelta(), delta.popularityDelta(), delta.likeDelta(), delta.dislikeDelta())
-                .exceptionally(err -> {
-                    arc.util.Log.err(isRevoking ? "Failed to persist vote revocation for @: @" : "Failed to persist map vote for @: @",
-                            map.id, err.getMessage());
-                    MainThreadDispatcher.mindustry().execute(() -> {
-                        applyVoteDelta(map, delta, -1);
-                        if (session.data != null && session.data.mapVotes != null) {
-                            if (previousVote == null) session.data.mapVotes.remove(mapKey);
-                            else session.data.mapVotes.put(mapKey, previousVote);
-                        }
-                    });
-                    return false;
-                });
+        Boolean vote = isRevoking ? null : like;
+        applyVoteDelta(map, delta, 1);
+        setVote(session.data, mapKey, vote);
+        session.locale().send(delta.messageKey());
+
+        // The player's side goes first: a vote counted on the map but not on the player could be given twice.
+        storeVote(uuid, mapKey, vote)
+                .thenCompose(stored -> mapDataRepository.applyVoteAsync(map.id, delta.reputationDelta(),
+                                delta.popularityDelta(), delta.likeDelta(), delta.dislikeDelta())
+                        .exceptionallyCompose(error -> storeVote(uuid, mapKey, previousVote)
+                                .handle((restored, restoreError) -> restored)
+                                .thenCompose(restored -> CompletableFuture.failedFuture(error))))
+                .whenComplete((saved, error) -> MainThreadDispatcher.mindustry().execute(() -> {
+                    votesBeingSaved.remove(saving);
+                    if (error == null) return;
+                    arc.util.Log.err("Failed to save the vote of @ on map @: @", uuid, map.id, error.getMessage());
+                    applyVoteDelta(map, delta, -1);
+                    setVote(session.data, mapKey, previousVote);
+                }));
+        return true;
+    }
+
+    private CompletionStage<Boolean> storeVote(String uuid, String mapKey, Boolean vote) {
+        return vote == null ? playerDataRepository.removeMapVoteAsync(uuid, mapKey)
+                : playerDataRepository.putMapVoteAsync(uuid, mapKey, vote);
+    }
+
+    private static void setVote(PlayerData data, String mapKey, Boolean vote) {
+        if (vote == null) data.mapVotes.remove(mapKey);
+        else data.mapVotes.put(mapKey, vote);
     }
 
     private VoteDelta buildVoteDelta(Boolean previousVote, boolean like) {

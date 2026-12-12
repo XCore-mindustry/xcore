@@ -63,6 +63,7 @@ class MapUiControllerTest {
         mapService = mock(MapService.class);
         skipVotes = mock(org.xcore.plugin.vote.SkipVoteService.class);
         reputation = mock(org.xcore.plugin.service.map.MapReputationService.class);
+        when(reputation.handleReputation(any(), anyBoolean(), anyBoolean(), any())).thenReturn(true);
         catalog = mock(org.xcore.plugin.service.map.MapCatalogService.class);
         mapDataRepository = mock(MapDataRepository.class);
         previewService = mock(MapPreviewService.class);
