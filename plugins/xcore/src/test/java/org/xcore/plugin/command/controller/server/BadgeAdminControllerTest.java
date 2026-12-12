@@ -5,6 +5,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.xcore.plugin.cloud.XCoreSender;
+import org.xcore.plugin.concurrent.Async;
+import org.xcore.plugin.concurrent.InlineStorageExecutor;
 import org.xcore.plugin.config.TomlSecretsConfig;
 import org.xcore.plugin.config.TomlXcoreConfig;
 import org.xcore.plugin.database.repository.PlayerDataRepository;
@@ -47,7 +49,8 @@ class BadgeAdminControllerTest {
                 network,
                 playerDisplayService,
                 playerDataRepository,
-                config
+                config,
+                new Async(InlineStorageExecutor.create(), Runnable::run)
         );
 
         controller.grant(mock(XCoreSender.class), "uuid-1", "translator");
@@ -55,13 +58,36 @@ class BadgeAdminControllerTest {
         ArgumentCaptor<PlayerBadgeInventoryChangedCommandV1> eventCaptor = ArgumentCaptor.forClass(PlayerBadgeInventoryChangedCommandV1.class);
         verify(network).post(eventCaptor.capture());
         verify(playerDisplayService).refresh(session);
-        verify(playerDataRepository).replaceUnlockedBadges("uuid-1", java.util.Set.of("translator"));
+        verify(playerDataRepository).replaceUnlockedBadgesAsync("uuid-1", java.util.Set.of("translator"));
         verify(playerDataRepository).setActiveBadgeAsync("uuid-1", "");
 
         assertThat(eventCaptor.getValue().playerUuid()).isEqualTo("uuid-1");
         assertThat(eventCaptor.getValue().activeBadge()).isEmpty();
         assertThat(eventCaptor.getValue().unlockedBadges()).containsExactly("translator");
         assertThat(eventCaptor.getValue().server()).isEqualTo("mini-pvp");
+    }
+
+    @Test
+    @DisplayName("badge grant to an offline player looks them up asynchronously and persists the change")
+    void grant_toOfflinePlayer_resolvesAsynchronously() {
+        PlayerDataRepository playerDataRepository = mock(PlayerDataRepository.class);
+        SessionService sessionService = mock(SessionService.class);
+        when(sessionService.getAllCachedSnapshot()).thenReturn(List.of());
+        FindService find = mock(FindService.class);
+        PlayerData offline = new PlayerData();
+        offline.uuid = "uuid-2";
+        offline.nickname = "Away";
+        when(find.resolvePlayerDataAsync("#2")).thenReturn(java.util.concurrent.CompletableFuture.completedFuture(offline));
+        NetworkService network = mock(NetworkService.class);
+        BadgeAdminController controller = new BadgeAdminController(sessionService, find, network,
+                mock(PlayerDisplayService.class), playerDataRepository, new TomlXcoreConfig(),
+                new Async(InlineStorageExecutor.create(), Runnable::run));
+
+        controller.grant(mock(XCoreSender.class), "#2", "translator");
+
+        verify(playerDataRepository).replaceUnlockedBadgesAsync("uuid-2", java.util.Set.of("translator"));
+        verify(network).post(org.mockito.ArgumentMatchers.any(PlayerBadgeInventoryChangedCommandV1.class));
+        assertThat(offline.unlockedBadges).containsExactly("translator");
     }
 
     private Session session(String uuid, String nickname) {

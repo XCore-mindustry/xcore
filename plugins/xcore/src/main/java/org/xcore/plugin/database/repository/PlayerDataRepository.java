@@ -451,8 +451,8 @@ public class PlayerDataRepository extends DataRepository<PlayerData> {
         return updateByUuid(uuid, Updates.set("event_votes." + eventId, like));
     }
 
-    public boolean replaceUnlockedBadges(String uuid, Set<String> unlockedBadges) {
-        return updateByUuid(uuid, Updates.set("unlocked_badges", unlockedBadges));
+    public java.util.concurrent.CompletionStage<Boolean> replaceUnlockedBadgesAsync(String uuid, Set<String> unlockedBadges) {
+        return updateByUuidAsync(uuid, Updates.set("unlocked_badges", unlockedBadges));
     }
 
     public java.util.concurrent.CompletionStage<Boolean> updateByUuidAsync(String uuid, Bson update) {
