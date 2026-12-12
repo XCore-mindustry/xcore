@@ -419,10 +419,6 @@ public class PlayerDataRepository extends DataRepository<PlayerData> {
         return updateByUuidAsync(uuid, Updates.set("event_votes." + eventId, like));
     }
 
-    public CompletionStage<Boolean> replaceUnlockedBadgesAsync(String uuid, Set<String> unlockedBadges) {
-        return updateByUuidAsync(uuid, Updates.set("unlocked_badges", unlockedBadges));
-    }
-
     public CompletionStage<Boolean> updateByUuidAsync(String uuid, Bson update) {
         if (uuid == null || uuid.isBlank() || update == null || isReadOnly()) {
             return CompletableFuture.completedFuture(false);

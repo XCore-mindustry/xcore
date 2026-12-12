@@ -22,6 +22,8 @@ import org.xcore.protocol.generated.messages.identity.IdentityMessages.PlayerBad
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionStage;
 import java.util.stream.Collectors;
 
 @Singleton
@@ -112,64 +114,54 @@ public class BadgeAdminController implements CloudServerController {
             return;
         }
 
-        if (target.unlockedBadges == null) {
-            target.unlockedBadges = new HashSet<>();
+        boolean owned = target.unlockedBadges != null && target.unlockedBadges.contains(badge.id());
+        boolean worn = badge.id().equals(target.activeBadge);
+        if (grant && owned) {
+            Log.info("Player @ already has badge '@'.", target.nickname, badge.id());
+            return;
         }
-
-        Set<String> updatedBadges = new HashSet<>(target.unlockedBadges);
-        boolean changed = grant ? updatedBadges.add(badge.id()) : updatedBadges.remove(badge.id());
-
-        String updatedActiveBadge = target.activeBadge;
-        if (!grant && badge.id().equals(updatedActiveBadge)) {
-            updatedActiveBadge = "";
-            changed = true;
-        }
-
-        if (!changed) {
-            if (grant) {
-                Log.info("Player @ already has badge '@'.", target.nickname, badge.id());
-            } else {
-                Log.info("Player @ does not have badge '@'.", target.nickname, badge.id());
-            }
+        if (!grant && !owned && !worn) {
+            Log.info("Player @ does not have badge '@'.", target.nickname, badge.id());
             return;
         }
 
+        async.onMain(store(target.uuid, badge.id(), grant, worn), (saved, error) -> {
+            if (error != null || !saved) {
+                Log.err("Could not save badge '@' of @ (#@). Repeat the command.", badge.id(), target.nickname, target.pid);
+                return;
+            }
+            badgeSaved(target, badge, grant, worn);
+        });
+    }
+
+    private CompletionStage<Boolean> store(String uuid, String badgeId, boolean grant, boolean worn) {
+        if (grant) return playerDataRepository.addUnlockedBadgeAsync(uuid, badgeId);
+        // Taken off first: if the second write fails, the badge is still owned and the command can be repeated.
+        var takenOff = worn ? playerDataRepository.setActiveBadgeAsync(uuid, "") : CompletableFuture.completedFuture(true);
+        return takenOff.thenCompose(done -> done ? playerDataRepository.removeUnlockedBadgeAsync(uuid, badgeId)
+                : CompletableFuture.completedFuture(false));
+    }
+
+    private void badgeSaved(PlayerData target, Badge badge, boolean grant, boolean worn) {
         Session session = sessionService.get(target.uuid);
-        if (session != null) {
-            applyBadgeState(session.data, updatedBadges, updatedActiveBadge);
-            persistBadgeState(session.data);
-            playerDisplayService.refresh(session);
-        } else {
-            applyBadgeState(target, updatedBadges, updatedActiveBadge);
-            persistBadgeState(target);
-        }
+        PlayerData data = session != null ? session.data : target;
+        Set<String> badges = data.unlockedBadges == null ? new HashSet<>() : new HashSet<>(data.unlockedBadges);
+        if (grant) badges.add(badge.id());
+        else badges.remove(badge.id());
+        data.unlockedBadges = badges;
+        if (!grant && worn) data.activeBadge = "";
+        if (session != null) playerDisplayService.refresh(session);
 
         network.post(new PlayerBadgeInventoryChangedCommandV1(
                 target.uuid,
-                updatedActiveBadge,
-                List.copyOf(updatedBadges),
+                data.activeBadge,
+                List.copyOf(badges),
                 config.server.name
         ));
-        if (grant) {
-            Log.info("Granted badge '@' to @ (#@).", badge.id(), target.nickname, target.pid);
-        } else {
-            Log.info("Revoked badge '@' from @ (#@).", badge.id(), target.nickname, target.pid);
-        }
+        Log.info(grant ? "Granted badge '@' to @ (#@)." : "Revoked badge '@' from @ (#@).",
+                badge.id(), target.nickname, target.pid);
     }
 
-    private void applyBadgeState(PlayerData target, Set<String> unlockedBadges, String activeBadge) {
-        target.unlockedBadges = unlockedBadges;
-        target.activeBadge = activeBadge;
-    }
-
-    private void persistBadgeState(PlayerData target) {
-        playerDataRepository.replaceUnlockedBadgesAsync(target.uuid, copyBadges(target.unlockedBadges));
-        playerDataRepository.setActiveBadgeAsync(target.uuid, target.activeBadge == null ? "" : target.activeBadge);
-    }
-
-    private Set<String> copyBadges(Set<String> badges) {
-        return badges == null ? Set.of() : Set.copyOf(badges);
-    }
     private PlayerData findOnline(String cleanRef) {
         for (Session session : sessionService.getAllCachedSnapshot()) {
             if (session == null || session.data == null) continue;

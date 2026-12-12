@@ -150,7 +150,7 @@ public class ServerModerationController implements CloudServerController {
             }
             Seq<BanData> bans = Seq.with(found);
             if (q != null && !q.isBlank()) {
-                bans.select(b -> deepEquals(b.name, q) || equalsNonEmpty(b.ip, q) || equalsNonEmpty(b.uuid, q));
+                bans = bans.select(b -> deepEquals(b.name, q) || equalsNonEmpty(b.ip, q) || equalsNonEmpty(b.uuid, q));
             }
             bans.each(b -> Log.info("Ban B-@: @ (@ / @) until @. Reason: @", b.banId, b.name, b.uuid, b.ip,
                     b.expireDate != null ? b.expireDate.atZone(ZoneId.systemDefault()).toLocalDateTime() : "Permanent", b.reason));

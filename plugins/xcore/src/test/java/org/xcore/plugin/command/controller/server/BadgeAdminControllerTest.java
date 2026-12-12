@@ -20,10 +20,12 @@ import org.xcore.protocol.generated.messages.identity.IdentityMessages.PlayerBad
 
 import java.util.HashSet;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 class BadgeAdminControllerTest {
@@ -52,13 +54,12 @@ class BadgeAdminControllerTest {
                 new Async(InlineStorageExecutor.create(), Runnable::run)
         );
 
+        when(playerDataRepository.addUnlockedBadgeAsync("uuid-1", "translator")).thenReturn(CompletableFuture.completedFuture(true));
         controller.grant(mock(XCoreSender.class), "uuid-1", "translator");
 
         ArgumentCaptor<PlayerBadgeInventoryChangedCommandV1> eventCaptor = ArgumentCaptor.forClass(PlayerBadgeInventoryChangedCommandV1.class);
         verify(network).post(eventCaptor.capture());
         verify(playerDisplayService).refresh(session);
-        verify(playerDataRepository).replaceUnlockedBadgesAsync("uuid-1", java.util.Set.of("translator"));
-        verify(playerDataRepository).setActiveBadgeAsync("uuid-1", "");
 
         assertThat(eventCaptor.getValue().playerUuid()).isEqualTo("uuid-1");
         assertThat(eventCaptor.getValue().activeBadge()).isEmpty();
@@ -76,17 +77,46 @@ class BadgeAdminControllerTest {
         PlayerData offline = new PlayerData();
         offline.uuid = "uuid-2";
         offline.nickname = "Away";
-        when(find.resolvePlayerDataAsync("#2")).thenReturn(java.util.concurrent.CompletableFuture.completedFuture(offline));
+        when(find.resolvePlayerDataAsync("#2")).thenReturn(CompletableFuture.completedFuture(offline));
         NetworkService network = mock(NetworkService.class);
         BadgeAdminController controller = new BadgeAdminController(sessionService, find, network,
                 mock(PlayerDisplayService.class), playerDataRepository, new TomlXcoreConfig(),
                 new Async(InlineStorageExecutor.create(), Runnable::run));
 
+        when(playerDataRepository.addUnlockedBadgeAsync("uuid-2", "translator")).thenReturn(CompletableFuture.completedFuture(true));
         controller.grant(mock(XCoreSender.class), "#2", "translator");
 
-        verify(playerDataRepository).replaceUnlockedBadgesAsync("uuid-2", java.util.Set.of("translator"));
         verify(network).post(org.mockito.ArgumentMatchers.any(PlayerBadgeInventoryChangedCommandV1.class));
         assertThat(offline.unlockedBadges).containsExactly("translator");
+    }
+
+    @Test
+    @DisplayName("a badge change that was not saved is neither shown nor announced to other servers")
+    void failedWrite_changesNothing() {
+        PlayerDataRepository players = mock(PlayerDataRepository.class);
+        Session session = session("uuid-1", "Tester");
+        session.data.unlockedBadges.add("translator");
+        session.data.activeBadge = "translator";
+        SessionService sessions = mock(SessionService.class);
+        when(sessions.getAllCachedSnapshot()).thenReturn(List.of(session));
+        when(sessions.get("uuid-1")).thenReturn(session);
+        NetworkService network = mock(NetworkService.class);
+        var controller = new BadgeAdminController(sessions, mock(FindService.class), network,
+                mock(PlayerDisplayService.class), players, new TomlXcoreConfig(),
+                new Async(InlineStorageExecutor.create(), Runnable::run));
+        when(players.setActiveBadgeAsync("uuid-1", "")).thenReturn(CompletableFuture.completedFuture(true));
+        when(players.removeUnlockedBadgeAsync("uuid-1", "translator"))
+                .thenReturn(CompletableFuture.failedFuture(new IllegalStateException("offline")))
+                .thenReturn(CompletableFuture.completedFuture(true));
+
+        controller.revoke(mock(XCoreSender.class), "uuid-1", "translator");
+        verifyNoInteractions(network);
+        assertThat(session.data.unlockedBadges).containsExactly("translator");
+
+        controller.revoke(mock(XCoreSender.class), "uuid-1", "translator");
+        verify(network).post(org.mockito.ArgumentMatchers.any(PlayerBadgeInventoryChangedCommandV1.class));
+        assertThat(session.data.unlockedBadges).isEmpty();
+        assertThat(session.data.activeBadge).isEmpty();
     }
 
     private Session session(String uuid, String nickname) {

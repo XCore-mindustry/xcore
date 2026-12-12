@@ -254,8 +254,8 @@ public class BanDataRepository extends DataRepository<BanData> {
         return MongoUtils.search(collection, "name", value, limit, page);
     }
 
-    public Iterable<BanData> findAll() {
-        return collection.find();
+    public List<BanData> findAll() {
+        return collection.find().into(new ArrayList<>());
     }
 
     private static Bson identifierFilter(String uuid, String ip) {
