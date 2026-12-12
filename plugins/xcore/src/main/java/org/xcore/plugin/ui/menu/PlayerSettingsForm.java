@@ -61,36 +61,38 @@ record PlayerSettingsForm(PlayerMenu menu, PlayerProfileSettingsService profileS
             // Whether another player holds the name is read off the game thread; the save goes on in UsernameChecked.
             return UpdateResult.of(updated).effect(USERNAME_CHECK, menu.checkUsername(newUsername, updated));
         }
-        return commitSave(updated, false);
+        return commitSave(updated, updated, false);
     }
 
-    UpdateResult<SettingsModel> usernameChecked(SettingsModel saving, boolean failed, String holderUuid) {
+    /** {@code shown} is the dialog now: it may have changed since Save was pressed on {@code saving}. */
+    UpdateResult<SettingsModel> usernameChecked(SettingsModel shown, SettingsModel saving, boolean failed, String holderUuid) {
         if (failed) {
-            return UpdateResult.rerender(saving.withFeedback(
+            return UpdateResult.rerender(shown.withFeedback(
                     "[scarlet]⚠ " + t(session, "error-processing-request") + "[]", false));
         }
         if (holderUuid != null && !Objects.equals(holderUuid, targetData.uuid)) {
-            return UpdateResult.rerender(saving.withFeedback(
+            return UpdateResult.rerender(shown.withFeedback(
                     "[scarlet]⚠ " + t(session, "error-username-taken") + "[]", false));
         }
-        return commitSave(saving, true);
+        return commitSave(shown, saving, true);
     }
 
     /** Saves what the profile tab holds; {@code renamed} once the new username is known to be free. */
-    private UpdateResult<SettingsModel> commitSave(SettingsModel updated, boolean renamed) {
-        String newNick = updated.customNickname() != null ? updated.customNickname().trim() : "";
-        updated = updated.withCustomNickname(newNick);
+    private UpdateResult<SettingsModel> commitSave(SettingsModel shown, SettingsModel saving, boolean renamed) {
+        String newNick = saving.customNickname() != null ? saving.customNickname().trim() : "";
+        // Typed over while the name was checked: leave that text in the field.
+        if (Objects.equals(shown.customNickname(), saving.customNickname())) shown = shown.withCustomNickname(newNick);
 
         if (renamed) {
-            String newUsername = updated.usernameDraft().trim();
+            String newUsername = saving.usernameDraft().trim();
             profileSettings.updateUsername(targetData, newUsername);
-            updated = updated.withUsername(newUsername).withCanChangeUsername(false);
+            shown = shown.withUsername(newUsername).withCanChangeUsername(false);
         }
 
         profileSettings.updateCustomNickname(targetData, newNick, true, true);
-        profileSettings.updateDescription(targetData, updated.description() != null ? updated.description().trim() : "");
+        profileSettings.updateDescription(targetData, saving.description() != null ? saving.description().trim() : "");
 
         String successMsg = t(session, "player-settings-saved");
-        return UpdateResult.rerender(updated.withFeedback(successMsg, true));
+        return UpdateResult.rerender(shown.withFeedback(successMsg, true));
     }
 }

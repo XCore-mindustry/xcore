@@ -746,6 +746,26 @@ class PlayerSettingsUiControllerTest {
         verify(profileSettings, times(1)).updateIdentityDisplayMode(any(), any());
     }
 
+    @Test
+    @DisplayName("the answer about a username keeps what was changed while it was looked up")
+    void usernameChecked_keepsChangesMadeMeanwhile() {
+        Session session = createTestSession("uuid-1", false);
+        PlayerProfileSettingsService profileSettings = mock(PlayerProfileSettingsService.class);
+        var controller = new PlayerSettingsUiController(null, profileSettings, session, session.data);
+        var saving = PlayerSettingsUiController.createModel(session, session.data)
+                .withUsernameDraft("steve").withDescription("saved text").withIdentityDisplayMode(IdentityDisplayMode.PID);
+        var shown = saving.withIdentityDisplayMode(IdentityDisplayMode.BOTH).withDescription("typed later");
+
+        var result = controller.update(shown,
+                new PlayerSettingsUiController.SettingsEvent.UsernameChecked(saving, false, null), null);
+
+        verify(profileSettings).updateUsername(session.data, "steve");
+        verify(profileSettings).updateDescription(session.data, "saved text");
+        assertThat(result.model().username()).isEqualTo("steve");
+        assertThat(result.model().identityDisplayMode()).isEqualTo(IdentityDisplayMode.BOTH);
+        assertThat(result.model().description()).isEqualTo("typed later");
+    }
+
     /** A menu whose username check answers at once that {@code holderUuid} holds every name. */
     @SuppressWarnings("unchecked")
     private static PlayerMenu usernames(String holderUuid) {

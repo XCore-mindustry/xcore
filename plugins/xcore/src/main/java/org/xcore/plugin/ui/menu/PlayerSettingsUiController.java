@@ -354,7 +354,7 @@ public class PlayerSettingsUiController implements UiController<PlayerSettingsUi
         return switch (event) {
             case SettingsEvent.Save(var result) -> form.save(model, result);
             case SettingsEvent.UsernameChecked(var saving, boolean failed, String holderUuid) ->
-                    form.usernameChecked(saving, failed, holderUuid);
+                    form.usernameChecked(model, saving, failed, holderUuid);
 
             case SettingsEvent.ResetNickname(var result) -> {
                 SettingsModel updated = syncFormValues(model, result);
