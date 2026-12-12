@@ -14,13 +14,11 @@ import org.xcore.plugin.rating.ladder.LadderService;
 import org.xcore.plugin.rating.season.SeasonAnnouncer;
 import org.xcore.plugin.rating.view.LadderProgress;
 import org.xcore.plugin.rating.view.LadderViews;
-import org.xcore.plugin.rating.view.MatchPresenter;
 import org.xcore.plugin.rating.view.MatchPresenters;
 import org.xcore.plugin.session.Session;
 import org.xcore.plugin.session.SessionService;
 import org.xcore.plugin.ui.MenuService;
 
-import java.time.Clock;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -43,7 +41,7 @@ public class MatchHistoryMenu {
     private final MenuService menuService;
     private final SessionService sessionService;
     private final Async async;
-    private final Clock clock;
+    private final MatchHistoryView view;
 
     /** {@code /matches}: a fresh start, so the dialog offers no way back to a menu closed long ago. */
     public void matches(String uuid) {
@@ -96,7 +94,7 @@ public class MatchHistoryMenu {
     }
 
     MatchHistoryUiController controller(Session session) {
-        return new MatchHistoryUiController(this, async, session, clock);
+        return new MatchHistoryUiController(this, async, view, session);
     }
 
     /** Shows {@code model} again as it was, for the way back from a menu opened out of it. */
@@ -109,7 +107,7 @@ public class MatchHistoryMenu {
     /** Opens the profile of a participant; its back button runs {@code back}. */
     void inspect(Session session, String uuid, Runnable back) {
         PlayerMenu profiles = playerMenu.get();
-        if (profiles == null || session.player == null) return;
+        if (session.player == null) return;
         Session online = sessionService.get(uuid);
         if (online != null && online.data != null) {
             session.pushHistory(back);
@@ -156,10 +154,6 @@ public class MatchHistoryMenu {
     @Nullable
     Ladder ladder(String ladderId) {
         return ladders.find(ladderId).orElse(null);
-    }
-
-    MatchPresenter presenter(String ladderId) {
-        return presenters.of(ladderId);
     }
 
     /** Blocking. */
