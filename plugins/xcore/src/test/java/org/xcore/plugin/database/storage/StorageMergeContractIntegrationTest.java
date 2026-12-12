@@ -27,15 +27,10 @@ import org.xcore.plugin.database.repository.MuteDataRepositoryFixture;
 import org.xcore.plugin.database.repository.PlayerDataRepositoryFixture;
 import org.xcore.plugin.localization.TranslatorLanguagesProvider;
 import org.xcore.plugin.permission.grant.MongoGrantStore;
-import org.xcore.plugin.rating.ladder.LadderService;
 import org.xcore.plugin.service.AccountMergeService;
+import org.xcore.plugin.service.AccountMergeServiceFixture;
 import org.xcore.plugin.service.FindService;
-import org.xcore.plugin.service.NetworkService;
-import org.xcore.plugin.service.PlayerDisplayService;
-import org.xcore.plugin.service.TopMenuCacheService;
-import org.xcore.plugin.service.moderation.AuditService;
 import org.xcore.plugin.service.stats.PlayerTotalsStore;
-import org.xcore.plugin.session.SessionService;
 
 import java.nio.file.Path;
 import java.time.Duration;
@@ -149,12 +144,16 @@ class StorageMergeContractIntegrationTest {
         var mutes = new MuteDataRepositoryFixture();
         mutes.database = database;
         mutes.secrets = secrets;
-        var sessions = mock(SessionService.class);
-        var find = new FindService(sessions, players, mock(TranslatorLanguagesProvider.class));
-        return new AccountMergeService(client, players, games, bans.build(),
-                mutes.build(), new MongoGrantStore(database, secrets), mock(AuditService.class), sessions,
-                mock(PlayerDisplayService.class), mock(NetworkService.class), find, mock(TopMenuCacheService.class),
-                mock(LadderService.class), config);
+        var fixture = new AccountMergeServiceFixture();
+        fixture.mongo = client;
+        fixture.players = players;
+        fixture.games = games;
+        fixture.bans = bans.build();
+        fixture.mutes = mutes.build();
+        fixture.grants = new MongoGrantStore(database, secrets);
+        fixture.find = new FindService(fixture.sessions, players, mock(TranslatorLanguagesProvider.class));
+        fixture.config = config;
+        return fixture.build();
     }
 
     /**

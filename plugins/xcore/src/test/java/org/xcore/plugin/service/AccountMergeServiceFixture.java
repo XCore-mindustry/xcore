@@ -38,8 +38,9 @@ public final class AccountMergeServiceFixture {
     public TomlXcoreConfig config = new TomlXcoreConfig();
 
     public AccountMergeService build() {
-        return new AccountMergeService(mongo, players, games, bans, mutes, grants, audit, sessions, display, network,
-                find, topMenuCache, ladder, config);
+        var transaction = new AccountMergeTransaction(mongo, players, games, bans, mutes, grants, audit, ladder, config);
+        var refresh = new AccountMergeRefresh(sessions, display, network, topMenuCache, ladder, config);
+        return new AccountMergeService(players, find, transaction, refresh);
     }
 
     /** A client whose server refuses sessions, as a standalone MongoDB does. */

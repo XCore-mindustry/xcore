@@ -203,7 +203,11 @@ class AccountMergeServiceTest {
             assertThat(targetSession.data).isSameAs(target);
             assertThat(target.discordId).isEqualTo("stale-target");
             assertThat(target.totalPlayTime).isEqualTo(30);
+            // A consumer may edit the returned snapshot before the game thread applies the merge.
+            result.targetAfter().unlockedBadges.clear();
             queue.runNext();
+            assertThat(target.unlockedBadges).containsExactlyInAnyOrder("source-badge", "target-badge");
+            assertThat(result.targetBefore().unlockedBadges).containsExactly("target-badge");
             assertThat(source.uuid).isEqualTo("merged:uuid-source");
             assertThat(target.discordId).isEqualTo(expectedBinding.discordId);
             assertThat(target.totalPlayTime).isEqualTo(150);
