@@ -169,12 +169,10 @@ final class MessageFlows {
                 Session session = ctx.session();
                 DetailsView view = resolveDetailsView(session, ctx.state(), privateMessageService);
                 if (view != null) {
-                    if (view.blocked) {
-                        privateMessageService.unblock(session, view.message.fromPid);
-                    } else {
-                        privateMessageService.block(session, view.message.fromPid);
-                    }
-                    ctx.render();
+                    var change = view.blocked
+                            ? privateMessageService.unblock(session, view.message.fromPid)
+                            : privateMessageService.block(session, view.message.fromPid);
+                    change.thenRun(() -> renderIfLive(menu, session, ctx::render));
                 }
             });
 
@@ -182,10 +180,12 @@ final class MessageFlows {
                     ctx -> {
                         Session session = ctx.renderContext().session();
                         DetailsView view = resolveDetailsView(session, ctx.renderContext().state(), privateMessageService);
-                        if (view != null) {
-                            privateMessageService.send(session, view.message.fromPid, ctx.text());
+                        if (view == null) {
+                            ctx.renderContext().render();
+                            return;
                         }
-                        ctx.renderContext().render();
+                        privateMessageService.send(session, view.message.fromPid, ctx.text())
+                                .thenRun(() -> renderIfLive(menu, session, ctx.renderContext()::render));
                     },
                     ctx -> ctx.render()
             );
@@ -255,8 +255,8 @@ final class MessageFlows {
             });
             actionPrefix("unblock:", (ctx, pidStr) -> {
                 int pid = Integer.parseInt(pidStr);
-                privateMessageService.unblock(ctx.session(), pid);
-                ctx.render();
+                Session session = ctx.session();
+                privateMessageService.unblock(session, pid).thenRun(() -> renderIfLive(menu, session, ctx::render));
             });
         }
 
@@ -365,11 +365,16 @@ final class MessageFlows {
                         menu.secretsConfig.messages.privateMessages.maxLength,
                         "",
                         false),
-                message -> {
-                    privateMessageService.send(session, targetPid, message);
-                    onBack.run();
-                },
+                message -> privateMessageService.send(session, targetPid, message)
+                        .thenRun(() -> renderIfLive(menu, session, onBack)),
                 onBack);
+    }
+
+    /** A private message answers on the game thread; by then the player may have left or reconnected. */
+    private static void renderIfLive(MessageMenu menu, Session session, Runnable render) {
+        if (menu.sessionService.get(session.data.uuid) == session) {
+            render.run();
+        }
     }
 
     private static String preview(String message) {
