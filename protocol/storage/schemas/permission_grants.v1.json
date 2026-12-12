@@ -15,7 +15,7 @@
       "x-written-by": {
         "plugin": [
           "plugins/xcore/src/main/java/org/xcore/plugin/permission/grant/MongoGrantStore.java",
-          "plugins/xcore/src/main/java/org/xcore/plugin/service/AccountMergeService.java",
+          "plugins/xcore/src/main/java/org/xcore/plugin/service/AccountMergeTransaction.java",
           "plugins/xcore/src/main/java/org/xcore/plugin/database/migration/V13__RevokeClosedAccountGrants.java"
         ],
         "bot": ["services/discord-bot/src/xcore_discord_bot/account_merge_store.py"]

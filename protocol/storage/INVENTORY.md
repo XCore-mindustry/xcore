@@ -119,12 +119,12 @@ Disagreements and constraints:
 
 The staff grants of one player, keyed by uuid. The plugin owns it; an account merge on either side empties the closed account's grants (see merges/README.md).
 
-- **plugin**: [`V13__RevokeClosedAccountGrants.java`](../../plugins/xcore/src/main/java/org/xcore/plugin/database/migration/V13__RevokeClosedAccountGrants.java), [`MongoGrantStore.java`](../../plugins/xcore/src/main/java/org/xcore/plugin/permission/grant/MongoGrantStore.java), [`AccountMergeService.java`](../../plugins/xcore/src/main/java/org/xcore/plugin/service/AccountMergeService.java)
+- **plugin**: [`V13__RevokeClosedAccountGrants.java`](../../plugins/xcore/src/main/java/org/xcore/plugin/database/migration/V13__RevokeClosedAccountGrants.java), [`MongoGrantStore.java`](../../plugins/xcore/src/main/java/org/xcore/plugin/permission/grant/MongoGrantStore.java), [`AccountMergeTransaction.java`](../../plugins/xcore/src/main/java/org/xcore/plugin/service/AccountMergeTransaction.java)
 - **bot**: [`account_merge_store.py`](../../services/discord-bot/src/xcore_discord_bot/account_merge_store.py)
 
 | Field | Type | Written by | Read by | Fallback when missing |
 |---|---|---|---|---|
-| `_id` | string | **plugin** `MongoGrantStore.java`, `AccountMergeService.java`, `V13__RevokeClosedAccountGrants.java`<br>**bot** `account_merge_store.py` | **plugin** `MongoGrantStore.java` |  |
+| `_id` | string | **plugin** `MongoGrantStore.java`, `AccountMergeTransaction.java`, `V13__RevokeClosedAccountGrants.java`<br>**bot** `account_merge_store.py` | **plugin** `MongoGrantStore.java` |  |
 | `revision` | int64 | **plugin** `MongoGrantStore.java`, `V13__RevokeClosedAccountGrants.java`<br>**bot** `account_merge_store.py` | **plugin** `MongoGrantStore.java` | **plugin** 0 |
 | `grants` | array of grant | **plugin** `MongoGrantStore.java`, `V13__RevokeClosedAccountGrants.java`<br>**bot** `account_merge_store.py` | **plugin** `MongoGrantStore.java`<br>**bot** `account_merge_store.py` | **plugin** no grants |
 | `credentialsEpoch` | int64 | **plugin** `MongoGrantStore.java` | **plugin** `MongoGrantStore.java` | **plugin** 0 |
