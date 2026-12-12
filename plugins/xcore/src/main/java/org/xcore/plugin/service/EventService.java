@@ -15,6 +15,10 @@ import org.xcore.plugin.vote.VoteEvent;
 import org.xcore.plugin.vote.VoteEventFactory;
 import org.xcore.plugin.vote.VoteService;
 
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionStage;
+import java.util.concurrent.ConcurrentHashMap;
+
 import static com.ospx.flubundle.Bundle.args;
 
 @Singleton
@@ -26,6 +30,9 @@ public class EventService {
     private final VoteService voteService;
     private final VoteEventFactory voteEventFactory;
     private final Async async;
+
+    private record VoteKey(String uuid, String eventId) {}
+    private final ConcurrentHashMap<VoteKey, CompletionStage<Boolean>> pendingVotes = new ConcurrentHashMap<>();
 
     @Inject
     public EventService(EventDataRepository eventDataRepository,
@@ -74,7 +81,8 @@ public class EventService {
     public boolean handleReputation(Player player, boolean like, EventData event) {
         var session = sessionService.get(player.uuid());
         PlayerData p = session.data;
-        Boolean previousVote = p.eventVotes.get(event.id.toString());
+        String eventId = event.id.toString();
+        Boolean previousVote = p.eventVotes.get(eventId);
 
         if (Boolean.valueOf(like).equals(previousVote)) {
             session.locale().send("error-already-voted");
@@ -91,11 +99,22 @@ public class EventService {
             session.locale().send(previousVote != null ? "dislike-event-changed" : "dislike-event-success");
         }
 
-        p.eventVotes.put(event.id.toString(), like);
-        playerDataRepository.putEventVote(p.uuid, event.id.toString(), like);
+        p.eventVotes.put(eventId, like);
+        persistVote(new VoteKey(p.uuid, eventId), like);
         ObjectId id = event.id;
         async.run(() -> eventDataRepository.applyVote(id, likeDelta, dislikeDelta));
         return true;
+    }
+
+    // Unlike the counter increments, two writes to the same vote must reach Mongo in click order.
+    private void persistVote(VoteKey key, boolean like) {
+        var write = pendingVotes.compute(key, (vote, previous) -> {
+            var ready = previous == null ? CompletableFuture.completedFuture(false)
+                    : previous.exceptionally(error -> false);
+            return ready.thenCompose(ignored ->
+                    playerDataRepository.putEventVoteAsync(vote.uuid(), vote.eventId(), like));
+        });
+        write.whenComplete((updated, error) -> pendingVotes.remove(key, write));
     }
 
     public void checkTimedEvents() {
