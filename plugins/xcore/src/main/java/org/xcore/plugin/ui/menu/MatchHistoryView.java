@@ -123,12 +123,7 @@ public class MatchHistoryView {
             window.slot(screen.slot(SLOT_LIST), slot ->
                     slot.add(Kit.pane(screen, list -> rows(list, model, screen, local)))).row();
 
-            if (!model.feedback().isBlank()) {
-                window.add(Ui.table(feedback -> {
-                    feedback.layout(l -> l.padTop(GAP));
-                    feedback.add(Kit.feedback(width, model.feedback(), false));
-                })).row();
-            }
+            feedback(window, model, width);
 
             window.slot(screen.slot(SLOT_PAGER), slot -> slot.add(Kit.pager(width,
                     model.page() + " / " + Math.max(model.page(), model.totalPages()),
@@ -137,11 +132,7 @@ public class MatchHistoryView {
                     "action:refresh"))).row();
 
             if (back) {
-                window.add(Ui.table(bar -> {
-                    bar.layout(l -> l.padTop(GAP));
-                    bar.add(Kit.actions(width, List.of(new Kit.Action(
-                            "[lightgray]" + Iconc.left + "[] " + t(local, "back"), "action:back"))));
-                })).row();
+                backBar(window, width, t(local, "back"), "action:back");
             }
         });
     }
@@ -303,18 +294,26 @@ public class MatchHistoryView {
                         page > 1 ? "action:players:" + (page - 1) : null,
                         page < pages ? "action:players:" + (page + 1) : null, null)).row();
             }
-            if (!model.feedback().isBlank()) {
-                window.add(Ui.table(feedback -> {
-                    feedback.layout(l -> l.padTop(GAP));
-                    feedback.add(Kit.feedback(width, model.feedback(), false));
-                })).row();
-            }
-            window.add(Ui.table(bar -> {
-                bar.layout(l -> l.padTop(GAP));
-                bar.add(Kit.actions(width, List.of(new Kit.Action(
-                        "[lightgray]" + Iconc.left + "[] " + t(local, "match-history-back-to-list"), "action:list"))));
-            })).row();
+            feedback(window, model, width);
+            backBar(window, width, t(local, "match-history-back-to-list"), "action:list");
         });
+    }
+
+    private static void feedback(Ui.TableBuilder window, Model model, float width) {
+        if (!model.feedback().isBlank()) {
+            window.add(Ui.table(feedback -> {
+                feedback.layout(l -> l.padTop(GAP));
+                feedback.add(Kit.feedback(width, model.feedback(), false));
+            })).row();
+        }
+    }
+
+    /** The button under a window that leads back, to the list or to the menu before. */
+    private static void backBar(Ui.TableBuilder window, float width, String label, String action) {
+        window.add(Ui.table(bar -> {
+            bar.layout(l -> l.padTop(GAP));
+            bar.add(Kit.actions(width, List.of(new Kit.Action("[lightgray]" + Iconc.left + "[] " + label, action))));
+        })).row();
     }
 
     /** What the match came to for the viewer: the outcome, the rating, the league and why it counted. */
