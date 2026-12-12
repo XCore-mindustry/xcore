@@ -1,17 +1,14 @@
 package org.xcore.plugin.service.map;
 
-import com.ospx.flubundle.Bundle;
 import org.bson.types.ObjectId;
 import org.junit.jupiter.api.Test;
-import org.xcore.plugin.config.TomlSecretsConfig;
 import org.xcore.plugin.database.repository.MapDataRepository;
 import org.xcore.plugin.database.repository.PlayerDataRepository;
 import org.xcore.plugin.model.MapData;
 import org.xcore.plugin.model.PlayerData;
-import org.xcore.plugin.session.Session;
+import org.xcore.plugin.session.SessionFixture;
 import org.xcore.plugin.session.SessionService;
 
-import java.util.HashMap;
 import java.util.concurrent.CompletableFuture;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -27,10 +24,7 @@ class MapReputationServiceTest {
         var mapRepository = mock(MapDataRepository.class);
         var playerRepository = mock(PlayerDataRepository.class);
 
-        var session = new Session(new TomlSecretsConfig(), mock(Bundle.class),
-                null, playerRepository, null, new PlayerData("voter", true));
-        session.data.mapVotes = new HashMap<>();
-        session.localization = mock(org.xcore.plugin.localization.Localization.class);
+        var session = SessionFixture.create(null, new PlayerData("voter", true), null, playerRepository);
         when(sessionService.get(anyString())).thenReturn(session);
 
         var map = new MapData("Arena", "arena.msav", "Author", "survival");
@@ -66,10 +60,7 @@ class MapReputationServiceTest {
         var mapRepository = mock(MapDataRepository.class);
         var playerRepository = mock(PlayerDataRepository.class);
 
-        var session = new Session(new TomlSecretsConfig(), mock(Bundle.class),
-                null, playerRepository, null, new PlayerData("voter", true));
-        session.data.mapVotes = new HashMap<>();
-        session.localization = mock(org.xcore.plugin.localization.Localization.class);
+        var session = SessionFixture.create(null, new PlayerData("voter", true), null, playerRepository);
         when(sessionService.get(anyString())).thenReturn(session);
 
         var map = new MapData("Arena", "arena.msav", "Author", "survival");
@@ -94,10 +85,7 @@ class MapReputationServiceTest {
         var mapRepository = mock(MapDataRepository.class);
         var playerRepository = mock(PlayerDataRepository.class);
 
-        var session = new Session(new TomlSecretsConfig(), mock(Bundle.class),
-                null, playerRepository, null, new PlayerData("voter", true));
-        session.data.mapVotes = new HashMap<>();
-        session.localization = mock(org.xcore.plugin.localization.Localization.class);
+        var session = SessionFixture.create(null, new PlayerData("voter", true), null, playerRepository);
         when(sessionService.get(anyString())).thenReturn(session);
 
         var existingData = new MapData("Arena", "arena.msav", "Author", "survival");
@@ -137,10 +125,7 @@ class MapReputationServiceTest {
         var mapRepository = mock(MapDataRepository.class);
         var playerRepository = mock(PlayerDataRepository.class);
 
-        var session = new Session(new TomlSecretsConfig(), mock(Bundle.class),
-                null, playerRepository, null, new PlayerData("voter", true));
-        session.data.mapVotes = new HashMap<>();
-        session.localization = mock(org.xcore.plugin.localization.Localization.class);
+        var session = SessionFixture.create(null, new PlayerData("voter", true), null, playerRepository);
         when(sessionService.get(anyString())).thenReturn(session);
 
         var map = new MapData("Arena", "arena.msav", "Author", "survival");
@@ -171,10 +156,7 @@ class MapReputationServiceTest {
         var mapRepository = mock(MapDataRepository.class);
         var playerRepository = mock(PlayerDataRepository.class);
 
-        var session = new Session(new TomlSecretsConfig(), mock(Bundle.class),
-                null, playerRepository, null, new PlayerData("voter", true));
-        session.data.mapVotes = new HashMap<>();
-        session.localization = mock(org.xcore.plugin.localization.Localization.class);
+        var session = SessionFixture.create(null, new PlayerData("voter", true), null, playerRepository);
         when(sessionService.get(anyString())).thenReturn(session);
 
         var map = new MapData("Arena", "arena.msav", "Author", "survival");
@@ -207,10 +189,7 @@ class MapReputationServiceTest {
         var mapRepository = mock(MapDataRepository.class);
         var playerRepository = mock(PlayerDataRepository.class);
 
-        var session = new Session(new TomlSecretsConfig(), mock(Bundle.class),
-                null, playerRepository, null, new PlayerData("voter", true));
-        session.data.mapVotes = new HashMap<>();
-        session.localization = mock(org.xcore.plugin.localization.Localization.class);
+        var session = SessionFixture.create(null, new PlayerData("voter", true), null, playerRepository);
         when(sessionService.get(anyString())).thenReturn(session);
 
         var map = new MapData("Arena", "arena.msav", "Author", "survival");

@@ -3,7 +3,6 @@ package org.xcore.plugin.ui;
 import arc.files.Fi;
 import arc.struct.Seq;
 import arc.struct.StringMap;
-import com.ospx.flubundle.Bundle;
 import jakarta.inject.Provider;
 import mindustry.core.GameState;
 import mindustry.game.Gamemode;
@@ -38,6 +37,7 @@ import org.xcore.plugin.service.EventRotation;
 import org.xcore.plugin.service.MapService;
 import org.xcore.plugin.service.map.MapPreviewService;
 import org.xcore.plugin.session.Session;
+import org.xcore.plugin.session.SessionFixture;
 import org.xcore.plugin.session.SessionService;
 import org.xcore.plugin.ui.menu.EventMenu;
 import org.xcore.plugin.ui.menu.MapMenu;
@@ -159,8 +159,7 @@ class EventMenuTest {
         data.uuid = "test-uuid";
         data.id = new ObjectId();
         data.nickname = "ospx";
-        Session session = new Session(new TomlSecretsConfig(), mock(Bundle.class), menuService,
-                mock(PlayerDataRepository.class), player, data);
+        Session session = SessionFixture.create(player, data, menuService);
         session.permissions = RolesWorld.permissionsFor(session);
         Localization localization = mock(Localization.class);
         when(localization.t(anyString())).thenAnswer(invocation -> invocation.getArgument(0));

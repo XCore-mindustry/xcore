@@ -6,7 +6,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.xcore.plugin.cloud.XCoreSender;
-import org.xcore.plugin.config.TomlSecretsConfig;
 import org.xcore.plugin.config.TomlXcoreConfig;
 import org.xcore.plugin.database.repository.PlayerDataRepository;
 import org.xcore.plugin.model.PlayerData;
@@ -14,6 +13,7 @@ import org.xcore.plugin.service.NetworkService;
 import org.xcore.plugin.service.PlayerDisplayService;
 import org.xcore.plugin.service.PlayerProfileSettingsService;
 import org.xcore.plugin.session.Session;
+import org.xcore.plugin.session.SessionFixture;
 import org.xcore.plugin.session.SessionService;
 import org.xcore.plugin.ui.MenuService;
 import org.xcore.plugin.ui.menu.PlayerMenu;
@@ -75,14 +75,7 @@ class BadgeControllerTest {
         data.uuid = uuid;
         data.activeBadge = activeBadge;
 
-        return new Session(
-                new TomlSecretsConfig(),
-                bundle,
-                mock(MenuService.class),
-                mock(PlayerDataRepository.class),
-                player,
-                data
-        );
+        return SessionFixture.withBundle(bundle, player, data, mock(MenuService.class));
     }
 
     private mindustry.gen.Player player(String uuid) {

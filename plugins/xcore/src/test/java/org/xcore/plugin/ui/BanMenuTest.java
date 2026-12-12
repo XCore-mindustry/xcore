@@ -1,6 +1,5 @@
 package org.xcore.plugin.ui;
 
-import com.ospx.flubundle.Bundle;
 import jakarta.inject.Provider;
 import mindustry.gen.Player;
 import mindustry.net.NetConnection;
@@ -12,7 +11,6 @@ import org.xcore.plugin.concurrent.Async;
 import org.xcore.plugin.concurrent.InlineStorageExecutor;
 import org.xcore.plugin.service.moderation.ModerationActor;
 import org.xcore.plugin.permission.TargetHierarchy;
-import org.xcore.plugin.database.repository.PlayerDataRepository;
 import org.xcore.plugin.localization.Localization;
 import org.xcore.plugin.model.BanData;
 import org.xcore.plugin.model.PlayerData;
@@ -20,6 +18,7 @@ import org.xcore.plugin.service.TimeService;
 import org.xcore.plugin.service.moderation.ModerationResult;
 import org.xcore.plugin.service.moderation.ModerationService;
 import org.xcore.plugin.session.Session;
+import org.xcore.plugin.session.SessionFixture;
 import org.xcore.plugin.session.SessionService;
 import org.xcore.plugin.ui.flow.MenuMode;
 import org.xcore.plugin.ui.menu.BanMenu;
@@ -263,14 +262,13 @@ class BanMenuTest {
         data.pid = pid;
         data.discordId = "discord-admin";
 
-        Session session = new Session(new TomlSecretsConfig(), mock(Bundle.class), menuService, mock(PlayerDataRepository.class), player, data);
-        Localization localization = mock(Localization.class);
+        Session session = SessionFixture.create(player, data, menuService);
+        Localization localization = session.localization;
         when(localization.t(anyString())).thenAnswer(invocation -> invocation.getArgument(0));
         when(localization.t(anyString(), anyMap())).thenAnswer(invocation -> invocation.getArgument(0));
         when(localization.format(anyString())).thenAnswer(invocation -> invocation.getArgument(0));
         when(localization.format(anyString(), anyMap())).thenAnswer(invocation -> invocation.getArgument(0));
         when(localization.getLocale()).thenReturn(Locale.US);
-        session.localization = localization;
         return session;
     }
 

@@ -12,14 +12,13 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.FieldSource;
-import org.xcore.plugin.config.TomlSecretsConfig;
-import org.xcore.plugin.database.repository.PlayerDataRepository;
 import org.xcore.plugin.localization.Localization;
 import org.xcore.plugin.model.PlayerData;
 import org.xcore.plugin.model.enums.IdentityDisplayMode;
 import org.xcore.plugin.player.Badge;
 import org.xcore.plugin.service.PlayerProfileSettingsService;
 import org.xcore.plugin.session.Session;
+import org.xcore.plugin.session.SessionFixture;
 import org.xcore.plugin.ui.kit.LayoutAssert;
 import org.xcore.plugin.ui.kit.Screen;
 import org.xcore.ui.LocalizerResolver;
@@ -93,14 +92,7 @@ class PlayerSettingsUiControllerTest {
         player.con = mock(NetConnection.class);
         player.con.mobile = mobile;
 
-        return new Session(
-                new TomlSecretsConfig(),
-                bundle,
-                null,
-                mock(PlayerDataRepository.class),
-                player,
-                data
-        );
+        return SessionFixture.withBundle(bundle, player, data, null);
     }
 
 

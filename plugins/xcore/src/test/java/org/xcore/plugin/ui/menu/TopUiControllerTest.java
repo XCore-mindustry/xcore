@@ -14,7 +14,6 @@ import org.junit.jupiter.params.provider.FieldSource;
 import org.xcore.plugin.concurrent.Async;
 import org.xcore.plugin.concurrent.InlineStorageExecutor;
 import org.xcore.plugin.config.TomlSecretsConfig;
-import org.xcore.plugin.database.repository.PlayerDataRepository;
 import org.xcore.plugin.integration.top.LeaderboardEntry;
 import org.xcore.plugin.integration.top.LeaderboardPage;
 import org.xcore.plugin.integration.top.LeaderboardPageRequest;
@@ -23,6 +22,7 @@ import org.xcore.plugin.integration.top.TopCategoryRegistry;
 import org.xcore.plugin.integration.top.TopScope;
 import org.xcore.plugin.model.PlayerData;
 import org.xcore.plugin.session.Session;
+import org.xcore.plugin.session.SessionFixture;
 import org.xcore.plugin.session.SessionService;
 import org.xcore.plugin.ui.kit.LayoutAssert;
 import org.xcore.plugin.ui.kit.Screen;
@@ -87,14 +87,7 @@ class TopUiControllerTest {
         player.con = mock(NetConnection.class);
         player.con.mobile = false;
 
-        session = new Session(
-                new TomlSecretsConfig(),
-                bundle,
-                null,
-                mock(PlayerDataRepository.class),
-                player,
-                viewerData
-        );
+        session = SessionFixture.withBundle(bundle, player, viewerData, null);
         when(sessionService.get("viewer-uuid")).thenReturn(session);
     }
 

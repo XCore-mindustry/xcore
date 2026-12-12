@@ -1,6 +1,5 @@
 package org.xcore.plugin.ui;
 
-import com.ospx.flubundle.Bundle;
 import jakarta.inject.Provider;
 import mindustry.gen.Player;
 import mindustry.net.NetConnection;
@@ -8,10 +7,9 @@ import mindustry.ui.builder.MenuResult;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.xcore.plugin.config.TomlSecretsConfig;
-import org.xcore.plugin.database.repository.PlayerDataRepository;
 import org.xcore.plugin.model.PlayerData;
 import org.xcore.plugin.session.Session;
+import org.xcore.plugin.session.SessionFixture;
 import org.xcore.plugin.session.SessionService;
 import org.xcore.plugin.ui.flow.MenuButton;
 import org.xcore.plugin.ui.flow.MenuScreen;
@@ -47,14 +45,7 @@ class MenuServiceUiTest {
         player.con = mock(NetConnection.class);
 
         PlayerData data = new PlayerData("test-uuid", true);
-        session = new Session(
-                new TomlSecretsConfig(),
-                mock(Bundle.class),
-                menuService,
-                mock(PlayerDataRepository.class),
-                player,
-                data
-        );
+        session = SessionFixture.create(player, data, menuService);
     }
 
     @Test

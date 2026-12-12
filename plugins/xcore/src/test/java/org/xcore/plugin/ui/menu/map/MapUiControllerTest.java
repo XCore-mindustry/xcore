@@ -12,9 +12,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.xcore.plugin.config.TomlSecretsConfig;
 import org.xcore.plugin.database.repository.MapDataRepository;
-import org.xcore.plugin.database.repository.PlayerDataRepository;
 import org.xcore.plugin.model.MapData;
 import org.xcore.plugin.model.PlayerData;
 import org.xcore.plugin.permission.RolesWorld;
@@ -22,6 +20,7 @@ import org.xcore.plugin.service.MapService;
 import org.xcore.plugin.service.map.MapPreviewService;
 import org.xcore.plugin.service.map.MapVoteObserverService;
 import org.xcore.plugin.session.Session;
+import org.xcore.plugin.session.SessionFixture;
 import org.xcore.plugin.ui.kit.LayoutAssert;
 import org.xcore.plugin.ui.kit.Screen;
 import org.xcore.ui.LocalizerResolver;
@@ -83,14 +82,7 @@ class MapUiControllerTest {
         when(localizer.format(anyString(), anyMap())).thenAnswer(i -> i.getArgument(0));
         when(bundle.localizer(any(java.util.function.Supplier.class))).thenReturn(localizer);
 
-        session = new Session(
-                new TomlSecretsConfig(),
-                bundle,
-                null,
-                mock(PlayerDataRepository.class),
-                null,
-                data
-        );
+        session = SessionFixture.withBundle(bundle, null, data, null);
         session.permissions = RolesWorld.permissionsFor(session);
     }
 

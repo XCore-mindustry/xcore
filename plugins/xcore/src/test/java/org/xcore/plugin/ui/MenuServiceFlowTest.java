@@ -1,15 +1,13 @@
 package org.xcore.plugin.ui;
 
-import com.ospx.flubundle.Bundle;
 import mindustry.gen.Player;
 import mindustry.net.NetConnection;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.xcore.plugin.config.TomlSecretsConfig;
-import org.xcore.plugin.database.repository.PlayerDataRepository;
 import org.xcore.plugin.model.PlayerData;
 import org.xcore.plugin.session.Session;
+import org.xcore.plugin.session.SessionFixture;
 import org.xcore.plugin.ui.flow.*;
 import org.xcore.plugin.ui.route.MenuRoute;
 import org.xcore.plugin.ui.route.RoutedMenuFlow;
@@ -461,13 +459,6 @@ class MenuServiceFlowTest {
         Player player = Player.create();
         player.con = mock(NetConnection.class);
         PlayerData data = new PlayerData("uuid-flow", true);
-        return new Session(
-                new TomlSecretsConfig(),
-                mock(Bundle.class),
-                menuService,
-                mock(PlayerDataRepository.class),
-                player,
-                data
-        );
+        return SessionFixture.create(player, data, menuService);
     }
 }

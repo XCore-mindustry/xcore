@@ -20,7 +20,6 @@ import org.xcore.plugin.permission.RolesWorld;
 import org.xcore.plugin.config.TomlSecretsConfig;
 import org.xcore.plugin.config.TomlXcoreConfig;
 import org.xcore.plugin.database.repository.MapDataRepository;
-import org.xcore.plugin.database.repository.PlayerDataRepository;
 import org.xcore.plugin.model.MapData;
 import org.xcore.plugin.model.PlayerData;
 import org.xcore.plugin.service.MapService;
@@ -28,6 +27,7 @@ import org.xcore.plugin.service.map.MapPreviewService;
 import org.xcore.plugin.service.map.MapSummaryCache;
 import org.xcore.plugin.service.map.MapVoteObserverService;
 import org.xcore.plugin.session.Session;
+import org.xcore.plugin.session.SessionFixture;
 import org.xcore.plugin.session.SessionService;
 import org.xcore.plugin.ui.menu.MapMenu;
 import org.xcore.plugin.ui.menu.MapMenuFixture;
@@ -104,14 +104,7 @@ class MapUiClientIntegrationTest {
         Player player = Player.create();
         player.con = mock(NetConnection.class);
 
-        session = new Session(
-                new TomlSecretsConfig(),
-                bundle,
-                menuService,
-                mock(PlayerDataRepository.class),
-                player,
-                data
-        );
+        session = SessionFixture.withBundle(bundle, player, data, menuService);
         session.permissions = RolesWorld.permissionsFor(session);
         when(sessionService.get(anyString())).thenReturn(session);
 

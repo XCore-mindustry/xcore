@@ -10,13 +10,12 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.xcore.protocol.generated.messages.server.ServerMessages.ServerHeartbeatV1;
-import org.xcore.plugin.config.TomlSecretsConfig;
 import org.xcore.plugin.config.TomlXcoreConfig;
-import org.xcore.plugin.database.repository.PlayerDataRepository;
 import org.xcore.plugin.model.PlayerData;
 import org.xcore.plugin.service.NetworkService;
 import org.xcore.plugin.service.ServerRegistryService;
 import org.xcore.plugin.session.Session;
+import org.xcore.plugin.session.SessionFixture;
 import org.xcore.plugin.session.SessionService;
 import org.xcore.plugin.ui.menu.ServerMenu;
 import org.xcore.testkit.ui.DeterministicUiLoop;
@@ -95,14 +94,7 @@ class ServerSelectorUiClientIntegrationTest {
         player.con = mock(NetConnection.class);
         doNothing().when(player).sendMessage(anyString());
 
-        session = new Session(
-                new TomlSecretsConfig(),
-                bundle,
-                menuService,
-                mock(PlayerDataRepository.class),
-                player,
-                data
-        );
+        session = SessionFixture.withBundle(bundle, player, data, menuService);
         when(sessionService.get(anyString())).thenReturn(session);
 
         loop.onChoose(choose -> menuService.onMenuBuilderResult(session, choose.toMenuResult()));

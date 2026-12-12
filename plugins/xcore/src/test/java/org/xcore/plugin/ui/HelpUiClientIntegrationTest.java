@@ -19,9 +19,9 @@ import org.xcore.plugin.permission.RolesWorld;
 import org.xcore.plugin.cloud.CloudService;
 import org.xcore.plugin.cloud.XCoreSender;
 import org.xcore.plugin.config.TomlSecretsConfig;
-import org.xcore.plugin.database.repository.PlayerDataRepository;
 import org.xcore.plugin.model.PlayerData;
 import org.xcore.plugin.session.Session;
+import org.xcore.plugin.session.SessionFixture;
 import org.xcore.plugin.session.SessionService;
 import org.xcore.plugin.ui.menu.HelpMenu;
 import org.xcore.testkit.ui.DeterministicUiLoop;
@@ -79,14 +79,7 @@ class HelpUiClientIntegrationTest {
         Player player = Player.create();
         player.con = mock(NetConnection.class);
 
-        session = new Session(
-                new TomlSecretsConfig(),
-                bundle,
-                menuService,
-                mock(PlayerDataRepository.class),
-                player,
-                data
-        );
+        session = SessionFixture.withBundle(bundle, player, data, menuService);
         session.permissions = RolesWorld.permissionsFor(session);
         org.xcore.plugin.localization.Localization localization = mock(org.xcore.plugin.localization.Localization.class);
         when(localization.t(anyString())).thenAnswer(i -> i.getArgument(0));

@@ -10,7 +10,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.xcore.plugin.permission.RolesWorld;
-import org.xcore.plugin.config.TomlSecretsConfig;
 import org.xcore.plugin.database.repository.GameDataRepository;
 import org.xcore.plugin.database.repository.PlayerDataRepository;
 import org.xcore.plugin.gamemode.hexed.HexedRanks;
@@ -21,6 +20,7 @@ import org.xcore.plugin.model.PlayerStatsOverview;
 import org.xcore.plugin.player.Badge;
 import org.xcore.plugin.service.PlayerDisplayService;
 import org.xcore.plugin.session.Session;
+import org.xcore.plugin.session.SessionFixture;
 import org.xcore.plugin.session.SessionService;
 import org.xcore.plugin.ui.menu.PlayerMenu;
 import org.xcore.testkit.ui.DeterministicUiLoop;
@@ -90,14 +90,7 @@ class PlayerProfileUiClientIntegrationTest {
         Player player = Player.create();
         player.con = mock(NetConnection.class);
 
-        session = new Session(
-                new TomlSecretsConfig(),
-                bundle,
-                menuService,
-                mock(PlayerDataRepository.class),
-                player,
-                data
-        );
+        session = SessionFixture.withBundle(bundle, player, data, menuService);
         session.permissions = RolesWorld.permissionsFor(session);
         when(sessionService.get(anyString())).thenReturn(session);
         when(sessionService.streamCached()).thenAnswer(inv -> Stream.of(session));

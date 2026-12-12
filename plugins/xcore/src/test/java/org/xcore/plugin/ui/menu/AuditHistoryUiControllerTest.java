@@ -10,8 +10,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.xcore.plugin.concurrent.Async;
 import org.xcore.plugin.concurrent.InlineStorageExecutor;
-import org.xcore.plugin.config.TomlSecretsConfig;
-import org.xcore.plugin.database.repository.PlayerDataRepository;
 import org.xcore.plugin.model.AuditAction;
 import org.xcore.plugin.model.AuditActor;
 import org.xcore.plugin.model.AuditActorType;
@@ -27,6 +25,7 @@ import org.xcore.plugin.permission.RolesWorld;
 import org.xcore.plugin.permission.role.PermissionSet;
 import org.xcore.plugin.service.moderation.AuditService;
 import org.xcore.plugin.session.Session;
+import org.xcore.plugin.session.SessionFixture;
 import org.xcore.plugin.session.SessionService;
 import org.xcore.plugin.ui.kit.LayoutAssert;
 import org.xcore.plugin.ui.kit.Screen;
@@ -94,14 +93,7 @@ class AuditHistoryUiControllerTest {
         player.con.mobile = false;
         when(player.con.isConnected()).thenReturn(true);
 
-        session = new Session(
-                new TomlSecretsConfig(),
-                bundle,
-                null,
-                mock(PlayerDataRepository.class),
-                player,
-                viewerData
-        );
+        session = SessionFixture.withBundle(bundle, player, viewerData, null);
         session.permissions = RolesWorld.permissionsFor(session);
         RolesWorld.asAdmin(session, Instant.now());
         when(sessionService.get("viewer-uuid")).thenReturn(session);

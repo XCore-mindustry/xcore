@@ -4,8 +4,6 @@ import com.ospx.flubundle.Bundle;
 import com.ospx.flubundle.Localizer;
 import mindustry.gen.Player;
 import mindustry.net.NetConnection;
-import org.xcore.plugin.config.TomlSecretsConfig;
-import org.xcore.plugin.database.repository.PlayerDataRepository;
 import org.xcore.plugin.integration.profile.ProfileSection;
 import org.xcore.plugin.integration.profile.ProfileSectionView;
 import org.xcore.plugin.model.AggregatedPlayerStats;
@@ -16,6 +14,7 @@ import org.xcore.plugin.permission.RolesWorld;
 import org.xcore.plugin.player.Badge;
 import org.xcore.plugin.service.PlayerDisplayService;
 import org.xcore.plugin.session.Session;
+import org.xcore.plugin.session.SessionFixture;
 import org.xcore.plugin.session.SessionService;
 
 import java.util.List;
@@ -89,14 +88,7 @@ public final class PlayerProfileUiControllerFixture {
         player.con = mock(NetConnection.class);
         player.con.mobile = mobile;
 
-        Session session = new Session(
-                new TomlSecretsConfig(),
-                bundle,
-                null,
-                mock(PlayerDataRepository.class),
-                player,
-                data
-        );
+        Session session = SessionFixture.withBundle(bundle, player, data, null);
         session.permissions = RolesWorld.permissionsFor(session);
         return session;
     }

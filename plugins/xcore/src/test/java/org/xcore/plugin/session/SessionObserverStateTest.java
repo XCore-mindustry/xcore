@@ -1,13 +1,10 @@
 package org.xcore.plugin.session;
 
-import com.ospx.flubundle.Bundle;
 import mindustry.game.Team;
 import mindustry.gen.Player;
 import mindustry.net.NetConnection;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.xcore.plugin.config.TomlSecretsConfig;
-import org.xcore.plugin.database.repository.PlayerDataRepository;
 import org.xcore.plugin.model.PlayerData;
 import org.xcore.plugin.ui.MenuService;
 
@@ -68,13 +65,6 @@ class SessionObserverStateTest {
         Player player = Player.create();
         player.con = mock(NetConnection.class);
         PlayerData data = new PlayerData("uuid-1", true);
-        return new Session(
-                new TomlSecretsConfig(),
-                mock(Bundle.class),
-                mock(MenuService.class),
-                mock(PlayerDataRepository.class),
-                player,
-                data
-        );
+        return SessionFixture.create(player, data, mock(MenuService.class));
     }
 }

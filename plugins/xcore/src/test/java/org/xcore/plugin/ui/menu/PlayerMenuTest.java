@@ -23,6 +23,7 @@ import org.xcore.plugin.service.PlayerDisplayService;
 import org.xcore.plugin.service.PlayerProfileSettingsService;
 import org.xcore.plugin.service.moderation.AuditService;
 import org.xcore.plugin.session.Session;
+import org.xcore.plugin.session.SessionFixture;
 import org.xcore.plugin.session.SessionService;
 import org.xcore.plugin.ui.MenuService;
 import org.xcore.plugin.ui.MindustryMenuGateway;
@@ -330,14 +331,7 @@ class PlayerMenuTest {
 
         when(playerDataRepository.findByUuid("viewer-1")).thenReturn(data);
 
-        Session session = new Session(
-                new TomlSecretsConfig(),
-                mock(Bundle.class),
-                menuService,
-                playerDataRepository,
-                player,
-                data
-        );
+        Session session = SessionFixture.create(player, data, menuService, playerDataRepository);
         session.permissions = RolesWorld.permissionsFor(session);
 
         Localization localization = mock(Localization.class);
@@ -370,14 +364,7 @@ class PlayerMenuTest {
         data.activeBadge = "";
         data.badgeSymbolColorMode = "default";
 
-        Session s = new Session(
-                new TomlSecretsConfig(),
-                mock(Bundle.class),
-                menuService,
-                playerDataRepository,
-                player,
-                data
-        );
+        Session s = SessionFixture.create(player, data, menuService, playerDataRepository);
         s.permissions = RolesWorld.permissionsFor(s);
 
         Localization localization = mock(Localization.class);

@@ -1,12 +1,10 @@
 package org.xcore.plugin.service;
 
-import com.ospx.flubundle.Bundle;
 import mindustry.gen.Player;
 import org.junit.jupiter.api.Test;
-import org.xcore.plugin.config.TomlSecretsConfig;
-import org.xcore.plugin.database.repository.PlayerDataRepository;
 import org.xcore.plugin.model.PlayerData;
 import org.xcore.plugin.session.Session;
+import org.xcore.plugin.session.SessionFixture;
 import org.xcore.plugin.ui.MenuService;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -14,8 +12,7 @@ import static org.mockito.Mockito.mock;
 
 class PlayerActivityIdleTest {
     private final Player player = Player.create();
-    private final Session session = new Session(new TomlSecretsConfig(), mock(Bundle.class),
-            mock(MenuService.class), mock(PlayerDataRepository.class), player, new PlayerData());
+    private final Session session = SessionFixture.create(player, new PlayerData(), mock(MenuService.class));
 
     private int creditedMinutes(int ticks) {
         int credited = 0;

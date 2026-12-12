@@ -33,6 +33,7 @@ import org.xcore.plugin.rating.season.SeasonResolver;
 import org.xcore.plugin.rating.season.SeasonSchedule;
 import org.xcore.plugin.rating.view.LadderViews;
 import org.xcore.plugin.session.Session;
+import org.xcore.plugin.session.SessionFixture;
 import org.xcore.plugin.session.SessionService;
 import org.xcore.plugin.ui.MenuService;
 import org.xcore.plugin.ui.MindustryMenuGateway;
@@ -127,7 +128,7 @@ class SeasonMenuTest {
         player.con = mock(NetConnection.class);
         PlayerData data = new PlayerData("viewer-1", true);
         data.nickname = "Viewer";
-        session = new Session(new TomlSecretsConfig(), bundle, menuService, mock(PlayerDataRepository.class), player, data);
+        session = SessionFixture.withBundle(bundle, player, data, menuService);
         when(sessionService.get("viewer-1")).thenReturn(session);
     }
 

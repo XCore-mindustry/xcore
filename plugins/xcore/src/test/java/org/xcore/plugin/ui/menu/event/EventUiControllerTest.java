@@ -15,7 +15,6 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.xcore.plugin.concurrent.Async;
 import org.xcore.plugin.concurrent.InlineStorageExecutor;
 import org.xcore.plugin.config.TomlSecretsConfig;
-import org.xcore.plugin.database.repository.PlayerDataRepository;
 import org.xcore.plugin.localization.Localization;
 import org.xcore.plugin.model.EventData;
 import org.xcore.plugin.model.MapData;
@@ -28,6 +27,7 @@ import org.xcore.plugin.service.EventEditorService.MapChoice;
 import org.xcore.plugin.service.EventEditorService.Problem;
 import org.xcore.plugin.service.EventEditorService.SaveResult;
 import org.xcore.plugin.session.Session;
+import org.xcore.plugin.session.SessionFixture;
 import org.xcore.plugin.ui.MenuService;
 import org.xcore.plugin.ui.kit.LayoutAssert;
 import org.xcore.plugin.ui.kit.Screen;
@@ -115,8 +115,7 @@ class EventUiControllerTest {
         player.con = mock(NetConnection.class);
         when(player.con.isConnected()).thenReturn(true);
         menuService = mock(MenuService.class);
-        session = new Session(new TomlSecretsConfig(), bundle, menuService, mock(PlayerDataRepository.class),
-                player, data);
+        session = SessionFixture.withBundle(bundle, player, data, menuService);
 
         // The texts as their keys: what a reducer answers with is then told apart by name.
         keys = mock(Localization.class);

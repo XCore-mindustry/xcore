@@ -8,10 +8,9 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.xcore.plugin.config.TomlSecretsConfig;
-import org.xcore.plugin.database.repository.PlayerDataRepository;
 import org.xcore.plugin.model.PlayerData;
 import org.xcore.plugin.session.Session;
+import org.xcore.plugin.session.SessionFixture;
 import org.xcore.plugin.session.SessionService;
 import org.xcore.testkit.ui.DeterministicUiLoop;
 import org.xcore.testkit.ui.UiWireMessage;
@@ -64,8 +63,7 @@ class UiSessionCloseTrackingTest {
 
         Player player = Player.create();
         player.con = mock(NetConnection.class);
-        session = new Session(new TomlSecretsConfig(), bundle, menuService, mock(PlayerDataRepository.class),
-                player, new PlayerData("close-tracking-uuid", true));
+        session = SessionFixture.withBundle(bundle, player, new PlayerData("close-tracking-uuid", true), menuService);
         session.localization = null;
         now = 1_000_000L;
         session.useClock(() -> now);

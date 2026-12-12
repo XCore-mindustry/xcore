@@ -17,7 +17,6 @@ import org.junit.jupiter.params.provider.FieldSource;
 import org.xcore.plugin.concurrent.Async;
 import org.xcore.plugin.concurrent.InlineStorageExecutor;
 import org.xcore.plugin.config.TomlSecretsConfig;
-import org.xcore.plugin.database.repository.PlayerDataRepository;
 import org.xcore.plugin.integration.profile.ProfileSection;
 import org.xcore.plugin.integration.profile.ProfileSectionView;
 import org.xcore.plugin.integration.top.LeaderboardEntry;
@@ -35,6 +34,7 @@ import org.xcore.plugin.permission.RolesWorld;
 import org.xcore.plugin.service.PrivateMessageService;
 import org.xcore.plugin.ui.menu.MessageMenu;
 import org.xcore.plugin.session.Session;
+import org.xcore.plugin.session.SessionFixture;
 import org.xcore.plugin.session.SessionService;
 import org.xcore.plugin.ui.kit.LayoutAssert;
 import org.xcore.plugin.ui.menu.PlayerMenu;
@@ -109,8 +109,7 @@ class MenuRenderFixtureTest {
         data.leaderboard = true;
         Player player = Player.create();
         player.con = mock(NetConnection.class);
-        session = new Session(new TomlSecretsConfig(), Bundle.INSTANCE, menus,
-                mock(PlayerDataRepository.class), player, data);
+        session = SessionFixture.withBundle(Bundle.INSTANCE, player, data, menus);
         session.permissions = RolesWorld.permissionsFor(session);
         when(sessions.get(anyString())).thenReturn(session);
     }

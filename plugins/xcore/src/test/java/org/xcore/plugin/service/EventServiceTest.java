@@ -1,17 +1,16 @@
 package org.xcore.plugin.service;
 
-import com.ospx.flubundle.Bundle;
 import mindustry.gen.Player;
 import org.bson.types.ObjectId;
 import org.junit.jupiter.api.Test;
 import org.xcore.plugin.concurrent.Async;
-import org.xcore.plugin.config.TomlSecretsConfig;
 import org.xcore.plugin.database.repository.EventDataRepository;
 import org.xcore.plugin.database.repository.PlayerDataRepository;
 import org.xcore.plugin.localization.Localization;
 import org.xcore.plugin.model.EventData;
 import org.xcore.plugin.model.PlayerData;
 import org.xcore.plugin.session.Session;
+import org.xcore.plugin.session.SessionFixture;
 import org.xcore.plugin.session.SessionService;
 import org.xcore.plugin.vote.VoteEventFactory;
 import org.xcore.plugin.vote.VoteService;
@@ -29,8 +28,7 @@ class EventServiceTest {
     private final EventService service = new EventService(events, sessions, players,
             mock(VoteService.class), mock(VoteEventFactory.class), async, mock(EventRotation.class));
     private final Player player = Player.create();
-    private final Session session = new Session(new TomlSecretsConfig(), mock(Bundle.class),
-            null, players, null, new PlayerData("voter", true));
+    private final Session session = SessionFixture.create(null, new PlayerData("voter", true), null, players);
     private final EventData event = new EventData();
     private final CompletableFuture<Boolean> first = new CompletableFuture<>();
 
