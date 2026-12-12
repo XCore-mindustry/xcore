@@ -9,10 +9,14 @@ import mindustry.gen.Player;
 import mindustry.net.Packets;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.xcore.plugin.config.TomlSecretsConfig;
 import org.xcore.plugin.config.TomlXcoreConfig;
+import org.xcore.plugin.model.PlayerData;
+import org.xcore.plugin.session.Session;
+import org.xcore.protocol.generated.messages.moderation.ModerationMessages.ModerationVoteKickCreatedV1;
 import org.xcore.plugin.service.NetworkService;
 import org.xcore.plugin.session.SessionService;
 import org.xcore.protocol.generated.messages.server.ServerMessages.ServerActionV1;
@@ -92,5 +96,36 @@ class VoteKickTest {
         }
         assertThat(bundle.format(Locale.of("ru"), key, args).contains("игрок отключился во время голосования"))
                 .isEqualTo(disconnected);
+    }
+
+    @Test
+    void targetWhoLeavesKeepsTheirPidInTheVoteKickEvent() {
+        var sessions = mock(SessionService.class);
+        var network = mock(NetworkService.class);
+        var starter = mock(Player.class);
+        starter.id = 1;
+        var target = mock(Player.class);
+        target.id = 2;
+        when(target.uuid()).thenReturn("target-uuid");
+        when(target.coloredName()).thenReturn("Target");
+        var targetSession = mock(Session.class);
+        targetSession.data = new PlayerData("target-uuid", true);
+        targetSession.data.pid = 42;
+        targetSession.data.nickname = "Target";
+        when(sessions.get(target)).thenReturn(targetSession);
+        var config = new TomlSecretsConfig();
+        config.moderation.votekick.voteDurationSeconds = 10_000f;
+        var vote = new VoteKick(starter, target, "test", new Bundle(Locale.ENGLISH), sessions, network,
+                service, new TomlXcoreConfig(), config);
+        service.startVote(vote);
+        vote.voted.put(starter.id, 1);
+
+        // Logout removes the session before the vote hears that the target left.
+        when(sessions.get(target)).thenReturn(null);
+        service.handleLeave(target);
+
+        verify(network).post(argThat((Object event) -> event instanceof ModerationVoteKickCreatedV1 created
+                && Integer.valueOf(42).equals(created.target().playerPid())
+                && "Target".equals(created.target().playerName())));
     }
 }

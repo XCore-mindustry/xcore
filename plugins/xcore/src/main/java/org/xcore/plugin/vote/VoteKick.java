@@ -44,6 +44,9 @@ public class VoteKick extends VoteSession {
     private final NetworkService network;
     private final TomlXcoreConfig config;
     private final TomlSecretsConfig secretsConfig;
+    /** Taken while both players are online: the target may leave, and lose its session, before the vote ends. */
+    private final PlayerData starterData;
+    private final PlayerData targetData;
 
     @Inject
     public VoteKick(
@@ -66,6 +69,8 @@ public class VoteKick extends VoteSession {
         this.network = network;
         this.config = config;
         this.secretsConfig = secretsConfig;
+        this.starterData = dataOf(starter);
+        this.targetData = dataOf(target);
     }
 
     public static void setOnKick(Cons<Player> onKick) {
@@ -81,7 +86,6 @@ public class VoteKick extends VoteSession {
     public void vote(Player player, int sign) {
         super.vote(player, sign);
         PlayerData playerData = dataOf(player);
-        PlayerData targetData = dataOf(target);
 
         int playerPid = PlayerPids.of(playerData);
         int targetPid = PlayerPids.of(targetData);
@@ -113,9 +117,6 @@ public class VoteKick extends VoteSession {
     }
 
     private ModerationVoteKickCreatedV1 buildVoteKickEvent() {
-        var targetData = dataOf(target);
-        var starterData = dataOf(starter);
-
         var votesFor = new ArrayList<VoteKickParticipantV1>();
         var votesAgainst = new ArrayList<VoteKickParticipantV1>();
 
@@ -149,7 +150,7 @@ public class VoteKick extends VoteSession {
         );
     }
 
-    /** Both players are on the server, so their session is all there is to know; no storage read on the game thread. */
+    /** Reads only the live session; no storage read on the game thread. */
     private PlayerData dataOf(Player player) {
         var session = sessionService.get(player);
         return session != null ? session.data : null;
