@@ -350,20 +350,11 @@ public class AdminAuthService {
             if (tokenToRevoke != null && !tokenToRevoke.isBlank()) {
                 String tokenHash = hashToken(tokenToRevoke);
                 session.data.removeDeviceToken(tokenHash);
-                playerDataRepository.save(session.data);
+                playerDataRepository.revokeDeviceTokenAsync(session.data.uuid, tokenHash);
             }
         }
 
-        // 1. Runtime de-admin
-        dropAdmin(player, session);
-
-        // 2. Display refresh
-        if (session != null) {
-            playerDisplayService.refresh(session);
-        }
-
-        // 3. Push authoritative status
-        pushStatus(player);
+        finishLogout(player, session);
     }
 
     public void logoutAll(Player player) {
@@ -371,11 +362,14 @@ public class AdminAuthService {
         Session session = sessionService.get(player.uuid());
         if (session != null && session.data != null) {
             session.data.clearDeviceTokens();
-            playerDataRepository.save(session.data);
+            playerDataRepository.revokeAllDeviceTokensAsync(session.data.uuid);
         }
 
-        dropAdmin(player, session);
+        finishLogout(player, session);
+    }
 
+    private void finishLogout(Player player, Session session) {
+        dropAdmin(player, session);
         if (session != null) {
             playerDisplayService.refresh(session);
         }

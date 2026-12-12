@@ -362,6 +362,18 @@ public class PlayerDataRepository extends DataRepository<PlayerData> {
     }
 
     /** Forgets the password and every remembered device; a new password then needs a staff setup code. */
+    public java.util.concurrent.CompletionStage<Boolean> revokeDeviceTokenAsync(String uuid, String hash) {
+        return updateByUuidAsync(uuid, Updates.combine(
+                Updates.pull("device_token_hashes", hash),
+                Updates.unset("device_tokens." + hash)));
+    }
+
+    public java.util.concurrent.CompletionStage<Boolean> revokeAllDeviceTokensAsync(String uuid) {
+        return updateByUuidAsync(uuid, Updates.combine(
+                Updates.set("device_token_hashes", List.of()),
+                Updates.set("device_tokens", new Document())));
+    }
+
     public boolean clearCredentials(String uuid) {
         return updateByUuid(uuid, Updates.combine(
                 Updates.set("password_hash", ""),

@@ -183,13 +183,34 @@ class AdminAuthServiceTest {
         assertThat(tokenResult.isSuccess()).isTrue();
 
         // Logout with token revokes it
+        var revocation = new java.util.concurrent.CompletableFuture<Boolean>();
+        when(playerDataRepository.revokeDeviceTokenAsync("uuid-1", AdminAuthService.hashToken(token)))
+                .thenReturn(revocation);
         authService.logout(player, token);
+        verify(playerDataRepository).revokeDeviceTokenAsync("uuid-1", AdminAuthService.hashToken(token));
+        verify(playerDataRepository, never()).save(any());
+        assertThat(revocation).isNotDone();
         assertThat(data.deviceTokenHashes).isEmpty();
         verify(player).admin(false);
 
         // Next token login must fail
         var failedResult = authService.resumeWithToken(player, token);
         assertThat(failedResult.status()).isEqualTo(AuthResultStatus.TOKEN_INVALID);
+    }
+
+    @Test
+    void logoutAllRevokesOnlyTokensAndDropsPrivilegesImmediately() {
+        var player = RolesWorld.player("uuid-1");
+        when(player.getInfo()).thenReturn(new Administration.PlayerInfo());
+        var data = new PlayerData("uuid-1", true);
+        data.addDeviceToken("one", System.currentTimeMillis() + 60000);
+        liveSession(player, data);
+        authService.logoutAll(player);
+        assertThat(data.deviceTokens).isEmpty();
+        assertThat(data.deviceTokenHashes).isEmpty();
+        verify(playerDataRepository).revokeAllDeviceTokensAsync("uuid-1");
+        verify(playerDataRepository, never()).save(any());
+        verify(player).admin(false);
     }
 
     /** A password login as the game runs it: the refusals, the hash on a copy, then the result applied. */
