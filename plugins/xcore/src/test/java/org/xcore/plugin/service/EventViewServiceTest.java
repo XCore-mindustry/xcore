@@ -13,7 +13,6 @@ import org.xcore.plugin.model.MapData;
 import org.xcore.plugin.model.PlayerData;
 
 import java.util.List;
-import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 
 import static java.util.concurrent.CompletableFuture.completedFuture;
@@ -28,6 +27,7 @@ import static org.mockito.Mockito.when;
 
 class EventViewServiceTest {
 
+    private final EventRotation rotation = mock(EventRotation.class);
     private EventDataRepository eventDataRepository;
     private MapDataRepository mapDataRepository;
     private PlayerDataRepository playerDataRepository;
@@ -38,14 +38,14 @@ class EventViewServiceTest {
         eventDataRepository = mock(EventDataRepository.class);
         mapDataRepository = mock(MapDataRepository.class);
         playerDataRepository = mock(PlayerDataRepository.class);
-        eventViewService = new EventViewService(eventDataRepository, mapDataRepository, playerDataRepository);
+        eventViewService = new EventViewService(eventDataRepository, mapDataRepository, playerDataRepository, rotation);
     }
 
     @Test
     @DisplayName("activeEvent returns active event or null")
     void activeEvent_returnsActiveOrNull() {
         EventData active = new EventData();
-        when(eventDataRepository.findActive()).thenReturn(Optional.of(active), Optional.empty());
+        when(rotation.activeForStorage()).thenReturn(active, (EventData) null);
 
         assertThat(eventViewService.activeEvent()).isEqualTo(active);
         assertThat(eventViewService.activeEvent()).isNull();

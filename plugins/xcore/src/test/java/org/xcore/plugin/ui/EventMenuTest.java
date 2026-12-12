@@ -34,6 +34,7 @@ import org.xcore.plugin.service.EventEditorService.Draft;
 import org.xcore.plugin.service.EventEditorService.MapChoice;
 import org.xcore.plugin.service.EventService;
 import org.xcore.plugin.service.EventViewService;
+import org.xcore.plugin.service.EventRotation;
 import org.xcore.plugin.service.MapService;
 import org.xcore.plugin.service.map.MapPreviewService;
 import org.xcore.plugin.session.Session;
@@ -61,7 +62,6 @@ import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
 import java.util.Locale;
-import java.util.Optional;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
 
@@ -84,6 +84,7 @@ class EventMenuTest {
     private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-10-16T14:52:30Z"), ZoneOffset.ofHours(3));
 
     private SessionService sessionService;
+    private final EventRotation rotation = mock(EventRotation.class);
     private EventDataRepository eventDataRepository;
     private MapDataRepository mapDataRepository;
     private PlayerDataRepository playerDataRepository;
@@ -131,7 +132,6 @@ class EventMenuTest {
         session = session();
         when(sessionService.get(session.data.uuid)).thenReturn(session);
 
-        when(eventDataRepository.findActive()).thenReturn(Optional.empty());
         when(eventDataRepository.count(any(Listing.class), any())).thenReturn(0L);
         when(eventDataRepository.findPage(any(Listing.class), any(), anyInt(), anyInt())).thenReturn(List.of());
         when(eventDataRepository.save(any(EventData.class))).thenReturn(true);
@@ -145,8 +145,8 @@ class EventMenuTest {
 
     private EventMenu eventMenu(StorageExecutor storage) {
         return new EventMenu(secretsConfig, sessionService, mapService, eventService,
-                new EventEditorService(eventDataRepository, mapDataRepository),
-                new EventViewService(eventDataRepository, mapDataRepository, playerDataRepository),
+                new EventEditorService(eventDataRepository, mapDataRepository, rotation),
+                new EventViewService(eventDataRepository, mapDataRepository, playerDataRepository, rotation),
                 voteService, () -> mapMenu, mock(MapPreviewService.class), menuService, new Async(storage, mainThread::add), CLOCK,
                 new EventBrowseView(CLOCK), new EventEditorView(CLOCK, secretsConfig));
     }
@@ -414,7 +414,7 @@ class EventMenuTest {
         EventData active = new EventData();
         active.id = new ObjectId();
         active.isActive = true;
-        when(eventDataRepository.findActive()).thenReturn(Optional.of(active));
+        when(rotation.activeForStorage()).thenReturn(active);
         ObjectId viewer = new ObjectId();
         List<EventData> events = stored(2);
         when(eventDataRepository.count(Listing.PAST, viewer)).thenReturn(12L);

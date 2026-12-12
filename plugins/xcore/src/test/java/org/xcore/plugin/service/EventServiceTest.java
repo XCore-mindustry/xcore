@@ -27,7 +27,7 @@ class EventServiceTest {
     private final SessionService sessions = mock(SessionService.class);
     private final Async async = mock(Async.class);
     private final EventService service = new EventService(events, sessions, players,
-            mock(VoteService.class), mock(VoteEventFactory.class), async);
+            mock(VoteService.class), mock(VoteEventFactory.class), async, mock(EventRotation.class));
     private final Player player = Player.create();
     private final Session session = new Session(new TomlSecretsConfig(), mock(Bundle.class),
             null, players, null, new PlayerData("voter", true));

@@ -1,8 +1,7 @@
 package org.xcore.plugin.service;
 
 import org.xcore.plugin.config.TomlXcoreConfig;
-import org.xcore.plugin.database.repository.EventDataRepository;
-import org.xcore.plugin.map.SmartMapSelector;
+import org.xcore.plugin.map.MapRecords;
 
 import static org.mockito.Mockito.mock;
 
@@ -11,11 +10,11 @@ import static org.mockito.Mockito.mock;
  * fields it cares about, so a new dependency is added here once instead of in every test.
  */
 public final class MapServiceFixture {
-    public EventDataRepository events = mock(EventDataRepository.class);
-    public SmartMapSelector mapSelector = mock(SmartMapSelector.class);
+    public EventRotation events = mock(EventRotation.class);
+    public MapRecords records = mock(MapRecords.class);
     public TomlXcoreConfig config = new TomlXcoreConfig();
 
     public MapService build() {
-        return new MapService(events, mapSelector, config);
+        return new MapService(events, records, config);
     }
 }

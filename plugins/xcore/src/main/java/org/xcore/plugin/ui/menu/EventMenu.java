@@ -176,9 +176,8 @@ public class EventMenu extends Menu {
         return eventEditorService.save(draft, editor, fallbackName);
     }
 
-    /** Blocking. Ends the event that is running. */
-    public void finishActiveEvent() {
-        eventService.finishActiveEvent();
+    public CompletionStage<Void> finishActiveEvent() {
+        return eventService.finishActiveEvent();
     }
 
     public VoteState votes() {

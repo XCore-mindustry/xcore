@@ -12,12 +12,10 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.xcore.plugin.config.TomlXcoreConfig;
-import org.xcore.plugin.database.repository.EventDataRepository;
-import org.xcore.plugin.map.SmartMapSelector;
+import org.xcore.plugin.map.MapRecords;
 import org.xcore.plugin.model.EventData;
 import org.xcore.plugin.model.MapData;
 
-import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
@@ -70,22 +68,20 @@ class MapServiceTest {
 
         when(maps.customMaps()).thenReturn(Seq.with(eventMap));
 
-        EventDataRepository eventDataRepository = mock(EventDataRepository.class);
-        SmartMapSelector mapSelector = mock(SmartMapSelector.class);
+        MapRecords records = mock(MapRecords.class);
         MapData eventMapData = new MapData("Event Map", "event-map.msav", "Author", "pvp");
         EventData eventData = new EventData("Event", new ObjectId(), new ObjectId());
         eventData.id = new ObjectId();
         eventData.isActive = true;
 
-        when(eventDataRepository.findActive()).thenReturn(Optional.of(eventData));
-        when(mapSelector.record(eventData.map)).thenReturn(eventMapData);
+        when(records.record(eventData.map)).thenReturn(eventMapData);
 
         TomlXcoreConfig config = new TomlXcoreConfig();
         config.server.name = "event";
 
         var fixture = new MapServiceFixture();
-        fixture.events = eventDataRepository;
-        fixture.mapSelector = mapSelector;
+        when(fixture.events.activeForRotation()).thenReturn(eventData);
+        fixture.records = records;
         fixture.config = config;
         var service = fixture.build();
 

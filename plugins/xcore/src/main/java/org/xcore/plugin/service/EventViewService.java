@@ -22,18 +22,21 @@ public class EventViewService {
     private final EventDataRepository eventDataRepository;
     private final MapDataRepository mapDataRepository;
     private final PlayerDataRepository playerDataRepository;
+    private final EventRotation rotation;
 
     @Inject
     public EventViewService(EventDataRepository eventDataRepository,
                             MapDataRepository mapDataRepository,
-                            PlayerDataRepository playerDataRepository) {
+                            PlayerDataRepository playerDataRepository, EventRotation rotation) {
+        this.rotation = rotation;
         this.eventDataRepository = eventDataRepository;
         this.mapDataRepository = mapDataRepository;
         this.playerDataRepository = playerDataRepository;
     }
 
+    /** Called with the catalog query on a storage thread. */
     public EventData activeEvent() {
-        return eventDataRepository.findActive().orElse(null);
+        return rotation.activeForStorage();
     }
 
     /** The event with its map and its author; all three {@code null} when there is no such event. */

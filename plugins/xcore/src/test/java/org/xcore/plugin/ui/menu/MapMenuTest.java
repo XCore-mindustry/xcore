@@ -38,13 +38,13 @@ import org.xcore.plugin.ui.menu.event.EventUiModel;
 import org.xcore.plugin.service.EventEditorService;
 import org.xcore.plugin.service.EventService;
 import org.xcore.plugin.service.EventViewService;
+import org.xcore.plugin.service.EventRotation;
 import org.xcore.plugin.service.map.MapPreviewService;
 import org.xcore.plugin.vote.VoteService;
 import org.xcore.testkit.ui.UiWireMessage;
 
 import java.time.Clock;
 import java.util.Locale;
-import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.*;
@@ -54,6 +54,7 @@ class MapMenuTest {
 
     private SessionService sessionService;
     private MapDataRepository mapDataRepository;
+    private final EventRotation rotation = mock(EventRotation.class);
     private EventDataRepository eventDataRepository;
     private MapService mapService;
     private MindustryMenuGateway gateway;
@@ -152,9 +153,9 @@ class MapMenuTest {
         Session eventSession = session(eventConfig, localMenuService);
         when(localSessionService.get("viewer-1")).thenReturn(eventSession);
 
-        EventEditorService eventEditorService = new EventEditorService(eventDataRepository, mapDataRepository);
+        EventEditorService eventEditorService = new EventEditorService(eventDataRepository, mapDataRepository, rotation);
         EventViewService eventViewService = new EventViewService(eventDataRepository, mapDataRepository,
-                mock(org.xcore.plugin.database.repository.PlayerDataRepository.class));
+                mock(org.xcore.plugin.database.repository.PlayerDataRepository.class), rotation);
 
         Provider<MapMenu> localMapProvider = mock(Provider.class);
         EventMenu realEventMenu = new EventMenu(secretsConfig, localSessionService, mapService,
@@ -174,7 +175,6 @@ class MapMenuTest {
         when(mapDataRepository.findById(mapData.id)).thenReturn(mapData);
         when(mapService.findPersistedMap(any())).thenReturn(null);
         when(mapService.getAvailableMaps()).thenReturn(Seq.with());
-        when(eventDataRepository.findActive()).thenReturn(Optional.empty());
 
         eventMapMenu.map("viewer-1", mapData);
 

@@ -8,8 +8,7 @@ import mindustry.game.Gamemode;
 import mindustry.maps.Map;
 import org.xcore.plugin.common.TextUtils;
 import org.xcore.plugin.config.TomlXcoreConfig;
-import org.xcore.plugin.map.SmartMapSelector;
-import org.xcore.plugin.database.repository.EventDataRepository;
+import org.xcore.plugin.map.MapRecords;
 import org.xcore.plugin.model.EventData;
 import org.xcore.plugin.model.MapData;
 
@@ -21,8 +20,8 @@ import static mindustry.Vars.maps;
 @Singleton
 @RequiredArgsConstructor
 public class MapService {
-    private final EventDataRepository eventDataRepository;
-    private final SmartMapSelector mapSelector;
+    private final EventRotation rotation;
+    private final MapRecords records;
     private final TomlXcoreConfig config;
 
     public Seq<Map> getAvailableMaps() {
@@ -74,7 +73,7 @@ public class MapService {
     }
 
     public Map resolveNextMap(Gamemode mode, Map previous) {
-        Map eventMap = findActiveEventMap();
+        Map eventMap = findActiveEventMap(getActiveEventOrNull());
         if (eventMap != null) {
             return eventMap;
         }
@@ -84,12 +83,13 @@ public class MapService {
 
     /** Any map may be played, except during an event, which allows only its own map. */
     public boolean isAllowedEventMap(Map target) {
+        if ("event".equals(config.server.name) && !rotation.loaded()) return false;
         EventData event = getActiveEventOrNull();
         if (event == null) {
             return true;
         }
 
-        Map eventMap = findActiveEventMap();
+        Map eventMap = findActiveEventMap(event);
         if (eventMap == null || target == null) {
             return false;
         }
@@ -97,13 +97,12 @@ public class MapService {
                 || (target.file != null && eventMap.file != null && target.file.equals(eventMap.file));
     }
 
-    private Map findActiveEventMap() {
-        EventData event = getActiveEventOrNull();
+    private Map findActiveEventMap(EventData event) {
         if (event == null) {
             return null;
         }
 
-        MapData mapData = mapSelector.record(event.map);
+        MapData mapData = records.record(event.map);
         if (mapData == null) {
             return null;
         }
@@ -116,7 +115,6 @@ public class MapService {
             return null;
         }
 
-        EventData event = eventDataRepository.findActive().orElse(null);
-        return event != null && event.isActive ? event : null;
+        return rotation.activeForRotation();
     }
 }

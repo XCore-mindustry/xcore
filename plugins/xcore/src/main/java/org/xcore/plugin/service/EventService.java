@@ -4,7 +4,6 @@ import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import mindustry.gen.Player;
 import org.bson.types.ObjectId;
-import org.xcore.plugin.common.PLog;
 import org.xcore.plugin.concurrent.Async;
 import org.xcore.plugin.database.repository.EventDataRepository;
 import org.xcore.plugin.database.repository.PlayerDataRepository;
@@ -30,6 +29,7 @@ public class EventService {
     private final VoteService voteService;
     private final VoteEventFactory voteEventFactory;
     private final Async async;
+    private final EventRotation rotation;
 
     private record VoteKey(String uuid, String eventId) {}
     private final ConcurrentHashMap<VoteKey, CompletionStage<Boolean>> pendingVotes = new ConcurrentHashMap<>();
@@ -40,7 +40,8 @@ public class EventService {
                         PlayerDataRepository playerDataRepository,
                         VoteService voteService,
                         VoteEventFactory voteEventFactory,
-                        Async async) {
+                        Async async, EventRotation rotation) {
+        this.rotation = rotation;
         this.eventDataRepository = eventDataRepository;
         this.sessionService = sessionService;
         this.playerDataRepository = playerDataRepository;
@@ -117,23 +118,12 @@ public class EventService {
         write.whenComplete((updated, error) -> pendingVotes.remove(key, write));
     }
 
-    public void checkTimedEvents() {
-        long now = System.currentTimeMillis();
-        eventDataRepository.findActive().ifPresent(event -> {
-            if (event.isTemporary && event.plannedEndTime > 0 && now > event.plannedEndTime) {
-                eventDataRepository.finishActiveEvent();
-                PLog.info("Event '@' finished by timer.", event.name);
-                sessionService.broadcast("event-end", args("name", event.name));
-            }
-        });
-    }
-
-    public void finishActiveEvent() {
-        eventDataRepository.finishActiveEvent();
+    public CompletionStage<Void> finishActiveEvent() {
+        return rotation.finish();
     }
 
     private void activateEventImmediately(Player player, EventData target) {
-        eventDataRepository.activateEvent(target);
+        rotation.activate(target);
         sessionService.broadcast(
                 "commands-artv-event-skipped",
                 args("name", target.name, "nickname", player.coloredName())

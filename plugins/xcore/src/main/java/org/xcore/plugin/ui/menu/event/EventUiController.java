@@ -36,6 +36,9 @@ import org.xcore.ui.runtime.UpdateResult;
 
 import java.time.Clock;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionStage;
+import java.util.function.Supplier;
 
 import static org.xcore.plugin.ui.kit.Texts.locale;
 import static org.xcore.plugin.ui.kit.Texts.t;
@@ -388,8 +391,7 @@ public class EventUiController implements UiController<EventUiModel, EventUiEven
                 EventUiModel left = model.withEditing(null).withView(View.LIST);
                 if (result.event().id == null) {
                     // Nothing to read it back by: the list it is now in shows it.
-                    yield returnToList(left, () -> {
-                    }, "event-ui-saved");
+                    yield returnToList(left, () -> CompletableFuture.completedFuture(null), "event-ui-saved");
                 }
                 yield loadDetails(left, result.event().id, "event-ui-saved");
             }
@@ -424,23 +426,19 @@ public class EventUiController implements UiController<EventUiModel, EventUiEven
                 : UpdateResult.of(next);
     }
 
-    /**
-     * Does {@code work} off the game thread and then shows the list as it is after it, with
-     * {@code notice} above. Until then the dialog keeps showing what it had.
-     */
-    private UpdateResult<EventUiModel> returnToList(EventUiModel model, Runnable work, String notice) {
+    /** Start on the game thread and reload the catalog only after the change reaches storage. */
+    private UpdateResult<EventUiModel> returnToList(EventUiModel model, Supplier<CompletionStage<Void>> work, String notice) {
         Tab tab = model.catalog().tab();
         Viewer viewer = model.viewer();
-        return UpdateResult.of(model).effect(LOAD, (Dispatcher<EventUiEvent> dialog) -> async.supply(() -> {
-            work.run();
-            return backend.catalog(tab, 1, viewer);
-        }).thenMain((catalog, error) -> {
-            if (error != null) {
-                Log.err("Failed to return to the events of tab " + tab, error);
-            }
-            dialog.dispatch(error == null && catalog != null
-                    ? new EventUiEvent.Returned(catalog, notice) : new EventUiEvent.LoadFailed());
-        }));
+        return UpdateResult.of(model).effect(LOAD, (Dispatcher<EventUiEvent> dialog) -> async.onMain(
+                work.get().thenCompose(ignored -> async.supply(() -> backend.catalog(tab, 1, viewer)).future()),
+                (catalog, error) -> {
+                    if (error != null) {
+                        Log.err("Failed to return to the events of tab " + tab, error);
+                    }
+                    dialog.dispatch(error == null && catalog != null
+                            ? new EventUiEvent.Returned(catalog, notice) : new EventUiEvent.LoadFailed());
+                }));
     }
 
     /** Out of the editor: to the event that was being changed, or to the list. */

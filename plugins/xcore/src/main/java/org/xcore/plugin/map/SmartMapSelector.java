@@ -15,14 +15,13 @@ import mindustry.game.Gamemode;
 import mindustry.maps.Map;
 import mindustry.maps.Maps.MapProvider;
 import org.bson.types.ObjectId;
-import org.xcore.plugin.concurrent.Async;
+import org.xcore.plugin.concurrent.ScheduledTasks;
 import org.xcore.plugin.config.TomlXcoreConfig;
-import org.xcore.plugin.database.repository.EventDataRepository;
 import org.xcore.plugin.database.repository.MapDataRepository;
 import org.xcore.plugin.event.EventSubscriptions;
 import org.xcore.plugin.model.EventData;
 import org.xcore.plugin.model.MapData;
-import org.xcore.plugin.service.EventService;
+import org.xcore.plugin.service.EventRotation;
 import org.xcore.plugin.startup.ShutdownOrder;
 
 import java.util.List;
@@ -38,27 +37,15 @@ public class SmartMapSelector implements MapProvider {
 
     private final TomlXcoreConfig config;
 
-    private final EventDataRepository eventDataRepository;
-    private final MapDataRepository mapDataRepository;
-
-    private final EventService eventService;
-    private final Async async;
-
-    /**
-     * The map records, read off the game thread at startup and whenever a round starts. The next map
-     * is chosen at game over on the game thread, which must not wait on storage, so a rating given
-     * during the round counts from the next round on.
-     */
-    private List<MapData> records = List.of();
+    private final EventRotation rotation;
+    private final MapRecords records;
+    private final ScheduledTasks tasks = new ScheduledTasks(SmartMapSelector.class);
 
     @Inject
-    public SmartMapSelector(TomlXcoreConfig config, EventDataRepository eventDataRepository, MapDataRepository mapDataRepository,
-                            EventService eventService, Async async) {
+    public SmartMapSelector(TomlXcoreConfig config, EventRotation rotation, MapRecords records) {
         this.config = config;
-        this.eventDataRepository = eventDataRepository;
-        this.mapDataRepository = mapDataRepository;
-        this.eventService = eventService;
-        this.async = async;
+        this.rotation = rotation;
+        this.records = records;
     }
 
     @PostConstruct
@@ -66,38 +53,29 @@ public class SmartMapSelector implements MapProvider {
         // recorded when a map starts, so votes, events and the map running at a restart count too
         subscriptions.on(PlayEvent.class, event -> {
             played(Vars.state.map);
-            loadRecords();
+            records.refresh();
+            refreshEvents();
         });
-        loadRecords();
-    }
-
-    private void loadRecords() {
-        async.supply(mapDataRepository::findAll).thenMain((found, error) -> {
-            if (error != null) {
-                Log.err("Cannot read the map records for the rotation; the last ones read stay in use", error);
-                return;
-            }
-            records = found;
-        });
-    }
-
-    /**
-     * The record with this id as read at the start of the round. A record created since then, or one
-     * asked for before the first read finished, is read from storage.
-     */
-    public MapData record(ObjectId id) {
-        if (id == null) return null;
-        for (MapData record : records) {
-            if (id.equals(record.id)) return record;
+        records.refresh();
+        if ("event".equals(config.server.name)) {
+            refreshEvents();
+            // Editors on other servers can change the schedule during a round.
+            tasks.every(30, 30, this::refreshEvents);
         }
-        // shortcut: blocks the game thread on a miss; only the event server asks for event maps, and its
-        // event state is still read synchronously too. Move both off the game thread together.
-        return mapDataRepository.findById(id);
+    }
+
+    private void refreshEvents() {
+        if (!"event".equals(config.server.name)) return;
+        rotation.refresh();
+        if (config.eventHub.enabled && config.eventHub.mapId != null && ObjectId.isValid(config.eventHub.mapId)) {
+            records.record(new ObjectId(config.eventHub.mapId));
+        }
     }
 
     @PreDestroy(priority = ShutdownOrder.STOP_PRODUCERS)
     public void stop() {
         subscriptions.close();
+        tasks.close();
     }
 
     void played(Map map) {
@@ -116,21 +94,19 @@ public class SmartMapSelector implements MapProvider {
     @Override
     public Map next(Gamemode mode, Map previous) {
         if ("event".equals(config.server.name)) {
-            eventService.checkTimedEvents();
-
-            var activeEventOpt = eventDataRepository.findActive();
-            if (activeEventOpt.isPresent()) {
-                Map map = findMindustryMap(activeEventOpt.get().map);
+            EventData active = rotation.activeForRotation();
+            if (active != null) {
+                Map map = findMindustryMap(active.map);
                 if (map != null) return map;
-            }
-
-            var nextEventOpt = eventDataRepository.findNextScheduled();
-            if (nextEventOpt.isPresent()) {
-                EventData nextEvent = nextEventOpt.get();
-                eventDataRepository.activateEvent(nextEvent);
-
-                Map map = findMindustryMap(nextEvent.map);
-                if (map != null) return map;
+            } else {
+                EventData next = rotation.due();
+                if (next != null) {
+                    Map map = findMindustryMap(next.map);
+                    if (map != null) {
+                        rotation.activate(next);
+                        return map;
+                    }
+                }
             }
 
             if (config.eventHub.enabled && config.eventHub.mapId != null && !config.eventHub.mapId.isEmpty()) {
@@ -154,7 +130,7 @@ public class SmartMapSelector implements MapProvider {
         // same map name and author does not borrow its rating (MapDataRepository.resolve).
         // resolve() matches the mode anyway: only this mode's records are scanned per candidate.
         String modeName = mode.name();
-        List<MapData> records = this.records.stream()
+        List<MapData> records = this.records.ratings().stream()
                 .filter(r -> modeName.equals(r.gameMode)).toList();
         java.util.Set<String> installed = new java.util.HashSet<>();
         for (Map m : allMaps) installed.add(m.file.name().toLowerCase(java.util.Locale.ROOT));
@@ -212,7 +188,7 @@ public class SmartMapSelector implements MapProvider {
     }
 
     private Map findMindustryMap(ObjectId mapId) {
-        MapData data = record(mapId);
+        MapData data = records.record(mapId);
         if (data == null) return null;
 
         return Vars.maps.all().find(m ->

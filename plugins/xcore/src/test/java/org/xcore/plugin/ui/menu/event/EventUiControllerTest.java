@@ -211,7 +211,7 @@ class EventUiControllerTest {
             return new SaveResult(event, null);
         }
 
-        public void finishActiveEvent() {
+        public CompletionStage<Void> finishActiveEvent() {
             calls.add("finish");
             for (EventData event : events) {
                 if (event.isActive) {
@@ -220,6 +220,7 @@ class EventUiControllerTest {
                     event.endTime = NOW;
                 }
             }
+            return CompletableFuture.completedFuture(null);
         }
 
         public VoteState votes() {
