@@ -667,13 +667,13 @@ class PlayerSettingsUiControllerTest {
                 .thenReturn(PlayerProfileSettingsService.NicknameValidationResult.ok());
         when(profileSettings.validateUsername("steve"))
                 .thenReturn(PlayerProfileSettingsService.UsernameValidationResult.ok());
-        PlayerSettingsUiController controller = new PlayerSettingsUiController(null, profileSettings, session, session.data);
+        PlayerSettingsUiController controller = new PlayerSettingsUiController(usernames(null), profileSettings, session, session.data);
         PlayerSettingsUiController.SettingsModel model = PlayerSettingsUiController.createModel(session, session.data);
 
         MenuResult save = new MenuResult("action:save");
         save.values.put("field_username", " steve ");
-        UpdateResult<PlayerSettingsUiController.SettingsModel> result = controller.update(
-                model, new PlayerSettingsUiController.SettingsEvent.Save(save), null);
+        UpdateResult<PlayerSettingsUiController.SettingsModel> result = runEffects(controller, controller.update(
+                model, new PlayerSettingsUiController.SettingsEvent.Save(save), null));
 
         verify(profileSettings).updateUsername(session.data, "steve");
         assertThat(result.model().username()).isEqualTo("steve");
@@ -693,15 +693,14 @@ class PlayerSettingsUiControllerTest {
                 .thenReturn(PlayerProfileSettingsService.UsernameValidationResult.error("error-username-length"));
         when(profileSettings.validateUsername("taken"))
                 .thenReturn(PlayerProfileSettingsService.UsernameValidationResult.ok());
-        when(session.playerDataRepository.findByUsername("taken")).thenReturn(new PlayerData("uuid-2", true));
-        PlayerSettingsUiController controller = new PlayerSettingsUiController(null, profileSettings, session, session.data);
+        PlayerSettingsUiController controller = new PlayerSettingsUiController(usernames("uuid-2"), profileSettings, session, session.data);
         PlayerSettingsUiController.SettingsModel model = PlayerSettingsUiController.createModel(session, session.data);
 
         for (String name : List.of("no", "taken")) {
             MenuResult save = new MenuResult("action:save");
             save.values.put("field_username", name);
-            UpdateResult<PlayerSettingsUiController.SettingsModel> result = controller.update(
-                    model, new PlayerSettingsUiController.SettingsEvent.Save(save), null);
+            UpdateResult<PlayerSettingsUiController.SettingsModel> result = runEffects(controller, controller.update(
+                    model, new PlayerSettingsUiController.SettingsEvent.Save(save), null));
 
             assertThat(result.model().isSuccess()).as(name).isFalse();
             assertThat(result.model().usernameDraft()).isEqualTo(name);
@@ -753,5 +752,38 @@ class PlayerSettingsUiControllerTest {
 
         controller.update(result.model(), event, null);
         verify(profileSettings, times(1)).updateIdentityDisplayMode(any(), any());
+    }
+
+    /** A menu whose username check answers at once that {@code holderUuid} holds every name. */
+    @SuppressWarnings("unchecked")
+    private static PlayerMenu usernames(String holderUuid) {
+        PlayerMenu menu = mock(PlayerMenu.class);
+        when(menu.checkUsername(anyString(), any())).thenAnswer(call -> (org.xcore.ui.runtime.Effect<PlayerSettingsUiController.SettingsEvent>)
+                dialog -> dialog.dispatch(new PlayerSettingsUiController.SettingsEvent.UsernameChecked(call.getArgument(1), false, holderUuid)));
+        return menu;
+    }
+
+    /** Runs the effects of {@code result} the way the dialog does, feeding what they dispatch back to the controller. */
+    @SuppressWarnings("unchecked")
+    private static UpdateResult<PlayerSettingsUiController.SettingsModel> runEffects(
+            PlayerSettingsUiController controller, UpdateResult<PlayerSettingsUiController.SettingsModel> result) {
+        List<PlayerSettingsUiController.SettingsEvent> events = new ArrayList<>();
+        for (var command : result.effects()) {
+            ((org.xcore.ui.runtime.Effect<PlayerSettingsUiController.SettingsEvent>) command.effect()).run(new org.xcore.ui.runtime.Dispatcher<>() {
+                @Override
+                public boolean dispatch(PlayerSettingsUiController.SettingsEvent event) {
+                    return events.add(event);
+                }
+
+                @Override
+                public boolean isCurrent() {
+                    return true;
+                }
+            });
+        }
+        for (var event : events) {
+            result = controller.update(result.model(), event, null);
+        }
+        return result;
     }
 }

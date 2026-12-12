@@ -191,7 +191,7 @@ class PlayerControllerObserverTest {
         // No database calls performed
         verify(repository, never()).findByPid(anyInt());
         verify(repository, never()).findByPidAsync(anyInt());
-        verify(repository, never()).findByUsername(anyString());
+        verify(repository, never()).findByUsernameAsync(anyString());
     }
 
     @Test
