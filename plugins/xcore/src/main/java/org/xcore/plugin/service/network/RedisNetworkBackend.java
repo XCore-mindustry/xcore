@@ -1,22 +1,16 @@
 package org.xcore.plugin.service.network;
 
-import org.xcore.protocol.generated.messages.discord.DiscordMessages.DiscordAccountOperationRequestV1;
 import arc.func.Cons;
 import arc.util.Log;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
-import io.lettuce.core.Consumer;
-import io.lettuce.core.StreamMessage;
-import io.lettuce.core.SetArgs;
-import io.lettuce.core.XAutoClaimArgs;
-import io.lettuce.core.XReadArgs;
 import io.lettuce.core.api.async.RedisAsyncCommands;
-import io.lettuce.core.api.StatefulRedisConnection;
 import io.lettuce.core.api.sync.RedisCommands;
 import jakarta.inject.Inject;
 import jakarta.inject.Named;
 import jakarta.inject.Singleton;
 import org.xcore.plugin.config.TomlXcoreConfig;
+import org.xcore.protocol.generated.messages.discord.DiscordMessages.DiscordAccountOperationRequestV1;
 import org.xcore.protocol.generated.runtime.ProtocolPayload;
 
 import java.time.Duration;
@@ -26,16 +20,14 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicLong;
-
 
 @Singleton
 public final class RedisNetworkBackend {
@@ -55,19 +47,14 @@ public final class RedisNetworkBackend {
     private final RedisRpcTracker rpcTracker;
     private final RedisConnectionManager connectionManager;
     private final RedisTransportHealth transportHealth;
+    private final RedisStreamConsumers consumers;
     private boolean publishWarningLogged;
-    private final List<Thread> subscriberThreads = new CopyOnWriteArrayList<>();
     private final List<RedisRequestHandle<?>> requestHandles = new CopyOnWriteArrayList<>();
-    private final Map<String, Integer> deliveryFailures = new ConcurrentHashMap<>();
     private final AtomicLong publishedEvents = new AtomicLong();
     private final AtomicLong publishFailures = new AtomicLong();
-    private final AtomicLong consumedEvents = new AtomicLong();
-    private final AtomicLong consumeFailures = new AtomicLong();
     private final AtomicLong rpcRequests = new AtomicLong();
     private final AtomicLong rpcResponses = new AtomicLong();
     private final AtomicLong rpcTimeouts = new AtomicLong();
-    private final AtomicLong dlqRouted = new AtomicLong();
-    private final AtomicLong reclaimedMessages = new AtomicLong();
 
     @Inject
     public RedisNetworkBackend(TomlXcoreConfig config,
@@ -85,6 +72,8 @@ public final class RedisNetworkBackend {
         this.connectionManager = connectionManager;
         this.transportHealth = transportHealth;
         this.envelopeFactory = new RedisEnvelopeFactory(config, gson);
+        this.consumers = new RedisStreamConsumers(config, gson, router, envelopeFactory, streamSupport,
+                rpcTracker, connectionManager, transportHealth);
     }
 
     public static Gson createRedisGson() {
@@ -109,16 +98,12 @@ public final class RedisNetworkBackend {
     }
 
     public void disconnect() {
-        for (Thread thread : new ArrayList<>(subscriberThreads)) {
-            thread.interrupt();
-        }
-        subscriberThreads.clear();
+        consumers.interruptSubscribers();
         for (RedisRequestHandle<?> requestHandle : new ArrayList<>(requestHandles)) {
             requestHandle.cancel();
         }
         requestHandles.clear();
-        transportHealth.setActiveSubscriberThreads(0);
-        deliveryFailures.clear();
+        consumers.reset();
         connectionManager.disconnect();
     }
 
@@ -201,23 +186,7 @@ public final class RedisNetworkBackend {
             throw new UnsupportedOperationException("Redis subscribe has no stream mapping for type: " + type.getName());
         }
 
-        RedisSubscriber<T> subscription = new RedisSubscriber<>(this::removeSubscriberThreads);
-
-        for (String stream : streams) {
-            Thread thread = Thread.ofVirtual()
-                    .name("redis-sub-" + type.getSimpleName() + "-" + stream)
-                    .start(() -> consumeLoop(stream, type, listener));
-            registerSubscriberThread(subscription, thread);
-
-            if (config.transport.redis.reclaim.enabled) {
-                String group = groupFor(type, stream);
-                Thread reclaimThread = Thread.ofVirtual()
-                        .name("redis-reclaim-" + type.getSimpleName() + "-" + stream)
-                        .start(() -> reclaimLoop(stream, group, type, listener));
-                registerSubscriberThread(subscription, reclaimThread);
-            }
-        }
-        return subscription;
+        return consumers.subscribe(streams, type, listener);
     }
 
     public <REQ, RES> RequestSubscription<RES> request(REQ request, Cons<RES> listener, Runnable timeout) {
@@ -406,216 +375,6 @@ public final class RedisNetworkBackend {
         return connectionManager.ensureConnected();
     }
 
-    private <T> void consumeLoop(String stream, Class<T> type, Cons<T> listener) {
-        var client = connectionManager.client();
-        if (client == null) {
-            return;
-        }
-
-        try (StatefulRedisConnection<String, String> subConnection = client.connect()) {
-            RedisCommands<String, String> subCommands = subConnection.sync();
-            String group = groupFor(type, stream);
-            ensureGroup(subCommands, stream, group);
-            Consumer<String> consumer = Consumer.from(group, config.transport.redis.consumerName);
-
-            while (!Thread.currentThread().isInterrupted()) {
-                List<StreamMessage<String, String>> messages;
-                try {
-                    messages = subCommands.xreadgroup(
-                            consumer,
-                            XReadArgs.Builder.block(1000).count(50),
-                            XReadArgs.StreamOffset.lastConsumed(stream)
-                    );
-                } catch (Exception e) {
-                    if (isNoGroupError(e)) {
-                        ensureGroup(subCommands, stream, group);
-                        continue;
-                    }
-                    if (!sleepWithBackoff("consume", stream, e)) {
-                        return;
-                    }
-                    continue;
-                }
-
-                if (messages == null || messages.isEmpty()) {
-                    continue;
-                }
-
-                for (StreamMessage<String, String> message : messages) {
-                    try {
-                        if (dispatchStreamMessage(subCommands, message, type, listener)) {
-                            subCommands.xack(stream, group, message.getId());
-                            clearFailureCounter(stream, message.getId());
-                        } else {
-                            handleFailedMessage(subCommands, stream, group, message, "dispatch_failed");
-                        }
-                    } catch (Exception e) {
-                        if (!sleepWithBackoff("consume", stream, e)) {
-                            return;
-                        }
-                    }
-                }
-            }
-        } catch (Exception e) {
-            Log.warn("Redis consume loop stopped for stream @: @", stream, e.getMessage());
-        }
-    }
-
-    private <T> void reclaimLoop(String stream, String group, Class<T> type, Cons<T> listener) {
-        var client = connectionManager.client();
-        if (client == null) {
-            return;
-        }
-
-        try (StatefulRedisConnection<String, String> reclaimConnection = client.connect()) {
-            RedisCommands<String, String> reclaimCommands = reclaimConnection.sync();
-            ensureGroup(reclaimCommands, stream, group);
-            String cursor = "0-0";
-            Consumer<String> consumer = Consumer.from(group, config.transport.redis.consumerName);
-
-            while (!Thread.currentThread().isInterrupted()) {
-                try {
-                    var claimed = reclaimCommands.xautoclaim(stream, new XAutoClaimArgs<String>()
-                            .consumer(consumer)
-                            .minIdleTime(config.transport.redis.reclaim.minIdleMs)
-                            .startId(cursor)
-                            .count(config.transport.redis.reclaim.batch));
-
-                    if (claimed == null) {
-                        Thread.sleep(1000L);
-                        continue;
-                    }
-
-                    cursor = claimed.getId();
-                    List<StreamMessage<String, String>> messages = claimed.getMessages();
-                    if (messages == null || messages.isEmpty()) {
-                        Thread.sleep(1000L);
-                        continue;
-                    }
-
-                    reclaimedMessages.addAndGet(messages.size());
-
-                    for (StreamMessage<String, String> message : messages) {
-                        try {
-                            if (dispatchStreamMessage(reclaimCommands, message, type, listener)) {
-                                reclaimCommands.xack(stream, group, message.getId());
-                                clearFailureCounter(stream, message.getId());
-                            } else {
-                                handleFailedMessage(reclaimCommands, stream, group, message, "reclaim_dispatch_failed");
-                            }
-                        } catch (Exception e) {
-                            if (!sleepWithBackoff("reclaim", stream, e)) {
-                                return;
-                            }
-                        }
-                    }
-                } catch (Exception e) {
-                    if (isNoGroupError(e)) {
-                        ensureGroup(reclaimCommands, stream, group);
-                        continue;
-                    }
-                    if (!sleepWithBackoff("reclaim", stream, e)) {
-                        return;
-                    }
-                    continue;
-                }
-            }
-        } catch (Exception e) {
-            Log.warn("Redis reclaim loop stopped for stream @: @", stream, e.getMessage());
-        }
-    }
-
-    private boolean sleepWithBackoff(String loopType, String stream, Exception e) {
-        Log.warn("Redis @ loop transient failure on stream @: @", loopType, stream, e.getMessage());
-        try {
-            Thread.sleep(2000L);
-            return true;
-        } catch (InterruptedException interrupted) {
-            Thread.currentThread().interrupt();
-            return false;
-        }
-    }
-
-    private <T> boolean dispatchStreamMessage(RedisCommands<String, String> consumerCommands,
-                                              StreamMessage<String, String> message,
-                                              Class<T> type,
-                                              Cons<T> listener) {
-        String expiresAtRaw = message.getBody().getOrDefault("expires_at", "0");
-        long expiresAt = 0L;
-        try {
-            expiresAt = Long.parseLong(expiresAtRaw);
-            if (expiresAt > 0L && System.currentTimeMillis() > expiresAt) {
-                return true;
-            }
-        } catch (NumberFormatException ignored) {
-        }
-
-        // Every request type of a server reads the same stream, so this has to come before the
-        // idempotency claim: a subscriber the request is not for would otherwise take the key
-        // and the one it is for would drop the request as a duplicate.
-        if (router.isRpcRequestType(type)) {
-            String expectedRpcType = router.rpcTypeForRequestClass(type);
-            String foundRpcType = message.getBody().getOrDefault("rpc_type", "");
-            if (expectedRpcType != null && !expectedRpcType.equals(foundRpcType)) {
-                return true;
-            }
-        }
-
-        if (type == DiscordAccountOperationRequestV1.class
-                && !isAllowedAccountReply(message.getBody().get("requested_by"),
-                        message.getBody().get("reply_to"))) return true;
-
-        String idempotencyRedisKey = null;
-        boolean idempotencyClaimed = false;
-        if (router.shouldClaimIdempotency(type) && type != DiscordAccountOperationRequestV1.class) {
-            String idempotencyKey = message.getBody().getOrDefault("idempotency_key", "");
-            if (!idempotencyKey.isBlank()) {
-                long ttlSeconds = envelopeFactory.resolveIdempotencyTtlSeconds(expiresAt);
-                idempotencyRedisKey = "xcore:idmp:consume:" + config.server.name + ":" + idempotencyKey;
-                String claimed = consumerCommands.set(
-                        idempotencyRedisKey,
-                        "1",
-                        SetArgs.Builder.ex(ttlSeconds).nx()
-                );
-                if (claimed == null) {
-                    return true;
-                }
-                idempotencyClaimed = true;
-            }
-        }
-
-        String payloadJson = message.getBody().get("payload_json");
-        if (payloadJson == null || payloadJson.isBlank()) {
-            return true;
-        }
-
-        try {
-            T event = decodeEvent(payloadJson, type);
-            if (router.isRpcRequestType(type)) {
-                String correlationId = message.getBody().getOrDefault("correlation_id", "");
-                String replyTo = message.getBody().getOrDefault("reply_to", "xcore:rpc:resp:" + config.server.name);
-                String rpcType = message.getBody().getOrDefault("rpc_type", "rpc.unknown");
-                rpcTracker.registerInbound(event, correlationId, replyTo, rpcType, System.currentTimeMillis(),
-                        message.getBody().getOrDefault("requested_by", ""));
-            }
-            consumedEvents.incrementAndGet();
-            listener.get(event);
-            return true;
-        } catch (Exception e) {
-            if (idempotencyClaimed && idempotencyRedisKey != null) {
-                consumerCommands.del(idempotencyRedisKey);
-            }
-            consumeFailures.incrementAndGet();
-            Log.warn("Redis consume decode/dispatch failed for stream message @: @", message.getId(), e.getMessage());
-            return false;
-        }
-    }
-
-    @SuppressWarnings("unchecked")
-    private <T> T decodeEvent(String payloadJson, Class<T> type) {
-        return gson.fromJson(payloadJson, type);
-    }
-
     private <T> void awaitRpcResponse(String replyTo,
                                       String correlationId,
                                       Class<?> responseType,
@@ -627,86 +386,22 @@ public final class RedisNetworkBackend {
         rpcTracker.awaitResponse(connectionManager.client(), replyTo, correlationId, responseType, listener, timeout, timeoutMs, listenerReady, rpcTimeouts, requestHandle);
     }
 
-    private <T> void registerSubscriberThread(RedisSubscriber<T> subscription, Thread thread) {
-        subscriberThreads.add(thread);
-        subscription.attach(thread);
-        transportHealth.setActiveSubscriberThreads(subscriberThreads.size());
-    }
-
-    private void removeSubscriberThreads(List<Thread> threads) {
-        subscriberThreads.removeAll(threads);
-        transportHealth.setActiveSubscriberThreads(subscriberThreads.size());
-    }
-
-    private String groupFor(Class<?> type, String stream) {
-        return streamSupport.groupFor(type, stream);
-    }
-
-    private void ensureGroup(RedisCommands<String, String> subCommands, String stream, String group) {
-        streamSupport.ensureGroup(subCommands, stream, group);
-    }
-
-    private void clearFailureCounter(String stream, String messageId) {
-        deliveryFailures.remove(failureKey(stream, messageId));
-    }
-
-    private void handleFailedMessage(RedisCommands<String, String> commands,
-                                     String stream,
-                                     String group,
-                                     StreamMessage<String, String> message,
-                                     String reason) {
-        String key = failureKey(stream, message.getId());
-        int attempt = deliveryFailures.merge(key, 1, Integer::sum);
-        int maxAttempts = Math.max(1, config.transport.redis.dlq.maxDeliveryAttempts);
-
-        if (attempt >= maxAttempts) {
-            if (config.transport.redis.dlq.enabled) {
-                routeToDlq(commands, stream, group, message, attempt, reason);
-            }
-            commands.xack(stream, group, message.getId());
-            deliveryFailures.remove(key);
-        }
-    }
-
-    private void routeToDlq(RedisCommands<String, String> commands,
-                            String sourceStream,
-                            String sourceGroup,
-                            StreamMessage<String, String> message,
-                            int attempts,
-                            String reason) {
-        String dlqStream = dlqStreamFor(sourceStream);
-        streamSupport.xaddWithTrim(commands, dlqStream,
-                envelopeFactory.dlqFields(sourceStream, sourceGroup, message, attempts, reason, System.currentTimeMillis()));
-        dlqRouted.incrementAndGet();
-    }
-
-    private String dlqStreamFor(String sourceStream) {
-        return streamSupport.dlqStreamFor(sourceStream);
-    }
-
-    private String failureKey(String stream, String messageId) {
-        return streamSupport.failureKey(stream, messageId);
-    }
-
-    private boolean isNoGroupError(Exception e) {
-        return streamSupport.isNoGroupError(e);
-    }
-
     public Map<String, Long> metricsSnapshot() {
+        var delivery = consumers.metrics();
         Map<String, Long> metrics = new LinkedHashMap<>();
         metrics.put("published_events", publishedEvents.get());
         metrics.put("publish_failures", publishFailures.get());
-        metrics.put("consumed_events", consumedEvents.get());
-        metrics.put("consume_failures", consumeFailures.get());
+        metrics.put("consumed_events", delivery.consumed());
+        metrics.put("consume_failures", delivery.failed());
         metrics.put("rpc_requests", rpcRequests.get());
         metrics.put("rpc_responses", rpcResponses.get());
         metrics.put("rpc_timeouts", rpcTimeouts.get());
-        metrics.put("dlq_routed", dlqRouted.get());
-        metrics.put("reclaimed_messages", reclaimedMessages.get());
-        metrics.put("active_subscriber_threads", (long) subscriberThreads.size());
+        metrics.put("dlq_routed", delivery.dlqRouted());
+        metrics.put("reclaimed_messages", delivery.reclaimed());
+        metrics.put("active_subscriber_threads", (long) delivery.threads());
         metrics.put("active_request_handles", (long) requestHandles.size());
         metrics.put("pending_rpc_contexts", (long) rpcTracker.size());
-        metrics.put("tracked_failures", (long) deliveryFailures.size());
+        metrics.put("tracked_failures", (long) delivery.trackedFailures());
         RedisTransportHealth.Snapshot snapshot = transportHealth.snapshot();
         metrics.put("redis_available", snapshot.available() ? 1L : 0L);
         metrics.put("redis_lifecycle_connected", snapshot.lifecycleState() == RedisTransportHealth.LifecycleState.CONNECTED ? 1L : 0L);
