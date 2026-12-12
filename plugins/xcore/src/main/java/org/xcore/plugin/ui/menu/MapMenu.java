@@ -119,8 +119,9 @@ public class MapMenu extends Menu {
     }
 
     public void showGameOverMenu(MapData current, MapData next, Team winner, mindustry.maps.Map nextMap) {
-        String nextName = next != null ? next.name : "Unknown";
-        String nextAuthor = next != null ? next.author : "Unknown";
+        // The installed map first: its record may still carry the name of an earlier file version.
+        String nextName = nextMap != null ? nextMap.plainName() : next != null ? next.name : "Unknown";
+        String nextAuthor = nextMap != null ? nextMap.author() : next != null ? next.author : "Unknown";
         String currentId = current != null && current.id != null ? current.id.toString() : null;
 
         Groups.player.each(player -> {

@@ -4,8 +4,11 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [5.12.1] - 2026-12-12
+
 ### Fixed
 - The admin menu's change-team action now moves the target the way `/set-team` does, clearing spectator state and the carried unit, instead of answering "access denied". It asks for the same `xcore.admin.set-team` node as the command.
+- The game-over menu names the map that is about to load. It took the name and author from the statistics record of that file, which could still carry another map's name from an RTV before 5.12.0.
 
 ## [5.12.0] - 2026-12-07
 
