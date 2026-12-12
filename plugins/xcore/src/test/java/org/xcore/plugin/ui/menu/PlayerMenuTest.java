@@ -27,6 +27,7 @@ import org.xcore.plugin.session.SessionService;
 import org.xcore.plugin.ui.MenuService;
 import org.xcore.plugin.ui.MindustryMenuGateway;
 import org.xcore.plugin.ui.menu.AuditHistoryMenu;
+import org.xcore.plugin.ui.menu.AuditHistoryView;
 import org.xcore.plugin.ui.menu.PlayerMenu;
 import org.xcore.plugin.ui.menu.PlayerMenuFixture;
 
@@ -87,7 +88,8 @@ class PlayerMenuTest {
         when(bundle.getAvailableLocales()).thenReturn(new Seq<>());
 
         playerDataRepository = mock(PlayerDataRepository.class);
-        auditHistoryMenu = new AuditHistoryMenu(secretsConfig, sessionService, auditService, menuService);
+        auditHistoryMenu = new AuditHistoryMenu(secretsConfig, sessionService, auditService, menuService,
+                mock(org.xcore.plugin.concurrent.Async.class), new AuditHistoryView());
         when(playerDisplayService.resolveBaseName(any(), any())).thenAnswer(invocation -> {
             PlayerData data = invocation.getArgument(0);
             return data.nickname;

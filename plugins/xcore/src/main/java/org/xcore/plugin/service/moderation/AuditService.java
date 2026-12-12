@@ -21,6 +21,7 @@ import java.util.List;
 
 import java.time.Instant;
 import java.util.Optional;
+import java.util.concurrent.CompletionStage;
 import java.util.UUID;
 
 @Singleton
@@ -102,8 +103,8 @@ public class AuditService {
         return repository.findGlobal(cursor, limit);
     }
 
-    public Optional<AuditRecord> findByAuditId(String auditId) {
-        return repository.findByAuditId(auditId);
+    public CompletionStage<Optional<AuditRecord>> findByAuditIdAsync(String auditId) {
+        return repository.findByAuditIdAsync(auditId);
     }
 
     private AuditOrigin normalizeOrigin(AuditOrigin origin, String requestId) {

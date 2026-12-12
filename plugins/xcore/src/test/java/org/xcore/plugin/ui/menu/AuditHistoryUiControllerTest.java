@@ -8,6 +8,8 @@ import mindustry.ui.builder.MenuResult;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.xcore.plugin.concurrent.Async;
+import org.xcore.plugin.concurrent.InlineStorageExecutor;
 import org.xcore.plugin.config.TomlSecretsConfig;
 import org.xcore.plugin.database.repository.PlayerDataRepository;
 import org.xcore.plugin.model.AuditAction;
@@ -28,17 +30,17 @@ import org.xcore.plugin.session.Session;
 import org.xcore.plugin.session.SessionService;
 import org.xcore.plugin.ui.kit.LayoutAssert;
 import org.xcore.plugin.ui.kit.Screen;
-import org.xcore.plugin.ui.kit.TextWidth;
-import org.xcore.ui.LocalizerResolver;
 import org.xcore.ui.VNode;
-import org.xcore.ui.VNodeCompiler;
+import org.xcore.ui.runtime.EffectRunner;
 import org.xcore.ui.runtime.UpdateResult;
 
 import java.time.Instant;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -47,7 +49,9 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.when;
 
 class AuditHistoryUiControllerTest {
@@ -58,6 +62,7 @@ class AuditHistoryUiControllerTest {
     private PlayerData viewerData;
     private PlayerData targetData;
     private Player player;
+    private final AuditHistoryView view = new AuditHistoryView();
 
     @BeforeEach
     @SuppressWarnings("unchecked")
@@ -81,10 +86,13 @@ class AuditHistoryUiControllerTest {
         when(localizer.format(anyString(), anyMap())).thenAnswer(i -> i.getArgument(0));
         when(bundle.localizer(any(java.util.function.Supplier.class))).thenReturn(localizer);
 
-        player = Player.create();
+        // Online, so that what is read for the viewer comes back to the dialog.
+        player = spy(Player.create());
+        doReturn(true).when(player).isAdded();
         player.admin = true;
         player.con = mock(NetConnection.class);
         player.con.mobile = false;
+        when(player.con.isConnected()).thenReturn(true);
 
         session = new Session(
                 new TomlSecretsConfig(),
@@ -99,6 +107,23 @@ class AuditHistoryUiControllerTest {
         when(sessionService.get("viewer-uuid")).thenReturn(session);
     }
 
+    private AuditHistoryUiController controller() {
+        return new AuditHistoryUiController(auditService, new Async(InlineStorageExecutor.create(), Runnable::run),
+                view, session, targetData);
+    }
+
+    /** Sends {@code event} and then the event its effects dispatch, as the dialog would. */
+    private UpdateResult<AuditHistoryUiController.AuditHistoryModel> through(
+            AuditHistoryUiController controller, AuditHistoryUiController.AuditHistoryModel model,
+            AuditHistoryUiController.AuditHistoryEvent event) {
+        List<AuditHistoryUiController.AuditHistoryEvent> dispatched = new ArrayList<>();
+        UpdateResult<AuditHistoryUiController.AuditHistoryModel> pending = controller.update(model, event, null);
+        assertThat(pending.isNoop()).isTrue();
+        new EffectRunner<AuditHistoryUiController.AuditHistoryEvent>(dispatched::add, () -> true).run(pending.effects());
+        assertThat(dispatched).hasSize(1);
+        return controller.update(model, dispatched.getFirst(), null);
+    }
+
     @Test
     @DisplayName("createInitialModel loads target sanctions page 1 and populates model")
     void createInitialModel_loadsTargetSanctions() {
@@ -110,7 +135,7 @@ class AuditHistoryUiControllerTest {
         when(auditService.findSummaryByTargetUuid(eq("target-uuid"), any(), anyInt()))
                 .thenReturn(new Slice<>(records, true, nextCursor));
 
-        AuditHistoryUiController controller = new AuditHistoryUiController(auditService, sessionService, session, targetData);
+        AuditHistoryUiController controller = controller();
         AuditHistoryUiController.AuditHistoryModel model = controller.createInitialModel(AuditHistoryUiController.AuditViewMode.TARGET);
 
         assertThat(model.mode()).isEqualTo(AuditHistoryUiController.AuditViewMode.TARGET);
@@ -133,7 +158,7 @@ class AuditHistoryUiControllerTest {
         when(auditService.findSummaryByActor(eq(AuditActorType.PLAYER_ADMIN), any(List.class), any(), anyInt()))
                 .thenReturn(new Slice<>(actions, false, null));
 
-        AuditHistoryUiController controller = new AuditHistoryUiController(auditService, sessionService, session, targetData);
+        AuditHistoryUiController controller = controller();
         AuditHistoryUiController.AuditHistoryModel initial = controller.createInitialModel(AuditHistoryUiController.AuditViewMode.TARGET);
 
         UpdateResult<AuditHistoryUiController.AuditHistoryModel> res = controller.update(
@@ -152,7 +177,7 @@ class AuditHistoryUiControllerTest {
     void update_selectMode_ignoredForNonAdmin() {
         player.admin = false;
         session.permissionSet = PermissionSet.EMPTY;
-        AuditHistoryUiController controller = new AuditHistoryUiController(auditService, sessionService, session, targetData);
+        AuditHistoryUiController controller = controller();
         AuditHistoryUiController.AuditHistoryModel initial = controller.createInitialModel(AuditHistoryUiController.AuditViewMode.TARGET);
 
         UpdateResult<AuditHistoryUiController.AuditHistoryModel> res = controller.update(
@@ -165,7 +190,7 @@ class AuditHistoryUiControllerTest {
     @Test
     @DisplayName("update SelectFilter updates active filter")
     void update_selectFilter_updatesFilter() {
-        AuditHistoryUiController controller = new AuditHistoryUiController(auditService, sessionService, session, targetData);
+        AuditHistoryUiController controller = controller();
         AuditHistoryUiController.AuditHistoryModel initial = controller.createInitialModel(AuditHistoryUiController.AuditViewMode.TARGET);
 
         UpdateResult<AuditHistoryUiController.AuditHistoryModel> res = controller.update(
@@ -184,7 +209,7 @@ class AuditHistoryUiControllerTest {
         when(auditService.findSummaryByTargetUuid(eq("target-uuid"), any(), anyInt()))
                 .thenReturn(new Slice<>(List.of(new AuditRecordSummary("r1", AuditAction.BAN, "T", "A", "R", null, null, 1L)), true, cur2));
 
-        AuditHistoryUiController controller = new AuditHistoryUiController(auditService, sessionService, session, targetData);
+        AuditHistoryUiController controller = controller();
         AuditHistoryUiController.AuditHistoryModel initial = controller.createInitialModel(AuditHistoryUiController.AuditViewMode.TARGET);
         // Emulate having cursor cur1 and nextCursor cur2
         initial = initial.withPage(initial.records(), cur1, cur2, true, new ArrayDeque<>(), 1);
@@ -206,7 +231,7 @@ class AuditHistoryUiControllerTest {
         when(auditService.findSummaryByTargetUuid(eq("target-uuid"), any(), anyInt()))
                 .thenReturn(new Slice<>(List.of(new AuditRecordSummary("r1", AuditAction.BAN, "T", "A", "R", null, null, 1L)), true, cur2));
 
-        AuditHistoryUiController controller = new AuditHistoryUiController(auditService, sessionService, session, targetData);
+        AuditHistoryUiController controller = controller();
         AuditHistoryUiController.AuditHistoryModel initial = controller.createInitialModel(AuditHistoryUiController.AuditViewMode.TARGET);
 
         var stack = new ArrayDeque<AuditCursor>();
@@ -234,14 +259,13 @@ class AuditHistoryUiControllerTest {
                 .details(AuditDetails.builder().durationMs(86400000L).expiresAt(Instant.now().plusSeconds(86400)).build())
                 .occurredAt(Instant.now())
                 .build();
-        when(auditService.findByAuditId("audit-99")).thenReturn(Optional.of(record));
+        when(auditService.findByAuditIdAsync("audit-99")).thenReturn(CompletableFuture.completedFuture(Optional.of(record)));
 
-        AuditHistoryUiController controller = new AuditHistoryUiController(auditService, sessionService, session, targetData);
+        AuditHistoryUiController controller = controller();
         AuditHistoryUiController.AuditHistoryModel initial = controller.createInitialModel(AuditHistoryUiController.AuditViewMode.TARGET);
 
-        UpdateResult<AuditHistoryUiController.AuditHistoryModel> resInspect = controller.update(
-                initial, new AuditHistoryUiController.AuditHistoryEvent.InspectRecord("audit-99"), null
-        );
+        UpdateResult<AuditHistoryUiController.AuditHistoryModel> resInspect = through(
+                controller, initial, new AuditHistoryUiController.AuditHistoryEvent.InspectRecord("audit-99"));
 
         assertThat(resInspect.model().screen()).isEqualTo(AuditHistoryUiController.ViewScreen.DETAILS);
         assertThat(resInspect.model().inspectedAuditId()).isEqualTo("audit-99");
@@ -256,12 +280,29 @@ class AuditHistoryUiControllerTest {
     }
 
     @Test
+    @DisplayName("a record read after the viewer left is dropped")
+    void inspectRecord_droppedOnceTheViewerLeft() {
+        CompletableFuture<Optional<AuditRecord>> read = new CompletableFuture<>();
+        when(auditService.findByAuditIdAsync("audit-99")).thenReturn(read);
+        AuditHistoryUiController controller = controller();
+        var initial = controller.createInitialModel(AuditHistoryUiController.AuditViewMode.TARGET);
+        List<AuditHistoryUiController.AuditHistoryEvent> dispatched = new ArrayList<>();
+        new EffectRunner<AuditHistoryUiController.AuditHistoryEvent>(dispatched::add, () -> true).run(controller.update(
+                initial, new AuditHistoryUiController.AuditHistoryEvent.InspectRecord("audit-99"), null).effects());
+
+        doReturn(false).when(player).isAdded();
+        read.complete(Optional.of(AuditRecord.builder().auditId("audit-99").action(AuditAction.BAN).build()));
+
+        assertThat(dispatched).isEmpty();
+    }
+
+    @Test
     @DisplayName("Back event pops session history stack when on LIST screen")
     void backEvent_popsSessionHistory() {
         AtomicBoolean historyRun = new AtomicBoolean(false);
         session.pushHistory(() -> historyRun.set(true));
 
-        AuditHistoryUiController controller = new AuditHistoryUiController(auditService, sessionService, session, targetData);
+        AuditHistoryUiController controller = controller();
         AuditHistoryUiController.AuditHistoryModel initial = controller.createInitialModel(AuditHistoryUiController.AuditViewMode.TARGET);
 
         UpdateResult<AuditHistoryUiController.AuditHistoryModel> res = controller.update(
@@ -296,7 +337,7 @@ class AuditHistoryUiControllerTest {
     @Test
     @DisplayName("the list is sent once per class of screens, each with slots of its own, and has no close button")
     void render_sendsOneWindowPerScreen() {
-        AuditHistoryUiController controller = new AuditHistoryUiController(auditService, sessionService, session, targetData);
+        AuditHistoryUiController controller = controller();
         var model = listModel(controller, List.of(
                 new AuditRecordSummary("audit-123", AuditAction.BAN, "TroubleMaker", "AdminAlex", "Griefing", 86400000L, Instant.now().plusSeconds(86400), 1000L)));
 
@@ -317,13 +358,13 @@ class AuditHistoryUiControllerTest {
     @DisplayName("the list shows each record as a row that opens it, and offers the modes to an admin only")
     void window_listsRecordsAsRows() {
         session.localization = LayoutAssert.localization("ru");
-        AuditHistoryUiController controller = new AuditHistoryUiController(auditService, sessionService, session, targetData);
+        AuditHistoryUiController controller = controller();
         var model = listModel(controller, List.of(
                 new AuditRecordSummary("audit-123", AuditAction.BAN, "TroubleMaker", "AdminAlex", "Griefing\nthe core", 86400000L, Instant.now().plusSeconds(86400), 1000L),
                 new AuditRecordSummary("audit-124", AuditAction.MUTE, "TroubleMaker", "AdminAlex", "", 3600000L, Instant.now().minusSeconds(100), 900L),
                 new AuditRecordSummary("audit-125", AuditAction.WARN, "TroubleMaker", "AdminAlex", "Spam", null, null, 800L)));
 
-        VNode window = controller.window(model, Screen.SMALL);
+        VNode window = view.window(model, Screen.SMALL, session);
 
         assertThat(LayoutAssert.actions(window)).containsExactly(
                 "action:mode:TARGET", "action:mode:ACTOR",
@@ -339,7 +380,7 @@ class AuditHistoryUiControllerTest {
         player.admin = false;
         session.permissionSet = PermissionSet.EMPTY;
         session.pushHistory(() -> {});
-        VNode plain = controller.window(listModel(controller, List.of()), Screen.SMALL);
+        VNode plain = view.window(listModel(controller, List.of()), Screen.SMALL, session);
         assertThat(LayoutAssert.actions(plain)).doesNotContain("action:mode:TARGET", "action:mode:ACTOR").contains("action:back");
         assertThat(LayoutAssert.allText(plain)).contains("Для этого игрока пока нет записей аудита.");
     }
@@ -347,12 +388,12 @@ class AuditHistoryUiControllerTest {
     @Test
     @DisplayName("a filter leaves only the records of its kind")
     void window_filtersRecords() {
-        AuditHistoryUiController controller = new AuditHistoryUiController(auditService, sessionService, session, targetData);
+        AuditHistoryUiController controller = controller();
         var model = listModel(controller, List.of(
                 new AuditRecordSummary("audit-123", AuditAction.BAN, "TroubleMaker", "AdminAlex", "Griefing", null, null, 1000L),
                 new AuditRecordSummary("audit-124", AuditAction.MUTE, "TroubleMaker", "AdminAlex", "Spam", null, null, 900L)));
 
-        VNode window = controller.window(model.withActionFilter(AuditHistoryUiController.ActionFilter.MUTES), Screen.WIDE);
+        VNode window = view.window(model.withActionFilter(AuditHistoryUiController.ActionFilter.MUTES), Screen.WIDE, session);
 
         assertThat(LayoutAssert.actions(window)).contains("action:inspect:audit-124").doesNotContain("action:inspect:audit-123");
     }
@@ -361,10 +402,10 @@ class AuditHistoryUiControllerTest {
     @DisplayName("the details show the record's fields, and its id in lines that fit")
     void window_detailsShowTheRecord() {
         session.localization = LayoutAssert.localization("ru");
-        AuditHistoryUiController controller = new AuditHistoryUiController(auditService, sessionService, session, targetData);
+        AuditHistoryUiController controller = controller();
         var model = listModel(controller, List.of()).withDetails(LONG_ID, banRecord(LONG_ID));
 
-        VNode window = controller.window(model, Screen.SMALL);
+        VNode window = view.window(model, Screen.SMALL, session);
 
         assertThat(LayoutAssert.actions(window)).containsExactly("action:back_to_list", "action:copy_id:" + LONG_ID);
         String text = LayoutAssert.allText(window);
@@ -375,19 +416,9 @@ class AuditHistoryUiControllerTest {
         assertThat(text.replace("\n", "")).contains(LONG_ID);
         assertThat(text).doesNotContain("…");
 
-        VNode missing = controller.window(model.withDetails(LONG_ID, null), Screen.SMALL);
+        VNode missing = view.window(model.withDetails(LONG_ID, null), Screen.SMALL, session);
         assertThat(LayoutAssert.allText(missing)).contains("Запись недоступна.");
         assertThat(LayoutAssert.actions(missing)).containsExactly("action:back_to_list");
-    }
-
-    @Test
-    @DisplayName("an id is cut into lines, each of which fits")
-    void lines_cutAnIdToTheWidth() {
-        String cut = AuditHistoryUiController.lines(LONG_ID, 200f);
-
-        assertThat(cut.replace("\n", "")).isEqualTo(LONG_ID);
-        assertThat(cut.split("\n")).hasSizeGreaterThan(1).allMatch(line -> TextWidth.of(line) <= 200f);
-        assertThat(AuditHistoryUiController.lines("short", 200f)).isEqualTo("short");
     }
 
     @Test
@@ -404,14 +435,14 @@ class AuditHistoryUiControllerTest {
 
         for (String language : LayoutAssert.LANGUAGES) {
             session.localization = LayoutAssert.localization(language);
-            AuditHistoryUiController controller = new AuditHistoryUiController(auditService, sessionService, session, targetData);
+            AuditHistoryUiController controller = controller();
             var list = listModel(controller, records);
             var copied = list.withDetails(LONG_ID, banRecord(LONG_ID)).withFeedbackMessage(
                     "[lime]" + mindustry.gen.Iconc.ok + " " + session.locale().t("audit-menu-copy-id-success") + "[]");
             for (var model : List.of(list, list.withMode(AuditHistoryUiController.AuditViewMode.ACTOR),
                     list.withDetails(LONG_ID, banRecord(LONG_ID)), copied)) {
                 for (Screen screen : Screen.ALL) {
-                    LayoutAssert.assertLaidOut(controller.window(model, screen), screen);
+                    LayoutAssert.assertLaidOut(view.window(model, screen, session), screen);
                 }
                 LayoutAssert.assertFitsPacket(controller.render(model), language + " " + model.screen());
             }
@@ -421,7 +452,7 @@ class AuditHistoryUiControllerTest {
     @Test
     @DisplayName("parseEvent handles action routes correctly")
     void parseEvent_handlesActions() {
-        AuditHistoryUiController controller = new AuditHistoryUiController(auditService, sessionService, session, targetData);
+        AuditHistoryUiController controller = controller();
 
         assertThat(controller.parseEvent(new MenuResult("action:close")))
                 .isInstanceOf(AuditHistoryUiController.AuditHistoryEvent.Close.class);

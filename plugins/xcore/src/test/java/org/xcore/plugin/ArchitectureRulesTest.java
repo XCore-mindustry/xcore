@@ -30,7 +30,6 @@ class ArchitectureRulesTest {
             "org/xcore/plugin/service/network/RedisNetworkBackend.java",
             "org/xcore/plugin/ui/MenuService.java",
             "org/xcore/plugin/ui/kit/Kit.java",
-            "org/xcore/plugin/ui/menu/AuditHistoryUiController.java",
             "org/xcore/plugin/ui/menu/PlayerSettingsUiController.java",
             "org/xcore/plugin/ui/menu/map/MapUiController.java"
     );

@@ -19,6 +19,7 @@ import org.xcore.plugin.model.Slice;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -169,21 +170,21 @@ class AuditServiceTest {
         when(repository.findByActor(AuditActorType.SYSTEM, "system:automod", cursor, 5)).thenReturn(records);
         when(repository.findSummaryByActor(AuditActorType.SYSTEM, "system:automod", cursor, 5)).thenReturn(summaries);
         when(repository.findGlobal(cursor, 5)).thenReturn(records);
-        when(repository.findByAuditId("audit-99")).thenReturn(Optional.of(record));
+        when(repository.findByAuditIdAsync("audit-99")).thenReturn(CompletableFuture.completedFuture(Optional.of(record)));
 
         assertThat(service.findByTargetUuid("target-9", cursor, 5)).isSameAs(records);
         assertThat(service.findSummaryByTargetUuid("target-9", cursor, 5)).isSameAs(summaries);
         assertThat(service.findByActor(AuditActorType.SYSTEM, "system:automod", cursor, 5)).isSameAs(records);
         assertThat(service.findSummaryByActor(AuditActorType.SYSTEM, "system:automod", cursor, 5)).isSameAs(summaries);
         assertThat(service.findGlobal(cursor, 5)).isSameAs(records);
-        assertThat(service.findByAuditId("audit-99")).contains(record);
+        assertThat(service.findByAuditIdAsync("audit-99").toCompletableFuture().join()).contains(record);
 
         verify(repository).findByTargetUuid("target-9", cursor, 5);
         verify(repository).findSummaryByTargetUuid("target-9", cursor, 5);
         verify(repository).findByActor(AuditActorType.SYSTEM, "system:automod", cursor, 5);
         verify(repository).findSummaryByActor(AuditActorType.SYSTEM, "system:automod", cursor, 5);
         verify(repository).findGlobal(cursor, 5);
-        verify(repository).findByAuditId(eq("audit-99"));
+        verify(repository).findByAuditIdAsync(eq("audit-99"));
     }
 
     @Test
