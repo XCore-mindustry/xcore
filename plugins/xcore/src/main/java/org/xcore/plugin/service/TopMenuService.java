@@ -2,7 +2,7 @@ package org.xcore.plugin.service;
 
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
-import org.xcore.plugin.common.CustomGatherers;
+import org.xcore.plugin.common.Pagination;
 import org.xcore.plugin.config.TomlXcoreConfig;
 import org.xcore.plugin.database.repository.PlayerDataRepository;
 import org.xcore.plugin.integration.top.TopCategoryProvider;
@@ -102,7 +102,7 @@ public class TopMenuService {
             return new TopCursorPage(category, page, 1, pageSize, 0, selfRank, List.of(), cursor, null, false);
         }
 
-        var pagination = CustomGatherers.calculatePagination(totalEntries, pageSize);
+        var pagination = Pagination.of(totalEntries, pageSize);
         int currentPage = pagination.clampPage(page);
         LeaderboardSlice<PlayerData> slice = cachedTopSlice(version, category, pageSize, cursor);
 

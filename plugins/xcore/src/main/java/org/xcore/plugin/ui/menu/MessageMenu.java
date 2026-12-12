@@ -4,7 +4,7 @@ import io.avaje.inject.PostConstruct;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import org.bson.types.ObjectId;
-import org.xcore.plugin.common.CustomGatherers;
+import org.xcore.plugin.common.Pagination;
 import org.xcore.plugin.common.PLog;
 import org.xcore.plugin.concurrent.Async;
 import org.xcore.plugin.config.TomlSecretsConfig;
@@ -82,7 +82,7 @@ public class MessageMenu extends Menu {
         await(session, privateMessageService.listBlocked(session), players -> {
             session.pushRouteHistory(previous);
             int limit = Math.max(1, secretsConfig.pagination.privateMessagesPerPage);
-            var pagination = CustomGatherers.calculatePagination(players.size(), limit);
+            var pagination = Pagination.of(players.size(), limit);
             int validPage = Math.max(1, pagination.clampPage(page));
             int start = (validPage - 1) * limit;
             var items = List.copyOf(players.subList(start, Math.min(start + limit, players.size())));

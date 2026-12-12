@@ -3,7 +3,7 @@ package org.xcore.plugin.service;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import org.bson.types.ObjectId;
-import org.xcore.plugin.common.CustomGatherers;
+import org.xcore.plugin.common.Pagination;
 import org.xcore.plugin.database.repository.EventDataRepository;
 import org.xcore.plugin.database.repository.EventDataRepository.Listing;
 import org.xcore.plugin.database.repository.MapDataRepository;
@@ -55,7 +55,7 @@ public class EventViewService {
     /** @param author whose events {@link Listing#MINE} lists; ignored by the other listings */
     public EventPage page(int requestedPage, int perPage, Listing listing, ObjectId author) {
         int total = (int) eventDataRepository.count(listing, author);
-        var pagination = CustomGatherers.calculatePagination(total, perPage);
+        var pagination = Pagination.of(total, perPage);
         if (total == 0) {
             return new EventPage(List.of(), total, 1, pagination.totalPages());
         }

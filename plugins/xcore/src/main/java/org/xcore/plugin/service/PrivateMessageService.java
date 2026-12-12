@@ -5,7 +5,7 @@ import jakarta.inject.Singleton;
 import org.bson.types.ObjectId;
 import org.xcore.plugin.model.PlayerPids;
 import org.xcore.protocol.generated.messages.chat.ChatMessages.ChatPrivateV1;
-import org.xcore.plugin.common.CustomGatherers;
+import org.xcore.plugin.common.Pagination;
 import org.xcore.plugin.common.PLog;
 import org.xcore.plugin.concurrent.Async;
 import org.xcore.plugin.config.TomlSecretsConfig;
@@ -193,7 +193,7 @@ public class PrivateMessageService {
         int limit = Math.max(1, secretsConfig.pagination.privateMessagesPerPage);
         return privateMessageRepository.countInboxAsync(uuid).thenCompose(total -> {
             if (total == 0) return CompletableFuture.completedFuture(new InboxPage(1, 1, 0, List.of()));
-            var pagination = CustomGatherers.calculatePagination(total, limit);
+            var pagination = Pagination.of(total, limit);
             int page = pagination.clampPage(requestedPage);
             return privateMessageRepository.findInboxAsync(uuid, (page - 1) * limit, limit)
                     .thenCombine(privateMessageRepository.countUnreadAsync(uuid),
