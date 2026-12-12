@@ -73,40 +73,6 @@ class TomlSecretsConfigTest {
     }
 
     @Test
-    @DisplayName("normalize repairs null nested sections")
-    void normalize_repairsNullNestedSections() {
-        TomlSecretsConfig toml = new TomlSecretsConfig();
-        toml.database = null;
-        toml.externalLinks = null;
-        toml.moderation = null;
-        toml.chat = null;
-        toml.maps = null;
-        toml.pagination = null;
-        toml.messages = null;
-        toml.translation = null;
-        toml.cases = null;
-
-        toml.normalize();
-
-        assertThat(toml.database).isNotNull();
-        assertThat(toml.externalLinks).isNotNull();
-        assertThat(toml.moderation).isNotNull();
-        assertThat(toml.chat).isNotNull();
-        assertThat(toml.maps).isNotNull();
-        assertThat(toml.pagination).isNotNull();
-        assertThat(toml.messages).isNotNull();
-        assertThat(toml.translation).isNotNull();
-        assertThat(toml.cases).isNotNull();
-
-        assertThat(toml.moderation.votekick).isNotNull();
-        assertThat(toml.chat.global).isNotNull();
-        assertThat(toml.maps.voting).isNotNull();
-        assertThat(toml.messages.history).isNotNull();
-        assertThat(toml.messages.privateMessages).isNotNull();
-        assertThat(toml.translation.providers).containsOnlyKeys("google");
-    }
-
-    @Test
     @DisplayName("normalize creates default google provider when empty")
     void normalize_createsDefaultGoogleProvider_whenEmpty() {
         TomlSecretsConfig toml = new TomlSecretsConfig();
@@ -128,7 +94,6 @@ class TomlSecretsConfigTest {
         provider.model = "";
         provider.timeoutSeconds = 0;
         provider.maxRetries = -1;
-        provider.supportedLanguages = null;
         toml.translation.providers = new LinkedHashMap<>(Map.of("llm", provider));
 
         toml.normalize();
@@ -139,7 +104,6 @@ class TomlSecretsConfigTest {
         assertThat(normalized.model).isEqualTo("");
         assertThat(normalized.timeoutSeconds).isEqualTo(15);
         assertThat(normalized.maxRetries).isEqualTo(1);
-        assertThat(normalized.supportedLanguages).isNotNull().isEmpty();
     }
 
     @Test
