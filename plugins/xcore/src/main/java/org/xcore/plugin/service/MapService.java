@@ -8,8 +8,8 @@ import mindustry.game.Gamemode;
 import mindustry.maps.Map;
 import org.xcore.plugin.common.TextUtils;
 import org.xcore.plugin.config.TomlXcoreConfig;
+import org.xcore.plugin.map.SmartMapSelector;
 import org.xcore.plugin.database.repository.EventDataRepository;
-import org.xcore.plugin.database.repository.MapDataRepository;
 import org.xcore.plugin.model.EventData;
 import org.xcore.plugin.model.MapData;
 
@@ -22,7 +22,7 @@ import static mindustry.Vars.maps;
 @RequiredArgsConstructor
 public class MapService {
     private final EventDataRepository eventDataRepository;
-    private final MapDataRepository mapDataRepository;
+    private final SmartMapSelector mapSelector;
     private final TomlXcoreConfig config;
 
     public Seq<Map> getAvailableMaps() {
@@ -103,7 +103,7 @@ public class MapService {
             return null;
         }
 
-        MapData mapData = mapDataRepository.findById(event.map);
+        MapData mapData = mapSelector.record(event.map);
         if (mapData == null) {
             return null;
         }

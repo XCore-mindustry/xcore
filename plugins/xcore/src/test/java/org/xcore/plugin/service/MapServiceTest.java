@@ -13,7 +13,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.xcore.plugin.config.TomlXcoreConfig;
 import org.xcore.plugin.database.repository.EventDataRepository;
-import org.xcore.plugin.database.repository.MapDataRepository;
+import org.xcore.plugin.map.SmartMapSelector;
 import org.xcore.plugin.model.EventData;
 import org.xcore.plugin.model.MapData;
 
@@ -71,21 +71,21 @@ class MapServiceTest {
         when(maps.customMaps()).thenReturn(Seq.with(eventMap));
 
         EventDataRepository eventDataRepository = mock(EventDataRepository.class);
-        MapDataRepository mapDataRepository = mock(MapDataRepository.class);
+        SmartMapSelector mapSelector = mock(SmartMapSelector.class);
         MapData eventMapData = new MapData("Event Map", "event-map.msav", "Author", "pvp");
         EventData eventData = new EventData("Event", new ObjectId(), new ObjectId());
         eventData.id = new ObjectId();
         eventData.isActive = true;
 
         when(eventDataRepository.findActive()).thenReturn(Optional.of(eventData));
-        when(mapDataRepository.findById(eventData.map)).thenReturn(eventMapData);
+        when(mapSelector.record(eventData.map)).thenReturn(eventMapData);
 
         TomlXcoreConfig config = new TomlXcoreConfig();
         config.server.name = "event";
 
         var fixture = new MapServiceFixture();
         fixture.events = eventDataRepository;
-        fixture.maps = mapDataRepository;
+        fixture.mapSelector = mapSelector;
         fixture.config = config;
         var service = fixture.build();
 

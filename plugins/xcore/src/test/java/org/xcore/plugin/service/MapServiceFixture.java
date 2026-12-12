@@ -2,7 +2,7 @@ package org.xcore.plugin.service;
 
 import org.xcore.plugin.config.TomlXcoreConfig;
 import org.xcore.plugin.database.repository.EventDataRepository;
-import org.xcore.plugin.database.repository.MapDataRepository;
+import org.xcore.plugin.map.SmartMapSelector;
 
 import static org.mockito.Mockito.mock;
 
@@ -12,10 +12,10 @@ import static org.mockito.Mockito.mock;
  */
 public final class MapServiceFixture {
     public EventDataRepository events = mock(EventDataRepository.class);
-    public MapDataRepository maps = mock(MapDataRepository.class);
+    public SmartMapSelector mapSelector = mock(SmartMapSelector.class);
     public TomlXcoreConfig config = new TomlXcoreConfig();
 
     public MapService build() {
-        return new MapService(events, maps, config);
+        return new MapService(events, mapSelector, config);
     }
 }
