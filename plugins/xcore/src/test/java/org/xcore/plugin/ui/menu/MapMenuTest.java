@@ -126,8 +126,8 @@ class MapMenuTest {
     }
 
     @Test
-    void gameOverMenuCreditsTheCreatorOfTheActualNextMap() {
-        var next = new MapData("Next", "next.msav", "Author", "pvp");
+    void gameOverMenuNamesAndCreditsTheActualNextMap() {
+        var next = new MapData("Another map", "next.msav", "Someone else", "pvp");
         var installed = createMap("Next");
         when(mapService.discordUploadFor(installed)).thenReturn(new org.xcore.plugin.model.MapDiscordUpload(
                 "123", "Reviewer", 1, "234", "Creator", "reviewer", "creator"));
@@ -142,6 +142,8 @@ class MapMenuTest {
             var content = org.mockito.ArgumentCaptor.forClass(String.class);
             verify(gateway).menu(eq(session.player), eq(0), anyString(), content.capture(), any());
             assertThat(content.getValue()).contains("map-vote-content", "map-upload-creator");
+            verify(localization).t(eq("map-vote-content"), argThat((java.util.Map<String, Object> args) ->
+                    "Next".equals(args.get("mapName")) && "author".equals(args.get("author"))));
         } finally { mindustry.gen.Groups.player = previousPlayers; }
     }
 
