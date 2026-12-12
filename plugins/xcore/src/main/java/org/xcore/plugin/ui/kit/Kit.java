@@ -10,6 +10,7 @@ import org.xcore.ui.VNode;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
+import java.util.function.Function;
 
 /**
  * The pieces every menu is put together from: a window, a header, tabs, cards, rows of a list.
@@ -87,8 +88,6 @@ public final class Kit {
         }
     }
 
-    // ------------------------------------------------------------------ window
-
     /**
      * The window of a menu. The client's dialog adds the button that closes it, so a menu has
      * none of its own.
@@ -122,35 +121,12 @@ public final class Kit {
      * fills the width.
      */
     public static VNode tabs(float width, String group, List<Tab> tabs) {
-        float widest = 0f;
-        for (Tab tab : tabs) {
-            widest = Math.max(widest, TextWidth.of(tab.text()) + BUTTON_INSET);
-        }
-        int fits = Math.clamp((int) ((width + TAB_GAP) / (widest + TAB_GAP)), 1, Math.max(1, tabs.size()));
-        int rows = (tabs.size() + fits - 1) / fits;
-        int perRow = (tabs.size() + rows - 1) / Math.max(1, rows);
-
         return Ui.table(strip -> {
             strip.layout(l -> l.padTop(GAP));
-            for (int from = 0; from < tabs.size(); from += perRow) {
-                List<Tab> rowTabs = tabs.subList(from, Math.min(tabs.size(), from + perRow));
-                float tabWidth = (width - (rowTabs.size() - 1) * TAB_GAP) / rowTabs.size();
-                strip.add(Ui.table(row -> {
-                    row.layout(l -> l.padBottom(TAB_GAP));
-                    for (int i = 0; i < rowTabs.size(); i++) {
-                        Tab tab = rowTabs.get(i);
-                        boolean last = i == rowTabs.size() - 1;
-                        String text = TextWidth.of(tab.text()) + BUTTON_INSET <= tabWidth
-                                ? tab.text()
-                                : TextWidth.fit(tab.text(), tabWidth - BUTTON_INSET);
-                        row.button(Text.raw(text), tab.action(), b -> b
-                                .style("flatTogglet")
-                                .group(group)
-                                .checked(tab.selected())
-                                .layout(l -> l.width(tabWidth).height(TAB_HEIGHT).padRight(last ? 0f : TAB_GAP)));
-                    }
-                })).row();
-            }
+            buttonRows(strip, width, tabs, Tab::text, TAB_GAP, (tab, size, gap) ->
+                    Ui.button(Text.raw(buttonText(tab.text(), size)), tab.action(), b -> b
+                            .style("flatTogglet").group(group).checked(tab.selected())
+                            .layout(l -> l.width(size).height(TAB_HEIGHT).padRight(gap))));
         });
     }
 
@@ -188,49 +164,36 @@ public final class Kit {
         });
     }
 
-    // ------------------------------------------------------------------ cards
-
     /** A card: a band in the accent's colour with the title, and the content under it. */
     public static VNode card(float width, Accent accent, String title, Content content) {
-        float inner = width - 2f * PAD;
-        return Ui.table(card -> {
-            card.background("whiteui");
-            card.layout(l -> l.width(width).padBottom(GAP).color(CARD));
-            card.add(band(width, accent.band(), BAND_MARGIN, "[#" + accent.color() + "]" + title + "[]")).row();
-            card.add(Ui.table(body -> {
-                body.layout(l -> l.width(inner).padTop(PAD).padBottom(PAD));
-                content.render(body, inner);
-            })).row();
-        });
+        return cardWithHeader(width, band(width, accent.band(), BAND_MARGIN,
+                "[#" + accent.color() + "]" + title + "[]"), content);
     }
 
     /** A card whose title band carries an icon, such as the block or unit the card is about. */
     public static VNode card(float width, Accent accent, String region, String title, Content content) {
-        float inner = width - 2f * PAD;
-        return Ui.table(card -> {
-            card.background("whiteui");
-            card.layout(l -> l.width(width).padBottom(GAP).color(CARD));
-            card.add(Ui.table(band -> {
-                band.background("whiteui");
-                band.margin(BAND_MARGIN);
-                band.layout(l -> l.width(width).color(accent.band()));
-                band.add(icon(region, CARD_ICON, l -> l.padRight(GAP)));
-                band.labelWrap(Text.raw("[#" + accent.color() + "]" + title + "[]"),
-                        l -> l.width(width - 2f * BAND_MARGIN - CARD_ICON - GAP));
-            })).row();
-            card.add(Ui.table(body -> {
-                body.layout(l -> l.width(inner).padTop(PAD).padBottom(PAD));
-                content.render(body, inner);
-            })).row();
+        VNode header = Ui.table(band -> {
+            band.background("whiteui");
+            band.margin(BAND_MARGIN);
+            band.layout(l -> l.width(width).color(accent.band()));
+            band.add(icon(region, CARD_ICON, l -> l.padRight(GAP)));
+            band.labelWrap(Text.raw("[#" + accent.color() + "]" + title + "[]"),
+                    l -> l.width(width - 2f * BAND_MARGIN - CARD_ICON - GAP));
         });
+        return cardWithHeader(width, header, content);
     }
 
     /** A card with no title. */
     public static VNode card(float width, Content content) {
+        return cardWithHeader(width, null, content);
+    }
+
+    private static VNode cardWithHeader(float width, VNode header, Content content) {
         float inner = width - 2f * PAD;
         return Ui.table(card -> {
             card.background("whiteui");
             card.layout(l -> l.width(width).padBottom(GAP).color(CARD));
+            if (header != null) card.add(header).row();
             card.add(Ui.table(body -> {
                 body.layout(l -> l.width(inner).padTop(PAD).padBottom(PAD));
                 content.render(body, inner);
@@ -258,8 +221,6 @@ public final class Kit {
     public static VNode right(String text, float width) {
         return Ui.labelWrap(Text.raw(text), l -> l.labelAlign("right").width(width));
     }
-
-    // ------------------------------------------------------------------ pictures
 
     /** A square picture that keeps the proportions of its sprite; units are rarely square. */
     public static VNode icon(String region, float size) {
@@ -350,8 +311,6 @@ public final class Kit {
         });
     }
 
-    // ------------------------------------------------------------------ buttons
-
     /**
      * Choices as buttons of one size, in rows of as many as {@code width} holds at the widest
      * of {@code minWidth} and their texts; a text wider than a whole row is wrapped.
@@ -398,28 +357,32 @@ public final class Kit {
      * other where they do not.
      */
     public static VNode actions(float width, List<Action> actions) {
-        float widest = 0f;
-        for (Action action : actions) {
-            widest = Math.max(widest, TextWidth.of(action.text()) + BUTTON_INSET);
-        }
-        int fits = Math.clamp((int) ((width + TAB_GAP) / (widest + TAB_GAP)), 1, Math.max(1, actions.size()));
-        int rows = (actions.size() + fits - 1) / fits;
-        int perRow = (actions.size() + rows - 1) / Math.max(1, rows);
+        return Ui.table(block -> buttonRows(block, width, actions, Action::text, 0f, Kit::button));
+    }
 
-        return Ui.table(block -> {
-            for (int from = 0; from < actions.size(); from += perRow) {
-                List<Action> rowActions = actions.subList(from, Math.min(actions.size(), from + perRow));
-                float buttonWidth = (width - (rowActions.size() - 1) * TAB_GAP) / rowActions.size();
-                boolean lastRow = from + perRow >= actions.size();
-                block.add(Ui.table(row -> {
-                    row.layout(l -> l.padBottom(lastRow ? 0f : TAB_GAP));
-                    for (int i = 0; i < rowActions.size(); i++) {
-                        boolean last = i == rowActions.size() - 1;
-                        row.add(button(rowActions.get(i), buttonWidth, last ? 0f : TAB_GAP));
-                    }
-                })).row();
-            }
-        });
+    private interface ButtonRenderer<T> {
+        VNode render(T item, float width, float gap);
+    }
+
+    /** Balance the rows, then distribute the full width even on the shorter last row. */
+    private static <T> void buttonRows(Ui.TableBuilder block, float width, List<T> items,
+                                       Function<T, String> label, float bottom, ButtonRenderer<T> button) {
+        if (items.isEmpty()) return;
+        float widest = 0f;
+        for (T item : items) widest = Math.max(widest, TextWidth.of(label.apply(item)) + BUTTON_INSET);
+        int fits = Math.clamp((int) ((width + TAB_GAP) / (widest + TAB_GAP)), 1, items.size());
+        int perRow = Math.ceilDiv(items.size(), Math.ceilDiv(items.size(), fits));
+        for (int from = 0; from < items.size(); from += perRow) {
+            int end = Math.min(items.size(), from + perRow);
+            List<T> cells = items.subList(from, end);
+            float size = (width - (cells.size() - 1) * TAB_GAP) / cells.size();
+            block.add(Ui.table(row -> {
+                row.layout(l -> l.padBottom(end == items.size() ? bottom : TAB_GAP));
+                for (int i = 0; i < cells.size(); i++) {
+                    row.add(button.render(cells.get(i), size, i == cells.size() - 1 ? 0f : TAB_GAP));
+                }
+            })).row();
+        }
     }
 
     /** The buttons under a window. */
@@ -435,10 +398,12 @@ public final class Kit {
         return button(action, width, 0f);
     }
 
+    private static String buttonText(String text, float width) {
+        return TextWidth.of(text) + BUTTON_INSET <= width ? text : TextWidth.fit(text, width - BUTTON_INSET);
+    }
+
     private static VNode button(Action action, float width, float padRight) {
-        String text = TextWidth.of(action.text()) + BUTTON_INSET <= width
-                ? action.text()
-                : TextWidth.fit(action.text(), width - BUTTON_INSET);
+        String text = buttonText(action.text(), width);
         return Ui.button(Text.raw(text), action.action(), b -> {
             if (!action.enabled()) b.disabled();
             b.style("flatBordert").layout(l -> l.width(width).height(BUTTON_HEIGHT).padRight(padRight));
@@ -493,8 +458,6 @@ public final class Kit {
                     b.style("flatBordert").layout(l -> l.width(GLYPH_BUTTON).height(BUTTON_HEIGHT).padRight(padRight));
                 });
     }
-
-    // ------------------------------------------------------------------ columns
 
     /** Cards dealt left to right into the columns of the screen. */
     public static VNode columns(Screen screen, List<VNode> cards) {
