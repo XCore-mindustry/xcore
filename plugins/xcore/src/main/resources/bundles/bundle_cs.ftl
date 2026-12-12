@@ -5,43 +5,13 @@
 # ==============================================================================
 # General & Help
 # ==============================================================================
-menu-main = Hlavní menu
 commands-main-description = Otevře interaktivní hlavní menu.
 menu-main-title = [orange]{ -xcore } — Hlavní menu
 menu-main-content = Hlavní menu serveru
 help-menu = Menu nápovědy
 commands-help-description = Otevře interaktivní menu nápovědy.
-help-menu-title = [orange]{ -xcore } — Příkazy
-help-menu-content =
-    [gray]Strana [white]{ $page }[gray]/[white]{ $total }
-    [lightgray]Vyber příkaz a zobrazí se podrobné použití:
-help-menu-button = [accent]/{ $command } [gray]» Popis: [white]{ $description }
-help-command-with-overload-count = { $name } z ({ $count })
-help-command-title = [orange]» Název: [white]/{ $name }
-help-command-header =
-    [orange]» [accent]Syntaxe: [white]{ $syntax }
-    [orange]» [accent]Info: [lightgray]{ $description }
-help-aliases = [orange]» [accent]Aliasy: [white]{ $aliases }
-help-args-title = [orange]» [accent]Argumenty:
-help-usages-title = [orange]» [accent]Použití:
-help-usage-entry = [gray]• [white]{ $syntax }
-help-usage-args-title = [orange]» [accent]Pro [white]{ $syntax }[accent]:
-help-arg-entry = [gray]• [white]{ $arg } [lightgray]- { $description }
-help-no-arguments = [gray]Nejsou potřeba žádné další argumenty.
 help-no-arg-description = Bez popisu.
 help-no-description = Tento příkaz nemá popis.
-help-legacy-command-content =
-    [orange]» [accent]Příkaz: [white]/{ $name }
-    [orange]» [accent]Parametry: [white]{ $params }
-    [orange]» [accent]Info: [lightgray]{ $description }
-    { "" }
-    [gray](Starší příkaz s omezenými informacemi)
-help-legacy-command-content-no-params =
-    [orange]» [accent]Příkaz: [white]/{ $name }
-    [orange]» [accent]Info: [lightgray]{ $description }
-    { "" }
-    [gray](Starší příkaz s omezenými informacemi)
-help-back = [lightgray]« Zpět
 
 # ==============================================================================
 # Modern Reactive Help & Commands Guide (xcore-ui)
@@ -237,9 +207,7 @@ private-message-compose-body-message = Zadej soukromou zprávu pro [accent]{ $pi
 # Authentication & Admin Access
 # ==============================================================================
 commands-login-description = Aktivuje admin práva, pokud ti některá z tvých rolí na tomto serveru umožňuje přihlášení jako staff.
-commands-login-incorrect-password = [scarlet]⚠ Špatné heslo!
 commands-login-success = [green]Admin práva udělena.
-commands-login-confirmed = [green]Admin přístup přes Discord potvrzen.
 commands-login-admin-password-created =
     [green]Admin heslo vytvořeno.
     [red]Nezapomeň své heslo! Pokud ho zapomeneš, budeš muset požádat hlavního administrátora o reset.
@@ -413,12 +381,6 @@ votekick-success =
 commands-map-description = Statistiky konkrétní mapy.
 commands-maps-description = Seznam všech map na tomto serveru.
 commands-maps-text-description = Seznam všech map na tomto serveru.
-commands-maps-text-start-content =
-    [accent]Aktuální mapa: []{ $name }[white]
-    [orange][gold]Seznam map [lightgray]{ $page }[gray]/[lightgray]{ $total }
-commands-maps-text-content =
-    { "" }
-    { $index }. [orange] - [white]{ $name }[orange] | [green]{ $reputation }[orange] | [white]{ $width }x{ $height }[orange] | [white]{ $lastPlayed }[orange] | Autor: [sky]{ $author }
 commands-artv-description = Okamžitě změní mapu.
 commands-artv-map-skipped = { $nickname }[accent] přeskočil mapu. Další mapa: { $name }.
 commands-artv-event-skipped = { $nickname }[accent] přeskočil událost. Další událost: { $name }.
@@ -515,36 +477,11 @@ vnw-obsolete = [lightgray]Vlna [orange]{ $wave }[lightgray] už začala, výsled
 commands-player-description = Zobrazí statistiky hráče.
 commands-settings-description = Otevře tvoje nastavení hráče.
 player-menu-player = Hráč
-player-menu-player-title = [orange]{ -xcore } — Statistiky hráče
-player-menu-player-content =
-    [gray]━━━━━━━━━━━━━━━━━━━━━━━━━[]
-    [white]{ $customNickname }[] [gray]#{ $pid }[]
-    [lightgray]{ $description }[]
-    [gray]━━━━━━━━━━━━━━━━━━━━━━━━━[]
-    { "" }
-    [accent]■ Profil[]
-    [gray]Jméno: [white]{ $nickname } [darkgray]|[gray] Admin: [lime]{ $admin }[]
-    [gray]Odznak: [white]{ $activeBadge } [darkgray]|[gray] Systémový: [coral]{ $systemBadge }[]
-    [gray]Připojen: [white]{ $accountCreated }[]
-    { "" }
-    [accent]■ Hodnocení[]
-    [gray]Herní čas: [white]{ $totalPlayTime }[]
-    [gray]MiniPvP: [sky]{ $pvpRating } [darkgray]|[gray] Starý Hexed: [sky]{ $hexedRankName } [gray]({ $hexedPoints } b.) [darkgray]|[gray] Top: [accent]{ $hexedTopRank }[]
-    { "" }
-    [accent]■ Zápasy: [white]{ $gamesPlayed } [gray]her [darkgray]|[lime] { $gamesWon } [gray]výher [darkgray]|[sky] { $winRate }% [gray]úspěšnost[]
-    [gray]• [white]PvP: { $pvpSummary }[]
-    [gray]• [white]Přežití: { $survivalSummary }[]
-    [gray]• [white]Starý Hexed: { $hexedSummary }[]
-    { "" }
-    [accent]■ Bojová efektivita[]
-    [gray]Bloky (Postavené/Rozebrané/Zničené): [lime]{ $blocksBuilt } [darkgray]/ [orange]{ $blocksDeconstructed } [darkgray]/ [scarlet]{ $blocksDestroyed }[]
 
 # Modern Player Stats UI
 player-stats-title = [orange]{ -xcore } — Profil hráče
 player-stats-tab-overview = Přehled
 player-stats-tab-stats = Statistiky
-player-stats-tab-matches = Zápasy
-player-stats-tab-blocks = Bloky
 player-stats-tab-players = Online ({ $count })
 
 player-stats-status-online = [lime]● Online[]
@@ -555,7 +492,6 @@ player-stats-no-stats = [gray]Zatím nejsou zaznamenaná žádná data ze zápas
 player-stats-filter-all = Filtr: Všichni
 player-stats-filter-admins = Filtr: Jen admini
 player-stats-filter-non-admins = Filtr: Bez adminů
-player-stats-refresh = Obnovit
 player-stats-max-rank = [gold]★ DOSAŽENA NEJVYŠŠÍ HODNOST ★[]
 player-stats-max-league = [gold]★ DOSAŽENA NEJVYŠŠÍ LIGA ★[]
 player-stats-hexed-wins-left = [lightgray]Výher do [white]{ $rank }[]: { $wins }
@@ -581,37 +517,11 @@ player-stats-hexed-points = [gray]({ $points } b.)[]
 player-stats-btn-settings = Nastavení
 player-stats-btn-matches = Zápasy
 player-stats-btn-audit = Historie
-player-stats-btn-players = Online
-player-stats-btn-close = Zavřít
-player-stats-admin-tag = [coral]<Admin>[]
 player-menu-players = Hráči online
 player-menu-players-title = [orange]{ -xcore } — Hráči online
-player-menu-players-content = [white]Strana [green]{ $page }[] z [green]{ $total }[]
 player-menu-players-empty = Žádní hráči online
-player-menu-players-row = [white]{ $nickname } [gray](PID: { $pid })[]
-player-menu-settings = Nastavení
 player-menu-settings-title = [orange]{ -xcore } — Nastavení hráče
-player-menu-settings-content =
-    [gray]━━━━━━━━━━━━━━━━━━━━━━━━━[]
-    [white]{ $displayNickname }[] [gray]#{ $pid }[]
-    [lightgray]{ $description }[]
-    [gray]━━━━━━━━━━━━━━━━━━━━━━━━━[]
-    { "" }
-    [accent]■ Profil[]
-    [gray]Jméno: [white]{ $nickname } [darkgray]|[gray] Zobrazované: [lime]{ $customNickname }[]
-    [gray]Odznak: [white]{ $activeBadge } [darkgray]|[gray] Systémový: [coral]{ $systemBadge }[]
-    { "" }
-    [accent]■ Viditelnost[]
-    [gray]Žebříček: [white]{ $leaderboard }[]
-    { "" }
-    [accent]■ Chat[]
-    [gray]Globální: [white]{ $globalChat } [darkgray]|[gray] Discord: [white]{ $discordRelay }[]
-    [gray]Překladač: [white]{ $translatorLanguage }[]
-    { "" }
-    [accent]■ Jazyk[]
-    [gray]Jazyk: [white]{ $language }[]
 player-menu-settings-chat = Nastavení chatu
-player-menu-settings-chat-title = [orange]{ -xcore } — Nastavení chatu
 
 # Modern Player Settings Form
 player-settings-tab-profile = Profil
@@ -637,7 +547,6 @@ player-settings-leaderboard = Zobrazovat žebříček
 player-settings-language = Jazyk
 player-settings-saved = [lime]Nastavení uloženo![]
 player-settings-reset-feedback = [lightgray]Vlastní jméno bylo obnoveno.[]
-player-settings-edit-badges = [accent]Upravit[]
 player-settings-tab-language = Jazyk
 player-settings-identity = Jméno a popis
 player-settings-interface = Obrazovka
@@ -646,28 +555,10 @@ player-settings-global-chat-hint = Zprávy hráčů z ostatních serverů XCore.
 player-settings-discord-relay-hint = Zprávy z Discord kanálu serveru v herním chatu.
 player-settings-translator-hint = Zprávy ostatních hráčů se překládají do zvoleného jazyka.
 player-settings-language-hint = Jazyk menu a zpráv serveru. Auto se řídí jazykem tvé hry.
-player-menu-settings-chat-content =
-    [gray]━━━━━━━━━━━━━━━━━━━━━━━━━[]
-    [accent]■ Viditelnost chatu[]
-    [gray]Globální chat: [white]{ $globalChat }[]
-    [gray]Přenos z Discordu: [white]{ $discordRelay }[]
-    { "" }
-    [accent]■ Překlad[]
-    [gray]Jazyk překladače: [white]{ $translatorLanguage }[]
-player-menu-settings-translator-title = [orange]{ -xcore } — Výběr jazyka překladače
-player-menu-settings-language-title = [orange]{ -xcore } — Výběr jazyka
 player-menu-settings-customNickname = Upravit jméno
-player-menu-settings-customNickname-title = [orange]{ -xcore } — Upravit jméno
 player-menu-settings-customNickname-message = [lightgray]Nech prázdné pro obnovení
 player-menu-settings-customNickname-reset = [scarlet]Obnovit jméno
 player-menu-settings-description = Upravit popis
-player-menu-settings-description-title = [orange]{ -xcore } — Upravit popis
-player-menu-settings-badges = Odznaky
-player-menu-settings-global-chat-on = [green]Globální chat
-player-menu-settings-global-chat-off = [red]Globální chat
-player-menu-settings-discord-relay-on = [green]Přenos z Discordu
-player-menu-settings-discord-relay-off = [red]Přenos z Discordu
-audit-menu-open = Historie
 audit-menu-actions-open = Akce
 audit-menu-tab-sanctions = Obdržené tresty
 audit-menu-tab-actions = Provedené akce
@@ -690,8 +581,6 @@ audit-menu-section-time = Čas
 audit-menu-field-occurred = Kdy
 audit-menu-field-duration = Délka
 audit-menu-field-expires = Vyprší
-audit-menu-btn-revoke = Zrušit trest
-audit-menu-revoke-success = Trest byl zrušen.
 audit-menu-status-active = AKTIVNÍ
 audit-menu-status-expired = VYPRŠEL
 audit-menu-status-permanent = TRVALÝ
@@ -712,36 +601,12 @@ audit-menu-action-kick = Vyhození
 audit-menu-action-note = Poznámka
 audit-menu-action-quarantine = Karanténa
 audit-menu-action-unquarantine = Zrušení karantény
-player-menu-player-max-rank = Dosažena nejvyšší hodnost
-player-menu-player-hexed-progress = [gray]Potřebné výhry pro [white]{ $nextRankName }[gray]: [accent]{ $requiredPoints }[]
-player-menu-player-pvp-summary = [gray]hry [white]{ $gamesPlayed }[], výhry [lime]{ $gamesWon }[], [sky]{ $winRate }%[]
-player-menu-player-survival-summary = [gray]vlny: max. [lime]{ $bestWave }[], prům. [white]{ $averageWave }[] [gray](hry: { $gamesPlayed })[]
-player-menu-player-hexed-summary = [gray]zápasy [white]{ $gamesPlayed }[], 1. místo [lime]{ $gamesWon }[], nejlepší místo [accent]#{ $bestPlacement }[]
 player-menu-time-days = { $value } d
 player-menu-time-hours = { $value } h
 player-menu-time-minutes = { $value } min
-settings-language-label = Jazyk: [green]{ $lang }[]
-settings-translator-label = Překladač: [green]{ $lang }[]
-badge-menu-title = [orange]{ -xcore } — Odznaky
-badge-menu-content =
-    [white]Systémový odznak: [green]{ $systemBadge }[]
-    [white]Aktivní odznak: [green]{ $activeBadge }[]
-    [white]Barva symbolu: [green]{ $symbolColorMode }[]
-badge-menu-empty = [lightgray]Zatím nemáš odemčené žádné odznaky.
-badge-menu-row = [white]{ $badge }[] [gray]-[] { $description }
-badge-menu-symbol-color-button = Barva symbolu: [green]{ $mode }[]
-badge-menu-symbol-color-title = [orange]{ -xcore } — Barva symbolu odznaku
-badge-menu-symbol-color-content =
-    [white]Aktuální režim: [green]{ $mode }[]
-    [lightgray]Vyber, jak se má symbol odznaku obarvit.
 badge-menu-symbol-color-default = Výchozí barva odznaku
 badge-menu-symbol-color-player-color = Symbol v barvě hráče
 badge-menu-symbol-color-player-color-full = Celý odznak v barvě hráče
-badge-menu-view-all = Zobrazit všechny odznaky
-badge-menu-all-title = [orange]{ -xcore } — Všechny odznaky
-badge-menu-all-content = [lightgray]Všechny odznaky s jejich stavem a popisem.
-badge-menu-all-row = [white]{ $badge }[] [gray]-[] [accent]{ $state }[] [gray]-[] { $description }
-badge-clear-button = Sundat aktivní odznak
 badge-state-system = Systémový
 badge-state-system-active = Systémový aktivní
 badge-state-active = Aktivní
@@ -749,10 +614,6 @@ badge-state-unlocked = Odemčený
 badge-state-locked = Zamčený
 badge-set-success = [accent]Aktivní odznak: [green]{ $badge }[].
 badge-clear-success = [accent]Aktivní odznak sundán.
-badge-grant-success = [accent]Odznak [green]{ $badge }[] udělen hráči [green]{ $nickname }[][gray]#{ $pid }[].
-badge-revoke-success = [accent]Odznak [green]{ $badge }[] odebrán hráči [green]{ $nickname }[][gray]#{ $pid }[].
-badge-already-unlocked = [scarlet]⚠ Odznak [accent]{ $badge }[scarlet] už je odemčený.
-badge-not-owned = [scarlet]⚠ Hráč nemá odznak [accent]{ $badge }[scarlet].
 error-badge-not-found = [scarlet]⚠ Odznak [accent]{ $badge }[scarlet] nebyl nalezen.
 error-badge-not-unlocked = [scarlet]⚠ Odznak [accent]{ $badge }[scarlet] není odemčený.
 error-badge-not-selectable = [scarlet]⚠ Odznak [accent]{ $badge }[scarlet] nelze vybrat ručně.
@@ -783,76 +644,38 @@ commands-lb-success =
 leaderboard = [blue]Žebříček
 commands-observer-description = Přepne do režimu pozorovatele. Tvoje aktuální jednotka zmizí a přesuneš se do týmu diváků.
 commands-rank-description = Zobrazí tvoji hodnost nebo hodnost jiného hráče.
-commands-rank-content =
-    { $nickname }
-    { $rankTag } [accent]{ $rankName }
-    [gold]Výhry: { $points }/{ $requiredPoints }
 commands-ranks-description = Zobrazí informace o hodnostech.
-commands-ranks-content =
-    { $rankTag } [accent]{ $rankName }
-    [gold]Požadavek: [grey]{ $requiredPoints } [accent]výher[]
-commands-ranks-footer = Výhry se počítají jen za porážku hráče stejné nebo vyšší hodnosti.
 commands-top-description = Nejlepší hráči.
 commands-season-description = Hodnocená sezóna: zbývající čas, tvoje umístění a vítězové minulé sezóny.
 commands-matches-description = Tvoje hodnocené zápasy: výsledky, změny hodnocení a s kým jsi hrál.
 commands-pvp-description = Průvodce MiniPvP: kolo, pravidla serveru a jak funguje hodnocení.
-commands-top-hexed-content = [orange]{ $index }. { $nickname }[accent]: [blue]{ $rankName } [cyan]{ $points } []výher
-commands-top-pvp-content = [orange]{ $index }. { $nickname }[accent]: [cyan]{ $rating }
 top-menu-title = [orange]{ -xcore } — Nejlepší hráči: [accent]{ $category }
-top-menu-content =
-    [lightgray]Vyber hráče a otevře se jeho profil.[]
-    [lightgray]Strana [green]{ $page }[]/[green]{ $totalPages }[] [gold]•[] [lightgray]Hráči: [green]{ $totalEntries }[]
-    { $selfRankLine }
 top-menu-empty =
     [accent]Kategorie: [green]{ $category }[]
     [gray]Zatím žádní hráči.
-top-menu-categories-title = [orange]{ -xcore } — Kategorie žebříčku
-top-menu-categories-content =
-    [lightgray]Vyber, který žebříček se zobrazí.[]
-    [lightgray]Aktuální: [green]{ $category }[]
-top-menu-category-button = [accent]Kategorie: [green]{ $category }[]
 top-menu-category-mini-pvp = MiniPvP
 top-menu-category-playtime = Herní čas
 top-menu-category-hexed = Hexed
-top-menu-self-rank-known = [lightgray]Tvoje umístění: [accent]#{ $rank }[]
-top-menu-self-rank-unknown = [lightgray]Tvoje umístění: [gray]nenalezeno[]
-top-menu-entry-mini-pvp = { $rankLabel } { $leagueIcon } [accent]{ $nickname }[] [gray]—[] [sky]{ $value }[]
 top-menu-entry-playtime = { $rankLabel } [accent]{ $nickname }[] [gray]—[] [green]{ $value }[]
 top-menu-entry-hexed = { $rankLabel } [accent]{ $nickname }[] [gray]—[] [violet]{ $rankName }[] [gold]•[] [cyan]{ $value }[]
 top-menu-total-count = Hráči: { $count }
-top-menu-btn-find-self = Najít mě
 top-menu-on-this-page = na této stránce
 top-menu-unranked = V této kategorii zatím nejsi hodnocen
 top-menu-self-rank-line = Tvoje pořadí: { $rank }
 top-menu-score-points = { $points } b.
-top-menu-score-minutes = { $time }
 # ==============================================================================
 # Game Modes (Hexed, PvP, Surrender, AI)
 # ==============================================================================
 commands-surrender-description = Vzdát se v Hexed. Tvůj aktuální tým bude zničen, jednotka zmizí a přesuneš se do týmu diváků.
-commands-surrender-success = [green]Vzdal ses a teď sleduješ hru
 commands-observer-success = [green]Teď sleduješ hru
 commands-observer-exit-success = [green]Už hru nesleduješ
 commands-ai-description = Ovládá AI.
-commands-ai-usage = [red]attack(a) []nebo [accent]idle(i)
-hexed-popup = [blue]{ DURATION($remaining, style: "timer") }[] do konce hry.
-hexed-eliminated = { $nickname } [gold]byl [scarlet]vyřazen[]!
-hexed-leaderboard-content = [orange]{ $index }. { $nickname }[accent]: [cyan]{ $hexes } [accent]hexů
 hexed-ranks-newbie = Nováček
 hexed-ranks-regular = Stálý hráč
 hexed-ranks-advanced = Pokročilý
 hexed-ranks-veteran = Veterán
 hexed-ranks-davastator = Ničitel
 hexed-ranks-the_legend = Legenda
-hexed-game-over-header = Konec hry. Vítězové:
-hexed-game-over-winner-row =
-    [orange]{ $index }. { $name }[][accent]: [cyan]{ $cores } { $cores ->
-        [one] hex
-        [few] hexy
-       *[other] hexů
-    }
-hexed-game-over-no-winners = Konec hry. Bohužel se nepodařilo najít vítěze.
-hexed-game-over-restart = Nová hra za 10 sekund…
 rating_league_scrap = Šrot
 rating_league_copper = Měď
 rating_league_lead = Olovo
@@ -863,8 +686,6 @@ rating_league_thorium = Thorium
 rating_league_plastanium = Plastanium
 rating_league_phase_fabric = Fázová tkanina
 rating_league_surge_alloy = Rázová slitina
-pvp-team-won = Tvůj tým vyhrál. Tvoje hodnocení stoupá o { $increased }
-pvp-team-lose = Tvůj tým prohrál. Tvoje hodnocení klesá o { $reduced }
 pvp-match-settlement-win = [accent]■ Výsledek: [green]Výhra![] Tvoje hodnocení: [stat]{ $oldRating }[] -> [stat]{ $newRating }[] [green](+{ $delta })[] { $leagueIcon } { $leagueName }
 pvp-match-settlement-loss = [accent]■ Výsledek: [scarlet]Prohra![] Tvoje hodnocení: [stat]{ $oldRating }[] -> [stat]{ $newRating }[] [scarlet]({ $delta })[] { $leagueIcon } { $leagueName }
 pvp-match-settlement-draw = [accent]■ Výsledek: [yellow]Remíza![] Tvoje hodnocení: [stat]{ $oldRating }[] -> [stat]{ $newRating }[] [yellow]({ $delta })[] { $leagueIcon } { $leagueName }
@@ -909,7 +730,6 @@ prize-status-delivered = doručena
 prize-status-failed = vyřeší to admin
 season-menu-empty = Zatím nejsou žádné hodnocené sezóny.
 pvp-hud-status = [accent]MiniPvP[] | [stat]Naživu:[] { $teams } | [gray]{ $time }[]
-pvp-leaderboard-content = [orange]{ $index }. { $nickname }[accent]:[cyan] { $rating } [accent]bodů hodnocení
 pvp-you-spectator = [scarlet]Byl jsi vyřazen. Počkej na další hru.
 
 # MiniPvP guide (/pvp info)
@@ -1154,7 +974,6 @@ event-end = Událost [green]{ $name }[] skončila!
 # ==============================================================================
 error-access-denied = [scarlet]⚠ Přístup odepřen.
 error-ip-changed = [scarlet]⚠ Tvoje IP adresa se změnila. Admin práva byla odebrána.
-error-not-enough-params = [scarlet]⚠ Nedostatek pozičních parametrů.
 error-player-not-found = [scarlet]Hráč nebyl nalezen.
 error-player-not-teammate = [scarlet]⚠ Tento hráč není ve tvém týmu.
 error-player-admin = [scarlet]⚠ Nezkoušej vyhodit admina. ⚠
@@ -1165,33 +984,14 @@ error-playtime-requirement =
         [few] minuty
        *[other] minut
     }.
-error-globalchat-total-playtime =
-    [scarlet]⚠ Abys mohl psát do globálního chatu, musíš odehrát { $globalChatPlayTime } { $globalChatPlayTime ->
-        [one] minutu
-        [few] minuty
-       *[other] minut
-    }.
-error-votekick-total-playtime =
-    [scarlet]⚠ Abys mohl zahájit hlasování o vyhození, musíš odehrát { $votekickPlayTime } { $votekickPlayTime ->
-        [one] minutu
-        [few] minuty
-       *[other] minut
-    }.
 error-vote-yourself = [scarlet]⚠ Nemůžeš hlasovat ve vlastním hlasování.
 error-vote-in-progress = [scarlet]⚠ Hlasování už probíhá.
 error-no-voting = [scarlet]⚠ Momentálně neprobíhá žádné hlasování.
 error-wave-vote-unavailable = [scarlet]⚠ Dřívější spuštění vlny je dostupné jen v režimech s vlnami.
-error-no-map = [scarlet]⚠ Mapa není nastavena.
 error-map-not-event = [scarlet]⚠ Mapa není součástí aktuální události.
 error-map-not-found = [scarlet]⚠ Mapa nenalezena! [accent]Příkazem [cyan]/maps[] zobrazíš všechny dostupné mapy.
-error-maps-empty = [scarlet]⚠ Seznam map je prázdný.
 error-event-not-found = [scarlet]⚠ Událost nenalezena! [accent]Příkazem [cyan]/events[] zobrazíš dostupné události.
-error-page-between = [scarlet]⚠ 'page' musí být číslo mezi[orange] 1[] a [orange]{ $totalPages }[].
-error-page-number = [scarlet]'page' musí být číslo.
-error-wrong-number = [scarlet]⚠ Špatný formát čísla.
 error-wrong-period-format = [scarlet]⚠ Špatný formát doby. Příklad: 1h 30m, 30 ({ hours })
-error-invalid-id = [scarlet]⚠ Neplatné ID hráče.
-error-spectator = [scarlet]⚠ Jako divák nemůžeš použít tento příkaz.
 error-admin-password-too-short = [scarlet]⚠ Heslo administrátora musí mít alespoň 8 znaků.
 error-wrong-admin-password = [scarlet]⚠ Špatné admin heslo.
 error-internal = [scarlet]Interní chyba.
@@ -1219,7 +1019,6 @@ ban-menu-confirm-content =
     [white]Důvod: [accent]{ $reason }[]
 ban-menu-confirm-action = [scarlet]Zabanovat hráče
 error-invalid-syntax = [scarlet]⚠ Neplatná syntaxe příkazu. Použití: [lightgray]/'{ $syntax }'.
-error-invalid-sender = [scarlet]⚠ Neplatný odesílatel příkazu. Tento příkaz vyžaduje: '[lightgray]{ $type }[]'.
 error-argument-parse-generic = [scarlet]⚠ Neplatný argument.
 exception-unexpected = [scarlet]⚠ Při provádění tohoto příkazu došlo k interní chybě.
 exception-invalid-argument = [scarlet]⚠ Neplatný argument příkazu: '{ $cause }'.
@@ -1260,27 +1059,6 @@ argument-parse-failure-player-info-ambiguous = [scarlet]⚠ '{ $input }' odpoví
 argument-parse-failure-player-info-ip-denied = [scarlet]⚠ Hráče lze podle IP vyhledávat pouze z konzole.
 mindustry-sender-player-required = [scarlet]⚠ Tento příkaz mohou používat pouze hráči.
 # ==============================================================================
-# Button Status
-# ==============================================================================
-finished = skončené
-finished-neutral = [orange]Skončené
-finished-active = [green]Skončené
-finished-inactive = [red]Skončené
-major = Velké
-major-neutral = [orange]Velké
-major-active = [green]Velké
-major-inactive = [red]Velké
-active = Aktivní
-active-neutral = [orange]Aktivní
-active-active = [green]Aktivní
-active-inactive = [red]Aktivní
-admin = Admin
-admin-neutral = [orange]Admin
-admin-active = [green]Admin
-admin-inactive = [red]Admin
-player-leaderboard-active = [green]Žebříček: zapnut[]
-player-leaderboard-inactive = [red]Žebříček: vypnut[]
-# ==============================================================================
 # Miscellaneous
 # ==============================================================================
 hours = hodiny
@@ -1297,7 +1075,6 @@ back = Zpět
 yes = Ano
 no = Ne
 test = Test
-no-description = Bez popisu
 site = Web
 discord = Discord
 github = Github
@@ -1351,7 +1128,6 @@ announcement-help =
 announcement-report =
     [gold]★ [accent]Nahlášení XCore [lightgray]» [white]Někdo griefuje nebo porušuje pravidla?
     [lightgray]Nahlas ho příkazem [accent]/report[lightgray] — tým se na to podívá!
-
 
 error-only-players = [scarlet]⚠ Tento příkaz mohou používat pouze hráči.
 

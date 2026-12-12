@@ -254,17 +254,6 @@ public class BanDataRepository extends DataRepository<BanData> {
         return MongoUtils.search(collection, "name", value, limit, page);
     }
 
-    public PagedDataResult<BanData> findAllPaged(int limit, int page) {
-        long count = collection.countDocuments();
-        if (count == 0) return null;
-
-        int totalPages = (int) Math.ceil((double) count / limit);
-
-        var data = MongoUtils.pagedData(new org.bson.BsonDocument(), collection, limit, page);
-
-        return new PagedDataResult<>((int) count, totalPages, data);
-    }
-
     public Iterable<BanData> findAll() {
         return collection.find();
     }

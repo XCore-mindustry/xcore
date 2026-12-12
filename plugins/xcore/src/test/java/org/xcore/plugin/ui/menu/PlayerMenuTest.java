@@ -35,7 +35,6 @@ import org.xcore.plugin.ui.menu.PlayerMenuFixture;
 import java.util.Locale;
 import java.util.stream.Stream;
 
-import org.xcore.plugin.common.StatusEnum;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;

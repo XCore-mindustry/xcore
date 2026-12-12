@@ -5,7 +5,6 @@ import mindustry.gen.Player;
 import mindustry.net.NetConnection;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.xcore.plugin.common.StatusEnum;
 import org.xcore.plugin.config.TomlSecretsConfig;
 import org.xcore.plugin.database.repository.PlayerDataRepository;
 import org.xcore.plugin.model.PlayerData;
@@ -66,20 +65,18 @@ class SessionUiStateTest {
     }
 
     @Test
-    @DisplayName("clearUiState does not clear history, drafts, or sortStatus")
-    void clearUiState_preservesHistoryDraftsSortStatus() {
+    @DisplayName("clearUiState does not clear history or drafts")
+    void clearUiState_preservesHistoryAndDrafts() {
         Session session = session();
         session.pushHistory(() -> {});
         session.pushRouteHistory(MenuRoute.of("player.profile"));
         session.setDraft(String.class, "draft");
-        session.sortStatus.put("key", StatusEnum.Active);
 
         session.clearUiState();
 
         assertThat(session.hasHistory()).isTrue();
         assertThat(session.hasRouteHistory()).isTrue();
         assertThat(session.hasDraft(String.class)).isTrue();
-        assertThat(session.sortStatus).containsKey("key");
     }
 
     @Test

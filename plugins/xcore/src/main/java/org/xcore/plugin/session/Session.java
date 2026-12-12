@@ -7,7 +7,6 @@ import mindustry.game.Team;
 import mindustry.gen.Player;
 import com.ospx.flubundle.Bundle;
 import org.xcore.plugin.cloud.XCoreSender;
-import org.xcore.plugin.common.StatusEnum;
 import org.xcore.plugin.config.TomlSecretsConfig;
 import org.xcore.plugin.database.repository.PlayerDataRepository;
 import org.xcore.plugin.localization.Localization;
@@ -47,7 +46,6 @@ public class Session {
     public boolean nativeAdmin;
 
     public final List<Runnable> actions = new ArrayList<>();
-    public final Map<String, StatusEnum> sortStatus = new HashMap<>();
     public final Deque<Runnable> history = new ArrayDeque<>();
     public final Deque<MenuRoute> routeHistory = new ArrayDeque<>();
     public final Map<Class<?>, Object> drafts = new HashMap<>();
@@ -343,24 +341,5 @@ public class Session {
 
     public void clearRouteHistory() {
         routeHistory.clear();
-    }
-
-    public void clearSortStatus() {
-        sortStatus.clear();
-    }
-
-    public void setNextStatus(String key) {
-        StatusEnum current = sortStatus.getOrDefault(key, StatusEnum.Neutral);
-        StatusEnum next;
-
-        if (current == StatusEnum.Neutral) {
-            next = StatusEnum.Active;
-        } else if (current == StatusEnum.Active) {
-            next = StatusEnum.Inactive;
-        } else {
-            next = StatusEnum.Neutral;
-        }
-
-        sortStatus.put(key, next);
     }
 }

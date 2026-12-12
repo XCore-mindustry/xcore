@@ -1,6 +1,5 @@
 package org.xcore.plugin.ui;
 
-import org.xcore.plugin.common.StatusEnum;
 import org.xcore.plugin.localization.Localization;
 import org.xcore.plugin.session.Session;
 import org.xcore.plugin.ui.flow.MenuAction;
@@ -136,26 +135,6 @@ public class MenuBuilder {
 
         row.add(session.add(localization.format("close", args()), () -> service.close(session)));
 
-        end();
-        return this;
-    }
-
-    public MenuBuilder addStatusButton(String buttonText, Runnable action) {
-        start();
-        StatusEnum buttonStatus = session.sortStatus.getOrDefault(buttonText, StatusEnum.Neutral);
-
-        Runnable lambda = () -> {
-            session.setNextStatus(buttonText);
-            if (action != null) action.run();
-        };
-
-        if (buttonStatus == StatusEnum.Neutral) {
-            row.add(session.add(localization.format(buttonText + "-neutral", args()), lambda));
-        } else if (buttonStatus == StatusEnum.Active) {
-            row.add(session.add(localization.format(buttonText + "-active", args()), lambda));
-        } else if (buttonStatus == StatusEnum.Inactive) {
-            row.add(session.add(localization.format(buttonText + "-inactive", args()), lambda));
-        }
         end();
         return this;
     }

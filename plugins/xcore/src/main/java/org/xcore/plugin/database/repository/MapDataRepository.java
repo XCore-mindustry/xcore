@@ -278,18 +278,6 @@ public class MapDataRepository extends DataRepository<MapData> {
                 .thenApply(result -> result != null && result.getMatchedCount() > 0);
     }
 
-    public void incrementStats(ObjectId id, double popularityDelta, double interestDelta, int reputationDelta) {
-        if (id == null) return;
-        collection.updateOne(
-                eq("_id", id),
-                Updates.combine(
-                        Updates.inc("popularity", popularityDelta),
-                        Updates.inc("interest", interestDelta),
-                        Updates.inc("reputation", reputationDelta)
-                )
-        );
-    }
-
     /** Write-behind vote persistence; shared state is already mutated on the tick thread. */
     public java.util.concurrent.CompletionStage<Boolean> applyVoteAsync(
             ObjectId id, int reputationDelta, double popularityDelta, int likeDelta, int dislikeDelta) {

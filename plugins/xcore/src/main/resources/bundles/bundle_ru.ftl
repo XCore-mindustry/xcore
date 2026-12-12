@@ -5,43 +5,13 @@
 # ==============================================================================
 # General & Help
 # ==============================================================================
-menu-main = Главное меню
 commands-main-description = Открыть интерактивное главное меню.
 menu-main-title = [orange]{ -xcore } — Главное меню
 menu-main-content = Главное меню сервера
 help-menu = Меню помощи
 commands-help-description = Открыть интерактивное меню помощи.
-help-menu-title = [orange]{ -xcore } — Команды
-help-menu-content =
-    [gray]Страница [white]{ $page }[gray]/[white]{ $total }
-    [lightgray]Выберите команду для подробной информации:
-help-menu-button = [accent]/{ $command } [gray]» Описание: [white]{ $description }
-help-command-with-overload-count = { $name } ({ $count })
-help-command-title = [orange]» Название: [white]/{ $name }
-help-command-header =
-    [orange]» [accent]Синтаксис: [white]{ $syntax }
-    [orange]» [accent]Описание: [lightgray]{ $description }
-help-aliases = [orange]» [accent]Псевдонимы: [white]{ $aliases }
-help-args-title = [orange]» [accent]Аргументы:
-help-usages-title = [orange]» [accent]Использование:
-help-usage-entry = [gray]• [white]{ $syntax }
-help-usage-args-title = [orange]» [accent]Для [white]{ $syntax }[accent]:
-help-arg-entry = [gray]• [white]{ $arg } [lightgray]- { $description }
-help-no-arguments = [gray]Дополнительные аргументы не требуются.
 help-no-arg-description = Нет описания.
 help-no-description = Описание для этой команды не предоставлено.
-help-legacy-command-content =
-    [orange]» [accent]Команда: [white]/{ $name }
-    [orange]» [accent]Параметры: [white]{ $params }
-    [orange]» [accent]Описание: [lightgray]{ $description }
-    { "" }
-    [gray](Это устаревшая команда с ограниченной информацией)
-help-legacy-command-content-no-params =
-    [orange]» [accent]Команда: [white]/{ $name }
-    [orange]» [accent]Описание: [lightgray]{ $description }
-    { "" }
-    [gray](Это устаревшая команда с ограниченной информацией)
-help-back = [lightgray]« Назад
 
 # ==============================================================================
 # Modern Reactive Help & Commands Guide (xcore-ui)
@@ -240,9 +210,7 @@ private-message-compose-body-message = Введите личное сообще�
 # Authentication & Admin Access
 # ==============================================================================
 commands-login-description = Активировать права админа, если одна из ваших ролей на этом сервере даёт вход как стафф.
-commands-login-incorrect-password = [scarlet]⚠ Некорректный пароль!
 commands-login-success = [green]Права админа получены
-commands-login-confirmed = [green]Discord-доступ администратора подтверждён
 commands-login-admin-password-created =
     [green]Пароль админа создан
     [red]Не забудьте свой пароль! Если Вы его забудете, Вам придется обратиться к главному администратору с просьбой сбросить его.
@@ -423,12 +391,6 @@ votekick-success =
 commands-map-description = Статистика конкретной карты
 commands-maps-description = Список всех карт на этом сервере.
 commands-maps-text-description = Список всех карт на этом сервере.
-commands-maps-text-start-content =
-    [accent]Текущая карта: []{ $name }[white]
-    [orange][gold]Список карт [lightgray]{ $page }[gray]/[lightgray]{ $total }
-commands-maps-text-content =
-    { "" }
-    { $index }. [orange] - [white]{ $name }[orange] | [green]{ $reputation }[orange] | [white]{ $width }x{ $height }[orange] | [white]{ $lastPlayed }[orange] | От: [sky]{ $author }
 commands-artv-description = Изменить карту.
 commands-artv-map-skipped = { $nickname }[accent] пропустил карту. Следующая карта: { $name }.
 commands-artv-event-skipped = { $nickname }[accent] пропустил событие. Следующее событие: { $name }.
@@ -527,36 +489,11 @@ vnw-obsolete = [lightgray]Волна [orange]{ $wave }[lightgray] уже нач�
 commands-player-description = Статистика игрока
 commands-settings-description = Открыть настройки игрока
 player-menu-player = Игрок
-player-menu-player-title = [orange]{ -xcore } — Статистика игрока
-player-menu-player-content =
-    [gray]━━━━━━━━━━━━━━━━━━━━━━━━━[]
-    [white]{ $customNickname }[] [gray]#{ $pid }[]
-    [lightgray]{ $description }[]
-    [gray]━━━━━━━━━━━━━━━━━━━━━━━━━[]
-    { "" }
-    [accent]■ Профиль[]
-    [gray]Имя: [white]{ $nickname } [darkgray]|[gray] Админ: [lime]{ $admin }[]
-    [gray]Бейдж: [white]{ $activeBadge } [darkgray]|[gray] Системный: [coral]{ $systemBadge }[]
-    [gray]Регистрация: [white]{ $accountCreated }[]
-    { "" }
-    [accent]■ Игровые рейтинги[]
-    [gray]Время в игре: [white]{ $totalPlayTime }[]
-    [gray]MiniPvP: [sky]{ $pvpRating } [darkgray]|[gray] Бывший MiniHexed: [sky]{ $hexedRankName } [gray]({ $hexedPoints } очк.) [darkgray]|[gray] Топ: [accent]{ $hexedTopRank }[]
-    { "" }
-    [accent]■ Матчи: [white]{ $gamesPlayed } [gray]игр [darkgray]|[lime] { $gamesWon } [gray]побед [darkgray]|[sky] { $winRate }% [gray]винрейт[]
-    [gray]• [white]PvP: { $pvpSummary }[]
-    [gray]• [white]Surv: { $survivalSummary }[]
-    [gray]• [white]Бывший MiniHexed: { $hexedSummary }[]
-    { "" }
-    [accent]■ Боевая эффективность[]
-    [gray]Блоки (Стр/Разб/Уничт): [lime]{ $blocksBuilt } [darkgray]/ [orange]{ $blocksDeconstructed } [darkgray]/ [scarlet]{ $blocksDestroyed }[]
 
 # Modern Player Stats UI
 player-stats-title = [orange]{ -xcore } — Профиль игрока
 player-stats-tab-overview = Обзор
 player-stats-tab-stats = Статистика
-player-stats-tab-matches = Матчи
-player-stats-tab-blocks = Блоки
 player-stats-tab-players = Онлайн ({ $count })
 
 player-stats-status-online = [lime]● Онлайн[]
@@ -567,7 +504,6 @@ player-stats-no-stats = [gray]Нет записей матчей[]
 player-stats-filter-all = Фильтр: Все
 player-stats-filter-admins = Фильтр: Только админы
 player-stats-filter-non-admins = Фильтр: Обычные
-player-stats-refresh = Обновить
 player-stats-max-rank = [gold]★ МАКСИМАЛЬНЫЙ РАНГ ★[]
 player-stats-max-league = [gold]★ МАКСИМАЛЬНАЯ ЛИГА ★[]
 player-stats-hexed-wins-left = [lightgray]{ $wins } побед до [white]{ $rank }[]
@@ -593,37 +529,11 @@ player-stats-hexed-points = [gray]({ $points } очк.)[]
 player-stats-btn-settings = Настройки
 player-stats-btn-matches = Матчи
 player-stats-btn-audit = Аудит
-player-stats-btn-players = Онлайн
-player-stats-btn-close = Закрыть
-player-stats-admin-tag = [coral]<Админ>[]
 player-menu-players = Онлайн игроки
 player-menu-players-title = [orange]{ -xcore } — Онлайн игроки
-player-menu-players-content = [white]Страница [green]{ $page }[] из [green]{ $total }[]
 player-menu-players-empty = Онлайн игроков не найдено
-player-menu-players-row = [white]{ $nickname } [gray](PID: { $pid })[]
-player-menu-settings = Настройки
 player-menu-settings-title = [orange]{ -xcore } — Настройки игрока
-player-menu-settings-content =
-    [gray]━━━━━━━━━━━━━━━━━━━━━━━━━[]
-    [white]{ $displayNickname }[] [gray]#{ $pid }[]
-    [lightgray]{ $description }[]
-    [gray]━━━━━━━━━━━━━━━━━━━━━━━━━[]
-    { "" }
-    [accent]■ Профиль[]
-    [gray]Имя: [white]{ $nickname } [darkgray]|[gray] Отображается: [lime]{ $customNickname }[]
-    [gray]Бейдж: [white]{ $activeBadge } [darkgray]|[gray] Системный: [coral]{ $systemBadge }[]
-    { "" }
-    [accent]■ Видимость[]
-    [gray]Лидерборд: [white]{ $leaderboard }[]
-    { "" }
-    [accent]■ Чат[]
-    [gray]Global: [white]{ $globalChat } [darkgray]|[gray] Discord: [white]{ $discordRelay }[]
-    [gray]Переводчик: [white]{ $translatorLanguage }[]
-    { "" }
-    [accent]■ Локализация[]
-    [gray]Язык: [white]{ $language }[]
 player-menu-settings-chat = Настройки чата
-player-menu-settings-chat-title = [orange]{ -xcore } — Настройки чата
 
 # Modern Player Settings Form
 player-settings-tab-profile = Профиль
@@ -649,7 +559,6 @@ player-settings-leaderboard = Показывать таблицу лидеров
 player-settings-language = Язык
 player-settings-saved = [lime]Настройки сохранены![]
 player-settings-reset-feedback = [lightgray]Имя сброшено.[]
-player-settings-edit-badges = [accent]Редактировать[]
 player-settings-tab-language = Язык
 player-settings-identity = Имя и описание
 player-settings-interface = Экран
@@ -658,57 +567,16 @@ player-settings-global-chat-hint = Сообщения игроков с друг
 player-settings-discord-relay-hint = Сообщения из Discord-канала сервера в игровом чате.
 player-settings-translator-hint = Сообщения других игроков переводятся на выбранный язык.
 player-settings-language-hint = Язык меню и сообщений сервера. Auto берёт язык вашей игры.
-player-menu-settings-chat-content =
-    [gray]━━━━━━━━━━━━━━━━━━━━━━━━━[]
-    [accent]■ Видимость чата[]
-    [gray]Global чат: [white]{ $globalChat }[]
-    [gray]Discord relay: [white]{ $discordRelay }[]
-    { "" }
-    [accent]■ Перевод[]
-    [gray]Язык переводчика: [white]{ $translatorLanguage }[]
-player-menu-settings-translator-title = [orange]{ -xcore } — Выбор языка переводчика
-player-menu-settings-language-title = [orange]{ -xcore } — Выбор языка
 player-menu-settings-customNickname = Изменить имя
-player-menu-settings-customNickname-title = [orange]{ -xcore } — Изменить имя
 player-menu-settings-customNickname-message = [lightgray]Оставьте пустым, чтобы сбросить
 player-menu-settings-customNickname-reset = [scarlet]Сбросить имя
 player-menu-settings-description = Изменить описание
-player-menu-settings-description-title = [orange]{ -xcore } — Изменить описание
-player-menu-settings-badges = Бейджи
-player-menu-settings-global-chat-on = [green]Global чат
-player-menu-settings-global-chat-off = [red]Global чат
-player-menu-settings-discord-relay-on = [green]Discord relay
-player-menu-settings-discord-relay-off = [red]Discord relay
-player-menu-player-max-rank = Максимальный ранг достигнут
-player-menu-player-hexed-progress = [gray]До [white]{ $nextRankName } [gray]осталось побед: [accent]{ $requiredPoints }[]
-player-menu-player-pvp-summary = [gray]игр [white]{ $gamesPlayed }[], побед [lime]{ $gamesWon }[], [sky]{ $winRate }%[]
-player-menu-player-survival-summary = [gray]волны: макс [lime]{ $bestWave }[], ср [white]{ $averageWave }[] [gray](забегов: { $gamesPlayed })[]
-player-menu-player-hexed-summary = [gray]матчей [white]{ $gamesPlayed }[], топ-1 [lime]{ $gamesWon }[], лучшее место [accent]#{ $bestPlacement }[]
 player-menu-time-days = { $value }д
 player-menu-time-hours = { $value }ч
 player-menu-time-minutes = { $value }м
-settings-language-label = Язык: [green]{ $lang }[]
-settings-translator-label = Переводчик: [green]{ $lang }[]
-badge-menu-title = [orange]{ -xcore } — Бейджи
-badge-menu-content =
-    [white]Системный бейдж: [green]{ $systemBadge }[]
-    [white]Активный бейдж: [green]{ $activeBadge }[]
-    [white]Цвет символа: [green]{ $symbolColorMode }[]
-badge-menu-empty = [lightgray]У вас пока нет открытых бейджей.
-badge-menu-row = [white]{ $badge }[] [gray]-[] { $description }
-badge-menu-symbol-color-button = Цвет символа: [green]{ $mode }[]
-badge-menu-symbol-color-title = [orange]{ -xcore } — Цвет символа бейджа
-badge-menu-symbol-color-content =
-    [white]Текущий режим: [green]{ $mode }[]
-    [lightgray]Выберите, как должен окрашиваться символ бейджа.
 badge-menu-symbol-color-default = Стандартный цвет бейджа
 badge-menu-symbol-color-player-color = Символ цвета игрока
 badge-menu-symbol-color-player-color-full = Весь бейдж цвета игрока
-badge-menu-view-all = Все бейджи
-badge-menu-all-title = [orange]{ -xcore } — Все бейджи
-badge-menu-all-content = [lightgray]Просмотр всех бейджей, их статуса и описания.
-badge-menu-all-row = [white]{ $badge }[] [gray]-[] [accent]{ $state }[] [gray]-[] { $description }
-badge-clear-button = Снять активный бейдж
 badge-state-system = Системный
 badge-state-system-active = Системный активен
 badge-state-active = Активен
@@ -716,10 +584,6 @@ badge-state-unlocked = Открыт
 badge-state-locked = Закрыт
 badge-set-success = [accent]Активный бейдж установлен: [green]{ $badge }[].
 badge-clear-success = [accent]Активный бейдж снят.
-badge-grant-success = [accent]Бейдж [green]{ $badge }[] выдан игроку [green]{ $nickname }[][gray]#{ $pid }[].
-badge-revoke-success = [accent]Бейдж [green]{ $badge }[] снят у игрока [green]{ $nickname }[][gray]#{ $pid }[].
-badge-already-unlocked = [scarlet]⚠ Бейдж [accent]{ $badge }[scarlet] уже открыт.
-badge-not-owned = [scarlet]⚠ У игрока нет бейджа [accent]{ $badge }[scarlet].
 error-badge-not-found = [scarlet]⚠ Бейдж [accent]{ $badge }[scarlet] не найден.
 error-badge-not-unlocked = [scarlet]⚠ Бейдж [accent]{ $badge }[scarlet] не открыт.
 error-badge-not-selectable = [scarlet]⚠ Бейдж [accent]{ $badge }[scarlet] нельзя выбрать вручную.
@@ -750,77 +614,38 @@ commands-lb-success =
 leaderboard = [blue]Таблица лидеров
 commands-observer-description = Перейти в режим наблюдателя. Это уничтожит вашего текущего юнита и переведёт вас в команду наблюдателей.
 commands-rank-description = Показать ваш ранг или ранг другого игрока.
-commands-rank-content =
-    { $nickname }
-    { $rankTag } [accent]{ $rankName }
-    [gold]Побед: { $points }/{ $requiredPoints }
 commands-ranks-description = Показывает информацию о рангах
-commands-ranks-content =
-    { $rankTag } [accent]{ $rankName }
-    [gold]Требования: [grey]{ $requiredPoints } [accent]побед[]
-commands-ranks-footer = Количество побед увеличивается только при победе над игроком вашего ранга или выше.
 commands-top-description = Топ-игроки
 commands-season-description = Рейтинговый сезон: сколько осталось, ваше место и победители прошлого
 commands-matches-description = Ваши рейтинговые матчи: итоги, изменения рейтинга и с кем вы играли.
 commands-pvp-description = Гайд по MiniPvP: раунд, правила сервера и как считается рейтинг.
-commands-top-hexed-content = [orange]{ $index }. { $nickname }[accent]: [blue]{ $rankName } [cyan]{ $points } []побед
-commands-top-pvp-content = [orange]{ $index }. { $nickname }[accent]: [cyan]{ $rating }
 top-menu-title = [orange]{ -xcore } — Топ игроков: [accent]{ $category }
-top-menu-content =
-    [lightgray]Нажмите на игрока, чтобы открыть его профиль.[]
-    [lightgray]Страница [green]{ $page }[]/[green]{ $totalPages }[] [gold]•[] [lightgray]Игроков: [green]{ $totalEntries }[]
-    { $selfRankLine }
 top-menu-empty =
     [accent]Категория: [green]{ $category }[]
     [gray]Игроков пока нет.
-top-menu-categories-title = [orange]{ -xcore } — Категория топа
-top-menu-categories-content =
-    [lightgray]Выберите параметр рейтинга.[]
-    [lightgray]Текущая: [green]{ $category }[]
-top-menu-category-button = [accent]Категория: [green]{ $category }[]
 top-menu-category-mini-pvp = MiniPvP
 top-menu-category-playtime = Время игры
 top-menu-category-hexed = Hexed
-top-menu-self-rank-known = [lightgray]Ваша позиция: [accent]#{ $rank }[]
-top-menu-self-rank-unknown = [lightgray]Ваша позиция: [gray]не найдена[]
-top-menu-entry-mini-pvp = { $rankLabel } { $leagueIcon } [accent]{ $nickname }[] [gray]—[] [sky]{ $value }[]
 top-menu-entry-playtime = { $rankLabel } [accent]{ $nickname }[] [gray]—[] [green]{ $value }[]
 top-menu-entry-hexed = { $rankLabel } [accent]{ $nickname }[] [gray]—[] [violet]{ $rankName }[] [gold]•[] [cyan]{ $value }[]
 top-menu-total-count = { $count } игроков
-top-menu-btn-find-self = Найти себя
 top-menu-on-this-page = на этой странице
 top-menu-unranked = Вы пока не квалифицированы в этой категории
 top-menu-self-rank-line = Ваша позиция: { $rank }
 top-menu-score-points = { $points } очк.
-top-menu-score-minutes = { $time }
 # ==============================================================================
 # Game Modes (Hexed, PvP, Surrender, AI)
 # ==============================================================================
 commands-surrender-description = Сдаться в Hexed. Это уничтожит вашу текущую команду, уберёт юнита и переведёт вас в команду наблюдателей.
-commands-surrender-success = [green]Вы сдались и теперь наблюдаете за игрой
 commands-observer-success = [green]Теперь вы наблюдаете за игрой
 commands-observer-exit-success = [green]Вы больше не наблюдаете за игрой
 commands-ai-description = Контролировать ИИ
-commands-ai-usage = [red]attack(a) []или [accent]idle(i)
-hexed-popup = [blue]{ DURATION($remaining, style: "timer") }[] до конца игры
-hexed-eliminated = { $nickname } [gold]уничтожен!
-hexed-leaderboard-content = [orange]{ $index }. { $nickname }[accent]: [cyan]{ $hexes } [accent]хексов
 hexed-ranks-newbie = Новичок
 hexed-ranks-regular = Базовый
 hexed-ranks-advanced = Продвинутый
 hexed-ranks-veteran = Ветеран
 hexed-ranks-davastator = Разрушитель
 hexed-ranks-the_legend = Легенда
-hexed-game-over-header = Игра окончена. Победители:
-hexed-game-over-winner-row =
-    [orange]{ $index }. { $name }[][accent]: [cyan]{ $cores } { $cores ->
-        [one] гекс
-        [few] гекса
-        [many] гексов
-       *[other] гекса
-    }
-hexed-game-over-no-winners = Игра окончена. К сожалению, победители не найдены.
-hexed-game-over-restart = Новая игра через 10 секунд…
 rating_league_scrap = Лом
 rating_league_copper = Медь
 rating_league_lead = Свинец
@@ -831,8 +656,6 @@ rating_league_thorium = Торий
 rating_league_plastanium = Пластан
 rating_league_phase_fabric = Фазовая ткань
 rating_league_surge_alloy = Кинетический сплав
-pvp-team-won = Ваша команда победила. Ваш рейтинг увеличился на { $increased }
-pvp-team-lose = Ваша команда проиграла. Ваш рейтинг снижен на { $reduced }
 pvp-match-settlement-win = [accent]■ Итоги матча: [green]Победа![] Ваш рейтинг: [stat]{ $oldRating }[] -> [stat]{ $newRating }[] [green](+{ $delta })[] { $leagueIcon } { $leagueName }
 pvp-match-settlement-loss = [accent]■ Итоги матча: [scarlet]Поражение![] Ваш рейтинг: [stat]{ $oldRating }[] -> [stat]{ $newRating }[] [scarlet]({ $delta })[] { $leagueIcon } { $leagueName }
 pvp-match-settlement-draw = [accent]■ Итоги матча: [yellow]Ничья![] Ваш рейтинг: [stat]{ $oldRating }[] -> [stat]{ $newRating }[] [yellow]({ $delta })[] { $leagueIcon } { $leagueName }
@@ -877,7 +700,6 @@ prize-status-delivered = выдан
 prize-status-failed = администратор разберётся
 season-menu-empty = Рейтинговых сезонов пока нет.
 pvp-hud-status = [accent]MiniPvP[] | [stat]Живые:[] { $teams } | [gray]{ $time }[]
-pvp-leaderboard-content = [orange]{ $index }. { $nickname }[accent]:[cyan] { $rating } [accent]рейтинг
 pvp-you-spectator = [scarlet]Вы выбыли. Пожалуйста, дождитесь следующей игры.
 
 # MiniPvP guide (/pvp info)
@@ -1125,7 +947,6 @@ event-end = Событие [green]{ $name }[] завершилось!
 # ==============================================================================
 error-access-denied = [scarlet]⚠ Доступ запрещен
 error-ip-changed = [scarlet]⚠ Ваш IP адрес изменился. Привилегии администратора были отозваны.
-error-not-enough-params = [scarlet]⚠ Недостаточно параметров
 error-player-not-found = [scarlet]Игрок не найден.
 error-player-not-teammate = [scarlet]⚠ Игрок не в вашей команде
 error-player-admin = [scarlet]⚠ Попытка выгнать администратора ⚠
@@ -1137,35 +958,14 @@ error-playtime-requirement =
         [many] минут
        *[other] минуты
     } для использования этой функции.
-error-globalchat-total-playtime =
-    [scarlet]⚠ Для того чтобы отправить сообщение в глобальный чат, вам необходимо отыграть { $globalChatPlayTime } { $globalChatPlayTime ->
-        [one] минуту
-        [few] минуты
-        [many] минут
-       *[other] минуты
-    }.
-error-votekick-total-playtime =
-    [scarlet]⚠ Для того чтобы проголосовать, вам необходимо отыграть { $votekickPlayTime } { $votekickPlayTime ->
-        [one] минуту
-        [few] минуты
-        [many] минут
-       *[other] минуты
-    }.
 error-vote-yourself = [scarlet]⚠ Вы не можете голосовать за себя.
 error-vote-in-progress = [scarlet]⚠ Голосование уже идет
 error-no-voting = [scarlet]⚠ На данный момент голосование не проводится.
 error-wave-vote-unavailable = [scarlet]⚠ Досрочный запуск новой волны доступен только в режимах с волнами.
-error-no-map = [scarlet]⚠ Карта не выбрана.
 error-map-not-event = [scarlet]⚠ Карта не относится к текущему событию.
 error-map-not-found = [scarlet]⚠ Карта не найдена! [accent]Используйте [cyan]/maps[] для просмотра списка всех доступных карт
-error-maps-empty = [scarlet]⚠ Список карт пуст.
 error-event-not-found = [scarlet]⚠ Событие не найдено! [accent]Используйте [cyan]/events[] для просмотра списка доступных событий.
-error-page-between = [scarlet]⚠ 'страница' должна быть числом между[orange] 1[] и [orange]{ $totalPages }[]
-error-page-number = [scarlet]'страница' должна быть числом.
-error-wrong-number = [scarlet]⚠ Неправильный формат числа
 error-wrong-period-format = [scarlet]⚠ Неправильный формат периода. Пример: 1h 30m, 30 ({ hours })
-error-invalid-id = [scarlet]⚠ Некорректный ID игрока.
-error-spectator = [scarlet]⚠ Вы наблюдатель и не можете использовать эту команду.
 error-admin-password-too-short = [scarlet]⚠ Пароль должен быть длиннее 8 символов
 error-wrong-admin-password = [scarlet]⚠ Неправильный пароль
 error-internal = [scarlet]Внутренняя ошибка сервера
@@ -1193,7 +993,6 @@ ban-menu-confirm-content =
     [white]Причина: [accent]{ $reason }[]
 ban-menu-confirm-action = [scarlet]Забанить игрока
 error-invalid-syntax = [scarlet]⚠ Неверный синтаксис команды. Использование: [lightgray]/'{ $syntax }'.
-error-invalid-sender = [scarlet]⚠ Неверный отправитель команды. Требуется: '[lightgray]{ $type }[]'.
 error-argument-parse-generic = [scarlet]⚠ Ошибка аргумента.
 exception-unexpected = [scarlet]⚠ Внутренняя ошибка при выполнении команды.
 exception-invalid-argument = [scarlet]⚠ Неверный аргумент команды: '{ $cause }'.
@@ -1236,25 +1035,6 @@ mindustry-sender-player-required = [scarlet]⚠ Эту команду могут
 # ==============================================================================
 # Button Status
 # ==============================================================================
-finished = завершено
-finished-neutral = [orange]Завершено
-finished-active = [green]Завершено
-finished-inactive = [red]Завершено
-major = Крупное
-major-neutral = [orange]Крупное
-major-active = [green]Крупное
-major-inactive = [red]Крупное
-active = Активно
-active-neutral = [orange]Активно
-active-active = [green]Активно
-active-inactive = [red]Активно
-admin = Админ
-admin-neutral = [orange]Админ
-admin-active = [green]Админ
-admin-inactive = [red]Админ
-player-leaderboard-active = [green]Лидерборд: включён[]
-player-leaderboard-inactive = [red]Лидерборд: выключен[]
-audit-menu-open = История аудита
 audit-menu-actions-open = Действия
 audit-menu-tab-sanctions = Полученные санкции
 audit-menu-tab-actions = Административные действия
@@ -1277,8 +1057,6 @@ audit-menu-section-time = Время
 audit-menu-field-occurred = Когда
 audit-menu-field-duration = Длительность
 audit-menu-field-expires = Истекает
-audit-menu-btn-revoke = Снять наказание
-audit-menu-revoke-success = Наказание успешно аннулировано.
 audit-menu-status-active = АКТИВНО
 audit-menu-status-expired = ИСТЕКЛО
 audit-menu-status-permanent = НАВСЕГДА
@@ -1316,7 +1094,6 @@ back = Назад
 yes = Да
 no = Нет
 test = Тест
-no-description = Без описания
 site = Сайт
 discord = Discord
 github = GitHub
@@ -1370,7 +1147,6 @@ announcement-help =
 announcement-report =
     [gold]★ [accent]Жалобы XCore [lightgray]» [white]Кто-то гриферит или нарушает правила?
     [lightgray]Пожалуйтесь командой [accent]/report[lightgray] — администрация разберётся!
-
 
 error-only-players = [scarlet]⚠ Эту команду могут использовать только игроки.
 
@@ -1502,7 +1278,6 @@ admin-cmd-announcement-list = [accent]Активные объявления ([go
 admin-cmd-announcement-sent = [accent]Объявление [white]'{ $key }'[accent] отправлено игрокам: [green]{ $count }[accent].
 admin-cmd-announcement-rotated = [accent]Отправлено объявление из ротации: [white]'{ $key }'[accent].
 admin-cmd-announcement-skipped = [scarlet]Объявление пропущено (выключено, нет игроков или игра не идёт).
-
 
 # Materialized player statistics
 player-stats-rebuilding = Статистика пересчитывается.
