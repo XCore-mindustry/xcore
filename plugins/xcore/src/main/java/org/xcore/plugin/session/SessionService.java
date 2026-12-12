@@ -109,15 +109,9 @@ public class SessionService {
     }
 
     /**
-     * Registers a session around data that has already been loaded and settled.
-     *
-     * <p>There is deliberately no {@code registerLogin(Player)} convenience overload: it
-     * would hide a Mongo read behind a call that looks game-thread safe, which is the
-     * mistake this split exists to prevent. Callers load first, then register.
-     *
-     * <p>Game thread only, and deliberately the point at which the session becomes visible
-     * to {@link #get(String)}: the caller has finished writing by then, so no other thread
-     * can observe a half-populated {@link PlayerData}.
+     * Registers a session around data that is already loaded, as loading it here would block.
+     * Game thread only. {@link #get(String)} sees the session from now on, so the caller must have
+     * finished writing to {@code data}.
      */
     public Session registerLogin(Player player, PlayerData data) {
         Session session = createSession(player, data);
@@ -220,14 +214,8 @@ public class SessionService {
     }
 
     /**
-     * Rebuilds the session cache from the authoritative repository.
-     *
-     * <p>This replaces a reload that walked {@link mindustry.gen.Groups#player} from
-     * the Redis subscriber thread while issuing one blocking Mongo query per player.
-     * The list was mutated under iteration, and a reconnect during the reload left a
-     * half-populated cache. The player snapshot is now taken on the game thread, the
-     * queries run on the storage executor, and the rebuilt cache is installed back on
-     * the game thread in a single swap.
+     * Rebuilds the session cache from the repository: players are listed on the game thread, read
+     * on the storage executor, and the new cache replaces the old one on the game thread at once.
      */
     public void reloadCacheAsync(Async async) {
         async.main(() -> {
