@@ -32,7 +32,8 @@ public final class SeasonLifecycleServiceFixture {
     public SeasonLifecycleService build() {
         PluginIdempotencyLedgerFactory ledgers = mock(PluginIdempotencyLedgerFactory.class);
         when(ledgers.create("rating")).thenReturn(ledger);
-        return new SeasonLifecycleService(seasons, resolver, schedule, finalizer, prizes, ledgers, audit, config,
+        var progression = new SeasonProgression(seasons, schedule, finalizer, prizes, ledgers);
+        return new SeasonLifecycleService(seasons, resolver, schedule, progression, prizes, audit, config,
                 async, clock);
     }
 }

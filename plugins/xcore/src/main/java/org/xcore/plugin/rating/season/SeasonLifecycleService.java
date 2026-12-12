@@ -10,9 +10,6 @@ import org.xcore.plugin.common.PLog;
 import org.xcore.plugin.concurrent.Async;
 import org.xcore.plugin.concurrent.ScheduledTasks;
 import org.xcore.plugin.config.TomlSecretsConfig;
-import org.xcore.plugin.integration.idempotency.LedgerClaim;
-import org.xcore.plugin.integration.idempotency.PluginIdempotencyLedger;
-import org.xcore.plugin.integration.idempotency.PluginIdempotencyLedgerFactory;
 import org.xcore.plugin.model.AuditAction;
 import org.xcore.plugin.model.AuditActor;
 import org.xcore.plugin.model.AuditAppendCommand;
@@ -25,10 +22,8 @@ import org.xcore.plugin.rating.ladder.LadderSeasons;
 import org.xcore.plugin.service.moderation.AuditService;
 
 import java.time.Clock;
-import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -38,7 +33,6 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.function.Consumer;
 import java.util.function.UnaryOperator;
 
 /**
@@ -51,20 +45,14 @@ import java.util.function.UnaryOperator;
  */
 @Singleton
 public class SeasonLifecycleService implements LadderSeasons {
-    private static final String LEDGER_ID = "rating";
-    private static final String FINALIZE_OPERATION = "SEASON_FINALIZE";
-    private static final String EVENT_OPERATION = "SEASON_EVENT";
-    /** How long after a season is over its missed events are still delivered. */
-    private static final Duration RECONCILE_WINDOW = Duration.ofDays(7);
     private static final float TICK_SECONDS = 30f;
     private static final int UPDATE_ATTEMPTS = 3;
 
     private final SeasonStore store;
     private final SeasonResolver resolver;
     private final SeasonSchedule schedule;
-    private final SeasonFinalizer finalizer;
+    private final SeasonProgression progression;
     private final SeasonPrizes prizes;
-    private final PluginIdempotencyLedger ledger;
     private final AuditService audit;
     private final TomlSecretsConfig config;
     private final Async async;
@@ -72,18 +60,14 @@ public class SeasonLifecycleService implements LadderSeasons {
 
     private final Map<String, Runnable> seasonChangedCallbacks = new ConcurrentHashMap<>();
     private final List<SeasonObserver> observers = new CopyOnWriteArrayList<>();
-    private final List<SeasonEvents> events = new CopyOnWriteArrayList<>();
     private final Object refreshLock = new Object();
-    /** Events this server knows are delivered, so the reconcile pass does not ask the ledger again. */
-    private final Set<String> announced = ConcurrentHashMap.newKeySet();
     private final ScheduledTasks tasks = new ScheduledTasks(SeasonLifecycleService.class);
 
     public SeasonLifecycleService(SeasonStore store,
                                   SeasonResolver resolver,
                                   SeasonSchedule schedule,
-                                  SeasonFinalizer finalizer,
+                                  SeasonProgression progression,
                                   SeasonPrizes prizes,
-                                  PluginIdempotencyLedgerFactory ledgerFactory,
                                   AuditService audit,
                                   TomlSecretsConfig config,
                                   Async async,
@@ -91,9 +75,8 @@ public class SeasonLifecycleService implements LadderSeasons {
         this.store = store;
         this.resolver = resolver;
         this.schedule = schedule;
-        this.finalizer = finalizer;
+        this.progression = progression;
         this.prizes = prizes;
-        this.ledger = ledgerFactory.create(LEDGER_ID);
         this.audit = audit;
         this.config = config;
         this.async = async;
@@ -115,7 +98,7 @@ public class SeasonLifecycleService implements LadderSeasons {
     }
 
     public void addEvents(SeasonEvents listener) {
-        events.add(Objects.requireNonNull(listener, "listener"));
+        progression.addEvents(listener);
     }
 
     // ------------------------------------------------------------------
@@ -125,15 +108,7 @@ public class SeasonLifecycleService implements LadderSeasons {
     /** Blocking. Performs whatever is due right now and brings this server's view up to date. */
     public void tick() {
         if (!readOnly()) {
-            Instant now = clock.instant();
-            for (Season season : store.open()) {
-                try {
-                    step(season, now);
-                } catch (RuntimeException e) {
-                    Log.err("Season " + season.id() + " could not be advanced", e);
-                }
-            }
-            reconcileEvents(now);
+            progression.advance(seasonChangedCallbacks.keySet(), clock.instant());
         }
         refresh();
     }
@@ -144,167 +119,6 @@ public class SeasonLifecycleService implements LadderSeasons {
         } catch (RuntimeException e) {
             Log.err("Season tick failed", e);
         }
-    }
-
-    private void step(Season season, Instant now) {
-        switch (season.status()) {
-            case ACTIVE -> {
-                if (!now.isBefore(season.endsAt())) {
-                    close(season, now);
-                } else {
-                    claimNotices(season, now);
-                }
-            }
-            case CLOSING -> {
-                openSuccessor(season, now);
-                if (!now.isBefore(season.endsAt().plus(schedule.settlementGrace()))) {
-                    archive(season);
-                }
-            }
-            case ARCHIVED -> {
-            }
-        }
-    }
-
-    /** Ends a season whose deadline has passed and starts the next one. */
-    private void close(Season season, Instant now) {
-        store.update(season, season.close()).ifPresent(closed -> {
-            PLog.info("Season @ is over; waiting @ for matches still settling", closed.id(),
-                    schedule.settlementGrace());
-            openSuccessor(closed, now);
-        });
-    }
-
-    /** Also repairs a close that was interrupted before the next season was stored. */
-    private void openSuccessor(Season closed, Instant now) {
-        int number = closed.number() + 1;
-        if (store.find(closed.ladderId(), number).isPresent()) {
-            return;
-        }
-        Instant startsAt = closed.endsAt();
-        Instant endsAt = schedule.endOf(startsAt);
-        if (!endsAt.isAfter(now)) {
-            // The network was down for longer than a season; do not open one that is already over.
-            endsAt = schedule.endOf(now);
-        }
-        Season opened = Season.opening(closed.ladderId(), number, startsAt, endsAt);
-        if (store.create(opened)) {
-            PLog.info("Season @ has started and runs until @", opened.id(), endsAt);
-            announce(opened, "started", listener -> listener.started(closed, opened));
-        }
-    }
-
-    private void claimNotices(Season season, Instant now) {
-        Set<String> due = schedule.dueNotices(now, season.endsAt());
-        if (season.sentNotices().containsAll(due)) {
-            return;
-        }
-        Set<String> sent = new LinkedHashSet<>(season.sentNotices());
-        sent.addAll(due);
-        store.update(season, season.withSentNotices(sent)).ifPresent(claimed -> {
-            Set<String> fresh = new LinkedHashSet<>(due);
-            fresh.removeAll(season.sentNotices());
-            mostUrgent(fresh).ifPresent(notice -> publish(listener -> listener.noticeDue(claimed, notice)));
-        });
-    }
-
-    /** When several notices fall due together, only the one closest to the end is worth saying. */
-    private Optional<SeasonNotice> mostUrgent(Set<String> keys) {
-        return keys.stream()
-                .map(schedule::notice)
-                .flatMap(Optional::stream)
-                .min(Comparator.comparing(SeasonNotice::lead));
-    }
-
-    private void archive(Season season) {
-        String operationId = "season:" + season.id() + ":finalize";
-        if (!ledger.claim(operationId, FINALIZE_OPERATION, season.id()).acquired()) {
-            return; // Another server is finalising it, or already has.
-        }
-        Season finalized = finalizer.archive(season);
-        // Before the season is stored as archived, so a crash in between is retried with the grants intact.
-        prizes.award(finalized);
-        Season archived = store.update(season, finalized)
-                // Left claimed on purpose: the lease expires and the finalisation is retried.
-                .orElseThrow(() -> new IllegalStateException("Season changed while it was being finalised"));
-        ledger.markCompleted(operationId, season.id());
-        PLog.info("Season @ archived: @ participants, @ matches, podium of @", archived.id(),
-                archived.summary().participants(), archived.summary().matches(), archived.podium().size());
-        announce(archived, "ended", listener -> listener.ended(archived));
-    }
-
-    /**
-     * Delivers a state-changing event at least once. The first server to claim it publishes it
-     * and marks it done; if that server dies before then, or a listener could not pass the event
-     * on, the claim's lease expires and the {@link #reconcileEvents reconcile pass} on any
-     * server publishes it again. Receivers
-     * must therefore tolerate a repeat, which the Discord bot does by remembering what it posted.
-     */
-    private void announce(Season season, String event, Consumer<SeasonEvents> delivery) {
-        String operationId = "season:" + season.id() + ":event:" + event;
-        if (events.isEmpty() || announced.contains(operationId)) {
-            return; // Nobody to tell yet: the reconcile pass tries again once a listener is registered.
-        }
-        try {
-            LedgerClaim claim = ledger.claim(operationId, EVENT_OPERATION, season.id());
-            if (!claim.acquired()) {
-                if (claim.entry() != null && "COMPLETED".equals(claim.entry().status())) {
-                    announced.add(operationId);
-                }
-                return;
-            }
-            if (publish(delivery)) {
-                ledger.markCompleted(operationId, season.id());
-                announced.add(operationId);
-            }
-        } catch (RuntimeException e) {
-            // Left for the next reconcile pass.
-            Log.err("Season " + season.id() + " event '" + event + "' could not be announced", e);
-        }
-    }
-
-    /**
-     * Publishes whatever a transition should have announced but did not, such as when the
-     * server performing it stopped halfway. Covers seasons that are running or ended recently.
-     */
-    private void reconcileEvents(Instant now) {
-        if (events.isEmpty()) {
-            return;
-        }
-        for (String ladderId : seasonChangedCallbacks.keySet()) {
-            try {
-                List<Season> seasons = store.list(ladderId);
-                for (Season season : seasons) {
-                    if (now.isAfter(season.endsAt().plus(schedule.settlementGrace()).plus(RECONCILE_WINDOW))) {
-                        continue;
-                    }
-                    Season previous = seasons.stream()
-                            .filter(candidate -> candidate.number() == season.number() - 1)
-                            .findFirst()
-                            .orElse(null);
-                    announce(season, "started", listener -> listener.started(previous, season));
-                    if (season.status() == SeasonStatus.ARCHIVED) {
-                        announce(season, "ended", listener -> listener.ended(season));
-                    }
-                }
-            } catch (RuntimeException e) {
-                Log.err("Season events of ladder " + ladderId + " could not be reconciled", e);
-            }
-        }
-    }
-
-    /** Whether every listener took the event; one that fails does not stop the others. */
-    private boolean publish(Consumer<SeasonEvents> delivery) {
-        boolean delivered = true;
-        for (SeasonEvents listener : events) {
-            try {
-                delivery.accept(listener);
-            } catch (RuntimeException e) {
-                delivered = false;
-                Log.err("A season event listener failed", e);
-            }
-        }
-        return delivered;
     }
 
     /** Re-reads the open seasons and tells this server's ladders and observers what changed. */
@@ -382,7 +196,7 @@ public class SeasonLifecycleService implements LadderSeasons {
             Instant now = clock.instant();
             for (Season season : store.list(ladderId)) {
                 if (season.active() && !now.isBefore(season.endsAt())) {
-                    close(season, now);
+                    progression.close(season, now);
                 }
             }
         }
@@ -445,7 +259,7 @@ public class SeasonLifecycleService implements LadderSeasons {
             Optional<Season> moved = move(season, newEnd, now, actor, reason);
             if (moved.isPresent()) {
                 recordAudit(season, moved.get(), actor, reason);
-                publish(listener -> listener.rescheduled(season, moved.get(), actor, reason));
+                progression.rescheduled(season, moved.get(), actor, reason);
                 refresh();
                 return moved.get();
             }
@@ -476,9 +290,9 @@ public class SeasonLifecycleService implements LadderSeasons {
             Optional<Season> moved = move(season, now, now, actor, reason);
             if (moved.isPresent()) {
                 recordAudit(season, moved.get(), actor, reason);
-                publish(listener -> listener.rescheduled(season, moved.get(), actor, reason));
+                progression.rescheduled(season, moved.get(), actor, reason);
                 // Losing this race means a tick on another server closed it first.
-                close(moved.get(), now);
+                progression.close(moved.get(), now);
                 refresh();
                 return store.find(ladderId, season.number()).orElse(moved.get());
             }
