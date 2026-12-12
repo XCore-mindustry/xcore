@@ -5,11 +5,13 @@ import jakarta.inject.Singleton;
 import lombok.RequiredArgsConstructor;
 import org.xcore.plugin.common.PLog;
 import org.xcore.plugin.concurrent.Async;
+import org.xcore.plugin.config.TomlXcoreConfig;
 import org.xcore.plugin.database.repository.EventDataRepository;
 import org.xcore.plugin.map.MapRecords;
 import org.xcore.plugin.model.EventData;
 import org.xcore.plugin.session.SessionService;
 
+import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 
@@ -23,8 +25,9 @@ public class EventRotation {
     private final MapRecords maps;
     private final Async async;
     private final SessionService sessions;
+    private final TomlXcoreConfig config;
 
-    private record Snapshot(EventData active, EventData scheduled) {}
+    private record Snapshot(EventData active, List<EventData> scheduled) {}
     // Catalog and match lookups on storage threads also need to see uncommitted changes.
     // Once published, the active event belongs to the snapshot and is never mutated.
     private volatile Snapshot snapshot;
@@ -59,9 +62,15 @@ public class EventRotation {
         return event;
     }
 
-    public EventData due() {
-        var next = snapshot == null ? null : snapshot.scheduled();
-        return next != null && next.plannedStartTime <= System.currentTimeMillis() ? next : null;
+    /** Events whose start time has come, earliest first. The map of one may be missing, so there can be several. */
+    public List<EventData> due() {
+        long now = System.currentTimeMillis();
+        return scheduled().stream().filter(event -> event.plannedStartTime <= now).toList();
+    }
+
+    private List<EventData> scheduled() {
+        var current = snapshot;
+        return current == null ? List.of() : current.scheduled();
     }
 
     /** Called by the storage thread after the editor saved a map or changed the schedule. */
@@ -74,10 +83,15 @@ public class EventRotation {
 
     public void refresh() {
         if (refreshing || !writes.isDone()) return;
+        if (!"event".equals(config.server.name)) {
+            // Nothing refreshes a snapshot on the other servers, so once written they read the store again.
+            snapshot = null;
+            return;
+        }
         refreshing = true;
         long requested = revision;
         async.supply(() -> new Snapshot(events.findActive().orElse(null),
-                events.findNextScheduled().orElse(null))).thenMain((found, error) -> {
+                events.findScheduled())).thenMain((found, error) -> {
             refreshing = false;
             if (requested != revision) {
                 refresh();
@@ -89,13 +103,12 @@ public class EventRotation {
             }
             snapshot = found;
             if (found.active() != null) maps.record(found.active().map);
-            if (found.scheduled() != null) maps.record(found.scheduled().map);
+            for (var event : found.scheduled()) maps.record(event.map);
         });
     }
 
     public void activate(EventData event) {
         var id = java.util.Objects.requireNonNull(event.id, "event id");
-        var next = snapshot == null ? null : snapshot.scheduled();
         event.isActive = true;
         event.isFinished = false;
         long now = System.currentTimeMillis();
@@ -105,13 +118,13 @@ public class EventRotation {
         var active = EventData.builder().id(id).name(event.name).map(event.map)
                 .isActive(true).startTime(now).isTemporary(event.isTemporary)
                 .plannedEndTime(event.plannedEndTime).build();
-        snapshot = new Snapshot(active, next != null && id.equals(next.id) ? null : next);
+        snapshot = new Snapshot(active, scheduled().stream().filter(other -> !id.equals(other.id)).toList());
         maps.record(event.map);
         persist(() -> events.activateEvent(id, now));
     }
 
     public CompletionStage<Void> finish() {
-        snapshot = new Snapshot(null, snapshot == null ? null : snapshot.scheduled());
+        snapshot = new Snapshot(null, scheduled());
         long now = System.currentTimeMillis();
         return persist(() -> events.finishActiveEvent(now));
     }

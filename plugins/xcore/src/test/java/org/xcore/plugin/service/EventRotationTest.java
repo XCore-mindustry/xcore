@@ -4,12 +4,14 @@ import org.bson.types.ObjectId;
 import org.junit.jupiter.api.Test;
 import org.xcore.plugin.concurrent.Async;
 import org.xcore.plugin.concurrent.DeferredStorageExecutor;
+import org.xcore.plugin.config.TomlXcoreConfig;
 import org.xcore.plugin.database.repository.EventDataRepository;
 import org.xcore.plugin.map.MapRecords;
 import org.xcore.plugin.model.EventData;
 import org.xcore.plugin.session.SessionService;
 
 import java.util.ArrayDeque;
+import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -21,7 +23,14 @@ class EventRotationTest {
     private final EventDataRepository events = mock(EventDataRepository.class);
     private final MapRecords maps = mock(MapRecords.class);
     private final SessionService sessions = mock(SessionService.class);
-    private final EventRotation rotation = new EventRotation(events, maps, new Async(storage.executor(), main::add), sessions);
+    private final EventRotation rotation = new EventRotation(events, maps, new Async(storage.executor(), main::add), sessions,
+            config("event"));
+
+    private static TomlXcoreConfig config(String server) {
+        var config = new TomlXcoreConfig();
+        config.server.name = server;
+        return config;
+    }
 
     private static EventData event() {
         return EventData.builder().id(new ObjectId()).map(new ObjectId()).name("Arena").build();
@@ -73,7 +82,7 @@ class EventRotationTest {
     void editingDuringARefreshReadsTheNewScheduleBeforePublishing() {
         var old = event();
         var edited = event();
-        when(events.findNextScheduled()).thenReturn(Optional.of(old), Optional.of(edited));
+        when(events.findScheduled()).thenReturn(List.of(old), List.of(edited));
         rotation.refresh();
         rotation.scheduleChanged();
         storage.runAll();
@@ -82,7 +91,7 @@ class EventRotationTest {
         assertThat(rotation.loaded()).isFalse();
         storage.runAll();
         main.remove().run();
-        assertThat(rotation.due()).isSameAs(edited);
+        assertThat(rotation.due()).containsExactly(edited);
         verify(maps, never()).record(old.map);
     }
 
@@ -94,7 +103,7 @@ class EventRotationTest {
         var future = event();
         future.plannedStartTime = Long.MAX_VALUE;
         when(events.findActive()).thenReturn(Optional.of(expired));
-        when(events.findNextScheduled()).thenReturn(Optional.of(future));
+        when(events.findScheduled()).thenReturn(List.of(future));
         rotation.refresh();
         storage.runAll();
         verifyNoInteractions(maps);
@@ -103,9 +112,28 @@ class EventRotationTest {
         verify(maps).record(future.map);
         assertThat(rotation.activeForRotation()).isNull();
         assertThat(rotation.activeForRotation()).isNull();
-        assertThat(rotation.due()).isNull();
+        assertThat(rotation.due()).isEmpty();
         verify(events, never()).finishActiveEvent(anyLong());
         storage.runAll();
         verify(events).finishActiveEvent(anyLong());
+    }
+
+    @Test
+    void otherServersKeepReadingTheStoreAfterAnEdit() {
+        var survival = new EventRotation(events, maps, new Async(storage.executor(), main::add), sessions, config("survival"));
+        survival.scheduleChanged();
+        main.remove().run();
+        storage.runAll();
+
+        var started = event();
+        when(events.findActive()).thenReturn(Optional.of(started));
+        assertThat(survival.activeForStorage()).isSameAs(started);
+
+        var launched = event();
+        survival.activate(launched);
+        assertThat(survival.activeForStorage().id).isEqualTo(launched.id);
+        storage.runAll();
+        while (!main.isEmpty()) main.remove().run();
+        assertThat(survival.activeForStorage()).isSameAs(started);
     }
 }

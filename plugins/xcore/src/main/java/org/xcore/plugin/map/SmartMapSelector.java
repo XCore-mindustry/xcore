@@ -99,13 +99,13 @@ public class SmartMapSelector implements MapProvider {
                 Map map = findMindustryMap(active.map);
                 if (map != null) return map;
             } else {
-                EventData next = rotation.due();
-                if (next != null) {
+                for (EventData next : rotation.due()) {
                     Map map = findMindustryMap(next.map);
                     if (map != null) {
                         rotation.activate(next);
                         return map;
                     }
+                    Log.warn("Event '@' is due, but its map is not available.", next.name);
                 }
             }
 

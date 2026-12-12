@@ -145,7 +145,7 @@ class SmartMapSelectorHistoryTest {
         var events = mock(EventDataRepository.class);
         var maps = mock(MapDataRepository.class);
         var records = new MapRecords(maps, async);
-        var rotation = new EventRotation(events, records, async, mock(SessionService.class));
+        var rotation = new EventRotation(events, records, async, mock(SessionService.class), config);
         var selector = new SmartMapSelector(config, rotation, records);
         var service = new MapService(rotation, records, config);
         selector.start();
@@ -161,8 +161,10 @@ class SmartMapSelectorHistoryTest {
             Vars.maps.all().add(installed);
             var record = new MapData("Race", "event.msav", "Author", "survival");
             record.id = new ObjectId();
-            var next = EventData.builder().id(new ObjectId()).map(record.id).plannedStartTime(1).build();
-            when(events.findNextScheduled()).thenReturn(Optional.of(next));
+            var next = EventData.builder().id(new ObjectId()).map(record.id).plannedStartTime(2).build();
+            // An earlier event whose map is gone does not hold up the ones after it.
+            var lost = EventData.builder().id(new ObjectId()).map(new ObjectId()).plannedStartTime(1).build();
+            when(events.findScheduled()).thenReturn(java.util.List.of(lost, next));
             when(maps.findById(record.id)).thenReturn(record);
             rotation.refresh();
             storage.runAll();

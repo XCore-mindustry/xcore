@@ -130,16 +130,13 @@ public class EventDataRepository extends DataRepository<EventData> {
     }
 
     /** Include future events so the game thread can check the time at selection. */
-    public Optional<EventData> findNextScheduled() {
-        return Optional.ofNullable(
-            collection.find(and(
+    /** Planned events that have not run yet, earliest first. */
+    public List<EventData> findScheduled() {
+        return collection.find(and(
                 eq("is_active", false),
                 eq("is_finished", false),
                 gt("planned_start_at", 0)
-            ))
-            .sort(new Document("planned_start_at", 1))
-            .first()
-        );
+        )).sort(new Document("planned_start_at", 1)).into(new ArrayList<>());
     }
 
     public Optional<EventData> findActive() {
