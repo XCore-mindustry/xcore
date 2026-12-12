@@ -45,7 +45,7 @@ public class PlayerProfileSettingsService {
 
     public PlayerData findByUuid(String uuid) {
         if (uuid == null || uuid.isBlank()) return null;
-        return playerDataRepository != null ? playerDataRepository.findByUuid(uuid) : null;
+        return playerDataRepository.findByUuid(uuid);
     }
 
     public record NicknameValidationResult(boolean valid, String errorKey, int maxBytes) {

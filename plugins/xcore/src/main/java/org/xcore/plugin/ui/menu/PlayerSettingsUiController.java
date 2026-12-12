@@ -406,10 +406,8 @@ public class PlayerSettingsUiController implements UiController<PlayerSettingsUi
             updated = updated.withUsername(newUsername).withCanChangeUsername(false);
         }
 
-        if (profileSettings != null) {
-            profileSettings.updateCustomNickname(targetData, newNick, true, true);
-            profileSettings.updateDescription(targetData, updated.description() != null ? updated.description().trim() : "");
-        }
+        profileSettings.updateCustomNickname(targetData, newNick, true, true);
+        profileSettings.updateDescription(targetData, updated.description() != null ? updated.description().trim() : "");
 
         String successMsg = t(session, "player-settings-saved");
         return UpdateResult.rerender(updated.withFeedback(successMsg, true));
@@ -422,7 +420,7 @@ public class PlayerSettingsUiController implements UiController<PlayerSettingsUi
                 SettingsModel updated = syncFormValues(model, result);
 
                 String newNick = updated.customNickname() != null ? updated.customNickname().trim() : "";
-                if (!newNick.isEmpty() && profileSettings != null) {
+                if (!newNick.isEmpty()) {
                     var validation = profileSettings.validateCustomNickname(newNick);
                     if (!validation.valid()) {
                         String errKey = validation.errorKey() != null ? validation.errorKey() : "error-nickname-invalid";
@@ -432,7 +430,7 @@ public class PlayerSettingsUiController implements UiController<PlayerSettingsUi
                 }
 
                 String newUsername = updated.usernameDraft() != null ? updated.usernameDraft().trim() : "";
-                boolean renamed = updated.usernameEditable() && profileSettings != null
+                boolean renamed = updated.usernameEditable()
                         && !newUsername.isEmpty() && !newUsername.equalsIgnoreCase(model.username());
                 if (renamed) {
                     var validation = profileSettings.validateUsername(newUsername);
@@ -460,9 +458,7 @@ public class PlayerSettingsUiController implements UiController<PlayerSettingsUi
 
             case SettingsEvent.ResetNickname(var result) -> {
                 SettingsModel updated = syncFormValues(model, result);
-                if (profileSettings != null) {
-                    profileSettings.updateCustomNickname(targetData, "", true, true);
-                }
+                profileSettings.updateCustomNickname(targetData, "", true, true);
                 String resetMsg = t(session, "player-settings-reset-feedback");
                 yield UpdateResult.rerender(updated.withCustomNickname("").withFeedback(resetMsg, true));
             }
@@ -481,17 +477,17 @@ public class PlayerSettingsUiController implements UiController<PlayerSettingsUi
                 updated = switch (setting) {
                     case GLOBAL_CHAT -> {
                         boolean visible = !updated.globalChatVisible();
-                        if (profileSettings != null) profileSettings.updateGlobalChatVisible(targetData, visible);
+                        profileSettings.updateGlobalChatVisible(targetData, visible);
                         yield updated.withGlobalChatVisible(visible);
                     }
                     case DISCORD_RELAY -> {
                         boolean visible = !updated.discordRelayVisible();
-                        if (profileSettings != null) profileSettings.updateDiscordRelayVisible(targetData, visible);
+                        profileSettings.updateDiscordRelayVisible(targetData, visible);
                         yield updated.withDiscordRelayVisible(visible);
                     }
                     case LEADERBOARD -> {
                         boolean shown = !updated.leaderboard();
-                        if (profileSettings != null) profileSettings.updateLeaderboard(targetData, shown);
+                        profileSettings.updateLeaderboard(targetData, shown);
                         yield updated.withLeaderboard(shown);
                     }
                 };
@@ -504,7 +500,7 @@ public class PlayerSettingsUiController implements UiController<PlayerSettingsUi
                 if (updated.identityDisplayMode() == mode) {
                     yield UpdateResult.of(updated);
                 }
-                if (profileSettings != null) profileSettings.updateIdentityDisplayMode(targetData, mode);
+                profileSettings.updateIdentityDisplayMode(targetData, mode);
                 yield UpdateResult.rerender(updated.withIdentityDisplayMode(mode).withFeedback("", true));
             }
 
@@ -512,9 +508,7 @@ public class PlayerSettingsUiController implements UiController<PlayerSettingsUi
                 if (symbolColorMode(model.badgeSymbolColorMode()).equals(mode)) {
                     yield UpdateResult.of(model);
                 }
-                if (profileSettings != null) {
-                    profileSettings.updateBadgeSymbolColorMode(targetData, mode, true, true);
-                }
+                profileSettings.updateBadgeSymbolColorMode(targetData, mode, true, true);
                 yield UpdateResult.rerender(model.withBadgeSymbolColorMode(mode).withFeedback("", true));
             }
 
@@ -528,32 +522,24 @@ public class PlayerSettingsUiController implements UiController<PlayerSettingsUi
                     String err = t(session, "error-badge-not-unlocked");
                     yield UpdateResult.rerender(model.withFeedback("[scarlet]⚠ " + err + "[]", false));
                 }
-                if (profileSettings != null) {
-                    profileSettings.updateActiveBadge(targetData, badge.id(), true, true);
-                }
+                profileSettings.updateActiveBadge(targetData, badge.id(), true, true);
                 yield UpdateResult.rerender(model.withActiveBadge(badge.id()).withFeedback("", true));
             }
 
             case SettingsEvent.UnequipBadge() -> {
-                if (profileSettings != null) {
-                    profileSettings.updateActiveBadge(targetData, "", true, true);
-                }
+                profileSettings.updateActiveBadge(targetData, "", true, true);
                 yield UpdateResult.rerender(model.withActiveBadge("").withFeedback("", true));
             }
 
             case SettingsEvent.SelectLanguage(var code, var result) -> {
                 SettingsModel updated = syncFormValues(model, result);
-                if (profileSettings != null) {
-                    profileSettings.updateLanguage(targetData, code);
-                }
+                profileSettings.updateLanguage(targetData, code);
                 yield UpdateResult.rerender(updated.withLanguage(code).withFeedback("", true));
             }
 
             case SettingsEvent.SelectTranslatorLanguage(var code, var result) -> {
                 SettingsModel updated = syncFormValues(model, result);
-                if (profileSettings != null) {
-                    profileSettings.updateTranslatorLanguage(targetData, code);
-                }
+                profileSettings.updateTranslatorLanguage(targetData, code);
                 yield UpdateResult.rerender(updated.withTranslatorLanguage(code).withFeedback("", true));
             }
 

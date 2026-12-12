@@ -107,7 +107,7 @@ class PlayerSettingsUiControllerTest {
     /** The compiled dialog as the client's DSL, with bundle keys in place of texts. */
     private String dsl(boolean mobile, PlayerSettingsUiController.Tab tab) {
         Session session = createTestSession("uuid-1", mobile);
-        PlayerSettingsUiController controller = new PlayerSettingsUiController(null, null, session, session.data);
+        PlayerSettingsUiController controller = new PlayerSettingsUiController(null, mock(PlayerProfileSettingsService.class), session, session.data);
         VNode root = controller.render(PlayerSettingsUiController.createModel(session, session.data, tab));
         return UiDslWriter.write(new VNodeCompiler(LocalizerResolver.IDENTITY).compile(root));
     }
@@ -115,7 +115,7 @@ class PlayerSettingsUiControllerTest {
     /** A controller that renders with the real texts of {@code language}. */
     private PlayerSettingsUiController translated(String language) {
         Session session = translatedSession(language);
-        return new PlayerSettingsUiController(null, null, session, session.data);
+        return new PlayerSettingsUiController(null, mock(PlayerProfileSettingsService.class), session, session.data);
     }
 
     private Session translatedSession(String language) {
@@ -297,7 +297,7 @@ class PlayerSettingsUiControllerTest {
     @DisplayName("PreviewBadge updates previewBadge in model and rerenders chat preview")
     void previewBadge_updatesPreviewInModel() {
         Session session = createTestSession("uuid-1", false);
-        PlayerSettingsUiController controller = new PlayerSettingsUiController(null, null, session, session.data);
+        PlayerSettingsUiController controller = new PlayerSettingsUiController(null, mock(PlayerProfileSettingsService.class), session, session.data);
         PlayerSettingsUiController.SettingsModel model = PlayerSettingsUiController.createModel(
                 session, session.data, PlayerSettingsUiController.Tab.BADGES
         );
@@ -331,7 +331,7 @@ class PlayerSettingsUiControllerTest {
     @DisplayName("SelectTab preserves form input values typed on previous tab")
     void selectTab_preservesFormValues() {
         Session session = createTestSession("uuid-1", false);
-        PlayerSettingsUiController controller = new PlayerSettingsUiController(null, null, session, session.data);
+        PlayerSettingsUiController controller = new PlayerSettingsUiController(null, mock(PlayerProfileSettingsService.class), session, session.data);
         PlayerSettingsUiController.SettingsModel model = PlayerSettingsUiController.createModel(session, session.data);
 
         MenuResult tabResult = new MenuResult("action:tab:chat");
@@ -505,7 +505,7 @@ class PlayerSettingsUiControllerTest {
     @DisplayName("update on Close invokes controllerContext.close")
     void update_close_invokesContextClose() {
         Session session = createTestSession("uuid-1", false);
-        PlayerSettingsUiController controller = new PlayerSettingsUiController(null, null, session, session.data);
+        PlayerSettingsUiController controller = new PlayerSettingsUiController(null, mock(PlayerProfileSettingsService.class), session, session.data);
         PlayerSettingsUiController.SettingsModel model = PlayerSettingsUiController.createModel(session, session.data);
 
         UpdateResult<PlayerSettingsUiController.SettingsModel> result = controller.update(
