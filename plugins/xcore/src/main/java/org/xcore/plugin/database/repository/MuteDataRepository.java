@@ -88,11 +88,12 @@ public class MuteDataRepository extends DataRepository<MuteData> {
         return collection.deleteOne(eq("uuid", uuid)).getDeletedCount() > 0;
     }
 
-    public CompletionStage<Boolean> deleteAsync(String uuid) {
+    public CompletionStage<Boolean> deleteExpiredAsync(String uuid, java.time.Instant expiry) {
         if (uuid == null) {
             return CompletableFuture.completedFuture(false);
         }
-        return MongoAsync.first(reactiveCollection.deleteOne(eq("uuid", uuid)))
+        return MongoAsync.first(reactiveCollection.deleteOne(com.mongodb.client.model.Filters.and(
+                eq("uuid", uuid), eq("expire_date", expiry))))
                 .thenApply(res -> res != null && res.getDeletedCount() > 0);
     }
 }

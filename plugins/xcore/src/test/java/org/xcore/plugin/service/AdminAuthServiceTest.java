@@ -204,12 +204,15 @@ class AdminAuthServiceTest {
         when(player.getInfo()).thenReturn(new Administration.PlayerInfo());
         var data = new PlayerData("uuid-1", true);
         data.addDeviceToken("one", System.currentTimeMillis() + 60000);
-        liveSession(player, data);
+        var session = liveSession(player, data);
+        session.staffAuthenticated = true;
+        player.admin(true);
         authService.logoutAll(player);
         assertThat(data.deviceTokens).isEmpty();
         assertThat(data.deviceTokenHashes).isEmpty();
         verify(playerDataRepository).revokeAllDeviceTokensAsync("uuid-1");
         verify(playerDataRepository, never()).save(any());
+        assertThat(session.staffAuthenticated).isFalse();
         verify(player).admin(false);
     }
 
