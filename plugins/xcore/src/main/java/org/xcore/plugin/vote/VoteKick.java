@@ -111,9 +111,7 @@ public class VoteKick extends VoteSession {
             );
         }
 
-        if (network != null) {
-            network.post(new ServerActionV1(stripColors(message), config.server.name));
-        }
+        network.post(new ServerActionV1(stripColors(message), config.server.name));
     }
 
     private ModerationVoteKickCreatedV1 buildVoteKickEvent() {
@@ -216,11 +214,9 @@ public class VoteKick extends VoteSession {
         sessionService.broadcast(messageKey, bundleArgs);
         target.kick(Packets.KickReason.vote, (long) secretsConfig.moderation.votekick.banDurationMinutes * 60 * 1000);
 
-        if (network != null) {
-            network.post(buildVoteKickEvent());
-            network.post(new ServerActionV1(
-                    stripColors(systemLocal.format(messageKey, bundleArgs)), config.server.name));
-        }
+        network.post(buildVoteKickEvent());
+        network.post(new ServerActionV1(
+                stripColors(systemLocal.format(messageKey, bundleArgs)), config.server.name));
         onKick.get(target);
     }
 

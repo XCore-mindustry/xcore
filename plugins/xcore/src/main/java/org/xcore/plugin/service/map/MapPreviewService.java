@@ -109,29 +109,17 @@ public class MapPreviewService {
         }
 
         // Capture engine values before dispatching any file reads or rendering.
-        if (async != null) {
-            async.forPlayer(player, () -> loadOrGeneratePngBytes(map, preview), (p, result) -> {
-                if (result.error != null || result.bytes == null) {
-                    onComplete.accept(null, result.error);
-                    return;
-                }
-
-                // Main Thread: register in TextureRegistry and stream to player connection
-                String regionName = imageService.ensureDelivered(p, result.bytes);
-                remember(fileName, regionName, result.bytes);
-                onComplete.accept(regionName, null);
-            });
-        } else {
-            // Fallback for headless tests without Async dispatcher
-            PngResult result = loadOrGeneratePngBytes(map, preview);
-            if (result.bytes != null) {
-                String regionName = imageService.ensureDelivered(player, result.bytes);
-                fileNameToRegion.put(fileName, regionName);
-                onComplete.accept(regionName, null);
-            } else {
+        async.forPlayer(player, () -> loadOrGeneratePngBytes(map, preview), (p, result) -> {
+            if (result.error != null || result.bytes == null) {
                 onComplete.accept(null, result.error);
+                return;
             }
-        }
+
+            // Main Thread: register in TextureRegistry and stream to player connection
+            String regionName = imageService.ensureDelivered(p, result.bytes);
+            remember(fileName, regionName, result.bytes);
+            onComplete.accept(regionName, null);
+        });
     }
 
     /** Keeps a drawn preview; past the limit the least recently used one is forgotten, texture and all. */

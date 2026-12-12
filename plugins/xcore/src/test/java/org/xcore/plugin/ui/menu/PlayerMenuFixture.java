@@ -7,6 +7,7 @@ import org.xcore.plugin.database.repository.GameDataRepository;
 import org.xcore.plugin.database.repository.PlayerDataRepository;
 import org.xcore.plugin.integration.profile.ProfileSectionRegistry;
 import org.xcore.plugin.permission.TargetHierarchy;
+import org.xcore.plugin.permission.TargetHierarchyFixture;
 import org.xcore.plugin.service.PlayerDisplayService;
 import org.xcore.plugin.service.PlayerProfileSettingsService;
 import org.xcore.plugin.session.SessionService;
@@ -31,7 +32,7 @@ public final class PlayerMenuFixture {
     public MenuService menus = mock(MenuService.class);
     public Async async = mock(Async.class);
     public ProfileSectionRegistry sections = new ProfileSectionRegistry();
-    public TargetHierarchy hierarchy = TargetHierarchy.none();
+    public TargetHierarchy hierarchy = TargetHierarchyFixture.none();
     public MatchHistoryMenu matchHistory = mock(MatchHistoryMenu.class);
     public PlayerProfileView profileView = PlayerProfileUiControllerFixture.view();
 

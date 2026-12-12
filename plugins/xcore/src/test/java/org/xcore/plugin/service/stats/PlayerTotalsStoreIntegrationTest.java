@@ -41,7 +41,8 @@ class PlayerTotalsStoreIntegrationTest {
         db.getCollection("games_v2").createIndex(new Document("match_id", 1), new com.mongodb.client.model.IndexOptions().unique(true).sparse(true));
         var config = new TomlXcoreConfig(); config.statistics.enabled = true;
         storage = RealStorageExecutor.create();
-        store = new PlayerTotalsStore(db, new MongoTransactions(client), storage, config, new TomlSecretsConfig(), null);
+        store = new PlayerTotalsStore(db, new MongoTransactions(client), storage, config, new TomlSecretsConfig(),
+                org.mockito.Mockito.mock(org.xcore.plugin.metrics.MetricsService.class, org.mockito.Mockito.RETURNS_DEEP_STUBS));
     }
     @AfterEach void stopStorage() { storage.shutdown(); }
     private Document game(String uuid, long end, boolean win) {

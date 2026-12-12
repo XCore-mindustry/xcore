@@ -1,7 +1,6 @@
 package org.xcore.plugin.database.repository;
 
 import com.mongodb.client.MongoDatabase;
-import org.jspecify.annotations.Nullable;
 import org.xcore.plugin.concurrent.StorageExecutor;
 import org.xcore.plugin.config.TomlSecretsConfig;
 import org.xcore.plugin.database.ReactiveMongoStore;
@@ -22,7 +21,7 @@ public final class GameDataRepositoryFixture {
     /** Statistics off: matches go straight to the games collection. */
     public PlayerTotalsStore totals = mock(PlayerTotalsStore.class);
     public StorageExecutor storage = mock(StorageExecutor.class);
-    public @Nullable MetricsService metrics;
+    public MetricsService metrics = mock(MetricsService.class);
 
     public GameDataRepository build() {
         return new GameDataRepository(database, reactive, secrets, totals, storage, metrics);

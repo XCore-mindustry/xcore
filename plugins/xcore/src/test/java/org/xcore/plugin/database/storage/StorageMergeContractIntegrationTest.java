@@ -135,7 +135,8 @@ class StorageMergeContractIntegrationTest {
         var gameRepository = new GameDataRepositoryFixture();
         gameRepository.database = database;
         gameRepository.secrets = secrets;
-        gameRepository.totals = new PlayerTotalsStore(database, new MongoTransactions(client), storage, config, secrets, null);
+        gameRepository.totals = new PlayerTotalsStore(database, new MongoTransactions(client), storage, config, secrets,
+                org.mockito.Mockito.mock(org.xcore.plugin.metrics.MetricsService.class, org.mockito.Mockito.RETURNS_DEEP_STUBS));
         gameRepository.storage = storage;
         var games = gameRepository.build();
         var bans = new BanDataRepositoryFixture();

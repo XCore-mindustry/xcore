@@ -32,20 +32,8 @@ public class TargetHierarchy {
         this.async = async;
     }
 
-    /** No hierarchy at all: everything here says yes. For tests of what lies behind the check. */
-    public static TargetHierarchy none() {
-        return new TargetHierarchy(null, null, null, null);
-    }
-
-    private boolean enforced() {
-        return permissions != null;
-    }
-
     /** For two players who are both online here. No I/O. */
     public boolean outranks(Player actor, Player target) {
-        if (!enforced()) {
-            return true;
-        }
         return permissions.canTarget(actor, target);
     }
 
@@ -55,9 +43,6 @@ public class TargetHierarchy {
      * {@code whenAllowed} is for.
      */
     public boolean mayTarget(Session actor, String targetUuid) {
-        if (!enforced()) {
-            return true;
-        }
         if (actor == null || actor.player == null || targetUuid == null) {
             return false;
         }
@@ -85,10 +70,6 @@ public class TargetHierarchy {
      * the actor may have lost it in the meantime.
      */
     public void whenAllowed(Session actor, String targetUuid, String node, Runnable action, Runnable denied) {
-        if (!enforced()) {
-            action.run();
-            return;
-        }
         if (actor == null || actor.player == null || targetUuid == null) {
             denied.run();
             return;
@@ -109,10 +90,6 @@ public class TargetHierarchy {
      * always did.
      */
     public void whenAllowed(Session actor, Callable<String> targetUuid, String node, Runnable action, Runnable denied) {
-        if (!enforced()) {
-            action.run();
-            return;
-        }
         if (actor == null || actor.player == null) {
             denied.run();
             return;

@@ -218,9 +218,7 @@ public class MiniPvPRatingSettler {
             notifyPlayer(session, delta);
         }
 
-        if (playerDisplayRefreshService != null) {
-            playerDisplayRefreshService.refreshAll();
-        }
+        playerDisplayRefreshService.refreshAll();
     }
 
     private void notifyPlayer(Session session, TeamEloCalculator.PlayerRatingDelta delta) {
@@ -265,8 +263,6 @@ public class MiniPvPRatingSettler {
             List<TeamEloCalculator.PlayerRatingDelta> deltas,
             Map<String, String> names
     ) {
-        if (gameDataService == null) return;
-
         List<MatchHistoryRecord.MatchParticipantRecord> participants = deltas.stream()
                 .map(delta -> new MatchHistoryRecord.MatchParticipantRecord(
                         delta.uuid(),

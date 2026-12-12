@@ -143,13 +143,4 @@ class TargetHierarchyTest {
         readStore();
         assertThat(outcome).containsExactly("denied");
     }
-
-    @Test
-    @DisplayName("Without roles there is no hierarchy and nothing is read")
-    void legacy() {
-        TargetHierarchy.none().whenAllowed(moderator, "admin", MUTE, () -> outcome.add("allowed"), () -> outcome.add("denied"));
-        TargetHierarchy.none().whenAllowed(moderator, () -> "admin", MUTE, () -> outcome.add("allowed"), () -> outcome.add("denied"));
-
-        assertThat(outcome).containsExactly("allowed", "allowed");
-    }
 }

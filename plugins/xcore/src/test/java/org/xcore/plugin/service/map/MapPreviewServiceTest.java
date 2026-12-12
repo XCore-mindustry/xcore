@@ -18,7 +18,7 @@ class MapPreviewServiceTest {
     @DisplayName("getCachedRegionName returns null when map preview is not in cache")
     void getCachedRegionName_returnsNullWhenNotCached() {
         XcoreImageService imageService = mock(XcoreImageService.class);
-        MapPreviewService service = new MapPreviewService(null, imageService, new org.xcore.plugin.service.map.inspect.DetachedMapReadLock());
+        MapPreviewService service = new MapPreviewService(new org.xcore.plugin.concurrent.Async(org.xcore.plugin.concurrent.InlineStorageExecutor.create(), Runnable::run), imageService, new org.xcore.plugin.service.map.inspect.DetachedMapReadLock());
 
         arc.files.Fi file = mock(arc.files.Fi.class);
         when(file.name()).thenReturn("desert_crossing.msav");
@@ -31,7 +31,7 @@ class MapPreviewServiceTest {
     @DisplayName("requestPreview fast-path delivers cached region directly")
     void requestPreview_fastPathDeliversCachedRegion() {
         XcoreImageService imageService = mock(XcoreImageService.class);
-        MapPreviewService service = new MapPreviewService(null, imageService, new org.xcore.plugin.service.map.inspect.DetachedMapReadLock());
+        MapPreviewService service = new MapPreviewService(new org.xcore.plugin.concurrent.Async(org.xcore.plugin.concurrent.InlineStorageExecutor.create(), Runnable::run), imageService, new org.xcore.plugin.service.map.inspect.DetachedMapReadLock());
 
         Player player = Player.create();
         player.name = "TestPlayer";
@@ -51,7 +51,7 @@ class MapPreviewServiceTest {
     @DisplayName("an evicted preview is forgotten by its map file and drawn again")
     void evictedPreviewIsForgottenByItsMapFile() {
         XcoreImageService imageService = mock(XcoreImageService.class);
-        MapPreviewService service = new MapPreviewService(null, imageService, new org.xcore.plugin.service.map.inspect.DetachedMapReadLock());
+        MapPreviewService service = new MapPreviewService(new org.xcore.plugin.concurrent.Async(org.xcore.plugin.concurrent.InlineStorageExecutor.create(), Runnable::run), imageService, new org.xcore.plugin.service.map.inspect.DetachedMapReadLock());
 
         for (int i = 0; i <= 32; i++) {
             service.remember("map" + i + ".msav", "region" + i, new byte[]{(byte) i});

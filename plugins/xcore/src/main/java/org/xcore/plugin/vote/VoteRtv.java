@@ -77,10 +77,7 @@ public class VoteRtv extends VoteSession {
                 "votes", votes(),
                 "votesRequired", votesRequired()));
 
-        if (mapVoteObserverService != null) {
-            String mapId = target.file != null ? target.file.name() : target.plainName();
-            mapVoteObserverService.notifyVoteProgress(mapId, votes(), votesRequired(), remainingSeconds());
-        }
+        mapVoteObserverService.notifyVoteProgress(mapId(), votes(), votesRequired(), remainingSeconds());
     }
 
     @Override
@@ -91,20 +88,14 @@ public class VoteRtv extends VoteSession {
                     "votes", votes(),
                     "votesRequired", votesRequired()));
 
-            if (mapVoteObserverService != null) {
-                String mapId = target.file != null ? target.file.name() : target.plainName();
-                mapVoteObserverService.notifyVoteProgress(mapId, votes(), votesRequired(), remainingSeconds());
-            }
+            mapVoteObserverService.notifyVoteProgress(mapId(), votes(), votesRequired(), remainingSeconds());
         }
     }
 
     @Override
     public void success() {
         stop();
-        if (mapVoteObserverService != null) {
-            String mapId = target.file != null ? target.file.name() : target.plainName();
-            mapVoteObserverService.notifyVoteEnded(mapId);
-        }
+        mapVoteObserverService.notifyVoteEnded(mapId());
         sessionService.broadcast("rtv-success", args(
                 "mapName", target.name(),
                 "mapLoadDelay", secretsConfig.maps.voting.switchDelaySeconds));
@@ -146,10 +137,7 @@ public class VoteRtv extends VoteSession {
     @Override
     public void roundEnded() {
         stop();
-        if (mapVoteObserverService != null) {
-            String mapId = target.file != null ? target.file.name() : target.plainName();
-            mapVoteObserverService.notifyVoteEnded(mapId);
-        }
+        mapVoteObserverService.notifyVoteEnded(mapId());
     }
 
     /** The identity of a map record, read on the game thread. */
@@ -163,6 +151,10 @@ public class VoteRtv extends VoteSession {
         }
     }
 
+    private String mapId() {
+        return target.file != null ? target.file.name() : target.plainName();
+    }
+
     private int remainingSeconds() {
         return (int) (end.remainingMillis() / 1000L);
     }
@@ -170,20 +162,14 @@ public class VoteRtv extends VoteSession {
     @Override
     public void fail() {
         stop();
-        if (mapVoteObserverService != null) {
-            String mapId = target.file != null ? target.file.name() : target.plainName();
-            mapVoteObserverService.notifyVoteEnded(mapId);
-        }
+        mapVoteObserverService.notifyVoteEnded(mapId());
         sessionService.broadcast("rtv-fail", args("mapName", target.name()));
     }
 
     @Override
     public void cancelByAdmin(Player admin) {
         stop();
-        if (mapVoteObserverService != null) {
-            String mapId = target.file != null ? target.file.name() : target.plainName();
-            mapVoteObserverService.notifyVoteEnded(mapId);
-        }
+        mapVoteObserverService.notifyVoteEnded(mapId());
         sessionService.broadcast("rtv-cancelled", args(
                 "mapName", target.name(),
                 "admin", admin.coloredName()));

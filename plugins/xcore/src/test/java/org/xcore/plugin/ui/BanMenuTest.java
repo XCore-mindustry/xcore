@@ -10,7 +10,7 @@ import org.xcore.plugin.config.TomlSecretsConfig;
 import org.xcore.plugin.concurrent.Async;
 import org.xcore.plugin.concurrent.InlineStorageExecutor;
 import org.xcore.plugin.service.moderation.ModerationActor;
-import org.xcore.plugin.permission.TargetHierarchy;
+import org.xcore.plugin.permission.TargetHierarchyFixture;
 import org.xcore.plugin.localization.Localization;
 import org.xcore.plugin.model.BanData;
 import org.xcore.plugin.model.PlayerData;
@@ -62,7 +62,7 @@ class BanMenuTest {
         when(sessionProvider.get()).thenReturn(sessionService);
         menuService = new MenuService(sessionProvider, gateway);
         banMenu = new BanMenu(new TomlSecretsConfig(), sessionService, moderationService, timeService, menuService,
-                TargetHierarchy.none(), new Async(InlineStorageExecutor.create(), Runnable::run));
+                TargetHierarchyFixture.none(), new Async(InlineStorageExecutor.create(), Runnable::run));
         banMenu.init();
 
         session = session("admin-uuid", 1);

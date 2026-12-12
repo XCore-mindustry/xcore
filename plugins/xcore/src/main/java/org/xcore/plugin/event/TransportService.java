@@ -26,16 +26,11 @@ import org.xcore.plugin.startup.ShutdownOrder;
 import org.xcore.protocol.generated.messages.server.ServerMessages.ServerActionV1;
 import org.xcore.protocol.generated.messages.server.ServerMessages.ServerHeartbeatV1;
 
-import java.net.HttpURLConnection;
-import java.net.URI;
 import java.time.Clock;
 import java.util.List;
 
 @Singleton
 public class TransportService {
-
-    static final long HOST_RESOLUTION_FAILURE_BACKOFF_MS = 300_000L;
-    private static final String PUBLIC_HOST_RESOLVER_URL = "https://api.ipify.org";
 
     private final List<Runnable> registrations;
     private final SecurityTransportHandler securityTransportHandler;
@@ -65,7 +60,7 @@ public class TransportService {
         this.securityTransportHandler = securityTransportHandler;
         this.network = network;
         this.config = config;
-        publicHost = new PublicHostResolver(config, storageExecutor, clock, this::openPublicHostConnection);
+        publicHost = new PublicHostResolver(config, storageExecutor, clock, PublicHostResolver::openConnection);
         registrations = List.of(
                 chatTransportHandler::registerListeners,
                 discordLinkTransportHandler::registerListeners,
@@ -113,7 +108,7 @@ public class TransportService {
                         Groups.player.size(),
                         config.server.playerLimit + Groups.player.count(p -> p.admin),
                         Version.buildString(),
-                        resolveHostAddress(),
+                        publicHost.resolveHostAddress(),
                         Administration.Config.port.num(),
                         desc,
                         mapName,
@@ -139,13 +134,5 @@ public class TransportService {
     private void registerListeners() {
         if (stopped) return;
         registrations.forEach(Runnable::run);
-    }
-
-    String resolveHostAddress() {
-        return publicHost.resolveHostAddress();
-    }
-
-    protected HttpURLConnection openPublicHostConnection() throws Exception {
-        return (HttpURLConnection) URI.create(PUBLIC_HOST_RESOLVER_URL).toURL().openConnection();
     }
 }

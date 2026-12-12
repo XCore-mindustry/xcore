@@ -138,7 +138,7 @@ class MapInspectionServiceTest {
             var previewMap = mock(mindustry.maps.Map.class); when(previewMap.previewFile()).thenReturn(previewFile);
             when(previewMap.plainName()).thenReturn("Fixture");
             var image = mock(XcoreImageService.class); when(image.ensureDelivered(any(), any())).thenReturn("region");
-            var preview = new MapPreviewService(null, image, lock);
+            var preview = new MapPreviewService(new org.xcore.plugin.concurrent.Async(org.xcore.plugin.concurrent.InlineStorageExecutor.create(), Runnable::run), image, lock);
             var downloader = mock(MapDownloader.class);
             Path file = new MsavFixture().write(directory);
             when(downloader.download(anyString(), anyInt())).thenReturn(new MapDownloader.Download(file, "d".repeat(64), (int) Files.size(file)));

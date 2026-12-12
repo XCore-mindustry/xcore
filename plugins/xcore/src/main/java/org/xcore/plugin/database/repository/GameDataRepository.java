@@ -79,11 +79,11 @@ public class GameDataRepository extends DataRepository<GameData> {
 
     private final PlayerTotalsStore totalsStore;
     private final StorageExecutor storage;
-    private final @Nullable MetricsService metrics;
+    private final MetricsService metrics;
 
     @Inject
     public GameDataRepository(MongoDatabase database, ReactiveMongoStore reactiveMongoStore, TomlSecretsConfig secretsConfig,
-                              PlayerTotalsStore totalsStore, StorageExecutor storage, @Nullable MetricsService metrics) {
+                              PlayerTotalsStore totalsStore, StorageExecutor storage, MetricsService metrics) {
         super(database, reactiveMongoStore, COLLECTION_NAME, GameData.class, secretsConfig);
         this.totalsStore = totalsStore;
         this.storage = storage;
@@ -222,7 +222,7 @@ public class GameDataRepository extends DataRepository<GameData> {
     }
 
     private void countWrite(String result) {
-        if (metrics != null) metrics.increment(XcoreMetrics.STATS_WRITES_TOTAL, Tags.of("result", result));
+        metrics.increment(XcoreMetrics.STATS_WRITES_TOTAL, Tags.of("result", result));
     }
 
     public AggregatedPlayerStats aggregatePlayerStats(String uuid) {

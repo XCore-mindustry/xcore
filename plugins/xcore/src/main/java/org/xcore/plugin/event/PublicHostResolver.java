@@ -7,6 +7,7 @@ import org.xcore.plugin.config.TomlXcoreConfig;
 
 import java.io.InputStream;
 import java.net.HttpURLConnection;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.util.concurrent.Callable;
@@ -14,6 +15,9 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 @RequiredArgsConstructor
 final class PublicHostResolver {
+    static final long FAILURE_BACKOFF_MS = 300_000L;
+    private static final String RESOLVER_URL = "https://api.ipify.org";
+
     private final TomlXcoreConfig config;
     private final StorageExecutor storageExecutor;
     private final Clock clock;
@@ -21,6 +25,10 @@ final class PublicHostResolver {
     private volatile String cachedPublicHost;
     private volatile long nextPublicHostResolveAttemptAtMs;
     private final AtomicBoolean hostResolveInFlight = new AtomicBoolean();
+
+    static HttpURLConnection openConnection() throws Exception {
+        return (HttpURLConnection) URI.create(RESOLVER_URL).toURL().openConnection();
+    }
 
     // Heartbeats use the cache while the storage executor performs the lookup.
     String resolveHostAddress() {
@@ -82,7 +90,7 @@ final class PublicHostResolver {
             }
         } catch (Exception ex) {
             Log.warn("Failed to resolve public host via api.ipify.org: @", ex.toString());
-            nextPublicHostResolveAttemptAtMs = clock.millis() + TransportService.HOST_RESOLUTION_FAILURE_BACKOFF_MS;
+            nextPublicHostResolveAttemptAtMs = clock.millis() + FAILURE_BACKOFF_MS;
         }
     }
 
