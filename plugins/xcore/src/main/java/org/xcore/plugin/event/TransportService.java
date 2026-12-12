@@ -4,7 +4,6 @@ import arc.util.Log;
 import io.avaje.inject.PostConstruct;
 import io.avaje.inject.PreDestroy;
 import jakarta.inject.Singleton;
-import lombok.RequiredArgsConstructor;
 import mindustry.core.Version;
 import mindustry.game.EventType;
 import mindustry.gen.Groups;
@@ -27,44 +26,59 @@ import org.xcore.plugin.startup.ShutdownOrder;
 import org.xcore.protocol.generated.messages.server.ServerMessages.ServerActionV1;
 import org.xcore.protocol.generated.messages.server.ServerMessages.ServerHeartbeatV1;
 
-import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URI;
-import java.net.URL;
-import java.nio.charset.StandardCharsets;
 import java.time.Clock;
-import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.List;
 
 @Singleton
-@RequiredArgsConstructor
 public class TransportService {
 
     static final long HOST_RESOLUTION_FAILURE_BACKOFF_MS = 300_000L;
     private static final String PUBLIC_HOST_RESOLVER_URL = "https://api.ipify.org";
 
-    private final ChatTransportHandler chatTransportHandler;
-    private final DiscordLinkTransportHandler discordLinkTransportHandler;
-    private final ModerationTransportHandler moderationTransportHandler;
-    private final MapTransportHandler mapTransportHandler;
-    private final MapListTransportHandler mapListTransportHandler;
-    private final MapInspectTransportHandler mapInspectTransportHandler;
-    private final RatingTransportHandler ratingTransportHandler;
+    private final List<Runnable> registrations;
     private final SecurityTransportHandler securityTransportHandler;
     private final NetworkService network;
     private final TomlXcoreConfig config;
-    private final StorageExecutor storageExecutor;
+    private final PublicHostResolver publicHost;
     private final EventSubscriptions subscriptions = new EventSubscriptions();
     private final Runnable reconnectHook = this::registerListeners;
     private final ScheduledTasks tasks = new ScheduledTasks(TransportService.class);
     private ScheduledTasks.Handle heartbeatTask;
     private volatile boolean stopped;
-    private volatile String cachedPublicHost;
-    private volatile long nextPublicHostResolveAttemptAtMs;
-    private final AtomicBoolean hostResolveInFlight = new AtomicBoolean();
 
-    private final CasesTransportHandler casesTransportHandler;
-    private final MapImageTransportHandler mapImageTransportHandler;
-    private final Clock clock;
+    public TransportService(ChatTransportHandler chatTransportHandler,
+                            DiscordLinkTransportHandler discordLinkTransportHandler,
+                            ModerationTransportHandler moderationTransportHandler,
+                            MapTransportHandler mapTransportHandler,
+                            MapListTransportHandler mapListTransportHandler,
+                            MapInspectTransportHandler mapInspectTransportHandler,
+                            RatingTransportHandler ratingTransportHandler,
+                            SecurityTransportHandler securityTransportHandler,
+                            NetworkService network,
+                            TomlXcoreConfig config,
+                            StorageExecutor storageExecutor,
+                            CasesTransportHandler casesTransportHandler,
+                            MapImageTransportHandler mapImageTransportHandler,
+                            Clock clock) {
+        this.securityTransportHandler = securityTransportHandler;
+        this.network = network;
+        this.config = config;
+        publicHost = new PublicHostResolver(config, storageExecutor, clock, this::openPublicHostConnection);
+        registrations = List.of(
+                chatTransportHandler::registerListeners,
+                discordLinkTransportHandler::registerListeners,
+                moderationTransportHandler::registerListeners,
+                mapTransportHandler::registerListeners,
+                mapListTransportHandler::registerListeners,
+                mapInspectTransportHandler::registerListeners,
+                ratingTransportHandler::registerListeners,
+                securityTransportHandler::registerListeners,
+                casesTransportHandler::registerListeners,
+                mapImageTransportHandler::registerListeners
+        );
+    }
 
     @PostConstruct
     public void init() {
@@ -124,104 +138,14 @@ public class TransportService {
 
     private void registerListeners() {
         if (stopped) return;
-        chatTransportHandler.registerListeners();
-        discordLinkTransportHandler.registerListeners();
-        moderationTransportHandler.registerListeners();
-        mapTransportHandler.registerListeners();
-        mapListTransportHandler.registerListeners();
-        mapInspectTransportHandler.registerListeners();
-        ratingTransportHandler.registerListeners();
-        securityTransportHandler.registerListeners();
-        casesTransportHandler.registerListeners();
-        mapImageTransportHandler.registerListeners();
+        registrations.forEach(Runnable::run);
     }
 
-    /**
-     * Returns the cached public host, or {@code null} if it has not been resolved yet.
-     *
-     * <p>This used to perform the lookup inline, which meant a heartbeat could block the
-     * game thread for the full connect plus read timeout — up to four seconds — every time
-     * the resolver was slow or unreachable. The lookup now runs on the storage executor
-     * and this only reads the cache; a heartbeat published before the first resolution
-     * succeeds simply carries no host, and picks it up on the next one.
-     */
     String resolveHostAddress() {
-        String configuredHost = configuredPublicHostOverride();
-        if (configuredHost != null) {
-            cachedPublicHost = configuredHost;
-            nextPublicHostResolveAttemptAtMs = 0L;
-            return configuredHost;
-        }
-
-        String cached = cachedPublicHost;
-        if (cached != null && !cached.isBlank()) {
-            return cached;
-        }
-
-        schedulePublicHostResolution();
-        return null;
-    }
-
-    /** Starts at most one background resolution, subject to the failure backoff. */
-    private void schedulePublicHostResolution() {
-        long now = clock.millis();
-        if (now < nextPublicHostResolveAttemptAtMs) {
-            return;
-        }
-        if (!hostResolveInFlight.compareAndSet(false, true)) {
-            return;
-        }
-
-        try {
-            storageExecutor.execute(this::runPublicHostResolution);
-        } catch (RuntimeException rejected) {
-            hostResolveInFlight.set(false);
-            Log.warn("Could not schedule public host resolution: @", rejected.toString());
-        }
-    }
-
-    /**
-     * The lookup body, with the in-flight bookkeeping kept in one place so a failed lookup
-     * cannot leave the flag set and silently suppress every later retry.
-     */
-    private void runPublicHostResolution() {
-        try {
-            fetchPublicHost();
-        } finally {
-            hostResolveInFlight.set(false);
-        }
-    }
-
-    private void fetchPublicHost() {
-        try {
-            HttpURLConnection connection = openPublicHostConnection();
-            connection.setRequestMethod("GET");
-            connection.setConnectTimeout(2000);
-            connection.setReadTimeout(2000);
-
-            try (InputStream stream = connection.getInputStream()) {
-                String host = new String(stream.readAllBytes(), StandardCharsets.UTF_8).trim();
-                if (!host.isBlank()) {
-                    cachedPublicHost = host;
-                    nextPublicHostResolveAttemptAtMs = 0L;
-                }
-            }
-        } catch (Exception ex) {
-            Log.warn("Failed to resolve public host via api.ipify.org: @", ex.toString());
-            nextPublicHostResolveAttemptAtMs = clock.millis() + HOST_RESOLUTION_FAILURE_BACKOFF_MS;
-        }
+        return publicHost.resolveHostAddress();
     }
 
     protected HttpURLConnection openPublicHostConnection() throws Exception {
         return (HttpURLConnection) URI.create(PUBLIC_HOST_RESOLVER_URL).toURL().openConnection();
-    }
-
-    private String configuredPublicHostOverride() {
-        if (config.server.publicHostOverride == null) {
-            return null;
-        }
-
-        String normalized = config.server.publicHostOverride.trim();
-        return normalized.isEmpty() ? null : normalized;
     }
 }
