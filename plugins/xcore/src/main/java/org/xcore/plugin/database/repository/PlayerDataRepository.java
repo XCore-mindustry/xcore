@@ -1,6 +1,5 @@
 package org.xcore.plugin.database.repository;
 
-import arc.struct.Seq;
 import com.mongodb.client.MongoCollection;
 import com.mongodb.client.MongoDatabase;
 import org.xcore.plugin.database.MongoAsync;
@@ -16,7 +15,6 @@ import jakarta.inject.Singleton;
 import mindustry.gen.Player;
 import org.bson.Document;
 import org.bson.conversions.Bson;
-import org.xcore.plugin.common.StatusEnum;
 import org.xcore.plugin.config.TomlSecretsConfig;
 import org.xcore.plugin.database.MongoUtils;
 import org.xcore.plugin.database.PagedDataResult;
@@ -28,19 +26,17 @@ import org.xcore.plugin.model.enums.TopCategory;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionStage;
 
 import static com.mongodb.client.model.Filters.eq;
-import static com.mongodb.client.model.Filters.gt;
 import static com.mongodb.client.model.Filters.or;
 import static com.mongodb.client.model.Filters.lt;
-import static com.mongodb.client.model.Sorts.ascending;
-import static com.mongodb.client.model.Sorts.descending;
-import static com.mongodb.client.model.Sorts.orderBy;
 
 @Singleton
 public class PlayerDataRepository extends DataRepository<PlayerData> {
+    private final PlayerLeaderboard leaderboard;
     private final MongoCollection<Document> counters;
     private final com.mongodb.reactivestreams.client.MongoCollection<Document> reactiveCounters;
 
@@ -51,6 +47,7 @@ public class PlayerDataRepository extends DataRepository<PlayerData> {
             TomlSecretsConfig secretsConfig) {
 
         super(database, reactiveMongoStore, "players", PlayerData.class, secretsConfig);
+        this.leaderboard = new PlayerLeaderboard(collection);
         this.counters = database.getCollection("counters");
         this.reactiveCounters = reactiveMongoStore.collection("counters", Document.class);
 
@@ -97,20 +94,20 @@ public class PlayerDataRepository extends DataRepository<PlayerData> {
     }
 
     @Override
-    public java.util.concurrent.CompletionStage<Boolean> saveAsync(PlayerData data) {
-        if (data == null || isReadOnly()) return java.util.concurrent.CompletableFuture.completedFuture(false);
+    public CompletionStage<Boolean> saveAsync(PlayerData data) {
+        if (data == null || isReadOnly()) return CompletableFuture.completedFuture(false);
         var pid = !PlayerPids.isAssigned(data.pid) ? generatePidAsync()
-                : java.util.concurrent.CompletableFuture.completedFuture(data.pid);
+                : CompletableFuture.completedFuture(data.pid);
         return pid.thenCompose(value -> {
             data.pid = value;
             boolean persisted = data.id != null;
             Bson update = playerSaveUpdate(data);
             return MongoAsync.first(reactiveCollection.updateOne(saveFilter(data), update,
                     new com.mongodb.client.model.UpdateOptions().upsert(!persisted))).thenCompose(result -> {
-                if (persisted) return java.util.concurrent.CompletableFuture.completedFuture(result.getMatchedCount() == 1);
+                if (persisted) return CompletableFuture.completedFuture(result.getMatchedCount() == 1);
                 if (result.getUpsertedId() != null) {
                     data.id = result.getUpsertedId().asObjectId().getValue();
-                    return java.util.concurrent.CompletableFuture.completedFuture(true);
+                    return CompletableFuture.completedFuture(true);
                 }
                 return findByUuidAsync(data.uuid).thenApply(stored -> {
                     if (stored != null) data.id = stored.id;
@@ -158,17 +155,13 @@ public class PlayerDataRepository extends DataRepository<PlayerData> {
         return result.getMatchedCount() == 1;
     }
 
-    public java.util.concurrent.CompletionStage<Integer> generatePidAsync() {
+    public CompletionStage<Integer> generatePidAsync() {
         Document find = new Document("_id", "player_id");
         Document update = new Document("$inc", new Document("seq", 1));
         var options = new FindOneAndUpdateOptions().upsert(true).returnDocument(ReturnDocument.AFTER);
 
         return MongoAsync.first(reactiveCounters.findOneAndUpdate(find, update, options))
                 .thenApply(doc -> doc != null ? doc.getInteger("seq", 1) : 1);
-    }
-
-    private int generatePid() {
-        return generatePid(null);
     }
 
     private int generatePid(com.mongodb.client.ClientSession session) {
@@ -221,9 +214,9 @@ public class PlayerDataRepository extends DataRepository<PlayerData> {
         return data == null ? null : data.language;
     }
 
-    public java.util.concurrent.CompletionStage<PlayerData> findByUuidAsync(String uuid) {
+    public CompletionStage<PlayerData> findByUuidAsync(String uuid) {
         if (uuid == null || uuid.isBlank()) {
-            return java.util.concurrent.CompletableFuture.completedFuture(null);
+            return CompletableFuture.completedFuture(null);
         }
         return MongoAsync.first(reactiveCollection.find(eq("uuid", uuid)));
     }
@@ -232,13 +225,13 @@ public class PlayerDataRepository extends DataRepository<PlayerData> {
         return collection.find(eq("pid", id)).first();
     }
 
-    public java.util.concurrent.CompletionStage<PlayerData> findByPidAsync(int id) {
+    public CompletionStage<PlayerData> findByPidAsync(int id) {
         return MongoAsync.first(reactiveCollection.find(eq("pid", id)));
     }
 
-    public java.util.concurrent.CompletionStage<PlayerData> findByUsernameAsync(String username) {
+    public CompletionStage<PlayerData> findByUsernameAsync(String username) {
         if (username == null || username.isBlank()) {
-            return java.util.concurrent.CompletableFuture.completedFuture(null);
+            return CompletableFuture.completedFuture(null);
         }
 
         return MongoAsync.first(
@@ -254,9 +247,9 @@ public class PlayerDataRepository extends DataRepository<PlayerData> {
      * Marks a player as online (or offline) so external services - such as the Discord
      * bot account merge - can refuse to touch an account that is currently in a game.
      */
-    public java.util.concurrent.CompletionStage<Boolean> updateOnlineAsync(String uuid, boolean online, String server) {
+    public CompletionStage<Boolean> updateOnlineAsync(String uuid, boolean online, String server) {
         if (uuid == null || uuid.isBlank() || isReadOnly()) {
-            return java.util.concurrent.CompletableFuture.completedFuture(false);
+            return CompletableFuture.completedFuture(false);
         }
 
         return updateByUuidAsync(uuid, Updates.combine(
@@ -270,9 +263,9 @@ public class PlayerDataRepository extends DataRepository<PlayerData> {
      * Clears every {@code online} flag left behind by a previous server process.
      * Called once on plugin startup, before any session is registered.
      */
-    public java.util.concurrent.CompletionStage<Long> clearOnlineFlagsAsync() {
+    public CompletionStage<Long> clearOnlineFlagsAsync() {
         if (isReadOnly()) {
-            return java.util.concurrent.CompletableFuture.completedFuture(0L);
+            return CompletableFuture.completedFuture(0L);
         }
 
         return MongoAsync.first(reactiveCollection.updateMany(
@@ -285,34 +278,10 @@ public class PlayerDataRepository extends DataRepository<PlayerData> {
         )).thenApply(result -> result == null ? 0L : result.getModifiedCount());
     }
 
-    public List<PlayerData> findByDiscordId(String discordId) {
-        if (discordId == null || discordId.isBlank()) {
-            return List.of();
-        }
-
-        return collection.find(eq("discord_id", discordId)).into(new ArrayList<>());
-    }
-
-    public PlayerData findByDiscordLinkCode(String code) {
-        if (code == null || code.isBlank()) {
-            return null;
-        }
-
-        return collection.find(eq("discord_link_code", code)).first();
-    }
-
-    public boolean updateDiscordLink(String uuid, String discordId, String discordUsername, long linkedAt) {
-        return writeDiscordLink(uuid, null, discordId, discordUsername, linkedAt) != null;
-    }
-
     public PlayerData updateDiscordLink(String uuid, int expectedPid, String discordId, String discordUsername, long linkedAt) {
-        return writeDiscordLink(uuid, expectedPid, discordId, discordUsername, linkedAt);
-    }
-
-    private PlayerData writeDiscordLink(String uuid, Integer expectedPid, String discordId, String discordUsername, long linkedAt) {
         if (uuid == null || uuid.isBlank() || discordId == null || discordId.isBlank() || isReadOnly()) return null;
         var filter = Filters.and(eq("uuid", uuid), or(eq("discord_id", ""), Filters.exists("discord_id", false)));
-        if (expectedPid != null) filter = Filters.and(filter, eq("pid", expectedPid));
+        filter = Filters.and(filter, eq("pid", expectedPid));
         // Preserve a monotonic timestamp across unlink/relink, including different servers in the same millisecond.
         var generation = new Document("$max", List.of(linkedAt,
                 new Document("$add", List.of(new Document("$ifNull", List.of("$discord_link_generation", 0L)), 1L))));
@@ -337,7 +306,7 @@ public class PlayerDataRepository extends DataRepository<PlayerData> {
                         .append("updated_at", System.currentTimeMillis())))).getMatchedCount() > 0;
     }
 
-    public java.util.concurrent.CompletionStage<Boolean> incrementPlayTimeAsync(String uuid, int delta) {
+    public CompletionStage<Boolean> incrementPlayTimeAsync(String uuid, int delta) {
         return updateByUuidAsync(uuid, Updates.inc("total_play_time", delta));
     }
 
@@ -348,7 +317,7 @@ public class PlayerDataRepository extends DataRepository<PlayerData> {
         ));
     }
 
-    public java.util.concurrent.CompletionStage<Boolean> updateConnectionDataAsync(String uuid, String ip, String nickname) {
+    public CompletionStage<Boolean> updateConnectionDataAsync(String uuid, String ip, String nickname) {
         return updateByUuidAsync(uuid, Updates.combine(
                 Updates.set("last_ip", ip),
                 Updates.set("nickname", nickname)
@@ -362,13 +331,13 @@ public class PlayerDataRepository extends DataRepository<PlayerData> {
     }
 
     /** Forgets the password and every remembered device; a new password then needs a staff setup code. */
-    public java.util.concurrent.CompletionStage<Boolean> revokeDeviceTokenAsync(String uuid, String hash) {
+    public CompletionStage<Boolean> revokeDeviceTokenAsync(String uuid, String hash) {
         return updateByUuidAsync(uuid, Updates.combine(
                 Updates.pull("device_token_hashes", hash),
                 Updates.unset("device_tokens." + hash)));
     }
 
-    public java.util.concurrent.CompletionStage<Boolean> revokeAllDeviceTokensAsync(String uuid) {
+    public CompletionStage<Boolean> revokeAllDeviceTokensAsync(String uuid) {
         return updateByUuidAsync(uuid, Updates.combine(
                 Updates.set("device_token_hashes", List.of()),
                 Updates.set("device_tokens", new Document())));
@@ -382,39 +351,39 @@ public class PlayerDataRepository extends DataRepository<PlayerData> {
         ));
     }
 
-    public java.util.concurrent.CompletionStage<Boolean> updateLanguageAsync(String uuid, String language) {
+    public CompletionStage<Boolean> updateLanguageAsync(String uuid, String language) {
         return updateByUuidAsync(uuid, Updates.set("local_language", language));
     }
 
-    public java.util.concurrent.CompletionStage<Boolean> updateTranslatorLanguageAsync(String uuid, String language) {
+    public CompletionStage<Boolean> updateTranslatorLanguageAsync(String uuid, String language) {
         return updateByUuidAsync(uuid, Updates.set("translator_language", language));
     }
 
-    public java.util.concurrent.CompletionStage<Boolean> updateGlobalChatVisibleAsync(String uuid, boolean visible) {
+    public CompletionStage<Boolean> updateGlobalChatVisibleAsync(String uuid, boolean visible) {
         return updateByUuidAsync(uuid, Updates.set("show_global_chat", visible));
     }
 
-    public java.util.concurrent.CompletionStage<Boolean> updateDiscordRelayVisibleAsync(String uuid, boolean visible) {
+    public CompletionStage<Boolean> updateDiscordRelayVisibleAsync(String uuid, boolean visible) {
         return updateByUuidAsync(uuid, Updates.set("show_discord_relay", visible));
     }
 
-    public java.util.concurrent.CompletionStage<Boolean> updateLeaderboardAsync(String uuid, boolean leaderboard) {
+    public CompletionStage<Boolean> updateLeaderboardAsync(String uuid, boolean leaderboard) {
         return updateByUuidAsync(uuid, Updates.set("leaderboard", leaderboard));
     }
 
-    public java.util.concurrent.CompletionStage<Boolean> updateCustomNicknameAsync(String uuid, String customNickname) {
+    public CompletionStage<Boolean> updateCustomNicknameAsync(String uuid, String customNickname) {
         return updateByUuidAsync(uuid, Updates.set("custom_nickname", customNickname));
     }
 
-    public java.util.concurrent.CompletionStage<Boolean> updateDescriptionAsync(String uuid, String description) {
+    public CompletionStage<Boolean> updateDescriptionAsync(String uuid, String description) {
         return updateByUuidAsync(uuid, Updates.set("description", description));
     }
 
-    public java.util.concurrent.CompletionStage<Boolean> setActiveBadgeAsync(String uuid, String badgeId) {
+    public CompletionStage<Boolean> setActiveBadgeAsync(String uuid, String badgeId) {
         return updateByUuidAsync(uuid, Updates.set("active_badge", badgeId));
     }
 
-    public java.util.concurrent.CompletionStage<Boolean> updateBadgeSymbolColorModeAsync(String uuid, String mode) {
+    public CompletionStage<Boolean> updateBadgeSymbolColorModeAsync(String uuid, String mode) {
         return updateByUuidAsync(uuid, Updates.set("badge_symbol_color_mode", mode));
     }
 
@@ -422,48 +391,41 @@ public class PlayerDataRepository extends DataRepository<PlayerData> {
         return updateByUuid(uuid, Updates.addToSet("unlocked_badges", badgeId));
     }
 
-    public java.util.concurrent.CompletionStage<Boolean> addUnlockedBadgeAsync(String uuid, String badgeId) {
+    public CompletionStage<Boolean> addUnlockedBadgeAsync(String uuid, String badgeId) {
         return updateByUuidAsync(uuid, Updates.addToSet("unlocked_badges", badgeId));
     }
 
-    public java.util.concurrent.CompletionStage<Boolean> removeUnlockedBadgeAsync(String uuid, String badgeId) {
+    public CompletionStage<Boolean> removeUnlockedBadgeAsync(String uuid, String badgeId) {
         return updateByUuidAsync(uuid, Updates.pull("unlocked_badges", badgeId));
     }
 
-    public java.util.concurrent.CompletionStage<Boolean> addBlockedPrivateUuidAsync(String uuid, String blockedUuid) {
+    public CompletionStage<Boolean> addBlockedPrivateUuidAsync(String uuid, String blockedUuid) {
         return updateByUuidAsync(uuid, Updates.addToSet("blocked_private_uuids", blockedUuid));
     }
 
-    public java.util.concurrent.CompletionStage<Boolean> removeBlockedPrivateUuidAsync(String uuid, String blockedUuid) {
+    public CompletionStage<Boolean> removeBlockedPrivateUuidAsync(String uuid, String blockedUuid) {
         return updateByUuidAsync(uuid, Updates.pull("blocked_private_uuids", blockedUuid));
     }
 
-    public boolean updateHexedProgress(String uuid, int rank, int points) {
-        return updateByUuid(uuid, Updates.combine(
-                Updates.set("hexed_rank", rank),
-                Updates.set("hexed_points", points)
-        ));
-    }
-
-    public java.util.concurrent.CompletionStage<Boolean> putMapVoteAsync(String uuid, String mapId, boolean like) {
+    public CompletionStage<Boolean> putMapVoteAsync(String uuid, String mapId, boolean like) {
         return updateByUuidAsync(uuid, Updates.set("map_votes." + mapId, like));
     }
 
-    public java.util.concurrent.CompletionStage<Boolean> removeMapVoteAsync(String uuid, String mapId) {
+    public CompletionStage<Boolean> removeMapVoteAsync(String uuid, String mapId) {
         return updateByUuidAsync(uuid, Updates.unset("map_votes." + mapId));
     }
 
-    public java.util.concurrent.CompletionStage<Boolean> putEventVoteAsync(String uuid, String eventId, boolean like) {
+    public CompletionStage<Boolean> putEventVoteAsync(String uuid, String eventId, boolean like) {
         return updateByUuidAsync(uuid, Updates.set("event_votes." + eventId, like));
     }
 
-    public java.util.concurrent.CompletionStage<Boolean> replaceUnlockedBadgesAsync(String uuid, Set<String> unlockedBadges) {
+    public CompletionStage<Boolean> replaceUnlockedBadgesAsync(String uuid, Set<String> unlockedBadges) {
         return updateByUuidAsync(uuid, Updates.set("unlocked_badges", unlockedBadges));
     }
 
-    public java.util.concurrent.CompletionStage<Boolean> updateByUuidAsync(String uuid, Bson update) {
+    public CompletionStage<Boolean> updateByUuidAsync(String uuid, Bson update) {
         if (uuid == null || uuid.isBlank() || update == null || isReadOnly()) {
-            return java.util.concurrent.CompletableFuture.completedFuture(false);
+            return CompletableFuture.completedFuture(false);
         }
 
         return MongoAsync.first(reactiveCollection.updateOne(
@@ -493,31 +455,9 @@ public class PlayerDataRepository extends DataRepository<PlayerData> {
         ).getMatchedCount() > 0;
     }
 
-    public Bson getQuery(Map<String, StatusEnum> filters) {
-        List<Bson> pipeline = new ArrayList<>();
-        if (filters != null) {
-            StatusEnum admin = filters.get("admin");
-            if (admin == StatusEnum.Active) pipeline.add(Filters.eq("is_admin", true));
-            if (admin == StatusEnum.Inactive) pipeline.add(Filters.eq("is_admin", false));
-        }
-        return pipeline.isEmpty() ? new Document() : Filters.and(pipeline);
-    }
-
-    public List<PlayerData> findPage(int skip, int limit, Map<String, StatusEnum> filters) {
-        return collection.find(getQuery(filters))
-                .sort(new Document("pid", -1).append("_id", 1))
-                .skip(skip)
-                .limit(limit)
-                .into(new ArrayList<>());
-    }
-
-    public long count(Map<String, StatusEnum> filters) {
-        return collection.countDocuments(getQuery(filters));
-    }
-
-    public java.util.concurrent.CompletionStage<Long> deleteBotsAsync() {
+    public CompletionStage<Long> deleteBotsAsync() {
         if (isReadOnly()) {
-            return java.util.concurrent.CompletableFuture.completedFuture(0L);
+            return CompletableFuture.completedFuture(0L);
         }
         return MongoAsync.first(reactiveCollection.deleteMany(lt("total_play_time", 2)))
                 .thenApply(result -> result == null ? 0L : result.getDeletedCount());
@@ -527,135 +467,30 @@ public class PlayerDataRepository extends DataRepository<PlayerData> {
         return MongoUtils.search(collection, "nickname", value, limit, page);
     }
 
-    public Seq<PlayerData> findLeaders(String... fields) {
-        return Seq.with(collection.find().sort(descending(fields)).limit(10));
-    }
-
     public long countTopEntries() {
         return collection.countDocuments();
     }
 
     public LeaderboardSlice<PlayerData> findTopSlice(TopCategory category, LeaderboardCursor cursor, int limit) {
-        int normalizedLimit = normalizeLeaderboardLimit(limit);
-        Bson effectiveFilter = leaderboardCursorFilter(category, cursor);
-
-        var iterable = effectiveFilter == null ? collection.find() : collection.find(effectiveFilter);
-        var data = iterable
-                .sort(leaderboardSort(category))
-                .limit(normalizedLimit + 1)
-                .into(new ArrayList<>());
-
-        boolean hasNext = data.size() > normalizedLimit;
-        if (hasNext) {
-            data.removeLast();
-        }
-
-        LeaderboardCursor nextCursor = null;
-        if (hasNext && !data.isEmpty()) {
-            nextCursor = leaderboardCursor(category, data.getLast());
-        }
-
-        return new LeaderboardSlice<>(List.copyOf(data), hasNext, nextCursor);
+        return leaderboard.findTopSlice(category, cursor, limit);
     }
 
     public Integer findTopRank(TopCategory category, PlayerData playerData) {
-        if (playerData == null || playerData.uuid == null || playerData.uuid.isBlank()) {
-            return null;
-        }
-
-        if (collection.find(eq("uuid", playerData.uuid)).first() == null) {
-            return null;
-        }
-
-        long aheadCount = collection.countDocuments(higherRankFilter(category, playerData));
-        return Math.toIntExact(aheadCount + 1);
-    }
-
-    private Bson leaderboardSort(TopCategory category) {
-        return switch (category) {
-            case HEXED -> orderBy(descending("hexed_rank"), descending("hexed_points"), ascending("pid"));
-            case PLAYTIME -> orderBy(descending("total_play_time"), ascending("pid"));
-        };
-    }
-
-    private Bson higherRankFilter(TopCategory category, PlayerData playerData) {
-        return switch (category) {
-            case HEXED -> Filters.or(
-                    gt("hexed_rank", playerData.hexedRank),
-                    Filters.and(
-                            eq("hexed_rank", playerData.hexedRank),
-                            gt("hexed_points", playerData.hexedPoints)
-                    ),
-                    Filters.and(
-                            eq("hexed_rank", playerData.hexedRank),
-                            eq("hexed_points", playerData.hexedPoints),
-                            lt("pid", playerData.pid)
-                    )
-            );
-            case PLAYTIME -> Filters.or(
-                    gt("total_play_time", playerData.totalPlayTime),
-                    Filters.and(
-                            eq("total_play_time", playerData.totalPlayTime),
-                            lt("pid", playerData.pid)
-                    )
-            );
-        };
-    }
-
-    private static int normalizeLeaderboardLimit(int limit) {
-        if (limit <= 0) {
-            return 10;
-        }
-        return Math.min(limit, 100);
-    }
-
-    private Bson leaderboardCursorFilter(TopCategory category, LeaderboardCursor cursor) {
-        if (cursor == null || !cursor.isValid()) {
-            return null;
-        }
-
-        return switch (category) {
-            case PLAYTIME -> Filters.or(
-                    lt("total_play_time", cursor.primaryValue()),
-                    Filters.and(
-                            eq("total_play_time", cursor.primaryValue()),
-                            gt("pid", cursor.pid())
-                    )
-            );
-            case HEXED -> Filters.or(
-                    lt("hexed_rank", cursor.primaryValue()),
-                    Filters.and(
-                            eq("hexed_rank", cursor.primaryValue()),
-                            lt("hexed_points", cursor.secondaryValue())
-                    ),
-                    Filters.and(
-                            eq("hexed_rank", cursor.primaryValue()),
-                            eq("hexed_points", cursor.secondaryValue()),
-                            gt("pid", cursor.pid())
-                    )
-            );
-        };
-    }
-
-    private LeaderboardCursor leaderboardCursor(TopCategory category, PlayerData playerData) {
-        return switch (category) {
-            case PLAYTIME -> new LeaderboardCursor(playerData.totalPlayTime, 0, playerData.pid);
-            case HEXED -> new LeaderboardCursor(playerData.hexedRank, playerData.hexedPoints, playerData.pid);
-        };
+        return leaderboard.findTopRank(category, playerData);
     }
 
     public List<PlayerData> findAllWithMapVotes() {
         return collection.find(Filters.exists("map_votes", true)).into(new ArrayList<>());
     }
 
-    public java.util.concurrent.CompletionStage<Boolean> updateUsernameAsync(String uuid, String username, boolean canChangeUsername) {
+    public CompletionStage<Boolean> updateUsernameAsync(String uuid, String username, boolean canChangeUsername) {
         return updateByUuidAsync(uuid, Updates.combine(
                 Updates.set("username", username == null ? "" : username),
                 Updates.set("can_change_username", canChangeUsername)
         ));
     }
 
-    public boolean updateIdentityDisplayMode(String uuid, org.xcore.plugin.model.enums.IdentityDisplayMode mode) {
-        return updateByUuid(uuid, com.mongodb.client.model.Updates.set("identity_display_mode", mode != null ? mode.name() : "PID"));
+    public CompletionStage<Boolean> updateIdentityDisplayModeAsync(String uuid, org.xcore.plugin.model.enums.IdentityDisplayMode mode) {
+        return updateByUuidAsync(uuid, Updates.set("identity_display_mode", mode != null ? mode.name() : "PID"));
     }
 }

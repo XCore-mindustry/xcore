@@ -229,7 +229,7 @@ public class PlayerProfileSettingsService {
     public void updateIdentityDisplayMode(PlayerData targetData, org.xcore.plugin.model.enums.IdentityDisplayMode mode) {
         mutate(targetData,
                 data -> data.identityDisplayMode = mode,
-                data -> playerDataRepository.updateIdentityDisplayMode(data.uuid, mode),
+                data -> playerDataRepository.updateIdentityDisplayModeAsync(data.uuid, mode),
                 null,
                 false,
                 false);

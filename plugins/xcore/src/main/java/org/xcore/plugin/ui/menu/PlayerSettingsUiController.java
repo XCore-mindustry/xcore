@@ -12,17 +12,13 @@ import org.xcore.plugin.service.PlayerProfileSettingsService;
 import org.xcore.plugin.session.Session;
 import org.xcore.plugin.ui.kit.Accent;
 import org.xcore.plugin.ui.kit.Screen;
-import org.xcore.ui.Lens;
 import org.xcore.ui.VNode;
-import org.xcore.ui.form.FormSchema;
-import org.xcore.ui.form.ValueCodec;
 import org.xcore.ui.runtime.ControllerContext;
 import org.xcore.ui.runtime.UiController;
 import org.xcore.ui.runtime.UpdateResult;
 
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
@@ -187,7 +183,7 @@ public class PlayerSettingsUiController implements UiController<PlayerSettingsUi
 
     static final String USERNAME_CHECK = "username-check";
 
-    private final PlayerMenu menu;
+    private final PlayerSettingsForm form;
     private final PlayerProfileSettingsService profileSettings;
     private final Session session;
     private final PlayerSettingsView view;
@@ -197,7 +193,7 @@ public class PlayerSettingsUiController implements UiController<PlayerSettingsUi
                                       PlayerProfileSettingsService profileSettings,
                                       Session session,
                                       PlayerData targetData) {
-        this.menu = menu;
+        this.form = new PlayerSettingsForm(menu, profileSettings, session, targetData);
         this.profileSettings = profileSettings;
         this.session = session;
         this.view = new PlayerSettingsView(session);
@@ -264,46 +260,23 @@ public class PlayerSettingsUiController implements UiController<PlayerSettingsUi
     }
 
     public static String resolvePlayerColorHex(Session session, PlayerData targetData) {
-        boolean isSelf = session != null && session.data != null && targetData != null && Objects.equals(session.data.uuid, targetData.uuid);
-        if (isSelf && session.player != null && session.player.color != null) {
-            String colStr = session.player.color.toString();
-            if (colStr != null && colStr.length() >= 6) {
-                String hex = colStr.substring(0, 6);
-                if (!"ffffff".equalsIgnoreCase(hex) && !"000000".equalsIgnoreCase(hex)) {
-                    return hex.toUpperCase(Locale.ROOT);
-                }
-            }
-        }
+        boolean isSelf = session != null && session.data != null && targetData != null
+                && Objects.equals(session.data.uuid, targetData.uuid);
+        String color = isSelf && session.player != null && session.player.color != null
+                ? session.player.color.toString() : null;
+        String hex = color != null && color.length() >= 6 ? color.substring(0, 6).toUpperCase(Locale.ROOT) : null;
+        if (hex != null && !"FFFFFF".equals(hex) && !"000000".equals(hex)) return hex;
+
         String name = targetData != null && targetData.customNickname != null && !targetData.customNickname.isBlank()
                 ? targetData.customNickname
                 : (targetData != null && targetData.nickname != null ? targetData.nickname : "");
-        var m = HEX_COLOR_PATTERN.matcher(name);
-        if (m.find()) {
-            return m.group(1).toUpperCase(Locale.ROOT);
-        }
-        if (isSelf && session.player != null && session.player.color != null) {
-            String colStr = session.player.color.toString();
-            if (colStr != null && colStr.length() >= 6) {
-                return colStr.substring(0, 6).toUpperCase(Locale.ROOT);
-            }
-        }
-        return "FFD37F";
+        var match = HEX_COLOR_PATTERN.matcher(name);
+        if (match.find()) return match.group(1).toUpperCase(Locale.ROOT);
+        return hex != null ? hex : "FFD37F";
     }
 
-    /**
-     * The text fields of the settings. A press carries the fields of the build its button came
-     * from (a button a patch built, only that patch's); the rest keep their value.
-     */
-    private static final FormSchema<SettingsModel> FORM = new FormSchema<SettingsModel>()
-            .bind("field_nickname", Lens.of(SettingsModel::customNickname, SettingsModel::withCustomNickname),
-                    ValueCodec.string(), List.of())
-            .bind("field_description", Lens.of(SettingsModel::description, SettingsModel::withDescription),
-                    ValueCodec.string(), List.of())
-            .bind("field_username", Lens.of(SettingsModel::usernameDraft, SettingsModel::withUsernameDraft),
-                    ValueCodec.string(), List.of());
-
     public static SettingsModel syncFormValues(SettingsModel current, MenuResult result) {
-        return result == null ? current : FORM.apply(current, result).model();
+        return PlayerSettingsForm.syncFormValues(current, result);
     }
 
     public static String resolveLanguageDisplay(String code, Localization local) {
@@ -359,102 +332,29 @@ public class PlayerSettingsUiController implements UiController<PlayerSettingsUi
     }
 
     public static String buildChatPreviewText(SettingsModel model, Localization local) {
-        StringBuilder sb = new StringBuilder();
+        StringBuilder preview = new StringBuilder();
+        if (model.isAdmin()) preview.append(Badge.ADMIN.tag()).append(" ");
 
-        // 1. Admin badge (if admin)
-        if (model.isAdmin()) {
-            sb.append(Badge.ADMIN.tag()).append(" ");
+        Badge badge = Badge.byId(model.previewBadge() != null && !model.previewBadge().isBlank()
+                ? model.previewBadge() : model.activeBadge());
+        if (badge != null) {
+            preview.append(renderBadgeTagExact(badge, model.badgeSymbolColorMode(), model.playerColorHex())).append(" ");
         }
 
-        // 2. Active or previewed badge
-        String badgeId = model.previewBadge() != null && !model.previewBadge().isBlank()
-                ? model.previewBadge()
-                : model.activeBadge();
-
-        if (badgeId != null && !badgeId.isBlank()) {
-            Badge b = Badge.byId(badgeId);
-            if (b != null) {
-                sb.append(renderBadgeTagExact(b, model.badgeSymbolColorMode(), model.playerColorHex())).append(" ");
-            }
-        }
-
-        // 3. Player name (preserving existing color tags, or prepending [accent] if plain)
-        String rawName = model.customNickname() != null && !model.customNickname().isBlank()
-                ? model.customNickname()
-                : (model.nickname() != null && !model.nickname().isBlank() ? model.nickname() : t(local, "player-menu-player"));
-
-        if (rawName.startsWith("[")) {
-            sb.append(rawName);
-        } else {
-            sb.append("[accent]").append(rawName);
-        }
-
-        // 4. Message suffix
-        sb.append("[white][lightgray]: [white]").append(t(local, "player-settings-chat-preview-message")).append("[]");
-
-        return sb.toString();
-    }
-
-    /** Saves what the profile tab holds; {@code renamed} once the new username is known to be free. */
-    private UpdateResult<SettingsModel> commitSave(SettingsModel updated, boolean renamed) {
-        String newNick = updated.customNickname() != null ? updated.customNickname().trim() : "";
-        updated = updated.withCustomNickname(newNick);
-
-        if (renamed) {
-            String newUsername = updated.usernameDraft().trim();
-            profileSettings.updateUsername(targetData, newUsername);
-            updated = updated.withUsername(newUsername).withCanChangeUsername(false);
-        }
-
-        profileSettings.updateCustomNickname(targetData, newNick, true, true);
-        profileSettings.updateDescription(targetData, updated.description() != null ? updated.description().trim() : "");
-
-        String successMsg = t(session, "player-settings-saved");
-        return UpdateResult.rerender(updated.withFeedback(successMsg, true));
+        String name = model.customNickname();
+        if (name == null || name.isBlank()) name = model.nickname();
+        if (name == null || name.isBlank()) name = t(local, "player-menu-player");
+        if (!name.startsWith("[")) preview.append("[accent]");
+        return preview.append(name).append("[white][lightgray]: [white]")
+                .append(t(local, "player-settings-chat-preview-message")).append("[]").toString();
     }
 
     @Override
     public UpdateResult<SettingsModel> update(SettingsModel model, SettingsEvent event, ControllerContext ctx) {
         return switch (event) {
-            case SettingsEvent.Save(MenuResult result) -> {
-                SettingsModel updated = syncFormValues(model, result);
-
-                String newNick = updated.customNickname() != null ? updated.customNickname().trim() : "";
-                if (!newNick.isEmpty()) {
-                    var validation = profileSettings.validateCustomNickname(newNick);
-                    if (!validation.valid()) {
-                        String errKey = validation.errorKey() != null ? validation.errorKey() : "error-nickname-invalid";
-                        String localizedErr = t(session, errKey, Map.of("max", validation.maxBytes()));
-                        yield UpdateResult.rerender(updated.withFeedback("[scarlet]⚠ " + localizedErr + "[]", false));
-                    }
-                }
-
-                String newUsername = updated.usernameDraft() != null ? updated.usernameDraft().trim() : "";
-                boolean renamed = updated.usernameEditable()
-                        && !newUsername.isEmpty() && !newUsername.equalsIgnoreCase(model.username());
-                if (renamed) {
-                    var validation = profileSettings.validateUsername(newUsername);
-                    if (!validation.valid()) {
-                        yield UpdateResult.rerender(updated.withFeedback(
-                                "[scarlet]⚠ " + t(session, validation.errorKey()) + "[]", false));
-                    }
-                    // Whether another player holds the name is read off the game thread; the save goes on in UsernameChecked.
-                    yield UpdateResult.of(updated).effect(USERNAME_CHECK, menu.checkUsername(newUsername, updated));
-                }
-                yield commitSave(updated, false);
-            }
-
-            case SettingsEvent.UsernameChecked(SettingsModel saving, boolean failed, String holderUuid) -> {
-                if (failed) {
-                    yield UpdateResult.rerender(saving.withFeedback(
-                            "[scarlet]⚠ " + t(session, "error-processing-request") + "[]", false));
-                }
-                if (holderUuid != null && !Objects.equals(holderUuid, targetData.uuid)) {
-                    yield UpdateResult.rerender(saving.withFeedback(
-                            "[scarlet]⚠ " + t(session, "error-username-taken") + "[]", false));
-                }
-                yield commitSave(saving, true);
-            }
+            case SettingsEvent.Save(var result) -> form.save(model, result);
+            case SettingsEvent.UsernameChecked(var saving, boolean failed, String holderUuid) ->
+                    form.usernameChecked(saving, failed, holderUuid);
 
             case SettingsEvent.ResetNickname(var result) -> {
                 SettingsModel updated = syncFormValues(model, result);
@@ -559,61 +459,36 @@ public class PlayerSettingsUiController implements UiController<PlayerSettingsUi
         // A close of the dialog never reaches here; the session ends it.
         if (result == null || result.wasCancelled()) return null;
 
-        String res = result.result;
+        String action = result.result;
+        return switch (action) {
+            case "action:save" -> new SettingsEvent.Save(result);
+            case "action:reset_nick" -> new SettingsEvent.ResetNickname(result);
+            case "action:unequip_badge" -> new SettingsEvent.UnequipBadge();
+            default -> parseChoice(action, result);
+        };
+    }
 
-        if ("action:save".equals(res)) return new SettingsEvent.Save(result);
-        if ("action:reset_nick".equals(res)) return new SettingsEvent.ResetNickname(result);
-        if ("action:symbol_color:default".equals(res)) return new SettingsEvent.SelectSymbolColorMode("default");
-        if ("action:symbol_color:player-color".equals(res)) return new SettingsEvent.SelectSymbolColorMode("player-color");
-        if ("action:symbol_color:player-color-full".equals(res)) return new SettingsEvent.SelectSymbolColorMode("player-color-full");
-        if ("action:unequip_badge".equals(res)) return new SettingsEvent.UnequipBadge();
-
-        if (res.startsWith("action:tab:")) {
-            String tabStr = res.substring("action:tab:".length()).toUpperCase(Locale.ROOT);
-            try {
-                Tab tab = Tab.valueOf(tabStr);
-                return new SettingsEvent.SelectTab(tab, result);
-            } catch (IllegalArgumentException ignored) {}
+    private static SettingsEvent parseChoice(String action, MenuResult result) {
+        if (!action.startsWith("action:")) return null;
+        int separator = action.indexOf(':', "action:".length());
+        if (separator < 0) return null;
+        String value = action.substring(separator + 1);
+        try {
+            return switch (action.substring("action:".length(), separator)) {
+                case "tab" -> new SettingsEvent.SelectTab(Tab.valueOf(value.toUpperCase(Locale.ROOT)), result);
+                case "toggle" -> new SettingsEvent.Toggle(Setting.valueOf(value.toUpperCase(Locale.ROOT)), result);
+                case "identity_mode" -> new SettingsEvent.SelectIdentityDisplayMode(
+                        IdentityDisplayMode.valueOf(value.toUpperCase(Locale.ROOT)), result);
+                case "badges_filter" -> new SettingsEvent.SelectBadgesFilter(BadgesFilter.valueOf(value.toUpperCase(Locale.ROOT)));
+                case "symbol_color" -> symbolColorMode(value).equals(value) ? new SettingsEvent.SelectSymbolColorMode(value) : null;
+                case "preview_badge" -> new SettingsEvent.PreviewBadge(value);
+                case "equip_badge" -> new SettingsEvent.EquipBadge(value);
+                case "select_lang" -> new SettingsEvent.SelectLanguage(value, result);
+                case "select_translator" -> new SettingsEvent.SelectTranslatorLanguage(value, result);
+                default -> null;
+            };
+        } catch (IllegalArgumentException unknownChoice) {
+            return null;
         }
-
-        if (res.startsWith("action:toggle:")) {
-            String name = res.substring("action:toggle:".length()).toUpperCase(Locale.ROOT);
-            try {
-                return new SettingsEvent.Toggle(Setting.valueOf(name), result);
-            } catch (IllegalArgumentException ignored) {}
-        }
-
-        if (res.startsWith("action:identity_mode:")) {
-            String name = res.substring("action:identity_mode:".length()).toUpperCase(Locale.ROOT);
-            try {
-                return new SettingsEvent.SelectIdentityDisplayMode(IdentityDisplayMode.valueOf(name), result);
-            } catch (IllegalArgumentException ignored) {}
-        }
-
-        if (res.startsWith("action:badges_filter:")) {
-            String fStr = res.substring("action:badges_filter:".length()).toUpperCase(Locale.ROOT);
-            try {
-                BadgesFilter f = BadgesFilter.valueOf(fStr);
-                return new SettingsEvent.SelectBadgesFilter(f);
-            } catch (IllegalArgumentException ignored) {}
-        }
-
-        if (res.startsWith("action:preview_badge:")) {
-            return new SettingsEvent.PreviewBadge(res.substring("action:preview_badge:".length()));
-        }
-
-        if (res.startsWith("action:equip_badge:")) {
-            return new SettingsEvent.EquipBadge(res.substring("action:equip_badge:".length()));
-        }
-
-        if (res.startsWith("action:select_lang:")) {
-            return new SettingsEvent.SelectLanguage(res.substring("action:select_lang:".length()), result);
-        }
-
-        if (res.startsWith("action:select_translator:")) {
-            return new SettingsEvent.SelectTranslatorLanguage(res.substring("action:select_translator:".length()), result);
-        }
-
-        return null;
     }
 }
