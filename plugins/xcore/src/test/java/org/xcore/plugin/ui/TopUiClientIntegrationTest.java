@@ -25,6 +25,7 @@ import org.xcore.plugin.session.Session;
 import org.xcore.plugin.session.SessionService;
 import org.xcore.plugin.ui.menu.PlayerMenu;
 import org.xcore.plugin.ui.menu.TopMenu;
+import org.xcore.plugin.ui.menu.TopView;
 import org.xcore.testkit.ui.DeterministicUiLoop;
 
 import java.util.List;
@@ -92,7 +93,7 @@ class TopUiClientIntegrationTest {
         TopMenuService topMenuService = new TopMenuService(tomlConfig, playerRepo, cacheService, registry);
 
         topMenu = new TopMenu(new TomlSecretsConfig(), sessionService, menuService, topMenuService, playerMenu, registry,
-                new org.xcore.plugin.concurrent.Async(org.xcore.plugin.concurrent.InlineStorageExecutor.create(), Runnable::run));
+                new org.xcore.plugin.concurrent.Async(org.xcore.plugin.concurrent.InlineStorageExecutor.create(), Runnable::run), new TopView());
         topMenu.init();
 
         Player player = Player.create();

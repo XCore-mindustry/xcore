@@ -2,6 +2,7 @@ package org.xcore.plugin.ui.menu;
 
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
+import org.xcore.plugin.concurrent.Async;
 import org.xcore.plugin.config.TomlSecretsConfig;
 import org.xcore.plugin.model.PlayerData;
 import org.xcore.plugin.service.moderation.AuditService;
@@ -14,15 +15,21 @@ public class AuditHistoryMenu extends Menu {
 
     private final AuditService auditService;
     private final MenuService menuService;
+    private final Async async;
+    private final AuditHistoryView view;
 
     @Inject
     public AuditHistoryMenu(TomlSecretsConfig secretsConfig,
                             SessionService sessionService,
                             AuditService auditService,
-                            MenuService menuService) {
+                            MenuService menuService,
+                            Async async,
+                            AuditHistoryView view) {
         super(secretsConfig, sessionService);
         this.auditService = auditService;
         this.menuService = menuService;
+        this.async = async;
+        this.view = view;
     }
 
     public void history(String viewerUuid, PlayerData targetData) {
@@ -39,7 +46,7 @@ public class AuditHistoryMenu extends Menu {
         }
         session.clear();
 
-        var controller = new AuditHistoryUiController(auditService, sessionService, session, targetData);
+        var controller = new AuditHistoryUiController(auditService, async, view, session, targetData);
         var initialModel = controller.createInitialModel(mode);
         menuService.openUi(session, controller, initialModel, true);
     }

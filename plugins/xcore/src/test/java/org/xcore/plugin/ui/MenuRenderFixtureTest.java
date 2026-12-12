@@ -38,6 +38,7 @@ import org.xcore.plugin.ui.menu.PlayerSettingsUiController;
 import org.xcore.plugin.ui.menu.ProfileDetails;
 import org.xcore.plugin.ui.menu.TopMenu;
 import org.xcore.plugin.ui.menu.TopUiController;
+import org.xcore.plugin.ui.menu.TopView;
 import org.xcore.testkit.ui.MenuFixtures;
 import org.xcore.plugin.ui.menu.PlayerMenuFixture;
 
@@ -189,10 +190,10 @@ class MenuRenderFixtureTest {
             });
         }
         var controller = new TopUiController(mock(TopMenu.class), registry, players, sessions,
-                new Async(InlineStorageExecutor.create(), Runnable::run), session);
+                new Async(InlineStorageExecutor.create(), Runnable::run), new TopView(), session);
         fixture = "top-" + language + "-crowded";
-        menus.openUi(session, controller, controller.createInitialModel("MINI_PVP", null, 124,
-                "cursor", new ArrayDeque<>(List.of("previous"))), true);
+        var query = controller.query("MINI_PVP", null, 124, "cursor", new ArrayDeque<>(List.of("previous")));
+        menus.openUi(session, controller, controller.model(controller.fetch(query, session.data)), true);
         assertThat(output.resolve(fixture + ".packet")).isNotEmptyFile();
     }
 

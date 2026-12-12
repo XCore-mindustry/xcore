@@ -9,16 +9,13 @@ import org.xcore.plugin.config.TomlSecretsConfig;
 import org.xcore.plugin.integration.top.TopCategoryProvider;
 import org.xcore.plugin.integration.top.TopCategoryRegistry;
 import org.xcore.plugin.localization.Localization;
-import org.xcore.plugin.model.LeaderboardCursor;
 import org.xcore.plugin.model.enums.TopCategory;
 import org.xcore.plugin.service.TopMenuService;
 import org.xcore.plugin.service.top.BuiltInTopCategoryProvider;
 import org.xcore.plugin.session.Session;
 import org.xcore.plugin.session.SessionService;
 import org.xcore.plugin.ui.MenuService;
-import org.xcore.plugin.ui.route.MenuRoute;
 
-import java.util.ArrayDeque;
 import java.util.Deque;
 
 @Singleton
@@ -29,6 +26,7 @@ public class TopMenu extends Menu {
     private final MenuService menuService;
     private final TopCategoryRegistry categoryRegistry;
     private final Async async;
+    private final TopView view;
 
     @Inject
     public TopMenu(TomlSecretsConfig secretsConfig,
@@ -37,25 +35,16 @@ public class TopMenu extends Menu {
                    TopMenuService topMenuService,
                    PlayerMenu playerMenu,
                    TopCategoryRegistry categoryRegistry,
-                   Async async) {
+                   Async async,
+                   TopView view) {
         super(secretsConfig, sessionService);
         this.menuService = menuService;
         this.topMenuService = topMenuService;
         this.playerMenu = playerMenu;
         this.async = async;
-        this.categoryRegistry = initRegistry(categoryRegistry, topMenuService);
-    }
-
-    private static TopCategoryRegistry initRegistry(TopCategoryRegistry registry, TopMenuService topMenuService) {
-        TopCategoryRegistry effective = registry;
-        if (effective == null && topMenuService != null) {
-            effective = topMenuService.categoryRegistry();
-        }
-        if (effective == null) {
-            effective = new TopCategoryRegistry();
-        }
-        effective.registerIfAbsent(new BuiltInTopCategoryProvider(TopCategory.PLAYTIME, 10, topMenuService));
-        return effective;
+        this.view = view;
+        this.categoryRegistry = categoryRegistry;
+        categoryRegistry.registerIfAbsent(new BuiltInTopCategoryProvider(TopCategory.PLAYTIME, 10, topMenuService));
     }
 
     public TopCategoryRegistry registry() {
@@ -122,6 +111,7 @@ public class TopMenu extends Menu {
                 playerMenu,
                 sessionService,
                 async,
+                view,
                 session
         );
         var query = controller.query(categoryId, scopeId, page, cursor, backStack);

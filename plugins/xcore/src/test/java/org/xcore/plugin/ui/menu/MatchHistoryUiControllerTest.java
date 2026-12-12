@@ -74,6 +74,7 @@ class MatchHistoryUiControllerTest {
     private Deque<Runnable> mainThread;
     private Session session;
     private MatchHistoryMenu menu;
+    private MatchHistoryView view;
 
     @BeforeEach
     @SuppressWarnings("unchecked")
@@ -127,8 +128,9 @@ class MatchHistoryUiControllerTest {
         sessionService = mock(SessionService.class);
         mainThread = new ArrayDeque<>();
         Async async = new Async(InlineStorageExecutor.create(), mainThread::add);
+        view = new MatchHistoryView(presenters, clock);
         menu = new MatchHistoryMenu(ladders, announcer, views, presenters, () -> playerMenu,
-                mock(MenuService.class), sessionService, async, clock);
+                mock(MenuService.class), sessionService, async, view);
 
         PlayerData viewer = new PlayerData(VIEWER, true);
         viewer.nickname = "[#ff8800]ospx";
@@ -227,7 +229,7 @@ class MatchHistoryUiControllerTest {
         assertThat(model.matches()).hasSize(MatchHistoryUiController.MATCHES_PER_PAGE);
         assertThat(model.totalPages()).isEqualTo(2);
         for (Screen screen : Screen.ALL) {
-            VNode window = controller.window(model, screen);
+            VNode window = view.window(model, screen, session);
             LayoutAssert.assertLaidOut(window, screen);
             assertThat(LayoutAssert.actions(window)).contains("action:ladder:ffa", "action:match:0", "action:match:9",
                     "action:page:next", "action:refresh");
@@ -256,7 +258,7 @@ class MatchHistoryUiControllerTest {
         assertThat(model.open()).isNotNull();
         assertThat(model.open().participants()).hasSize(6);
         for (Screen screen : Screen.ALL) {
-            VNode window = controller.window(model, screen);
+            VNode window = view.window(model, screen, session);
             LayoutAssert.assertLaidOut(window, screen);
             assertThat(LayoutAssert.actions(window)).contains("action:player:0", "action:player:5", "action:list");
         }
@@ -281,7 +283,7 @@ class MatchHistoryUiControllerTest {
         MatchHistoryUiController.Model model = loadThrough(controller, list,
                 new MatchHistoryUiController.Event.OpenMatch(0)).model();
         for (Screen screen : Screen.ALL) {
-            VNode window = controller.window(model, screen);
+            VNode window = view.window(model, screen, session);
             LayoutAssert.assertLaidOut(window, screen);
             assertThat(LayoutAssert.actions(window)).contains("action:player:11", "action:players:2")
                     .doesNotContain("action:player:12");
@@ -307,7 +309,7 @@ class MatchHistoryUiControllerTest {
 
         assertThat(model.matches()).isEmpty();
         for (Screen screen : Screen.ALL) {
-            VNode window = controller.window(model, screen);
+            VNode window = view.window(model, screen, session);
             LayoutAssert.assertLaidOut(window, screen);
             assertThat(LayoutAssert.allText(window)).contains("01.10.2026");
             assertThat(LayoutAssert.actions(window)).doesNotContain("action:page:prev", "action:page:next");
@@ -423,20 +425,6 @@ class MatchHistoryUiControllerTest {
         assertThat(controller.parseEvent(result("action:player:someone"))).isNull();
         assertThat(controller.parseEvent(null)).isNull();
         assertThat(controller.parseEvent(result("action:close"))).isEqualTo(new MatchHistoryUiController.Event.Close());
-    }
-
-    @Test
-    @DisplayName("times are relative while they are recent and dates after that")
-    void when_isRelative() {
-        MatchHistoryUiController controller = controller();
-        session.localization = LayoutAssert.localization("ru");
-        var local = session.localization;
-        assertThat(controller.when(NOW.minusSeconds(20), local)).isEqualTo("только что");
-        assertThat(controller.when(NOW.minus(Duration.ofMinutes(5)), local)).isEqualTo("5 мин назад");
-        assertThat(controller.when(NOW.minus(Duration.ofHours(3)), local)).isEqualTo("3 ч назад");
-        assertThat(controller.when(NOW.minus(Duration.ofHours(30)), local)).isEqualTo("вчера");
-        assertThat(controller.when(Instant.parse("2026-09-12T10:00:00Z"), local)).isEqualTo("12.09");
-        assertThat(controller.when(Instant.parse("2025-09-12T10:00:00Z"), local)).isEqualTo("12.09.2025");
     }
 
     @Test

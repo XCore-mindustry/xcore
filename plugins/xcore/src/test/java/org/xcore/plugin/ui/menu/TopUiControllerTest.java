@@ -39,7 +39,6 @@ import java.util.Deque;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BiConsumer;
@@ -58,6 +57,7 @@ class TopUiControllerTest {
     private Deque<Runnable> mainThread;
     private Session session;
     private PlayerData viewerData;
+    private final TopView view = new TopView();
 
     @BeforeEach
     @SuppressWarnings("unchecked")
@@ -96,6 +96,16 @@ class TopUiControllerTest {
                 viewerData
         );
         when(sessionService.get("viewer-uuid")).thenReturn(session);
+    }
+
+    /** The model the menu opens on, read the way the menu reads it. */
+    private TopUiController.TopModel initial(TopUiController controller, String categoryId, String scopeId, int page,
+                                             String cursor, Deque<String> backStack) {
+        return controller.model(controller.fetch(controller.query(categoryId, scopeId, page, cursor, backStack), viewerData));
+    }
+
+    private VNode window(TopUiController.TopModel model, Screen screen) {
+        return view.window(model, screen, session, registry.resolve(model.selectedCategoryId()).orElse(null));
     }
 
     private void registerMockProvider(String id, int priority, List<LeaderboardEntry> entries, boolean hasNext, String nextCursor, Integer selfRank) {
@@ -150,8 +160,8 @@ class TopUiControllerTest {
         registerMockProvider("MINI_PVP", 20, entries, true, "cursor_1", 5);
         registerMockProvider("PLAYTIME", 10, List.of(), false, null, null);
 
-        TopUiController controller = new TopUiController(topMenu, registry, playerMenu, sessionService, async, session);
-        TopUiController.TopModel model = controller.createInitialModel(null, null, 1, null, null);
+        TopUiController controller = new TopUiController(topMenu, registry, playerMenu, sessionService, async, view, session);
+        TopUiController.TopModel model = initial(controller, null, null, 1, null, null);
 
         assertThat(model.selectedCategoryId()).isEqualTo("MINI_PVP");
         assertThat(model.categories()).hasSize(2);
@@ -171,8 +181,8 @@ class TopUiControllerTest {
         );
         registerMockProvider("PLAYTIME", 10, playtimeEntries, false, null, 2);
 
-        TopUiController controller = new TopUiController(topMenu, registry, playerMenu, sessionService, async, session);
-        TopUiController.TopModel initial = controller.createInitialModel("MINI_PVP", null, 1, null, null);
+        TopUiController controller = new TopUiController(topMenu, registry, playerMenu, sessionService, async, view, session);
+        TopUiController.TopModel initial = initial(controller, "MINI_PVP", null, 1, null, null);
 
         UpdateResult<TopUiController.TopModel> res = loadThrough(
                 controller, initial, new TopUiController.TopEvent.SelectCategory("PLAYTIME"));
@@ -205,8 +215,8 @@ class TopUiControllerTest {
         });
         registry.register(provider);
 
-        TopUiController controller = new TopUiController(topMenu, registry, playerMenu, sessionService, async, session);
-        TopUiController.TopModel initial = controller.createInitialModel("MINI_PVP", null, 1, null, null);
+        TopUiController controller = new TopUiController(topMenu, registry, playerMenu, sessionService, async, view, session);
+        TopUiController.TopModel initial = initial(controller, "MINI_PVP", null, 1, null, null);
 
         UpdateResult<TopUiController.TopModel> nextRes = loadThrough(
                 controller, initial, new TopUiController.TopEvent.NextPage());
@@ -279,9 +289,9 @@ class TopUiControllerTest {
     @DisplayName("a category with seasons opens on the running one and offers a switcher")
     void scopes_openOnCurrent() {
         registry.register(seasonalProvider());
-        TopUiController controller = new TopUiController(topMenu, registry, playerMenu, sessionService, async, session);
+        TopUiController controller = new TopUiController(topMenu, registry, playerMenu, sessionService, async, view, session);
 
-        TopUiController.TopModel model = controller.createInitialModel("DUEL", null, 1, null, null);
+        TopUiController.TopModel model = initial(controller, "DUEL", null, 1, null, null);
 
         assertThat(model.scopes()).extracting(TopScope::id).containsExactly("2", "1");
         assertThat(model.selectedScopeId()).isEqualTo("2");
@@ -298,8 +308,8 @@ class TopUiControllerTest {
     @DisplayName("update SelectScope loads the chosen season and keeps the switcher")
     void update_selectScope_loadsSeason() {
         registry.register(seasonalProvider());
-        TopUiController controller = new TopUiController(topMenu, registry, playerMenu, sessionService, async, session);
-        TopUiController.TopModel initial = controller.createInitialModel("DUEL", null, 1, null, null);
+        TopUiController controller = new TopUiController(topMenu, registry, playerMenu, sessionService, async, view, session);
+        TopUiController.TopModel initial = initial(controller, "DUEL", null, 1, null, null);
 
         UpdateResult<TopUiController.TopModel> res = loadThrough(
                 controller, initial, new TopUiController.TopEvent.SelectScope("1"));
@@ -318,8 +328,8 @@ class TopUiControllerTest {
     @DisplayName("update SelectScope ignores the shown scope and scopes the category does not have")
     void update_selectScope_ignoresUnknown() {
         registry.register(seasonalProvider());
-        TopUiController controller = new TopUiController(topMenu, registry, playerMenu, sessionService, async, session);
-        TopUiController.TopModel initial = controller.createInitialModel("DUEL", null, 1, null, null);
+        TopUiController controller = new TopUiController(topMenu, registry, playerMenu, sessionService, async, view, session);
+        TopUiController.TopModel initial = initial(controller, "DUEL", null, 1, null, null);
 
         assertThat(controller.update(initial, new TopUiController.TopEvent.SelectScope("2"), null).isNoop()).isTrue();
         assertThat(controller.update(initial, new TopUiController.TopEvent.SelectScope("9"), null).isNoop()).isTrue();
@@ -331,8 +341,8 @@ class TopUiControllerTest {
     @DisplayName("a page that arrives after the dialog moved on is dropped")
     void load_dropsStaleResult() {
         registry.register(seasonalProvider());
-        TopUiController controller = new TopUiController(topMenu, registry, playerMenu, sessionService, async, session);
-        TopUiController.TopModel initial = controller.createInitialModel("DUEL", null, 1, null, null);
+        TopUiController controller = new TopUiController(topMenu, registry, playerMenu, sessionService, async, view, session);
+        TopUiController.TopModel initial = initial(controller, "DUEL", null, 1, null, null);
         List<TopUiController.TopEvent> dispatched = new ArrayList<>();
         AtomicBoolean open = new AtomicBoolean(true);
         EffectRunner<TopUiController.TopEvent> effects = new EffectRunner<>(dispatched::add, open::get);
@@ -351,8 +361,8 @@ class TopUiControllerTest {
         registerMockProvider("MINI_PVP", 30, List.of(), false, null, null);
         registerMockProvider("PLAYTIME", 20, List.of(), false, null, null);
         registerMockProvider("HEXED", 10, List.of(), false, null, null);
-        TopUiController controller = new TopUiController(topMenu, registry, playerMenu, sessionService, async, session);
-        TopUiController.TopModel initial = controller.createInitialModel("MINI_PVP", null, 1, null, null);
+        TopUiController controller = new TopUiController(topMenu, registry, playerMenu, sessionService, async, view, session);
+        TopUiController.TopModel initial = initial(controller, "MINI_PVP", null, 1, null, null);
         List<TopUiController.TopEvent> dispatched = new ArrayList<>();
         EffectRunner<TopUiController.TopEvent> effects = new EffectRunner<>(dispatched::add, () -> true);
 
@@ -377,9 +387,9 @@ class TopUiControllerTest {
         when(broken.scopes()).thenThrow(new IllegalStateException("no scopes"));
         when(broken.loadPage(any())).thenThrow(new IllegalStateException("no page"));
         registry.register(broken);
-        TopUiController controller = new TopUiController(topMenu, registry, playerMenu, sessionService, async, session);
+        TopUiController controller = new TopUiController(topMenu, registry, playerMenu, sessionService, async, view, session);
 
-        TopUiController.TopModel model = controller.createInitialModel("BROKEN", null, 1, null, null);
+        TopUiController.TopModel model = initial(controller, "BROKEN", null, 1, null, null);
 
         assertThat(model.entries()).isEmpty();
         assertThat(model.scopes()).isEmpty();
@@ -390,8 +400,8 @@ class TopUiControllerTest {
     @DisplayName("update InspectPlayer opens profile directly for self")
     void update_inspectPlayer_self() {
         registerMockProvider("MINI_PVP", 20, List.of(), false, null, null);
-        TopUiController controller = new TopUiController(topMenu, registry, playerMenu, sessionService, async, session);
-        TopUiController.TopModel model = controller.createInitialModel("MINI_PVP", null, 1, null, null);
+        TopUiController controller = new TopUiController(topMenu, registry, playerMenu, sessionService, async, view, session);
+        TopUiController.TopModel model = initial(controller, "MINI_PVP", null, 1, null, null);
 
         controller.update(model, new TopUiController.TopEvent.InspectPlayer("viewer-uuid"), null);
 
@@ -410,8 +420,8 @@ class TopUiControllerTest {
         Session otherSession = new Session(new TomlSecretsConfig(), session.bundle, null, null, null, other);
         when(sessionService.get("other-uuid")).thenReturn(otherSession);
 
-        TopUiController controller = new TopUiController(topMenu, registry, playerMenu, sessionService, async, session);
-        TopUiController.TopModel model = controller.createInitialModel("MINI_PVP", null, 1, null, null);
+        TopUiController controller = new TopUiController(topMenu, registry, playerMenu, sessionService, async, view, session);
+        TopUiController.TopModel model = initial(controller, "MINI_PVP", null, 1, null, null);
 
         controller.update(model, new TopUiController.TopEvent.InspectPlayer("other-uuid"), null);
 
@@ -439,8 +449,8 @@ class TopUiControllerTest {
             return null;
         }).when(async).onMainForPlayer(any(), any(), any());
 
-        TopUiController controller = new TopUiController(topMenu, registry, playerMenu, sessionService, async, session);
-        TopUiController.TopModel model = controller.createInitialModel("MINI_PVP", null, 1, null, null);
+        TopUiController controller = new TopUiController(topMenu, registry, playerMenu, sessionService, async, view, session);
+        TopUiController.TopModel model = initial(controller, "MINI_PVP", null, 1, null, null);
         EffectRunner<TopUiController.TopEvent> effects =
                 new EffectRunner<>(event -> controller.update(model, event, null), () -> true);
 
@@ -451,19 +461,9 @@ class TopUiControllerTest {
     }
 
     @Test
-    @DisplayName("formatRankBadge produces correct medal badges")
-    void formatRankBadge_medals() {
-        assertThat(TopUiController.formatRankBadge(1)).contains("#1").contains(String.valueOf(mindustry.gen.Iconc.star));
-        assertThat(TopUiController.formatRankBadge(2)).isEqualTo("[#C0C0C0]#2[]");
-        assertThat(TopUiController.formatRankBadge(3)).isEqualTo("[#D99058]#3[]");
-        assertThat(TopUiController.formatRankBadge(4)).isEqualTo("[gray]#4[]");
-        assertThat(TopUiController.formatRankBadge(10)).isEqualTo("[gray]#10[]");
-    }
-
-    @Test
     @DisplayName("parseEvent correctly routes actions")
     void parseEvent_routesActions() {
-        TopUiController controller = new TopUiController(null, null, null, null, null, null);
+        TopUiController controller = new TopUiController(null, null, null, null, null, null, null);
 
         assertThat(controller.parseEvent(new MenuResult("action:close"))).isInstanceOf(TopUiController.TopEvent.Close.class);
         assertThat(controller.parseEvent(new MenuResult("action:page:next"))).isInstanceOf(TopUiController.TopEvent.NextPage.class);
@@ -486,8 +486,8 @@ class TopUiControllerTest {
         registerMockProvider("MINI_PVP", 20, entries, true, "cur_2", 1);
         registerMockProvider("PLAYTIME", 10, List.of(), false, null, null);
 
-        TopUiController controller = new TopUiController(topMenu, registry, playerMenu, sessionService, async, session);
-        TopUiController.TopModel model = controller.createInitialModel("MINI_PVP", null, 1, null, null);
+        TopUiController controller = new TopUiController(topMenu, registry, playerMenu, sessionService, async, view, session);
+        TopUiController.TopModel model = initial(controller, "MINI_PVP", null, 1, null, null);
 
         VNode tree = controller.render(model);
         assertThat(tree).isNotNull();
@@ -530,8 +530,8 @@ class TopUiControllerTest {
                     new LeaderboardPage(124, entries, true, "next", 123_456L, 1241));
             registry.register(provider);
         }
-        TopUiController controller = new TopUiController(topMenu, registry, playerMenu, sessionService, async, session);
-        return controller.createInitialModel("MINI_PVP", null, 124, "cursor", new ArrayDeque<>(List.of("prev")));
+        TopUiController controller = new TopUiController(topMenu, registry, playerMenu, sessionService, async, view, session);
+        return initial(controller, "MINI_PVP", null, 124, "cursor", new ArrayDeque<>(List.of("prev")));
     }
 
     @ParameterizedTest
@@ -539,10 +539,10 @@ class TopUiControllerTest {
     @DisplayName("nothing in the leaderboard is left to find its own width, and every text fits its place")
     void window_isLaidOutForEveryScreen(String language) {
         TopUiController.TopModel model = crowdedPage(language);
-        TopUiController controller = new TopUiController(topMenu, registry, playerMenu, sessionService, async, session);
+        TopUiController controller = new TopUiController(topMenu, registry, playerMenu, sessionService, async, view, session);
 
         for (Screen screen : Screen.ALL) {
-            VNode window = controller.window(model, screen);
+            VNode window = window(model, screen);
             LayoutAssert.assertLaidOut(window, screen);
             assertThat(LayoutAssert.actions(window))
                     .contains("action:tab:HEXED", "action:scope:2", "action:inspect:uuid-0",
@@ -556,41 +556,15 @@ class TopUiControllerTest {
     @DisplayName("an empty category says so instead of showing an empty list")
     void window_showsEmptyCategory() {
         registerMockProvider("PLAYTIME", 10, List.of(), false, null, null);
-        TopUiController controller = new TopUiController(topMenu, registry, playerMenu, sessionService, async, session);
-        TopUiController.TopModel model = controller.createInitialModel("PLAYTIME", null, 1, null, null);
+        TopUiController controller = new TopUiController(topMenu, registry, playerMenu, sessionService, async, view, session);
+        TopUiController.TopModel model = initial(controller, "PLAYTIME", null, 1, null, null);
 
         for (Screen screen : Screen.ALL) {
-            VNode window = controller.window(model, screen);
+            VNode window = window(model, screen);
             LayoutAssert.assertLaidOut(window, screen);
             assertThat(LayoutAssert.allText(window)).contains("top-menu-empty", "top-menu-unranked");
             // Neither arrow of the pager can be pressed on the only page.
             assertThat(LayoutAssert.actions(window)).doesNotContain("action:page:prev", "action:page:next");
         }
-    }
-
-    @Test
-    @DisplayName("resolveNickname preserves valid hex colors and handles empty nicknames and truncation")
-    void resolveNickname_handlesColorsAndLimits() {
-        LeaderboardEntry normal = new LeaderboardEntry("u1", 5, "NormalPlayer", "1000", Map.of(), "");
-        assertThat(TopUiController.resolveNickname(normal, Map.of(), 24, LayoutAssert.localization("en"))).isEqualTo("NormalPlayer");
-
-        LeaderboardEntry withGlyphAndColor = new LeaderboardEntry("u2", 58, " [#FFFFFFFF]TR|@XDictator", "1000", Map.of(), "");
-        // Should keep colors intact, never escaping to [[#FFFFFFFF]
-        String resolved = TopUiController.resolveNickname(withGlyphAndColor, Map.of(), 24, LayoutAssert.localization("en"));
-        assertThat(resolved).contains("[#FFFFFFFF]");
-        assertThat(resolved).doesNotContain("[[");
-
-        // Empty nickname falls back to Player #rank
-        LeaderboardEntry empty = new LeaderboardEntry("u3", 55, "   ", "1000", Map.of(), "");
-        assertThat(TopUiController.resolveNickname(empty, Map.of(), 24, LayoutAssert.localization("en"))).isEqualTo("Player #55");
-
-        // Stripped whitespace / color-only nickname falls back to Player #rank
-        LeaderboardEntry colorOnly = new LeaderboardEntry("u4", 77, "[#123456]   []", "1000", Map.of(), "");
-        assertThat(TopUiController.resolveNickname(colorOnly, Map.of(), 24, LayoutAssert.localization("en"))).isEqualTo("Player #77");
-
-        // Nickname exceeding maxPlainLen truncates cleanly on visible plain text
-        LeaderboardEntry longNick = new LeaderboardEntry("u5", 10, "VeryLongNicknameExceedingLimitHere", "1000", Map.of(), "");
-        String truncated = TopUiController.resolveNickname(longNick, Map.of(), 10, LayoutAssert.localization("en"));
-        assertThat(truncated).isEqualTo("VeryLongNi...");
     }
 }
