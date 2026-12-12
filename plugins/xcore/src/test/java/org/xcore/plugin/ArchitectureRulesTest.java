@@ -16,21 +16,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Keeps the plugin from growing back into the shapes the 2026-12 cleanup removes.
- * The source length allowlist shrinks as files are split.
  */
 class ArchitectureRulesTest {
-
-    /** Source files over {@link #MAX_FILE_LINES} lines. Do not add to this list. */
-    private static final Set<String> LONG_FILES = Set.of(
-            "org/xcore/plugin/database/repository/PlayerDataRepository.java",
-            "org/xcore/plugin/rating/season/SeasonLifecycleService.java",
-            "org/xcore/plugin/service/AccountMergeService.java",
-            "org/xcore/plugin/service/network/RedisNetworkBackend.java",
-            "org/xcore/plugin/ui/MenuService.java",
-            "org/xcore/plugin/ui/kit/Kit.java",
-            "org/xcore/plugin/ui/menu/PlayerSettingsUiController.java",
-            "org/xcore/plugin/ui/menu/map/MapUiController.java"
-    );
 
     private static final int MAX_FILE_LINES = 500;
 
@@ -63,7 +50,7 @@ class ArchitectureRulesTest {
         }
         assertThat(offenders)
                 .as("Source files over %d lines should be split.", MAX_FILE_LINES)
-                .isEqualTo(new TreeSet<>(LONG_FILES));
+                .isEmpty();
     }
 
     private static Set<Class<?>> pluginClasses() throws IOException, URISyntaxException, ClassNotFoundException {
