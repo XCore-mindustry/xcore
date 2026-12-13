@@ -97,6 +97,14 @@ def podium_line(entry: PodiumEntry) -> str:
     return line
 
 
+def standing_line(row: RankedStanding, locale: str = DEFAULT) -> str:
+    pid = f" (#{row.pid})" if row.pid is not None else ""
+    return (
+        f"{_place(row.rank)} **{clean(row.nickname, 'Unknown')}**{pid} · `{row.rating}` · "
+        + t(locale, "season-top-wins", wins=row.wins, matches=row.matches)
+    )
+
+
 def mentioned_user_ids(podium: Sequence[PodiumEntry]) -> list[discord.Object]:
     """The winners to notify; every other mention stays silent."""
     seen: dict[int, discord.Object] = {}
@@ -154,6 +162,7 @@ def build_season_ending_soon_embed(
     number: int,
     ends_at: datetime,
     prizes: Sequence[Prize] = (),
+    leaders: Sequence[RankedStanding] = (),
 ) -> discord.Embed:
     embed = discord.Embed(
         title=f"⏳ {season_title(ladder, name, number)} is ending soon",
@@ -163,6 +172,12 @@ def build_season_ending_soon_embed(
     embed.add_field(name="Ends", value=timestamp(ends_at), inline=False)
     if prizes:
         embed.add_field(name="Prizes", value=prize_lines(prizes), inline=False)
+    if leaders:
+        embed.add_field(
+            name=f"Current top {len(leaders)}",
+            value="\n".join(standing_line(row) for row in leaders),
+            inline=False,
+        )
     return embed
 
 
@@ -316,12 +331,7 @@ def build_season_top_embed(
     if not standings:
         embed.description = t(locale, "season-top-empty")
         return embed
-    embed.description = "\n".join(
-        f"{_place(row.rank)} **{clean(row.nickname, 'Unknown')}**"
-        f"{f' (#{row.pid})' if row.pid is not None else ''} · `{row.rating}` · "
-        + t(locale, "season-top-wins", wins=row.wins, matches=row.matches)
-        for row in standings
-    )
+    embed.description = "\n".join(standing_line(row, locale) for row in standings)
     embed.set_footer(text=t(locale, "season-top-footer", players=participants))
     return embed
 
