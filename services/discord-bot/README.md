@@ -72,7 +72,7 @@ Standalone Discord bot for XCore transport migration.
   - `/season prize set|clear|list|delivered` (head admins): a `badge` prize is unlocked by the game server when
     the season ends; a `custom` prize (e.g. Nitro) waits for an admin to hand it over and record it with `delivered`.
     `set`/`clear`/`delivered` go over `rating.season.prizes.set.request` and `rating.prize.grant.update.request`;
-    `list` reads `rating_seasons` and `rating_prize_grants`; `delivered` takes an optional `player` (PID) to settle one winner. Prizes are listed in the ending-soon and results posts
+    `list` reads `rating_seasons` and `rating_prize_grants`; `delivered` takes an optional `player` (PID) to settle one winner. Prizes are listed in the ending-soon and results posts; the ending-soon post also shows the current top 5, without mentions
   - `/stats [player_id] [user]` is the player's profile: league, rating, place and the way to the next
     league on every ladder of the current season (`rating_standings`), the games played mode by mode
     (`games_v2`), playtime, badges and presence. Without arguments it opens the caller's linked account.

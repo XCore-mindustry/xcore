@@ -133,6 +133,8 @@ async def on_season_ending_soon(
 ) -> None:
     season = event.season
     ends_at = parse_instant(season.endsAt)
+    # Standings as they are now; nobody is mentioned, the results post does that.
+    leaders = await bot.container.ratings.top(season.ladder, season.season, limit=5)
     await _post_once(
         bot,
         season_id=f"{season.ladder}:{season.season}",
@@ -145,6 +147,7 @@ async def on_season_ending_soon(
             number=season.season,
             ends_at=ends_at,
             prizes=prizes_from_event(event.prizes),
+            leaders=leaders,
         ),
     )
 

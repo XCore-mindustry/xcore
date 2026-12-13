@@ -172,6 +172,47 @@ async def test_each_ending_notice_is_its_own_announcement() -> None:
 
 
 @pytest.mark.asyncio
+async def test_ending_notice_lists_the_current_top_five_without_mentions() -> None:
+    channel = _Channel()
+    bot = await _bot(channel)
+    db = bot.store.database
+    db["rating_standings"].docs += [
+        {
+            "ladder": "minipvp",
+            "season": 3,
+            "player_uuid": f"u{i}",
+            "rating": 1500 + i,
+            "matches": 10,
+            "wins": i,
+        }
+        for i in range(7)
+    ]
+    db["rating_standings"].docs.append(
+        {"ladder": "hexed", "season": 3, "player_uuid": "h", "rating": 9999}
+    )
+    db["players"].docs += [
+        {"uuid": f"u{i}", "nickname": f"P{i}", "pid": i} for i in range(7)
+    ]
+
+    await on_season_ending_soon(
+        bot,
+        RatingSeasonEndingSoonV1(
+            season=SEASON,
+            notice="7d",
+            server="mini-pvp",
+            occurredAt="2026-03-25T00:00:00Z",
+        ),
+    )
+
+    (post,) = channel.sent
+    (top,) = [f for f in post["embed"].fields if f.name.startswith("Current top")]
+    assert top.name == "Current top 5"
+    lines = top.value.splitlines()
+    assert [line.split("**")[1] for line in lines] == ["P6", "P5", "P4", "P3", "P2"]
+    assert post["allowed_mentions"].users is False
+
+
+@pytest.mark.asyncio
 async def test_ended_mentions_only_the_winners_who_linked_discord() -> None:
     channel = _Channel()
     bot = await _bot(channel)
