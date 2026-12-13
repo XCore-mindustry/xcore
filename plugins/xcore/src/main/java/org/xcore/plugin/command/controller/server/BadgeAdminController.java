@@ -7,10 +7,12 @@ import org.incendo.cloud.annotations.Argument;
 import org.incendo.cloud.annotations.Command;
 import org.xcore.plugin.cloud.XCoreSender;
 import org.xcore.plugin.command.controller.CloudServerController;
+import org.xcore.plugin.concurrent.Async;
 import org.xcore.plugin.config.TomlXcoreConfig;
 import org.xcore.plugin.database.repository.PlayerDataRepository;
 import org.xcore.plugin.model.PlayerData;
 import org.xcore.plugin.player.Badge;
+import org.xcore.plugin.service.FindService;
 import org.xcore.plugin.service.NetworkService;
 import org.xcore.plugin.service.PlayerDisplayService;
 import org.xcore.plugin.session.Session;
@@ -20,28 +22,36 @@ import org.xcore.protocol.generated.messages.identity.IdentityMessages.PlayerBad
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionStage;
 import java.util.stream.Collectors;
 
 @Singleton
 public class BadgeAdminController implements CloudServerController {
 
     private final SessionService sessionService;
+    private final FindService find;
     private final NetworkService network;
     private final PlayerDisplayService playerDisplayService;
     private final PlayerDataRepository playerDataRepository;
     private final TomlXcoreConfig config;
+    private final Async async;
 
     @Inject
     public BadgeAdminController(SessionService sessionService,
+                                FindService find,
                                 NetworkService network,
                                 PlayerDisplayService playerDisplayService,
                                 PlayerDataRepository playerDataRepository,
-                                TomlXcoreConfig config) {
+                                TomlXcoreConfig config,
+                                Async async) {
         this.sessionService = sessionService;
+        this.find = find;
         this.network = network;
         this.playerDisplayService = playerDisplayService;
         this.playerDataRepository = playerDataRepository;
         this.config = config;
+        this.async = async;
     }
 
     @Command("badge grant <player> <id>")
@@ -68,7 +78,26 @@ public class BadgeAdminController implements CloudServerController {
     }
 
     private void changeBadge(XCoreSender sender, String playerRef, String badgeId, boolean grant) {
-        PlayerData target = resolveTarget(playerRef);
+        if (playerRef == null || playerRef.isBlank()) {
+            Log.err("Player not found.");
+            return;
+        }
+        String cleanRef = playerRef.trim();
+        PlayerData online = findOnline(cleanRef);
+        if (online != null) {
+            changeBadge(online, badgeId, grant);
+            return;
+        }
+        async.onMain(find.resolvePlayerDataAsync(cleanRef), (target, error) -> {
+            if (error != null) {
+                Log.err("Player lookup of '" + cleanRef + "' failed", error);
+                return;
+            }
+            changeBadge(target, badgeId, grant);
+        });
+    }
+
+    private void changeBadge(PlayerData target, String badgeId, boolean grant) {
         if (target == null) {
             Log.err("Player not found.");
             return;
@@ -85,68 +114,55 @@ public class BadgeAdminController implements CloudServerController {
             return;
         }
 
-        if (target.unlockedBadges == null) {
-            target.unlockedBadges = new HashSet<>();
+        boolean owned = target.unlockedBadges != null && target.unlockedBadges.contains(badge.id());
+        boolean worn = badge.id().equals(target.activeBadge);
+        if (grant && owned) {
+            Log.info("Player @ already has badge '@'.", target.nickname, badge.id());
+            return;
         }
-
-        Set<String> updatedBadges = new HashSet<>(target.unlockedBadges);
-        boolean changed = grant ? updatedBadges.add(badge.id()) : updatedBadges.remove(badge.id());
-
-        String updatedActiveBadge = target.activeBadge;
-        if (!grant && badge.id().equals(updatedActiveBadge)) {
-            updatedActiveBadge = "";
-            changed = true;
-        }
-
-        if (!changed) {
-            if (grant) {
-                Log.info("Player @ already has badge '@'.", target.nickname, badge.id());
-            } else {
-                Log.info("Player @ does not have badge '@'.", target.nickname, badge.id());
-            }
+        if (!grant && !owned && !worn) {
+            Log.info("Player @ does not have badge '@'.", target.nickname, badge.id());
             return;
         }
 
+        async.onMain(store(target.uuid, badge.id(), grant, worn), (saved, error) -> {
+            if (error != null || !saved) {
+                Log.err("Could not save badge '@' of @ (#@). Repeat the command.", badge.id(), target.nickname, target.pid);
+                return;
+            }
+            badgeSaved(target, badge, grant, worn);
+        });
+    }
+
+    private CompletionStage<Boolean> store(String uuid, String badgeId, boolean grant, boolean worn) {
+        if (grant) return playerDataRepository.addUnlockedBadgeAsync(uuid, badgeId);
+        // Taken off first: if the second write fails, the badge is still owned and the command can be repeated.
+        var takenOff = worn ? playerDataRepository.setActiveBadgeAsync(uuid, "") : CompletableFuture.completedFuture(true);
+        return takenOff.thenCompose(done -> done ? playerDataRepository.removeUnlockedBadgeAsync(uuid, badgeId)
+                : CompletableFuture.completedFuture(false));
+    }
+
+    private void badgeSaved(PlayerData target, Badge badge, boolean grant, boolean worn) {
         Session session = sessionService.get(target.uuid);
-        if (session != null) {
-            applyBadgeState(session.data, updatedBadges, updatedActiveBadge);
-            persistBadgeState(session.data);
-            playerDisplayService.refresh(session);
-        } else {
-            applyBadgeState(target, updatedBadges, updatedActiveBadge);
-            persistBadgeState(target);
-        }
+        PlayerData data = session != null ? session.data : target;
+        Set<String> badges = data.unlockedBadges == null ? new HashSet<>() : new HashSet<>(data.unlockedBadges);
+        if (grant) badges.add(badge.id());
+        else badges.remove(badge.id());
+        data.unlockedBadges = badges;
+        if (!grant && worn) data.activeBadge = "";
+        if (session != null) playerDisplayService.refresh(session);
 
         network.post(new PlayerBadgeInventoryChangedCommandV1(
                 target.uuid,
-                updatedActiveBadge,
-                List.copyOf(updatedBadges),
+                data.activeBadge,
+                List.copyOf(badges),
                 config.server.name
         ));
-        if (grant) {
-            Log.info("Granted badge '@' to @ (#@).", badge.id(), target.nickname, target.pid);
-        } else {
-            Log.info("Revoked badge '@' from @ (#@).", badge.id(), target.nickname, target.pid);
-        }
+        Log.info(grant ? "Granted badge '@' to @ (#@)." : "Revoked badge '@' from @ (#@).",
+                badge.id(), target.nickname, target.pid);
     }
 
-    private void applyBadgeState(PlayerData target, Set<String> unlockedBadges, String activeBadge) {
-        target.unlockedBadges = unlockedBadges;
-        target.activeBadge = activeBadge;
-    }
-
-    private void persistBadgeState(PlayerData target) {
-        playerDataRepository.replaceUnlockedBadges(target.uuid, copyBadges(target.unlockedBadges));
-        playerDataRepository.setActiveBadge(target.uuid, target.activeBadge == null ? "" : target.activeBadge);
-    }
-
-    private Set<String> copyBadges(Set<String> badges) {
-        return badges == null ? Set.of() : Set.copyOf(badges);
-    }
-    private PlayerData resolveTarget(String playerRef) {
-        if (playerRef == null || playerRef.isBlank()) return null;
-        String cleanRef = playerRef.trim();
-
+    private PlayerData findOnline(String cleanRef) {
         for (Session session : sessionService.getAllCachedSnapshot()) {
             if (session == null || session.data == null) continue;
             if (cleanRef.equalsIgnoreCase(session.data.uuid)
@@ -158,6 +174,6 @@ public class BadgeAdminController implements CloudServerController {
             }
         }
 
-        return sessionService.resolvePlayerData(cleanRef);
+        return null;
     }
 }

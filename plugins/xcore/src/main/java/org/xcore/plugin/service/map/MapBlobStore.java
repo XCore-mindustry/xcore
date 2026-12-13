@@ -1,8 +1,8 @@
 package org.xcore.plugin.service.map;
 
 import io.lettuce.core.SetArgs;
-import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
+import lombok.RequiredArgsConstructor;
 import org.xcore.plugin.service.network.RedisNetworkBackend;
 import org.xcore.protocol.generated.shared.MapBlobRefV1;
 import org.xcore.protocol.generated.shared.MapBlobRefV1ContentType;
@@ -20,30 +20,14 @@ import java.util.function.Predicate;
  * bytes only refreshes the expiry.
  */
 @Singleton
+@RequiredArgsConstructor
 public class MapBlobStore {
     public static final Duration TTL = Duration.ofMinutes(15);
     public static final int MAX_BYTES = 16 * 1024 * 1024;
     private static final String PREFIX = "xcore:blob:";
 
-    /** Stores bytes under a key with a TTL; false when Redis is unavailable. */
-    @FunctionalInterface
-    public interface Writer {
-        boolean set(String key, byte[] value, long ttlSeconds);
-    }
-
-    private final Writer writer;
+    private final RedisNetworkBackend backend;
     private final Clock clock;
-
-    @Inject
-    public MapBlobStore(RedisNetworkBackend backend) {
-        this((key, value, ttl) -> backend.withBinaryCommands(
-                commands -> "OK".equals(commands.set(key, value, SetArgs.Builder.ex(ttl))), false), Clock.systemUTC());
-    }
-
-    public MapBlobStore(Writer writer, Clock clock) {
-        this.writer = writer;
-        this.clock = clock;
-    }
 
     /**
      * Publishes {@code bytes}; returns the reference, or {@code null} when they are too large or
@@ -53,7 +37,9 @@ public class MapBlobStore {
         if (bytes.length == 0 || bytes.length > MAX_BYTES) return null;
         String sha256 = sha256(bytes);
         long expiresAt = clock.millis() + TTL.toMillis();
-        if (!writer.set(PREFIX + sha256, bytes, TTL.toSeconds())) return null;
+        boolean stored = backend.withBinaryCommands(
+                commands -> "OK".equals(commands.set(PREFIX + sha256, bytes, SetArgs.Builder.ex(TTL.toSeconds()))), false);
+        if (!stored) return null;
         return new MapBlobRefV1(PREFIX + sha256, sha256, bytes.length, type, width, height, expiresAt);
     }
 

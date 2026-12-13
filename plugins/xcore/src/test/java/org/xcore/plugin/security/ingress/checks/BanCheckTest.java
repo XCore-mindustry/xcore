@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Test;
 import com.ospx.flubundle.Bundle;
 import org.xcore.plugin.config.TomlSecretsConfig;
 import org.xcore.plugin.concurrent.Async;
-import org.xcore.plugin.concurrent.StorageExecutor;
+import org.xcore.plugin.concurrent.RealStorageExecutor;
 import org.xcore.plugin.database.repository.BanDataRepository;
 import org.xcore.plugin.model.BanData;
 import org.xcore.plugin.security.ingress.AccessResult;
@@ -48,7 +48,7 @@ class BanCheckTest {
 
         // Ingress runs on an executor; a synchronous dispatcher keeps these assertions
         // about ban semantics rather than about scheduling.
-        async = new Async(new StorageExecutor(4), Runnable::run);
+        async = new Async(RealStorageExecutor.create(), Runnable::run);
         banDataRepository = mock(BanDataRepository.class);
         var bundle = IngressChecksTestSupport.testBundle();
         var secretsConfig = new TomlSecretsConfig();
@@ -107,7 +107,7 @@ class BanCheckTest {
         // not the game thread, so the registry write must be waiting, not applied inline.
         List<Runnable> marshalled = new ArrayList<>();
         check = new BanCheck(banDataRepository, IngressChecksTestSupport.testBundle(),
-                new TomlSecretsConfig(), new Async(new StorageExecutor(4), marshalled::add));
+                new TomlSecretsConfig(), new Async(RealStorageExecutor.create(), marshalled::add));
 
         var con = new IngressChecksTestSupport.DummyConnection("1.1.1.1");
         var packet = IngressChecksTestSupport.newPacket();

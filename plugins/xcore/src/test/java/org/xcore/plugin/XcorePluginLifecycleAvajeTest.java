@@ -11,6 +11,10 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.xcore.plugin.concurrent.StorageExecutor;
 import org.xcore.plugin.concurrent.StorageExecutor$DI;
+import org.xcore.plugin.config.TomlXcoreConfig;
+import org.xcore.plugin.metrics.DefaultMetricsService;
+import org.xcore.plugin.metrics.LocalMetricRegistry;
+import org.xcore.plugin.metrics.MetricsService;
 import org.xcore.plugin.startup.PluginScopes;
 import org.xcore.plugin.startup.PluginScopes$DI;
 import org.xcore.plugin.startup.PluginStartupCoordinator;
@@ -32,6 +36,7 @@ class XcorePluginLifecycleAvajeTest {
     void setUp() {
         XcorePlugin.resetForTesting();
         scope = BeanScope.builder()
+                .bean(MetricsService.class, disabledMetrics())
                 .modules(new StorageTestModule())
                 .forTesting()
                 .build();
@@ -167,7 +172,7 @@ class XcorePluginLifecycleAvajeTest {
         var release = new CountDownLatch(1);
         var work = new CompletableFuture<Void>();
         var resourceClosedAfterDrain = new AtomicBoolean();
-        try (var orderedScope = BeanScope.builder().modules(new AvajeModule() {
+        try (var orderedScope = BeanScope.builder().bean(MetricsService.class, disabledMetrics()).modules(new AvajeModule() {
             @Override
             public Class<?>[] classes() { return new Class<?>[]{StorageExecutor.class}; }
 
@@ -192,6 +197,10 @@ class XcorePluginLifecycleAvajeTest {
 
         assertThat(work).isCompletedWithValue(null);
         assertThat(resourceClosedAfterDrain).isTrue();
+    }
+
+    private static MetricsService disabledMetrics() {
+        return new DefaultMetricsService(new LocalMetricRegistry(), new TomlXcoreConfig());
     }
 
     private static final class StorageTestModule implements AvajeModule {

@@ -71,7 +71,8 @@ class VoteRtvTest {
         var async = new Async(storage.executor(), Runnable::run);
         return new VoteRtv(target, manual, maps, new TomlSecretsConfig(), mock(SessionService.class),
                 mock(VoteService.class), mock(GameStateService.class), mock(GameDataService.class),
-                mock(MatchStartService.class), async, mock(RoundScope.class), null);
+                mock(MatchStartService.class), async, mock(RoundScope.class),
+                mock(org.xcore.plugin.service.map.MapVoteObserverService.class));
     }
 
     private static MapData record(String name) {

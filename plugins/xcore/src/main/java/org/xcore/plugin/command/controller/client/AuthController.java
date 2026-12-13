@@ -1,7 +1,7 @@
 package org.xcore.plugin.command.controller.client;
 
-import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
+import lombok.RequiredArgsConstructor;
 import mindustry.gen.Player;
 import org.incendo.cloud.annotations.Argument;
 import org.incendo.cloud.annotations.Command;
@@ -27,6 +27,7 @@ import static com.ospx.flubundle.Bundle.args;
 import static mindustry.Vars.netServer;
 
 @Singleton
+@RequiredArgsConstructor
 public class AuthController implements CloudClientController {
 
     public static final int MAX_FAILED_ATTEMPTS = 5;
@@ -76,29 +77,6 @@ public class AuthController implements CloudClientController {
         synchronized boolean isExpired(long now) {
             return now - lastAttemptTime > ATTEMPT_EXPIRY_MS && now >= lockedUntil;
         }
-    }
-
-    @Inject
-    public AuthController(AdminAuthService adminAuthService,
-                          SessionService sessionService,
-                          PlayerDisplayService playerDisplayService,
-                          StorageExecutor storageExecutor,
-                          StaffEnrollments enrollments) {
-        this(adminAuthService, sessionService, playerDisplayService, storageExecutor, MainThreadDispatcher.mindustry(), enrollments);
-    }
-
-    AuthController(AdminAuthService adminAuthService,
-                   SessionService sessionService,
-                   PlayerDisplayService playerDisplayService,
-                   StorageExecutor storageExecutor,
-                   MainThreadDispatcher mainThread,
-                   StaffEnrollments enrollments) {
-        this.adminAuthService = adminAuthService;
-        this.sessionService = sessionService;
-        this.playerDisplayService = playerDisplayService;
-        this.storageExecutor = storageExecutor;
-        this.mainThread = mainThread;
-        this.enrollments = enrollments;
     }
 
     @Command("login <password>")

@@ -5,7 +5,7 @@ import io.avaje.inject.Assisted;
 import jakarta.inject.Inject;
 import mindustry.gen.Player;
 import org.xcore.plugin.config.TomlSecretsConfig;
-import org.xcore.plugin.database.repository.EventDataRepository;
+import org.xcore.plugin.service.EventRotation;
 import org.xcore.plugin.model.EventData;
 import org.xcore.plugin.session.SessionService;
 
@@ -15,19 +15,18 @@ import static com.ospx.flubundle.Bundle.args;
 public class VoteEvent extends VoteSession {
     public final EventData target;
 
-    private final EventDataRepository eventDataRepository;
+    private final EventRotation rotation;
     private final SessionService sessionService;
 
     @Inject
     public VoteEvent(
-            @Assisted EventData target, EventDataRepository eventDataRepository,
-
+            @Assisted EventData target, EventRotation rotation,
             TomlSecretsConfig secretsConfig,
             SessionService sessionService,
             VoteService voteService) {
         super(secretsConfig, voteService);
         this.target = target;
-        this.eventDataRepository = eventDataRepository;
+        this.rotation = rotation;
         this.sessionService = sessionService;
     }
 
@@ -55,7 +54,7 @@ public class VoteEvent extends VoteSession {
     public void success() {
         stop();
         if (!target.isActive) {
-            eventDataRepository.activateEvent(target);
+            rotation.activate(target);
         }
 
         sessionService.broadcast("vote-event-success", args("name", target.name));

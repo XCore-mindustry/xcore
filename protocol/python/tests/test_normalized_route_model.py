@@ -89,7 +89,7 @@ def test_generation_plan_only_uses_reachable_maps_shared_types() -> None:
         "MapTrashEntryV1",
         "MapUploadResultV1",
     ]
-    assert [schema.title for schema in plan.map_schemas] == [
+    assert [schema.title for schema in plan.message_schemas_for("maps")] == [
         "MapsFileRequestV1",
         "MapsFileResponseV1",
         "MapsInspectRequestV1",
@@ -110,7 +110,7 @@ def test_generation_plan_only_uses_reachable_maps_shared_types() -> None:
         "MapsUploadRequestV1",
         "MapsUploadResponseV1",
     ]
-    assert [route.constant_name for route in plan.map_routes] == [
+    assert [route.constant_name for route in plan.route_descriptors_for("maps")] == [
         "MAPS_LIST_REQUEST_V1",
         "MAPS_REMOVE_REQUEST_V1",
         "MAPS_LOAD_COMMAND_V1",
@@ -140,7 +140,7 @@ def test_generation_plan_supports_chat_family_without_shared_refs() -> None:
         "chat.discord-ingress.command",
         "chat.private",
     ]
-    assert [route.constant_name for route in plan.chat_routes] == [
+    assert [route.constant_name for route in plan.route_descriptors_for("chat")] == [
         "CHAT_MESSAGE_V1",
         "CHAT_GLOBAL_V1",
         "CHAT_DISCORD_INGRESS_COMMAND_V1",
@@ -164,7 +164,7 @@ def test_generation_plan_supports_discord_family_with_nested_shared_refs() -> No
         "DiscordIdentityRefV1",
         "PlayerRefV1",
     ]
-    assert [schema.title for schema in plan.discord_schemas] == [
+    assert [schema.title for schema in plan.message_schemas_for("discord")] == [
         "DiscordAccountOperationRequestV1",
         "DiscordAccountOperationResponseV1",
         "DiscordLinkCodeCreatedV1",
@@ -179,7 +179,7 @@ def test_generation_plan_supports_discord_family_with_nested_shared_refs() -> No
         "discord.link.status-changed",
         "discord.account.operation.request",
     ]
-    assert [route.constant_name for route in plan.discord_routes] == [
+    assert [route.constant_name for route in plan.route_descriptors_for("discord")] == [
         "DISCORD_LINK_CODE_CREATED_V1",
         "DISCORD_LINK_CONFIRM_COMMAND_V1",
         "DISCORD_UNLINK_COMMAND_V1",
@@ -199,7 +199,7 @@ def test_generation_plan_supports_moderation_family_with_shared_refs() -> None:
         "PlayerRefV1",
         "VoteKickParticipantV1",
     ]
-    assert [schema.title for schema in plan.moderation_schemas] == [
+    assert [schema.title for schema in plan.message_schemas_for("moderation")] == [
         "ModerationAuditAppendedV1",
         "ModerationBanCreatedV1",
         "ModerationKickBannedCommandV1",
@@ -215,7 +215,7 @@ def test_generation_plan_supports_moderation_family_with_shared_refs() -> None:
         "moderation.pardon.command",
         "moderation.audit.appended",
     ]
-    assert [route.constant_name for route in plan.moderation_routes] == [
+    assert [route.constant_name for route in plan.route_descriptors_for("moderation")] == [
         "MODERATION_BAN_CREATED_V1",
         "MODERATION_MUTE_CREATED_V1",
         "MODERATION_VOTE_KICK_CREATED_V1",

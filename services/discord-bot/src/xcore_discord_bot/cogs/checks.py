@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Callable
 from typing import TYPE_CHECKING, cast
 
 from discord import Interaction, app_commands
@@ -16,84 +16,47 @@ from ..permissions import (
     role_mention,
     settings_from_interaction,
 )
+from ..settings import Settings
 
 if TYPE_CHECKING:
     from ..bot import XCoreDiscordBot
 
 
-def _require(
-    interaction: Interaction,
-    role_ids: Iterable[int | None],
-    key: str,
-    **roles: int | None,
-) -> bool:
-    """Lets a holder of one of the roles through; tells anyone else, in their language, which."""
-    if has_any_role(interaction.user, role_ids):
-        return True
-    mentions = {name: role_mention(role_id) for name, role_id in roles.items()}
-    locale = reply_locale(cast("XCoreDiscordBot", interaction.client), interaction)
-    raise app_commands.CheckFailure(t(locale, key, **mentions))
+def _role_check(resolve: Callable[[Settings], tuple[int, ...]]):
+    async def predicate(interaction: Interaction) -> bool:
+        settings = settings_from_interaction(interaction)
+        if settings is None:
+            return False
+        roles = resolve(settings)
+        if has_any_role(interaction.user, roles):
+            return True
+        locale = reply_locale(cast("XCoreDiscordBot", interaction.client), interaction)
+        if len(roles) == 1:
+            message = t(locale, "command-missing-role", role=role_mention(roles[0]))
+        else:
+            admin, general = roles
+            message = t(
+                locale,
+                "command-missing-roles",
+                first=role_mention(general),
+                second=role_mention(admin),
+            )
+        raise app_commands.CheckFailure(message)
+
+    return app_commands.check(predicate)
 
 
 def admin_check():
-    async def predicate(interaction: Interaction) -> bool:
-        settings = settings_from_interaction(interaction)
-        if settings is None:
-            return False
-        return _require(
-            interaction,
-            admin_role_ids(settings),
-            "command-missing-role",
-            role=settings.discord_admin_role_id,
-        )
-
-    return app_commands.check(predicate)
+    return _role_check(admin_role_ids)
 
 
 def general_admin_check():
-    async def predicate(interaction: Interaction) -> bool:
-        settings = settings_from_interaction(interaction)
-        if settings is None:
-            return False
-        general_role = general_admin_role_ids(settings)[1]
-        return _require(
-            interaction,
-            general_admin_role_ids(settings),
-            "command-missing-roles",
-            first=general_role,
-            second=settings.discord_admin_role_id,
-        )
-
-    return app_commands.check(predicate)
+    return _role_check(general_admin_role_ids)
 
 
 def head_admin_check():
-    async def predicate(interaction: Interaction) -> bool:
-        settings = settings_from_interaction(interaction)
-        if settings is None:
-            return False
-        head_role = head_admin_role_ids(settings)[0]
-        return _require(
-            interaction,
-            head_admin_role_ids(settings),
-            "command-missing-role",
-            role=head_role,
-        )
-
-    return app_commands.check(predicate)
+    return _role_check(head_admin_role_ids)
 
 
 def map_reviewer_check():
-    async def predicate(interaction: Interaction) -> bool:
-        settings = settings_from_interaction(interaction)
-        if settings is None:
-            return False
-        reviewer_role = map_reviewer_role_ids(settings)[0]
-        return _require(
-            interaction,
-            map_reviewer_role_ids(settings),
-            "command-missing-role",
-            role=reviewer_role,
-        )
-
-    return app_commands.check(predicate)
+    return _role_check(map_reviewer_role_ids)

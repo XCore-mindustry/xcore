@@ -96,7 +96,7 @@ class FooClientIntegrationTest {
         // Add a legacy command to Vars.netServer.clientCommands
         Vars.netServer.clientCommands.register("w", "<player> <message...>", "whisper", (args, player) -> {});
 
-        FooClientIntegration integration = new FooClientIntegration(() -> cloudService);
+        FooClientIntegration integration = new FooClientIntegration(cloudService);
         String jsonStr = integration.buildCommandListJson(null);
 
         Jval json = Jval.read(jsonStr);
@@ -113,7 +113,7 @@ class FooClientIntegrationTest {
     @Test
     @DisplayName("init registers fooCheck and fooTransmission packet handlers on netServer")
     void init_registersPacketHandlers() {
-        new FooClientIntegration(() -> cloudService).init();
+        new FooClientIntegration(cloudService).init();
 
         assertThat(Vars.netServer.getPacketHandlers("fooCheck")).isNotEmpty();
         assertThat(Vars.netServer.getPacketHandlers("fooTransmission")).isNotEmpty();
@@ -124,7 +124,7 @@ class FooClientIntegrationTest {
     void fooCheck_respondsWithVersionAndCommandList(HeadlessWorld world) {
         var index = emptyIndex();
         when(helpHandler.queryRootIndex(any())).thenReturn(index);
-        new FooClientIntegration(() -> cloudService).init();
+        new FooClientIntegration(cloudService).init();
         MockPlayer player = world.addPlayer("FooUser", Team.sharded);
 
         player.sendServerPacket("fooCheck", "");
@@ -137,7 +137,7 @@ class FooClientIntegrationTest {
     @Test
     @DisplayName("fooTransmission relays payload to other players with sender id prefix")
     void fooTransmission_relaysToOtherPlayers(HeadlessWorld world) {
-        new FooClientIntegration(() -> cloudService).init();
+        new FooClientIntegration(cloudService).init();
         MockPlayer sender = world.addPlayer("Sender", Team.sharded);
         MockPlayer recipient = world.addPlayer("Recipient", Team.sharded);
 
@@ -150,7 +150,7 @@ class FooClientIntegrationTest {
     @Test
     @DisplayName("fooTransmission enforces 20 packets/sec rate limit per player")
     void fooTransmission_enforcesRateLimit(HeadlessWorld world) {
-        new FooClientIntegration(() -> cloudService).init();
+        new FooClientIntegration(cloudService).init();
         MockPlayer sender = world.addPlayer("Sender", Team.sharded);
         MockPlayer recipient = world.addPlayer("Recipient", Team.sharded);
 

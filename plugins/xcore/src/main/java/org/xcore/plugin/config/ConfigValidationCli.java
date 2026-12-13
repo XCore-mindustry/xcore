@@ -47,9 +47,7 @@ public final class ConfigValidationCli {
         switch (name) {
             case "xcore" -> ConfigTomlLoader.readXcoreToml(file);
             case "secrets" -> {
-                var config = PluginConfigLoader.lenientTomlMapper().readValue(path.toFile(), TomlSecretsConfig.class);
-                config.normalize();
-                config.validate(file);
+                ConfigTomlLoader.readSecretsToml(file).validate(file);
             }
             case "sentinel" -> {
                 // Sentinel is optional and owns its DTO; it is loaded only when explicitly requested.

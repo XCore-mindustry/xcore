@@ -17,6 +17,7 @@ import org.xcore.plugin.session.SessionService;
 
 import java.time.Instant;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyMap;
@@ -57,33 +58,33 @@ class SecurityServiceTest {
     @DisplayName("checkMute returns false when mute is missing")
     void checkMute_returnsFalse_whenMuteMissing() {
         var player = mockPlayer("uuid-1");
-        when(muteDataRepository.findByUuid("uuid-1")).thenReturn(null);
+        when(muteDataRepository.findByUuidAsync("uuid-1")).thenReturn(CompletableFuture.completedFuture(null));
 
         var result = securityService.checkMute(player);
 
         assertThat(result.muted()).isFalse();
         assertThat(result.muteData()).isNull();
         assertThat(result.remaining()).isEqualTo(java.time.Duration.ZERO);
-        verify(muteDataRepository).findByUuid("uuid-1");
+        verify(muteDataRepository).findByUuidAsync("uuid-1");
     }
 
     @Test
     @DisplayName("checkMute returns false and deletes when mute expired")
     void checkMute_returnsFalse_andDeletesMute_whenMuteExpired() {
         var player = mockPlayer("uuid-2");
-        when(muteDataRepository.findByUuid("uuid-2")).thenReturn(
+        when(muteDataRepository.findByUuidAsync("uuid-2")).thenReturn(CompletableFuture.completedFuture(
                 MuteData.builder()
                         .expireDate(Instant.now().minusSeconds(30))
                         .adminName("admin")
                         .reason("reason")
                         .build()
-        );
+        ));
 
         var result = securityService.checkMute(player);
 
         assertThat(result.muted()).isFalse();
         assertThat(result.muteData()).isNull();
-        verify(muteDataRepository).deleteAsync("uuid-2");
+        verify(muteDataRepository).deleteExpiredAsync(eq("uuid-2"), org.mockito.ArgumentMatchers.any());
     }
 
     @Test
@@ -91,13 +92,13 @@ class SecurityServiceTest {
     void checkMute_returnsTrue_withData_whenMuteActive() {
         var player = mockPlayer("uuid-3");
         var expireDate = Instant.now().plusSeconds(120);
-        when(muteDataRepository.findByUuid("uuid-3")).thenReturn(
+        when(muteDataRepository.findByUuidAsync("uuid-3")).thenReturn(CompletableFuture.completedFuture(
                 MuteData.builder()
                         .expireDate(expireDate)
                         .adminName("admin")
                         .reason("rule violation")
                         .build()
-        );
+        ));
 
         var result = securityService.checkMute(player);
 
@@ -112,7 +113,7 @@ class SecurityServiceTest {
     @DisplayName("isMuted returns false when mute is missing")
     void isMuted_returnsFalse_whenMuteMissing() {
         var player = mockPlayer("uuid-4");
-        when(muteDataRepository.findByUuid("uuid-4")).thenReturn(null);
+        when(muteDataRepository.findByUuidAsync("uuid-4")).thenReturn(CompletableFuture.completedFuture(null));
 
         var result = securityService.isMuted(player);
 
@@ -127,13 +128,13 @@ class SecurityServiceTest {
         var session = mockSessionWithData();
         when(session.locale()).thenReturn(localization);
         when(sessionService.get(player)).thenReturn(session);
-        when(muteDataRepository.findByUuid("uuid-5")).thenReturn(
+        when(muteDataRepository.findByUuidAsync("uuid-5")).thenReturn(CompletableFuture.completedFuture(
                 MuteData.builder()
                         .expireDate(Instant.now().plusSeconds(120))
                         .adminName("admin")
                         .reason("rule violation")
                         .build()
-        );
+        ));
 
         var result = securityService.isMuted(player);
 
@@ -145,7 +146,7 @@ class SecurityServiceTest {
     @DisplayName("checkAndNotifyMuted returns false when not muted")
     void checkAndNotifyMuted_returnsFalse_whenNotMuted() {
         var player = mockPlayer("uuid-6");
-        when(muteDataRepository.findByUuid("uuid-6")).thenReturn(null);
+        when(muteDataRepository.findByUuidAsync("uuid-6")).thenReturn(CompletableFuture.completedFuture(null));
 
         var result = securityService.checkAndNotifyMuted(player);
 
@@ -160,13 +161,13 @@ class SecurityServiceTest {
         var session = mockSessionWithData();
         when(session.locale()).thenReturn(localization);
         when(sessionService.get(player)).thenReturn(session);
-        when(muteDataRepository.findByUuid("uuid-7")).thenReturn(
+        when(muteDataRepository.findByUuidAsync("uuid-7")).thenReturn(CompletableFuture.completedFuture(
                 MuteData.builder()
                         .expireDate(Instant.now().plusSeconds(120))
                         .adminName("admin")
                         .reason("rule violation")
                         .build()
-        );
+        ));
 
         var result = securityService.checkAndNotifyMuted(player);
 
@@ -179,13 +180,13 @@ class SecurityServiceTest {
     void checkAndNotifyMuted_returnsTrue_andNoMessage_whenMuted_andSessionMissing() {
         var player = mockPlayer("uuid-8");
         when(sessionService.get(player)).thenReturn(null);
-        when(muteDataRepository.findByUuid("uuid-8")).thenReturn(
+        when(muteDataRepository.findByUuidAsync("uuid-8")).thenReturn(CompletableFuture.completedFuture(
                 MuteData.builder()
                         .expireDate(Instant.now().plusSeconds(120))
                         .adminName("admin")
                         .reason("rule violation")
                         .build()
-        );
+        ));
 
         var result = securityService.checkAndNotifyMuted(player);
 
@@ -196,14 +197,14 @@ class SecurityServiceTest {
     @DisplayName("checkMute uses in-memory cache on subsequent checks")
     void checkMute_usesInMemoryCache_onSubsequentChecks() {
         var player = mockPlayer("uuid-cached");
-        when(muteDataRepository.findByUuid("uuid-cached")).thenReturn(null);
+        when(muteDataRepository.findByUuidAsync("uuid-cached")).thenReturn(CompletableFuture.completedFuture(null));
 
         var first = securityService.checkMute(player);
         var second = securityService.checkMute(player);
 
         assertThat(first.muted()).isFalse();
         assertThat(second.muted()).isFalse();
-        verify(muteDataRepository, org.mockito.Mockito.times(1)).findByUuid("uuid-cached");
+        verify(muteDataRepository, org.mockito.Mockito.times(1)).findByUuidAsync("uuid-cached");
     }
 
     @Test
@@ -220,7 +221,7 @@ class SecurityServiceTest {
 
         var result = securityService.checkMute(player);
         assertThat(result.muted()).isTrue();
-        verify(muteDataRepository, never()).findByUuid("uuid-set");
+        verify(muteDataRepository, never()).findByUuidAsync("uuid-set");
     }
 
     @Test
@@ -238,7 +239,42 @@ class SecurityServiceTest {
 
         securityService.clearMute("uuid-clear");
         assertThat(securityService.isMuted(player)).isFalse();
-        verify(muteDataRepository, never()).findByUuid("uuid-clear");
+        verify(muteDataRepository, never()).findByUuidAsync("uuid-clear");
+    }
+
+    @Test
+    void pendingLookupIsSharedAndCannotUndoNewerModeration() {
+        var player = mockPlayer("slow");
+        var pending = new CompletableFuture<MuteData>();
+        when(muteDataRepository.findByUuidAsync("slow")).thenReturn(pending);
+        securityService.preload("slow");
+        assertThat(securityService.checkAndNotifyMuted(player)).isTrue();
+        assertThat(securityService.isMuted(player)).isTrue();
+        verify(muteDataRepository).findByUuidAsync("slow");
+        var mute = MuteData.builder().expireDate(Instant.now().plusSeconds(90)).build();
+        securityService.setMuted("slow", mute);
+        pending.complete(null);
+        assertThat(securityService.checkMute(player).muteData()).isSameAs(mute);
+    }
+
+    @Test
+    void staleLookupCannotRestoreClearedMute() {
+        var pending = new CompletableFuture<MuteData>();
+        when(muteDataRepository.findByUuidAsync("clear")).thenReturn(pending);
+        securityService.preload("clear");
+        securityService.clearMute("clear");
+        pending.complete(MuteData.builder().expireDate(Instant.now().plusSeconds(90)).build());
+        assertThat(securityService.isMuted(mockPlayer("clear"))).isFalse();
+    }
+
+    @Test
+    void failureDoesNotAuthorizeAndNextLookupCanRecover() {
+        var player = mockPlayer("retry");
+        when(muteDataRepository.findByUuidAsync("retry"))
+                .thenReturn(CompletableFuture.failedFuture(new IllegalStateException("offline")))
+                .thenReturn(CompletableFuture.completedFuture(null));
+        assertThat(securityService.isMuted(player)).isTrue();
+        assertThat(securityService.isMuted(player)).isFalse();
     }
 
     private static Player mockPlayer(String uuid) {

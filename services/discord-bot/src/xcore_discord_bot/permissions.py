@@ -42,12 +42,7 @@ def admin_role_ids(settings: Settings) -> tuple[int, ...]:
 
 
 def general_admin_role_ids(settings: Settings) -> tuple[int, ...]:
-    general_role = (
-        settings.discord_general_admin_role_id
-        if settings.discord_general_admin_role_id is not None
-        else settings.discord_admin_role_id
-    )
-    return (settings.discord_admin_role_id, general_role)
+    return (settings.discord_admin_role_id, *head_admin_role_ids(settings))
 
 
 def head_admin_role_ids(settings: Settings) -> tuple[int, ...]:

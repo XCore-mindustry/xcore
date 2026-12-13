@@ -42,7 +42,8 @@ public class MongoMatchStore implements MatchStore {
 
     @Inject
     public MongoMatchStore(MongoDatabase database, TomlSecretsConfig config) {
-        this(database.getCollection(COLLECTION, Document.class), config);
+        this.collection = database.getCollection(COLLECTION, Document.class);
+        this.config = config;
         // Read-only stores must not perform index-management writes during creation.
         if (!config.database.readOnly) {
             collection.createIndex(new Document("ladder", 1).append("participants.uuid", 1)
@@ -50,11 +51,6 @@ public class MongoMatchStore implements MatchStore {
             collection.createIndex(new Document("ladder", 1).append("ended_at", -1),
                     new IndexOptions().name("ladder_ended_at"));
         }
-    }
-
-    MongoMatchStore(MongoCollection<Document> collection, TomlSecretsConfig config) {
-        this.collection = collection;
-        this.config = config;
     }
 
     @Override

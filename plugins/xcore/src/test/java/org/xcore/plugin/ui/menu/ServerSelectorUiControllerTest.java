@@ -6,14 +6,13 @@ import mindustry.ui.builder.MenuResult;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.xcore.protocol.generated.messages.server.ServerMessages.ServerHeartbeatV1;
-import org.xcore.plugin.config.TomlSecretsConfig;
 import org.xcore.plugin.config.TomlXcoreConfig;
-import org.xcore.plugin.database.repository.PlayerDataRepository;
 import org.xcore.plugin.model.PlayerData;
 import org.xcore.plugin.service.NetworkService;
 import org.xcore.plugin.service.ServerRegistryService;
 import org.xcore.plugin.service.ServerRegistryService.Category;
 import org.xcore.plugin.session.Session;
+import org.xcore.plugin.session.SessionFixture;
 import org.xcore.plugin.ui.kit.LayoutAssert;
 import org.xcore.plugin.ui.kit.Screen;
 import org.xcore.testkit.fixtures.HeadlessWorld;
@@ -84,14 +83,7 @@ class ServerSelectorUiControllerTest {
         });
         when(bundle.localizer(any(java.util.function.Supplier.class))).thenReturn(localizer);
 
-        return new Session(
-                new TomlSecretsConfig(),
-                bundle,
-                null,
-                mock(PlayerDataRepository.class),
-                player,
-                data
-        );
+        return SessionFixture.withBundle(bundle, player, data, null);
     }
 
     private ServerRegistryService createRegistry() {

@@ -15,6 +15,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
@@ -24,11 +25,15 @@ class GoogleTranslationProviderTest {
 
     private final TranslationExecutor translationExecutor = new TranslationExecutor();
     private HttpServer server;
+    private ExecutorService serverExecutor;
 
     @AfterEach
     void tearDown() {
         if (server != null) {
             server.stop(0);
+        }
+        if (serverExecutor != null) {
+            serverExecutor.shutdownNow();
         }
         translationExecutor.shutdown();
     }
@@ -87,6 +92,7 @@ class GoogleTranslationProviderTest {
 
         for (int i = 0; i < futures.size(); i++) {
             TranslationOutcome outcome = futures.get(i).get(10, TimeUnit.SECONDS);
+            assertThat(outcome.failures()).as("request %s failures", i).isEmpty();
             for (String target : targets) {
                 assertThat(outcome.translations()).containsEntry(target, target + ":message " + i);
             }
@@ -95,8 +101,10 @@ class GoogleTranslationProviderTest {
 
     /** Answers with {@code responder}'s body, or HTTP 500 when it returns {@code null}. */
     private GoogleTranslationProvider provider(java.util.function.Function<Map<String, String>, String> responder) throws IOException {
-        server = HttpServer.create(new InetSocketAddress(0), 0);
-        server.setExecutor(Executors.newFixedThreadPool(8));
+        // The concurrency test can queue hundreds of simultaneous connections.
+        server = HttpServer.create(new InetSocketAddress(0), 512);
+        serverExecutor = Executors.newFixedThreadPool(8);
+        server.setExecutor(serverExecutor);
         server.createContext("/translate", exchange -> {
             try {
                 Map<String, String> form = parseForm(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));

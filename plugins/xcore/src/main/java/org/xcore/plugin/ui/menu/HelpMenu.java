@@ -2,7 +2,6 @@ package org.xcore.plugin.ui.menu;
 
 import arc.util.CommandHandler;
 import jakarta.inject.Inject;
-import jakarta.inject.Provider;
 import jakarta.inject.Singleton;
 import mindustry.Vars;
 import org.incendo.cloud.component.CommandComponent;
@@ -51,11 +50,11 @@ public class HelpMenu extends Menu {
             "top", "leaderboard", "stats", "rank", "spectate", "join", "matches", "pvp"
     );
 
-    private final Provider<CloudService> cloud;
+    private final CloudService cloud;
     private final MenuService menuService;
 
     @Inject
-    public HelpMenu(TomlSecretsConfig secretsConfig, SessionService sessionService, Provider<CloudService> cloud, MenuService menuService) {
+    public HelpMenu(TomlSecretsConfig secretsConfig, SessionService sessionService, CloudService cloud, MenuService menuService) {
         super(secretsConfig, sessionService);
         this.cloud = cloud;
         this.menuService = menuService;
@@ -189,14 +188,11 @@ public class HelpMenu extends Menu {
         if (session == null) return null;
         if (session.sender != null) return session.sender;
         if (session.player != null) {
-            CloudService cloudService = cloud != null ? cloud.get() : null;
-            if (cloudService != null && cloudService.getClientManager() != null) {
-                var manager = cloudService.getClientManager();
-                if (manager.senderMapper() != null) {
-                    XCoreSender sender = manager.senderMapper().map(new MindustrySender.PlayerSender(session.player));
-                    session.sender = sender;
-                    return sender;
-                }
+            var manager = cloud.getClientManager();
+            if (manager != null && manager.senderMapper() != null) {
+                XCoreSender sender = manager.senderMapper().map(new MindustrySender.PlayerSender(session.player));
+                session.sender = sender;
+                return sender;
             }
         }
         return null;
@@ -205,8 +201,7 @@ public class HelpMenu extends Menu {
     List<UnifiedCommand> collectAllCommands(XCoreSender sender) {
         Map<String, UnifiedCommandBuilder> commandMap = new LinkedHashMap<>();
         var handler = Vars.netServer.clientCommands;
-        CloudService cloudService = cloud.get();
-        HelpHandler<XCoreSender> helpHandler = cloudService.getHelpHandler();
+        HelpHandler<XCoreSender> helpHandler = cloud.getHelpHandler();
 
         Set<String> cloudNames = new HashSet<>();
         helpHandler.queryRootIndex(sender).entries().forEach(entry -> {
@@ -219,7 +214,7 @@ public class HelpMenu extends Menu {
                 cloudNames.add(alias.toLowerCase(Locale.ROOT));
             }
 
-            if (cloudService.isCommandDisabled(entry.command())) {
+            if (cloud.isCommandDisabled(entry.command())) {
                 return;
             }
 
@@ -229,7 +224,7 @@ public class HelpMenu extends Menu {
 
         for (var cmd : handler.getCommandList()) {
             String nameLower = cmd.text.toLowerCase(Locale.ROOT);
-            if (cmd instanceof MindustryCloudCommand<?> || cloudNames.contains(nameLower) || cloudService.isCommandDisabled(cmd.text)) {
+            if (cmd instanceof MindustryCloudCommand<?> || cloudNames.contains(nameLower) || cloud.isCommandDisabled(cmd.text)) {
                 continue;
             }
 

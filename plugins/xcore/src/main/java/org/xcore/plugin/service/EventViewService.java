@@ -3,7 +3,7 @@ package org.xcore.plugin.service;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import org.bson.types.ObjectId;
-import org.xcore.plugin.common.CustomGatherers;
+import org.xcore.plugin.common.Pagination;
 import org.xcore.plugin.database.repository.EventDataRepository;
 import org.xcore.plugin.database.repository.EventDataRepository.Listing;
 import org.xcore.plugin.database.repository.MapDataRepository;
@@ -13,6 +13,8 @@ import org.xcore.plugin.model.MapData;
 import org.xcore.plugin.model.PlayerData;
 
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionStage;
 
 @Singleton
 public class EventViewService {
@@ -20,35 +22,40 @@ public class EventViewService {
     private final EventDataRepository eventDataRepository;
     private final MapDataRepository mapDataRepository;
     private final PlayerDataRepository playerDataRepository;
+    private final EventRotation rotation;
 
     @Inject
     public EventViewService(EventDataRepository eventDataRepository,
                             MapDataRepository mapDataRepository,
-                            PlayerDataRepository playerDataRepository) {
+                            PlayerDataRepository playerDataRepository, EventRotation rotation) {
+        this.rotation = rotation;
         this.eventDataRepository = eventDataRepository;
         this.mapDataRepository = mapDataRepository;
         this.playerDataRepository = playerDataRepository;
     }
 
+    /** Called with the catalog query on a storage thread. */
     public EventData activeEvent() {
-        return eventDataRepository.findActive().orElse(null);
+        return rotation.activeForStorage();
     }
 
-    public EventDetails details(EventData event) {
-        if (event == null) {
-            return new EventDetails(null, null, null);
+    /** The event with its map and its author; all three {@code null} when there is no such event. */
+    public CompletionStage<EventDetails> details(ObjectId id) {
+        try {
+            return eventDataRepository.findByIdAsync(id).thenCompose(event -> event == null
+                    ? CompletableFuture.completedFuture(new EventDetails(null, null, null))
+                    : mapDataRepository.findByIdAsync(event.map).thenCombine(
+                            playerDataRepository.findByIdAsync(event.author),
+                            (map, author) -> new EventDetails(event, map, author)));
+        } catch (RuntimeException error) {
+            return CompletableFuture.failedFuture(error);
         }
-        return new EventDetails(event, findMap(event.map), findAuthor(event.author));
-    }
-
-    public EventData findById(ObjectId id) {
-        return eventDataRepository.findById(id);
     }
 
     /** @param author whose events {@link Listing#MINE} lists; ignored by the other listings */
     public EventPage page(int requestedPage, int perPage, Listing listing, ObjectId author) {
         int total = (int) eventDataRepository.count(listing, author);
-        var pagination = CustomGatherers.calculatePagination(total, perPage);
+        var pagination = Pagination.of(total, perPage);
         if (total == 0) {
             return new EventPage(List.of(), total, 1, pagination.totalPages());
         }
@@ -56,20 +63,6 @@ public class EventViewService {
         int skip = (validPage - 1) * perPage;
         List<EventData> events = eventDataRepository.findPage(listing, author, skip, perPage);
         return new EventPage(events, total, validPage, pagination.totalPages());
-    }
-
-    private MapData findMap(ObjectId mapId) {
-        if (mapId == null) {
-            return null;
-        }
-        return mapDataRepository.findById(mapId);
-    }
-
-    private PlayerData findAuthor(ObjectId authorId) {
-        if (authorId == null) {
-            return null;
-        }
-        return playerDataRepository.findById(authorId);
     }
 
     public record EventDetails(EventData event, MapData map, PlayerData author) {}

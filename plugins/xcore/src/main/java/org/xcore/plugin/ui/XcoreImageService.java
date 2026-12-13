@@ -3,15 +3,11 @@ package org.xcore.plugin.ui;
 import io.avaje.inject.PostConstruct;
 import io.avaje.inject.PreDestroy;
 import jakarta.inject.Singleton;
-import mindustry.Vars;
 import mindustry.game.EventType;
-import mindustry.gen.Groups;
 import mindustry.gen.Player;
 import org.xcore.plugin.event.EventSubscriptions;
 import org.xcore.plugin.startup.ShutdownOrder;
 import org.xcore.ui.texture.TextureRegistry;
-
-import java.util.Objects;
 
 /**
  * Server-side texture streaming service integrating {@link TextureRegistry}
@@ -23,36 +19,7 @@ public class XcoreImageService {
     private final TextureRegistry registry;
     private final EventSubscriptions subscriptions = new EventSubscriptions();
 
-    public XcoreImageService() {
-        this(new NetworkSender());
-    }
-
-    /**
-     * Streams through {@link mindustry.core.NetServer#sendTexture}. A player the server does not
-     * have online yet gets nothing and the texture stays undelivered, so the next time it is shown
-     * to that player once they are online, it is sent.
-     */
-    static final class NetworkSender implements TextureRegistry.TextureSender {
-        @Override
-        public void send(String connectionId, String regionName, byte[] pngBytes) {
-            trySend(connectionId, regionName, pngBytes);
-        }
-
-        @Override
-        public boolean trySend(String connectionId, String regionName, byte[] pngBytes) {
-            Player player = Groups.player != null ? Groups.player.find(p -> Objects.equals(p.uuid(), connectionId)) : null;
-            if (player == null || player.con == null || Vars.netServer == null) {
-                return false;
-            }
-            String name = regionName.startsWith(TextureRegistry.NET_PREFIX)
-                    ? regionName.substring(TextureRegistry.NET_PREFIX.length())
-                    : regionName;
-            Vars.netServer.sendTexture(player.con, name, pngBytes);
-            return true;
-        }
-    }
-
-    XcoreImageService(TextureRegistry.TextureSender sender) {
+    public XcoreImageService(TextureRegistry.TextureSender sender) {
         this.registry = new TextureRegistry(sender);
     }
 

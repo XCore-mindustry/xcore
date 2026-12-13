@@ -57,15 +57,6 @@ public class TopMenuCacheService {
         }, 0L);
     }
 
-    public void invalidateAll() {
-        l1Slices.clear();
-        l1Counts.clear();
-        backend.withCommands(commands -> {
-            commands.incr(versionKey());
-            return true;
-        }, false);
-    }
-
     /** Native Lettuce async invalidation for gameplay and persistence callbacks. */
     public CompletionStage<Boolean> invalidateAllAsync() {
         l1Slices.clear();
@@ -96,15 +87,6 @@ public class TopMenuCacheService {
             }
             return null;
         }, null);
-    }
-
-    public boolean putTotalEntries(long version, long totalEntries) {
-        l1Counts.put(version, new CachedL1Count(totalEntries, System.currentTimeMillis()));
-        CachedCount payload = new CachedCount(totalEntries, System.currentTimeMillis());
-        return backend.withCommands(commands -> {
-            commands.set(countKey(version), redisGson.toJson(payload), SetArgs.Builder.ex(COUNT_TTL_SECONDS));
-            return true;
-        }, false);
     }
 
     /** Native Lettuce async count write for cache misses on the main thread. */
@@ -166,28 +148,6 @@ public class TopMenuCacheService {
                 .toCompletableFuture()
                 .orTimeout(500, TimeUnit.MILLISECONDS)
                 .thenApply("OK"::equals), false));
-    }
-
-    public boolean putTopSlice(long version,
-                               TopCategory category,
-                               int pageSize,
-                               LeaderboardCursor cursor,
-                               LeaderboardSlice<PlayerData> slice) {
-        if (slice == null || slice.items() == null) {
-            return false;
-        }
-
-        String key = sliceKey(version, category, pageSize, cursor);
-        l1Slices.put(key, new CachedL1Slice(slice, System.currentTimeMillis()));
-        CachedTopSlice payload = new CachedTopSlice(slice.items(), slice.hasNext(), slice.nextCursor(), System.currentTimeMillis());
-        return backend.withCommands(commands -> {
-            commands.set(
-                    key,
-                    redisGson.toJson(payload),
-                    SetArgs.Builder.ex(PAGE_TTL_SECONDS)
-            );
-            return true;
-        }, false);
     }
 
     private CompletionStage<Boolean> observeWrite(CompletionStage<Boolean> stage) {

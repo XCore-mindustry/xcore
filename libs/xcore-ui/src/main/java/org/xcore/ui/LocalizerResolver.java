@@ -10,9 +10,9 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BiFunction;
 import java.util.function.Function;
+import java.util.function.Supplier;
 
 /**
  * Strategy used to resolve localized text descriptors (such as {@link Text#t(String)}
@@ -26,31 +26,7 @@ import java.util.function.Function;
 public interface LocalizerResolver {
 
     /** Default resolver that echoes the key itself; used by tests and fallbacks. */
-    LocalizerResolver IDENTITY = new LocalizerResolver() {
-        @Override
-        public String format(String key, Map<String, Object> args) {
-            return key;
-        }
-
-        @Override
-        public String formatPositional(String key, Object... args) {
-            return key;
-        }
-
-        @Override
-        public String format(String key) {
-            return key;
-        }
-
-        @Override
-        public boolean has(String key) {
-            return false;
-        }
-    };
-
-    // -------------------------------------------------------------------------
-    // Core Resolution Contract
-    // -------------------------------------------------------------------------
+    LocalizerResolver IDENTITY = from(key -> null);
 
     /**
      * Formats a localization key with named arguments into the target locale.
@@ -123,16 +99,12 @@ public interface LocalizerResolver {
         return composite(this, fallback);
     }
 
-    // -------------------------------------------------------------------------
-    // Static Factories
-    // -------------------------------------------------------------------------
-
     /**
      * Creates an adapter from an Arc {@link I18NBundle}.
      */
     static LocalizerResolver from(I18NBundle bundle) {
         Objects.requireNonNull(bundle, "bundle");
-        return new I18NBundleResolver(bundle);
+        return new I18NBundleResolver(() -> bundle);
     }
 
     /**
@@ -140,31 +112,7 @@ public interface LocalizerResolver {
      * If {@code Core.bundle} is uninitialized (e.g. in test suites), safely returns the key.
      */
     static LocalizerResolver core() {
-        return new LocalizerResolver() {
-            @Override
-            public String format(String key, Map<String, Object> args) {
-                I18NBundle b = Core.bundle;
-                return b == null ? key : LocalizerResolver.from(b).format(key, args);
-            }
-
-            @Override
-            public String formatPositional(String key, Object... args) {
-                I18NBundle b = Core.bundle;
-                return b == null ? key : LocalizerResolver.from(b).formatPositional(key, args);
-            }
-
-            @Override
-            public boolean has(String key) {
-                I18NBundle b = Core.bundle;
-                return b != null && b.has(key);
-            }
-
-            @Override
-            public Locale locale() {
-                I18NBundle b = Core.bundle;
-                return b == null ? Locale.ENGLISH : LocalizerResolver.from(b).locale();
-            }
-        };
+        return new I18NBundleResolver(() -> Core.bundle);
     }
 
     /**
@@ -186,20 +134,18 @@ public interface LocalizerResolver {
         return new LocalizerResolver() {
             @Override
             public String format(String key, Map<String, Object> args) {
-                String res = lookup.apply(key);
-                return res != null ? res : key;
+                return format(key);
             }
 
             @Override
             public String formatPositional(String key, Object... args) {
-                String res = lookup.apply(key);
-                return res != null ? res : key;
+                return format(key);
             }
 
             @Override
             public String format(String key) {
-                String res = lookup.apply(key);
-                return res != null ? res : key;
+                String result = lookup.apply(key);
+                return result != null ? result : key;
             }
 
             @Override
@@ -235,53 +181,56 @@ public interface LocalizerResolver {
         return new CompositeResolver(List.copyOf(list));
     }
 
-    // -------------------------------------------------------------------------
-    // Global Default Resolver Management
-    // -------------------------------------------------------------------------
-
     final class DefaultHolder {
-        private static final AtomicReference<LocalizerResolver> CURRENT =
-                new AtomicReference<>(LocalizerResolver.IDENTITY);
+        private static volatile LocalizerResolver current = IDENTITY;
     }
 
     /**
      * Gets the current global default resolver used when none is explicitly provided.
      */
     static LocalizerResolver getDefault() {
-        return DefaultHolder.CURRENT.get();
+        return DefaultHolder.current;
     }
 
     /**
      * Sets the global default resolver.
      */
     static void setDefault(LocalizerResolver resolver) {
-        DefaultHolder.CURRENT.set(resolver == null ? LocalizerResolver.IDENTITY : resolver);
+        DefaultHolder.current = resolver == null ? IDENTITY : resolver;
     }
 
-    // -------------------------------------------------------------------------
-    // Implementation Classes
-    // -------------------------------------------------------------------------
+    /** Only the contiguous numeric prefix represents positional arguments. */
+    private static Object[] indexedArguments(Map<String, Object> args) {
+        int count = 0;
+        while (args.containsKey(Integer.toString(count))) count++;
+        Object[] values = new Object[count];
+        for (int i = 0; i < count; i++) values[i] = args.get(Integer.toString(i));
+        return values;
+    }
 
     final class I18NBundleResolver implements LocalizerResolver {
-        private final I18NBundle bundle;
+        private final Supplier<I18NBundle> source;
 
-        I18NBundleResolver(I18NBundle bundle) {
-            this.bundle = bundle;
+        I18NBundleResolver(Supplier<I18NBundle> source) {
+            this.source = source;
         }
 
         @Override
         public Locale locale() {
-            return bundle.getLocale() != null ? bundle.getLocale() : Locale.ENGLISH;
+            I18NBundle bundle = source.get();
+            return bundle == null ? Locale.ENGLISH : Objects.requireNonNullElse(bundle.getLocale(), Locale.ENGLISH);
         }
 
         @Override
         public boolean has(String key) {
-            return bundle.has(key);
+            I18NBundle bundle = source.get();
+            return bundle != null && bundle.has(key);
         }
 
         @Override
         public String formatPositional(String key, Object... args) {
-            if (!bundle.has(key)) {
+            I18NBundle bundle = source.get();
+            if (bundle == null || !bundle.has(key)) {
                 return key;
             }
             if (args == null || args.length == 0) {
@@ -292,7 +241,8 @@ public interface LocalizerResolver {
 
         @Override
         public String format(String key, Map<String, Object> args) {
-            if (!bundle.has(key)) {
+            I18NBundle bundle = source.get();
+            if (bundle == null || !bundle.has(key)) {
                 return key;
             }
             if (args == null || args.isEmpty()) {
@@ -300,15 +250,7 @@ public interface LocalizerResolver {
             }
             // Check if map contains sequential numeric keys "0", "1", ...
             if (args.containsKey("0")) {
-                int count = 0;
-                while (args.containsKey(Integer.toString(count))) {
-                    count++;
-                }
-                Object[] arr = new Object[count];
-                for (int i = 0; i < count; i++) {
-                    arr[i] = args.get(Integer.toString(i));
-                }
-                return bundle.format(key, arr);
+                return bundle.format(key, indexedArguments(args));
             }
 
             // Named template placeholder replacement: "{param}" -> value
@@ -342,15 +284,7 @@ public interface LocalizerResolver {
                 return formatPositional(key);
             }
             if (args.containsKey("0")) {
-                int count = 0;
-                while (args.containsKey(Integer.toString(count))) {
-                    count++;
-                }
-                Object[] arr = new Object[count];
-                for (int i = 0; i < count; i++) {
-                    arr[i] = args.get(Integer.toString(i));
-                }
-                return formatPositional(key, arr);
+                return formatPositional(key, indexedArguments(args));
             }
             return formatPositional(key, args.values().toArray());
         }
@@ -379,37 +313,23 @@ public interface LocalizerResolver {
 
         @Override
         public String format(String key, Map<String, Object> args) {
-            for (LocalizerResolver r : resolvers) {
-                if (r.has(key)) {
-                    String res = r.format(key, args);
-                    if (isValidTranslation(key, res)) {
-                        return res;
-                    }
-                }
-            }
-            return key;
+            return resolve(key, r -> r.format(key, args));
         }
 
         @Override
         public String formatPositional(String key, Object... args) {
-            for (LocalizerResolver r : resolvers) {
-                if (r.has(key)) {
-                    String res = r.formatPositional(key, args);
-                    if (isValidTranslation(key, res)) {
-                        return res;
-                    }
-                }
+            return resolve(key, r -> r.formatPositional(key, args));
+        }
+
+        private String resolve(String key, Function<LocalizerResolver, String> format) {
+            for (LocalizerResolver resolver : resolvers) {
+                if (!resolver.has(key)) continue;
+                String result = format.apply(resolver);
+                if (isValidTranslation(key, result)) return result;
             }
             return key;
         }
 
-        /**
-         * Whether {@code result} is a text rather than a resolver's mark of a missing one. A resolver
-         * made from a function cannot tell whether it has a key, so it answers every key and gives
-         * the key itself back for one it lacks; Arc's bundle gives {@code ???key???}. Either way the
-         * next resolver is asked. A translation that is the key itself is taken from the last
-         * resolver that has the key, as the key is all that is left to show.
-         */
         private boolean isValidTranslation(String key, String result) {
             return result != null && !result.equals(key) && !result.equals("???" + key + "???");
         }

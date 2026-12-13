@@ -8,6 +8,7 @@ import mindustry.core.GameState;
 import mindustry.gen.MenuBuilderCallPacket;
 import mindustry.gen.Player;
 import mindustry.net.NetConnection;
+import org.bson.types.ObjectId;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
@@ -16,7 +17,6 @@ import org.junit.jupiter.params.provider.FieldSource;
 import org.xcore.plugin.concurrent.Async;
 import org.xcore.plugin.concurrent.InlineStorageExecutor;
 import org.xcore.plugin.config.TomlSecretsConfig;
-import org.xcore.plugin.database.repository.PlayerDataRepository;
 import org.xcore.plugin.integration.profile.ProfileSection;
 import org.xcore.plugin.integration.profile.ProfileSectionView;
 import org.xcore.plugin.integration.top.LeaderboardEntry;
@@ -29,9 +29,12 @@ import org.xcore.plugin.model.AggregatedPlayerStats;
 import org.xcore.plugin.model.ModeStatsSummary;
 import org.xcore.plugin.model.PlayerData;
 import org.xcore.plugin.model.PlayerStatsOverview;
-import org.xcore.plugin.service.PlayerDisplayService;
-import org.xcore.plugin.service.PlayerProfileSettingsService;
+import org.xcore.plugin.model.PrivateMessage;
+import org.xcore.plugin.permission.RolesWorld;
+import org.xcore.plugin.service.PrivateMessageService;
+import org.xcore.plugin.ui.menu.MessageMenu;
 import org.xcore.plugin.session.Session;
+import org.xcore.plugin.session.SessionFixture;
 import org.xcore.plugin.session.SessionService;
 import org.xcore.plugin.ui.kit.LayoutAssert;
 import org.xcore.plugin.ui.menu.PlayerMenu;
@@ -40,7 +43,9 @@ import org.xcore.plugin.ui.menu.PlayerSettingsUiController;
 import org.xcore.plugin.ui.menu.ProfileDetails;
 import org.xcore.plugin.ui.menu.TopMenu;
 import org.xcore.plugin.ui.menu.TopUiController;
+import org.xcore.plugin.ui.menu.TopView;
 import org.xcore.testkit.ui.MenuFixtures;
+import org.xcore.plugin.ui.menu.PlayerMenuFixture;
 
 import java.io.IOException;
 import java.nio.file.Path;
@@ -50,6 +55,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
+import static java.util.concurrent.CompletableFuture.completedFuture;
 import static mindustry.Vars.state;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.*;
@@ -103,8 +109,8 @@ class MenuRenderFixtureTest {
         data.leaderboard = true;
         Player player = Player.create();
         player.con = mock(NetConnection.class);
-        session = new Session(new TomlSecretsConfig(), Bundle.INSTANCE, menus,
-                mock(PlayerDataRepository.class), player, data);
+        session = SessionFixture.withBundle(Bundle.INSTANCE, player, data, menus);
+        session.permissions = RolesWorld.permissionsFor(session);
         when(sessions.get(anyString())).thenReturn(session);
     }
 
@@ -116,11 +122,44 @@ class MenuRenderFixtureTest {
 
     @ParameterizedTest
     @FieldSource("org.xcore.plugin.ui.kit.LayoutAssert#LANGUAGES")
+    void exportPrivateMessages(String language) {
+        session.localization = LayoutAssert.localization(language);
+        var service = mock(PrivateMessageService.class);
+        var config = new TomlSecretsConfig();
+        var menu = new MessageMenu(config, sessions, service, menus,
+                new Async(InlineStorageExecutor.create(), Runnable::run));
+        menu.init();
+        var messages = new ArrayList<PrivateMessage>();
+        var blocked = new ArrayList<PlayerData>();
+        for (int i = 0; i < config.pagination.privateMessagesPerPage; i++) {
+            messages.add(PrivateMessage.builder().id(new ObjectId()).fromName("Player" + i).fromPid(1234 + i)
+                    .message("Meet me at the northern bridge before the next wave.").createdModelTime(1700000000000L)
+                    .readAt(i % 2).build());
+            blocked.add(PlayerData.builder().nickname("Player" + i).pid(1234 + i).build());
+        }
+        String uuid = session.data.uuid;
+        when(service.inbox(uuid, 2)).thenReturn(completedFuture(new PrivateMessageService.InboxPage(2, 3, 5, messages)));
+        when(service.getMessage(messages.get(1).id, uuid)).thenReturn(completedFuture(messages.get(1)));
+        when(service.listBlocked(session)).thenReturn(completedFuture(blocked));
+        fixture = "messages-" + language + "-inbox";
+        menu.inbox(uuid, 2);
+        assertThat(output.resolve(fixture + ".packet")).isNotEmptyFile();
+        fixture = "messages-" + language + "-details";
+        menus.onMenuOption(session, 3);
+        assertThat(output.resolve(fixture + ".packet")).isNotEmptyFile();
+        fixture = "messages-" + language + "-blocked";
+        menu.blocked(uuid, 1);
+        assertThat(output.resolve(fixture + ".packet")).isNotEmptyFile();
+    }
+
+    @ParameterizedTest
+    @FieldSource("org.xcore.plugin.ui.kit.LayoutAssert#LANGUAGES")
     void exportLocalizedMenus(String language) throws IOException {
         session.localization = LayoutAssert.localization(language);
-        PlayerMenu players = new PlayerMenu(new TomlSecretsConfig(), sessions, null, null,
-                Bundle.INSTANCE, mock(PlayerDisplayService.class), mock(PlayerProfileSettingsService.class),
-                null, menus, null, null);
+        var playerMenu = new PlayerMenuFixture();
+        playerMenu.sessions = sessions;
+        playerMenu.menus = menus;
+        PlayerMenu players = playerMenu.build();
         for (var tab : PlayerSettingsUiController.Tab.values()) {
             fixture = "settings-" + language + "-" + tab.name().toLowerCase(Locale.ROOT);
             players.openSettingsUi(session, session.data, tab);
@@ -189,10 +228,10 @@ class MenuRenderFixtureTest {
             });
         }
         var controller = new TopUiController(mock(TopMenu.class), registry, players, sessions,
-                new Async(InlineStorageExecutor.create(), Runnable::run), session);
+                new Async(InlineStorageExecutor.create(), Runnable::run), new TopView(), session);
         fixture = "top-" + language + "-crowded";
-        menus.openUi(session, controller, controller.createInitialModel("MINI_PVP", null, 124,
-                "cursor", new ArrayDeque<>(List.of("previous"))), true);
+        var query = controller.query("MINI_PVP", null, 124, "cursor", new ArrayDeque<>(List.of("previous")));
+        menus.openUi(session, controller, controller.model(controller.fetch(query, session.data)), true);
         assertThat(output.resolve(fixture + ".packet")).isNotEmptyFile();
     }
 

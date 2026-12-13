@@ -32,42 +32,6 @@ class GenerationPlan:
     envelope_schemas: tuple[NormalizedSchema, ...]
     route_descriptors: tuple[RouteDescriptor, ...]
 
-    @property
-    def families(self) -> dict[str, FamilyGenerationInput]:
-        return {family_input.family: family_input for family_input in self.family_inputs}
-
-    @property
-    def map_schemas(self) -> tuple[NormalizedSchema, ...]:
-        return self.message_schemas_for("maps")
-
-    @property
-    def chat_schemas(self) -> tuple[NormalizedSchema, ...]:
-        return self.message_schemas_for("chat")
-
-    @property
-    def discord_schemas(self) -> tuple[NormalizedSchema, ...]:
-        return self.message_schemas_for("discord")
-
-    @property
-    def moderation_schemas(self) -> tuple[NormalizedSchema, ...]:
-        return self.message_schemas_for("moderation")
-
-    @property
-    def map_routes(self) -> tuple[RouteDescriptor, ...]:
-        return self.route_descriptors_for("maps")
-
-    @property
-    def chat_routes(self) -> tuple[RouteDescriptor, ...]:
-        return self.route_descriptors_for("chat")
-
-    @property
-    def discord_routes(self) -> tuple[RouteDescriptor, ...]:
-        return self.route_descriptors_for("discord")
-
-    @property
-    def moderation_routes(self) -> tuple[RouteDescriptor, ...]:
-        return self.route_descriptors_for("moderation")
-
     def message_schemas_for(self, family: str) -> tuple[NormalizedSchema, ...]:
         family_input = self._family_input(family)
         return family_input.message_schemas if family_input is not None else ()

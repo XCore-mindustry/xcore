@@ -47,23 +47,10 @@ public final class Responsive {
     public static Ui.TableBuilder atLeast(Ui.TableBuilder parent, float minLogicalWidth,
                                            java.util.function.Consumer<Ui.TableBuilder> body) {
         parent.add(Ui.table(t -> {
-            t.layout(l -> l.condition("width >= " + format(minLogicalWidth)).growX());
+            t.layout(l -> l.condition("width >= " + Variants.format(minLogicalWidth)).growX());
             body.accept(t);
         }));
         parent.row();
         return parent;
-    }
-
-    /**
-     * Renders whole thresholds without a trailing {@code .0}.
-     *
-     * <p>The condition is parsed client-side by {@code Strings.parseFloat}, so this only affects how
-     * the tree reads in a debug dump, not how it behaves.
-     */
-    private static String format(float value) {
-        if (value == Math.rint(value) && !Float.isInfinite(value)) {
-            return Long.toString((long) value);
-        }
-        return Float.toString(value);
     }
 }

@@ -9,12 +9,15 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.xcore.plugin.config.TestClocks;
 import org.xcore.plugin.config.TomlSecretsConfig;
 import org.xcore.plugin.database.repository.PlayerDataRepository;
 import org.xcore.plugin.model.PlayerData;
 import org.xcore.plugin.session.Session;
 import org.xcore.plugin.session.SessionService;
 import org.xcore.plugin.ui.MenuService;
+
+import java.time.Clock;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
@@ -53,11 +56,11 @@ class LocalizationUserLanguageTest {
     }
 
     @Test
-    @DisplayName("setLocale persists normalized player language for subsequent formatting")
-    void setLocalePersistsNormalizedLanguage() {
+    @DisplayName("a saved player language is used for subsequent formatting")
+    void updatedLanguageIsUsedForFormatting() {
         Session session = session("en", "auto");
 
-        session.locale().setLocale("ru");
+        session.data.language = "ru";
 
         assertThat(session.data.language).isEqualTo("ru");
         assertThat(session.locale().format("close")).isEqualTo("[scarlet]Закрыть");
@@ -74,7 +77,7 @@ class LocalizationUserLanguageTest {
 
         assertThat(bundle.locale(russian.player)).isEqualTo(java.util.Locale.ENGLISH);
 
-        new SessionLocaleResolver(bundle, sessionService, null).install();
+        new SessionLocaleResolver(bundle, sessionService, mock(PlayerDataRepository.class), Clock.systemUTC()).install();
 
         assertThat(bundle.locale(russian.player)).isEqualTo(java.util.Locale.of("ru"));
         assertThat(bundle.localizer(russian.player).format("close")).isEqualTo("[scarlet]Закрыть");
@@ -105,7 +108,7 @@ class LocalizationUserLanguageTest {
         when(repository.findLanguage("stored-ru")).thenReturn("ru");
         when(repository.findLanguage("stored-auto")).thenReturn("auto");
         long[] now = {0};
-        new SessionLocaleResolver(bundle, sessionService, repository, () -> now[0]).install();
+        new SessionLocaleResolver(bundle, sessionService, repository, TestClocks.millis(() -> now[0])).install();
         GameThread.setGameThreadOverride(new Thread(() -> { }));
 
         assertThat(bundle.locale(packet("stored-ru", "en"))).isEqualTo(java.util.Locale.of("ru"));
@@ -126,7 +129,7 @@ class LocalizationUserLanguageTest {
         SessionService sessionService = mock(SessionService.class);
         when(sessionService.get(russian.player)).thenReturn(russian);
         PlayerDataRepository repository = mock(PlayerDataRepository.class);
-        new SessionLocaleResolver(bundle, sessionService, repository).install();
+        new SessionLocaleResolver(bundle, sessionService, repository, Clock.systemUTC()).install();
         GameThread.setGameThreadOverride(Thread.currentThread());
 
         assertThat(bundle.locale(packet("uuid-1", "en"))).isEqualTo(java.util.Locale.ENGLISH);
@@ -145,7 +148,7 @@ class LocalizationUserLanguageTest {
         when(sessionService.get("uuid-1")).thenReturn(russian);
         PlayerDataRepository repository = mock(PlayerDataRepository.class);
         when(repository.findLanguage("broken")).thenThrow(new IllegalStateException("db down"));
-        new SessionLocaleResolver(bundle, sessionService, repository).install();
+        new SessionLocaleResolver(bundle, sessionService, repository, Clock.systemUTC()).install();
         GameThread.setGameThreadOverride(new Thread(() -> { }));
 
         assertThat(bundle.locale(packet("uuid-1", "en"))).isEqualTo(java.util.Locale.of("ru"));
@@ -178,9 +181,9 @@ class LocalizationUserLanguageTest {
         player.locale = clientLocale;
 
         PlayerDataRepository repository = mock(PlayerDataRepository.class);
-        when(repository.updateLanguage("uuid-1", "ru")).thenReturn(true);
-        when(repository.updateLanguage("uuid-1", "auto")).thenReturn(true);
-        when(repository.updateLanguage("uuid-1", savedLanguage)).thenReturn(true);
+        when(repository.updateLanguageAsync("uuid-1", "ru")).thenReturn(java.util.concurrent.CompletableFuture.completedFuture(true));
+        when(repository.updateLanguageAsync("uuid-1", "auto")).thenReturn(java.util.concurrent.CompletableFuture.completedFuture(true));
+        when(repository.updateLanguageAsync("uuid-1", savedLanguage)).thenReturn(java.util.concurrent.CompletableFuture.completedFuture(true));
 
         PlayerData data = PlayerData.builder()
                 .uuid("uuid-1")

@@ -2,6 +2,7 @@ package org.xcore.plugin.cases;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.xcore.plugin.config.TestClocks;
 import org.xcore.plugin.config.TomlSecretsConfig;
 
 import java.util.concurrent.atomic.AtomicLong;
@@ -11,7 +12,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class ReportRateLimiterTest {
     private final TomlSecretsConfig config = new TomlSecretsConfig();
     private final AtomicLong now = new AtomicLong(1_000_000);
-    private final ReportRateLimiter limiter = new ReportRateLimiter(config, now::get);
+    private final ReportRateLimiter limiter = new ReportRateLimiter(config, TestClocks.millis(now::get));
 
     @BeforeEach
     void disableOtherWindows() {

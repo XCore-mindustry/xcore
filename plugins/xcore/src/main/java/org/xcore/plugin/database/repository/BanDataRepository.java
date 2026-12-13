@@ -43,12 +43,8 @@ public class BanDataRepository extends DataRepository<BanData> {
     @Inject
     public BanDataRepository(MongoDatabase database, ReactiveMongoStore reactiveMongoStore, TomlSecretsConfig secretsConfig) {
         super(database, reactiveMongoStore, "bans", BanData.class, secretsConfig);
-        reactiveCounters = reactiveMongoStore != null ? reactiveMongoStore.collection("counters", Document.class) : null;
-        reactivePlayers = reactiveMongoStore != null ? reactiveMongoStore.collection("players", Document.class) : null;
-    }
-
-    public BanDataRepository(MongoDatabase database, TomlSecretsConfig secretsConfig) {
-        this(database, null, secretsConfig);
+        reactiveCounters = reactiveMongoStore.collection("counters", Document.class);
+        reactivePlayers = reactiveMongoStore.collection("players", Document.class);
     }
 
     public int nextBanId() {
@@ -145,10 +141,6 @@ public class BanDataRepository extends DataRepository<BanData> {
         if (filter == null) {
             return CompletableFuture.completedFuture(null);
         }
-        if (reactiveCollection == null) {
-            return CompletableFuture.failedFuture(new IllegalStateException(
-                    "Reactive MongoDB store is required for findAsync"));
-        }
         return MongoAsync.first(reactiveCollection.find(filter));
     }
 
@@ -195,11 +187,6 @@ public class BanDataRepository extends DataRepository<BanData> {
         var filter = identifierFilter(data.uuid, data.ip);
         if (filter == null) {
             return CompletableFuture.completedFuture(false);
-        }
-
-        if (reactiveCollection == null) {
-            return CompletableFuture.failedFuture(new IllegalStateException(
-                    "Reactive MongoDB store is required for saveAsync"));
         }
 
         CompletionStage<Integer> idStage = data.banId != null
@@ -259,10 +246,6 @@ public class BanDataRepository extends DataRepository<BanData> {
         if (filter == null) {
             return CompletableFuture.completedFuture(false);
         }
-        if (reactiveCollection == null) {
-            return CompletableFuture.failedFuture(new IllegalStateException(
-                    "Reactive MongoDB store is required for deleteAsync"));
-        }
         return MongoAsync.first(reactiveCollection.deleteMany(filter))
                 .thenApply(res -> res != null && res.getDeletedCount() > 0);
     }
@@ -271,19 +254,8 @@ public class BanDataRepository extends DataRepository<BanData> {
         return MongoUtils.search(collection, "name", value, limit, page);
     }
 
-    public PagedDataResult<BanData> findAllPaged(int limit, int page) {
-        long count = collection.countDocuments();
-        if (count == 0) return null;
-
-        int totalPages = (int) Math.ceil((double) count / limit);
-
-        var data = MongoUtils.pagedData(new org.bson.BsonDocument(), collection, limit, page);
-
-        return new PagedDataResult<>((int) count, totalPages, data);
-    }
-
-    public Iterable<BanData> findAll() {
-        return collection.find();
+    public List<BanData> findAll() {
+        return collection.find().into(new ArrayList<>());
     }
 
     private static Bson identifierFilter(String uuid, String ip) {

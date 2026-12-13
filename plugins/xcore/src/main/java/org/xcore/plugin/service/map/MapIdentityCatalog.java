@@ -1,7 +1,7 @@
 package org.xcore.plugin.service.map;
 
-import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
+import lombok.RequiredArgsConstructor;
 import org.xcore.plugin.concurrent.MainThreadDispatcher;
 import org.xcore.plugin.map.domain.MapContentHash;
 import org.xcore.plugin.map.domain.MapSlug;
@@ -18,21 +18,12 @@ import java.util.concurrent.atomic.AtomicLong;
 
 /** Captures metadata on the engine thread; only stream suppliers cross the I/O boundary. */
 @Singleton
+@RequiredArgsConstructor
 public final class MapIdentityCatalog {
     private final MapContentHashService hashing;
     private final MainThreadDispatcher mainThread;
     private final AtomicLong generation = new AtomicLong();
     private volatile Snapshot snapshot = new Snapshot(0, List.of(), Map.of());
-
-    @Inject
-    public MapIdentityCatalog(MapContentHashService hashing) {
-        this(hashing, MainThreadDispatcher.mindustry());
-    }
-
-    MapIdentityCatalog(MapContentHashService hashing, MainThreadDispatcher mainThread) {
-        this.hashing = hashing;
-        this.mainThread = mainThread;
-    }
 
     public Snapshot snapshot() { return snapshot; }
 

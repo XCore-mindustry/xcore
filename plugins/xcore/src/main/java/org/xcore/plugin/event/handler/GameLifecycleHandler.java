@@ -62,7 +62,7 @@ public class GameLifecycleHandler {
 
     public void onPlayEvent(PlayEvent event) {
         // Opt-in: with statistics off, HexedCore still relies on there being no lifecycle game.
-        if (matchStarts != null && config.statistics.enabled && gameDataService.getCurrent() == null && state.map != null
+        if (config.statistics.enabled && gameDataService.getCurrent() == null && state.map != null
                 && state.map.file != null && !"external".equals(config.statistics.historyOwner)) {
             // modeName classifies the game; the map record is keyed by the canonical mode, as everywhere else.
             matchStarts.start(state.map, state.rules.modeName, state.rules.mode().name());

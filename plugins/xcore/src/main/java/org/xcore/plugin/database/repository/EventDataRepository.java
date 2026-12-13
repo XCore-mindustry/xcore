@@ -11,7 +11,6 @@ import org.bson.Document;
 import org.bson.conversions.Bson;
 import org.bson.types.ObjectId;
 import org.xcore.plugin.config.TomlSecretsConfig;
-import org.xcore.plugin.database.MongoAsync;
 import org.xcore.plugin.database.ReactiveMongoStore;
 import org.xcore.plugin.model.EventData;
 
@@ -34,10 +33,6 @@ public class EventDataRepository extends DataRepository<EventData> {
         collection.createIndex(new Document("name", 1).append("map", 1).append("author", 1));
         collection.createIndex(new Document("is_active", -1));
         collection.createIndex(new Document("is_temporary", -1));
-    }
-
-    public EventDataRepository(MongoDatabase database, TomlSecretsConfig secretsConfig) {
-        this(database, null, secretsConfig);
     }
 
     public Optional<EventData> find(String name, ObjectId author, ObjectId map) {
@@ -123,44 +118,46 @@ public class EventDataRepository extends DataRepository<EventData> {
                 Updates.set("updated_at", System.currentTimeMillis())));
     }
 
-    public Optional<EventData> findNextScheduled() {
-        long now = System.currentTimeMillis();
-        return Optional.ofNullable(
-            collection.find(and(
+    /** An edit must not undo a concurrent activation or replace the current vote counts. */
+    public boolean updateDetails(EventData event) {
+        if (isReadOnly()) return false;
+        return collection.updateOne(and(eq("_id", event.id), eq("is_active", false), eq("is_finished", false)),
+                Updates.combine(Updates.set("name", event.name), Updates.set("description", event.description),
+                        Updates.set("map", event.map), Updates.set("is_temporary", event.isTemporary),
+                        Updates.set("is_major", event.isMajor), Updates.set("planned_start_at", event.plannedStartTime),
+                        Updates.set("planned_end_at", event.plannedEndTime),
+                        Updates.set("updated_at", System.currentTimeMillis()))).getMatchedCount() != 0;
+    }
+
+    /** Include future events so the game thread can check the time at selection. */
+    /** Planned events that have not run yet, earliest first. */
+    public List<EventData> findScheduled() {
+        return collection.find(and(
                 eq("is_active", false),
                 eq("is_finished", false),
-                gt("planned_start_at", 0),
-                lte("planned_start_at", now)
-            ))
-            .sort(new Document("planned_start_at", 1))
-            .first()
-        );
+                gt("planned_start_at", 0)
+        )).sort(new Document("planned_start_at", 1)).into(new ArrayList<>());
     }
 
     public Optional<EventData> findActive() {
         return Optional.ofNullable(collection.find(eq("is_active", true)).first());
     }
 
-    public void activateEvent(EventData event) {
-        finishActiveEvent();
-
-        collection.updateMany(new Document("is_active", true), new Document("$set", new Document("is_active", false)));
-
-        event.isActive = true;
-        event.startTime = System.currentTimeMillis();
-        save(event);
+    /** Only update lifecycle fields. The event the player voted on can have stale counts. */
+    public void activateEvent(ObjectId id, long now) {
+        finishActiveEvent(now);
+        if (collection.updateOne(eq("_id", id), Updates.combine(
+                Updates.set("is_active", true), Updates.set("is_finished", false),
+                Updates.set("started_at", now), Updates.set("ended_at", 0L),
+                Updates.set("updated_at", now))).getMatchedCount() == 0) {
+            throw new IllegalStateException("Missing event " + id);
+        }
     }
 
-    public void finishActiveEvent() {
-        findActive().ifPresent(event -> {
-            event.isActive = false;
-            event.isFinished = true;
-            event.endTime = System.currentTimeMillis();
-            save(event);
-        });
-    }
-
-    public void resetActivity() {
-        collection.updateMany(new Document("is_active", true), new Document("$set", new Document("is_active", false)));
+    public void finishActiveEvent(long now) {
+        if (isReadOnly()) throw new IllegalStateException("Event storage is read-only");
+        collection.updateMany(eq("is_active", true), Updates.combine(
+                Updates.set("is_active", false), Updates.set("is_finished", true),
+                Updates.set("ended_at", now), Updates.set("updated_at", now)));
     }
 }

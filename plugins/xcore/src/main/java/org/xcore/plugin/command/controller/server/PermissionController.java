@@ -36,6 +36,7 @@ import org.xcore.plugin.permission.role.PermissionRoles;
 import org.xcore.plugin.permission.role.PermissionSet;
 import org.xcore.plugin.permission.role.RoleDefinition;
 import org.xcore.plugin.service.AdminAuthService;
+import org.xcore.plugin.service.FindService;
 import org.xcore.plugin.service.TimeService;
 import org.xcore.plugin.session.Session;
 import org.xcore.plugin.session.SessionService;
@@ -46,7 +47,9 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.CompletionException;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 import java.util.regex.Pattern;
 
 
@@ -68,6 +71,7 @@ public class PermissionController implements CloudServerController {
     private final StaffCredentials credentials;
     private final PlayerDataRepository players;
     private final SessionService sessions;
+    private final FindService find;
     private final TimeService time;
     private final Async async;
     private final StaffEnrollments enrollments;
@@ -81,6 +85,7 @@ public class PermissionController implements CloudServerController {
                                 StaffCredentials credentials,
                                 PlayerDataRepository players,
                                 SessionService sessions,
+                                FindService find,
                                 TimeService time,
                                 Async async,
                                 StaffEnrollments enrollments,
@@ -92,6 +97,7 @@ public class PermissionController implements CloudServerController {
         this.credentials = credentials;
         this.players = players;
         this.sessions = sessions;
+        this.find = find;
         this.time = time;
         this.async = async;
         this.enrollments = enrollments;
@@ -104,8 +110,7 @@ public class PermissionController implements CloudServerController {
     @CommandDescription("Shows what a player is granted: roles, denials, where they come from and when they end.")
     public void info(XCoreSender sender,
                      @Argument(value = "player", description = "Player #ID, UUID, @username or nickname") String player) {
-        run(() -> {
-            PlayerData target = resolve(player);
+        withTarget(player, target -> {
             Instant now = roles.clock().instant();
             GrantDocument document = grants.load(target.uuid);
             PLog.info("Grants of @ (revision @):", describe(target), document.revision());
@@ -132,8 +137,7 @@ public class PermissionController implements CloudServerController {
                         @Nullable @Flag(value = "for", description = "How long: 12h, 7d, 2w") String duration,
                         @Nullable @Flag(value = "reason", description = "Why, for the audit log") @Quoted String reason) {
         Actor actor = sender.actor();
-        run(() -> {
-            PlayerData target = resolve(player);
+        withTarget(player, target -> {
             report(grants.addRole(target, role, server, duration(duration), reason(reason), actor), target);
         });
     }
@@ -147,8 +151,7 @@ public class PermissionController implements CloudServerController {
                            @Argument(value = "role", description = "Role name or grant id") String role,
                            @Nullable @Flag(value = "reason", description = "Why, for the audit log") @Quoted String reason) {
         Actor actor = sender.actor();
-        run(() -> {
-            PlayerData target = resolve(player);
+        withTarget(player, target -> {
             report(grants.removeRole(target, role, reason(reason), actor), target);
         });
     }
@@ -163,8 +166,7 @@ public class PermissionController implements CloudServerController {
                      @Nullable @Flag(value = "for", description = "How long: 12h, 1d, 2w") String duration,
                      @Nullable @Flag(value = "reason", description = "Why, for the audit log") @Quoted String reason) {
         Actor actor = sender.actor();
-        run(() -> {
-            PlayerData target = resolve(player);
+        withTarget(player, target -> {
             report(grants.deny(target, node, duration(duration), reason(reason), actor), target);
         });
     }
@@ -178,8 +180,7 @@ public class PermissionController implements CloudServerController {
                        @Argument(value = "grant", description = "Grant id, e.g. g-77c0") String grant,
                        @Nullable @Flag(value = "reason", description = "Why, for the audit log") @Quoted String reason) {
         Actor actor = sender.actor();
-        run(() -> {
-            PlayerData target = resolve(player);
+        withTarget(player, target -> {
             report(grants.undeny(target, grant, reason(reason), actor), target);
         });
     }
@@ -191,8 +192,7 @@ public class PermissionController implements CloudServerController {
     public void resetPassword(XCoreSender sender,
                               @Argument(value = "player", description = "Player #ID, UUID, @username or nickname") String player) {
         Actor actor = sender.actor();
-        run(() -> {
-            PlayerData target = resolve(player);
+        withTarget(player, target -> {
             if (credentials.resetPassword(target, actor)) {
                 PLog.info("The password of @ is reset. Enroll them while they are online: perm user @ enroll", describe(target), "#" + target.pid);
             } else {
@@ -207,8 +207,7 @@ public class PermissionController implements CloudServerController {
     @CommandDescription("Sends an online staff member without a password a one-time code for /staff-setup, valid on their current connection only.")
     public void enroll(XCoreSender sender,
                        @Argument(value = "player", description = "Player #ID, UUID, @username or nickname") String player) {
-        run(() -> {
-            PlayerData target = resolve(player);
+        withTarget(player, target -> {
             async.main(() -> {
                 Session session = sessions.get(target.uuid);
                 if (session == null || session.player == null || session.player.con == null) {
@@ -241,10 +240,12 @@ public class PermissionController implements CloudServerController {
                       @Argument(value = "player", description = "Player #ID, UUID, @username or nickname") String player,
                       @Argument(value = "node", description = "Permission node") String node,
                       @Nullable @Flag(value = "server", description = "As if on this server") String server) {
-        run(() -> {
-            PermissionNode declared = PermissionNodes.find(node.toLowerCase(Locale.ROOT))
-                    .orElseThrow(() -> new GrantException("Unknown node '" + node + "'; see perm nodes"));
-            PlayerData target = resolve(player);
+        PermissionNode declared = PermissionNodes.find(node.toLowerCase(Locale.ROOT)).orElse(null);
+        if (declared == null) {
+            PLog.err("Unknown node '@'; see perm nodes", node);
+            return;
+        }
+        withTarget(player, target -> {
             String where = server == null || server.isBlank() ? roles.serverName() : server.strip();
             Instant now = roles.clock().instant();
             PermissionSet set = PermissionSet.compile(roles.model(), grants.load(target.uuid), where, false, now);
@@ -348,11 +349,17 @@ public class PermissionController implements CloudServerController {
      * {@code #pid}, uuid and {@code @username} name one player. A nickname has to as well:
      * several matches are refused rather than the first one taken.
      */
-    private PlayerData resolve(String text) {
-        PlayerData exact = sessions.resolvePlayerData(text);
-        if (exact != null) {
-            return exact;
-        }
+    private void withTarget(String text, Consumer<PlayerData> task) {
+        // The session cache is read here, on the server thread; the database off it.
+        find.resolvePlayerDataAsync(text).whenComplete((exact, error) -> run(() -> {
+            if (error != null) {
+                throw new CompletionException(error);
+            }
+            task.accept(exact != null ? exact : findByNickname(text));
+        }));
+    }
+
+    private PlayerData findByNickname(String text) {
         PagedDataResult<PlayerData> byNickname = players.search("^" + Pattern.quote(text.strip()) + "$", 5, 1);
         List<PlayerData> found = new ArrayList<>();
         if (byNickname != null) {

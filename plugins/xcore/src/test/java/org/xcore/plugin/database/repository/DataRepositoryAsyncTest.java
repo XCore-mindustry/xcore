@@ -28,6 +28,20 @@ import static org.mockito.Mockito.when;
 
 class DataRepositoryAsyncTest {
 
+    private static PlayerDataRepository players(MongoDatabase database, TomlSecretsConfig secrets) {
+        var fixture = new PlayerDataRepositoryFixture();
+        fixture.database = database;
+        fixture.secrets = secrets;
+        return fixture.build();
+    }
+
+    private static GameDataRepository games(MongoDatabase database, TomlSecretsConfig secrets) {
+        var fixture = new GameDataRepositoryFixture();
+        fixture.database = database;
+        fixture.secrets = secrets;
+        return fixture.build();
+    }
+
     @Test
     @DisplayName("saveAsync returns false when data is null")
     void saveAsync_nullDataReturnsFalse() throws Exception {
@@ -35,7 +49,7 @@ class DataRepositoryAsyncTest {
         MongoCollection collection = mock(MongoCollection.class);
         when(database.getCollection(anyString(), any())).thenReturn(collection);
 
-        PlayerDataRepository repository = new PlayerDataRepository(database, new TomlSecretsConfig());
+        PlayerDataRepository repository = players(database, new TomlSecretsConfig());
 
         CompletionStage<Boolean> result = repository.saveAsync(null);
         assertThat(result.toCompletableFuture().get(1, TimeUnit.SECONDS)).isFalse();
@@ -51,7 +65,7 @@ class DataRepositoryAsyncTest {
         TomlSecretsConfig config = new TomlSecretsConfig();
         config.database.readOnly = true;
 
-        PlayerDataRepository repository = new PlayerDataRepository(database, config);
+        PlayerDataRepository repository = players(database, config);
 
         PlayerData data = new PlayerData("uuid-1", true);
         CompletionStage<Boolean> result = repository.saveAsync(data);
@@ -65,7 +79,7 @@ class DataRepositoryAsyncTest {
         MongoCollection collection = mock(MongoCollection.class);
         when(database.getCollection(anyString(), any())).thenReturn(collection);
 
-        PlayerDataRepository repository = new PlayerDataRepository(database, new TomlSecretsConfig());
+        PlayerDataRepository repository = players(database, new TomlSecretsConfig());
 
         CompletionStage<PlayerData> result = repository.findByIdAsync(null);
         assertThat(result.toCompletableFuture().get(1, TimeUnit.SECONDS)).isNull();
@@ -78,7 +92,7 @@ class DataRepositoryAsyncTest {
         MongoCollection collection = mock(MongoCollection.class);
         when(database.getCollection(anyString(), any())).thenReturn(collection);
 
-        GameDataRepository repository = new GameDataRepository(database, new TomlSecretsConfig());
+        GameDataRepository repository = games(database, new TomlSecretsConfig());
 
         assertThat(repository.saveOnceAsync(null).toCompletableFuture().get(1, TimeUnit.SECONDS)).isFalse();
 
@@ -90,7 +104,7 @@ class DataRepositoryAsyncTest {
 
         TomlSecretsConfig readOnlyConfig = new TomlSecretsConfig();
         readOnlyConfig.database.readOnly = true;
-        GameDataRepository readOnlyRepository = new GameDataRepository(database, readOnlyConfig);
+        GameDataRepository readOnlyRepository = games(database, readOnlyConfig);
 
         org.xcore.plugin.model.GameData validMatch = org.xcore.plugin.model.GameData.builder().matchId("match-1").build();
         assertThat(readOnlyRepository.saveOnceAsync(validMatch).toCompletableFuture().get(1, TimeUnit.SECONDS)).isFalse();

@@ -8,8 +8,8 @@ import arc.struct.ObjectMap;
 import arc.struct.Seq;
 import arc.util.Log;
 import io.avaje.inject.PostConstruct;
-import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
+import lombok.RequiredArgsConstructor;
 import mindustry.Vars;
 import mindustry.game.EventType;
 import mindustry.game.Team;
@@ -20,6 +20,7 @@ import org.xcore.plugin.concurrent.Async;
 import org.xcore.plugin.service.network.RedisObserverStateStore;
 
 @Singleton
+@RequiredArgsConstructor
 public class ObserverService {
     private final EventSubscriptions subscriptions = new EventSubscriptions();
     private final ObjectMap<Player, Object> pendingRestores = new ObjectMap<>();
@@ -35,23 +36,6 @@ public class ObserverService {
     private final SessionService sessionService;
     private final RedisObserverStateStore observerStateStore;
     private final Async async;
-
-    @Inject
-    public ObserverService(SessionService sessionService,
-                           RedisObserverStateStore observerStateStore,
-                           Async async) {
-        this.sessionService = sessionService;
-        this.observerStateStore = observerStateStore;
-        this.async = async;
-    }
-
-    public ObserverService(SessionService sessionService, RedisObserverStateStore observerStateStore) {
-        this(sessionService, observerStateStore, null);
-    }
-
-    ObserverService(SessionService sessionService) {
-        this(sessionService, null);
-    }
 
     @PostConstruct
     public void init() {
@@ -203,7 +187,7 @@ public class ObserverService {
     }
 
     public void restore(Player player) {
-        if (player == null || observerStateStore == null) {
+        if (player == null) {
             return;
         }
 
@@ -218,51 +202,32 @@ public class ObserverService {
             return;
         }
 
-        if (async != null) {
-            var restore = new Object();
-            pendingRestores.put(player, restore);
-            async.onMain(observerStateStore.getAsync(player.uuid()), (cachedState, error) -> {
-                if(pendingRestores.get(player) != restore) return;
-                pendingRestores.remove(player);
+        var restore = new Object();
+        pendingRestores.put(player, restore);
+        async.onMain(observerStateStore.getAsync(player.uuid()), (cachedState, error) -> {
+            if(pendingRestores.get(player) != restore) return;
+            pendingRestores.remove(player);
 
-                if(error != null) {
-                    Log.err("Observer restore failed for @", player.plainName(), error);
-                    return;
-                }
+            if(error != null) {
+                Log.err("Observer restore failed for @", player.plainName(), error);
+                return;
+            }
 
-                if(cachedState == null || !Async.isPlayerOnline(player)) return;
+            if(cachedState == null || !Async.isPlayerOnline(player)) return;
 
-                var currentSession = sessionService.get(player);
-                if(currentSession != session || (session != null && session.player != player)) return;
+            var currentSession = sessionService.get(player);
+            if(currentSession != session || (session != null && session.player != player)) return;
 
-                if(session != null) {
-                    session.beginObserving(observerStateStore.resolveReturnTeam(cachedState));
-                }
-                if(player.unit() != null) {
-                    player.unit().kill();
-                }
-                player.clearUnit();
-                player.team(OBSERVER_TEAM);
-                player.deathTimer = 0f;
-            });
-            return;
-        }
-
-        RedisObserverStateStore.CachedObserverState cachedState = observerStateStore.get(player.uuid());
-        if (cachedState == null) {
-            return;
-        }
-
-        if (session != null) {
-            session.beginObserving(observerStateStore.resolveReturnTeam(cachedState));
-        }
-
-        if (player.unit() != null) {
-            player.unit().kill();
-        }
-        player.clearUnit();
-        player.team(OBSERVER_TEAM);
-        player.deathTimer = 0f;
+            if(session != null) {
+                session.beginObserving(observerStateStore.resolveReturnTeam(cachedState));
+            }
+            if(player.unit() != null) {
+                player.unit().kill();
+            }
+            player.clearUnit();
+            player.team(OBSERVER_TEAM);
+            player.deathTimer = 0f;
+        });
     }
 
     public void resetObserverState(String playerUuid) {
@@ -292,15 +257,11 @@ public class ObserverService {
     }
 
     private void cacheObserverState(String playerUuid, Team returnTeam) {
-        if (observerStateStore != null) {
-            observerStateStore.putAsync(playerUuid, returnTeam);
-        }
+        observerStateStore.putAsync(playerUuid, returnTeam);
     }
 
     private void clearObserverState(String playerUuid) {
-        if (observerStateStore != null) {
-            observerStateStore.deleteAsync(playerUuid);
-        }
+        observerStateStore.deleteAsync(playerUuid);
     }
 
     @PreDestroy(priority = ShutdownOrder.STOP_PRODUCERS)

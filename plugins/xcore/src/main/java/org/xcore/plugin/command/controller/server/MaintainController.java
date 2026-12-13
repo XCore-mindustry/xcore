@@ -26,7 +26,7 @@ import org.xcore.plugin.service.MapIdentityAuditService;
 import org.xcore.plugin.service.NetworkService;
 import org.xcore.plugin.service.TopMenuCacheService;
 import org.xcore.plugin.session.Session;
-import org.xcore.plugin.session.SessionService;
+import org.xcore.plugin.service.FindService;
 
 import java.util.Arrays;
 import java.util.List;
@@ -46,7 +46,7 @@ public class MaintainController implements CloudServerController {
     private final NetworkService network;
     private final PlayerDataRepository playerDataRepository;
     private final PluginState pluginState;
-    private final SessionService sessionService;
+    private final FindService find;
     private final TomlXcoreConfig serverLocalConfig;
     private final RuntimeToggleConfigService toggleConfigService;
     private final MapIdentityAuditService mapIdentityAuditService;
@@ -57,7 +57,7 @@ public class MaintainController implements CloudServerController {
     public MaintainController(NetworkService network,
                               PlayerDataRepository playerDataRepository,
                               PluginState pluginState,
-                              SessionService sessionService,
+                              FindService find,
                               MapIdentityAuditService mapIdentityAuditService,
                               TopMenuCacheService topMenuCacheService,
                               TomlXcoreConfig serverLocalConfig,
@@ -66,33 +66,12 @@ public class MaintainController implements CloudServerController {
         this.network = network;
         this.playerDataRepository = playerDataRepository;
         this.pluginState = pluginState;
-        this.sessionService = sessionService;
+        this.find = find;
         this.serverLocalConfig = serverLocalConfig;
         this.mapIdentityAuditService = mapIdentityAuditService;
         this.topMenuCacheService = topMenuCacheService;
         this.async = async;
         this.toggleConfigService = new RuntimeToggleConfigService(serverLocalConfig, tomlStore);
-    }
-
-    public MaintainController(NetworkService network,
-                              PlayerDataRepository playerDataRepository,
-                              PluginState pluginState,
-                              SessionService sessionService,
-                              MapIdentityAuditService mapIdentityAuditService,
-                              TopMenuCacheService topMenuCacheService,
-                              TomlXcoreConfig serverLocalConfig,
-                              ServerLocalConfigTomlStore tomlStore) {
-        this(network, playerDataRepository, pluginState, sessionService, mapIdentityAuditService, topMenuCacheService, serverLocalConfig, tomlStore, null);
-    }
-
-    public MaintainController(NetworkService network,
-                              PlayerDataRepository playerDataRepository,
-                              PluginState pluginState,
-                              SessionService sessionService,
-                              MapIdentityAuditService mapIdentityAuditService,
-                              TomlXcoreConfig serverLocalConfig,
-                              ServerLocalConfigTomlStore tomlStore) {
-        this(network, playerDataRepository, pluginState, sessionService, mapIdentityAuditService, null, serverLocalConfig, tomlStore, null);
     }
 
     @Command("exit")
@@ -107,7 +86,7 @@ public class MaintainController implements CloudServerController {
     public void setTeam(XCoreSender sender, @Argument("id") int id, @Argument("pid") int pid) {
         Team team = Team.get(id);
 
-        Session targetSession = sessionService.findOnlineByPid(pid);
+        Session targetSession = find.findOnlineByPid(pid);
 
         if (targetSession == null || targetSession.player == null) {
             PLog.err("&lrPlayer not found.");
@@ -176,19 +155,13 @@ public class MaintainController implements CloudServerController {
             }
 
             // network.post performs a blocking Redis XADD; keep it off the reactive Mongo pool.
-            Runnable finish = () -> {
-                if (deleted > 0 && topMenuCacheService != null) {
+            async.run(() -> {
+                if (deleted > 0) {
                     topMenuCacheService.invalidateAllAsync();
                 }
                 network.post(new PlayerDataCacheReloadCommandV1(serverLocalConfig.server.name));
                 PLog.info("Deleted @ bots from database.", deleted);
-            };
-
-            if (async != null) {
-                async.run(finish);
-            } else {
-                finish.run();
-            }
+            });
         });
     }
 

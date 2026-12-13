@@ -175,7 +175,7 @@ class VoteServiceAvajeTest {
         @Override
         public void build(Builder builder) {
             if (builder.isBeanAbsent(VoteService.class)) {
-                builder.register(new VoteService());
+                builder.register(new VoteService(new org.xcore.plugin.event.RoundScope()));
             }
         }
     }

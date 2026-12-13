@@ -1,7 +1,6 @@
 package org.xcore.plugin.cloud.config;
 
 import jakarta.inject.Inject;
-import jakarta.inject.Provider;
 import jakarta.inject.Singleton;
 import mindustry.gen.Player;
 import org.incendo.cloud.key.CloudKey;
@@ -24,16 +23,16 @@ public class CloudGuardConfigurer {
     private static final CloudKey<PlayTimeLimit> REQUIRES_PLAY_TIME_META = CloudKey.of("xcore.requiresPlayTime", PlayTimeLimit.class);
     static final CloudKey<String> TELEMETRY_COMMAND_NAME = CloudKey.of("xcore.telemetryCommandName", String.class);
 
-    private final Provider<SecurityService> securityService;
-    private final Provider<SessionService> sessionService;
+    private final SecurityService securityService;
+    private final SessionService sessionService;
     private final TomlSecretsConfig secretsConfig;
     private final DisabledCommandPolicy disabledCommandPolicy;
     private final MetricsService metricsService;
     private final PermissionService permissions;
 
     @Inject
-    public CloudGuardConfigurer(Provider<SecurityService> securityService,
-                                Provider<SessionService> sessionService,
+    public CloudGuardConfigurer(SecurityService securityService,
+                                SessionService sessionService,
                                 TomlSecretsConfig secretsConfig,
                                 DisabledCommandPolicy disabledCommandPolicy,
                                 MetricsService metricsService,
@@ -72,7 +71,7 @@ public class CloudGuardConfigurer {
 
             if (commandMeta.getOrDefault(REQUIRES_MUTE_CHECK_META, false)
                     && sender.isPlayer()
-                    && securityService.get().isMuted(sender.player())) {
+                    && securityService.isMuted(sender.player())) {
                 throw new XCoreCommandException(true);
             }
 
@@ -92,7 +91,7 @@ public class CloudGuardConfigurer {
                 case CUSTOM -> 0;
             };
 
-            var session = sessionService.get().get(player.uuid());
+            var session = sessionService.get(player.uuid());
             var data = session != null ? session.data : null;
             if (data != null && data.totalPlayTime < requiredMinutes) {
                 throw new XCoreCommandException("error-playtime-requirement", args("time", requiredMinutes));

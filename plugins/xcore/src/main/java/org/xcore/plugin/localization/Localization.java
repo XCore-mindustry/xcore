@@ -12,7 +12,6 @@ import java.text.DecimalFormatSymbols;
 import java.text.NumberFormat;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Objects;
 
 import static com.ospx.flubundle.Bundle.args;
 
@@ -67,15 +66,6 @@ public class Localization {
         return format;
     }
 
-    public String getLanguageName(String langCode, String fallbackKey) {
-        if (langCode == null || "auto".equals(langCode) || "off".equals(langCode)) {
-            return t(fallbackKey);
-        }
-
-        Locale loc = bundle.resolveLocale(langCode);
-        return arc.util.Strings.capitalize(loc.getDisplayLanguage(loc));
-    }
-
     public String t(String key, Map<String, Object> args) {
         return format(key, args);
     }
@@ -110,32 +100,6 @@ public class Localization {
         } else {
             Log.info(Strings.stripColors(format(key, args)));
         }
-    }
-
-    public Localization setLocale(Locale locale) {
-        if (session == null) {return this;}
-
-        Locale resolved = bundle.resolveLocale(locale);
-        String languageCode = resolved.toString();
-        if (Objects.equals(languageCode, session.data.language)) return this;
-        session.updateLanguage(languageCode);
-        return this;
-    }
-
-    public Localization setLocale(String language) {
-        if (session == null) {return this;}
-
-        if (Objects.equals(language, session.data.language)) return this;
-        session.updateLanguage(language);
-        return this;
-    }
-
-    public Localization resetLocale() {
-        if (session == null) {return this;}
-
-        if (Objects.equals("auto", session.data.language)) return this;
-        session.updateLanguage("auto");
-        return this;
     }
 
     private static Locale resolveLocale(Bundle bundle, Session session) {

@@ -1,7 +1,7 @@
 package org.xcore.plugin.event.transport;
 
 import io.avaje.inject.PostConstruct;
-import jakarta.inject.Inject;
+import lombok.RequiredArgsConstructor;
 import jakarta.inject.Singleton;
 import org.jspecify.annotations.Nullable;
 import org.xcore.plugin.config.TomlXcoreConfig;
@@ -23,24 +23,12 @@ import java.time.Instant;
  * deduplicate.
  */
 @Singleton
+@RequiredArgsConstructor
 public class SeasonTransportPublisher implements SeasonEvents {
     private final SeasonLifecycleService lifecycle;
     private final NetworkService network;
     private final TomlXcoreConfig config;
     private final Clock clock;
-
-    public SeasonTransportPublisher(SeasonLifecycleService lifecycle, NetworkService network, TomlXcoreConfig config) {
-        this(lifecycle, network, config, Clock.systemUTC());
-    }
-
-    @Inject
-    SeasonTransportPublisher(SeasonLifecycleService lifecycle, NetworkService network, TomlXcoreConfig config,
-                             Clock clock) {
-        this.lifecycle = lifecycle;
-        this.network = network;
-        this.config = config;
-        this.clock = clock;
-    }
 
     @PostConstruct
     public void init() {

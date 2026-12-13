@@ -21,9 +21,12 @@ public class EventEditorService {
 
     private final EventDataRepository eventDataRepository;
     private final MapDataRepository mapDataRepository;
+    private final EventRotation rotation;
 
     @Inject
-    public EventEditorService(EventDataRepository eventDataRepository, MapDataRepository mapDataRepository) {
+    public EventEditorService(EventDataRepository eventDataRepository, MapDataRepository mapDataRepository,
+                              EventRotation rotation) {
+        this.rotation = rotation;
         this.eventDataRepository = eventDataRepository;
         this.mapDataRepository = mapDataRepository;
     }
@@ -222,8 +225,9 @@ public class EventEditorService {
         event.plannedStartTime = draft.plannedStart();
         event.plannedEndTime = draft.plannedEnd();
 
-        return eventDataRepository.save(event)
-                ? new SaveResult(event, null)
-                : new SaveResult(null, Problem.FAILED);
+        boolean saved = draft.isNew() ? eventDataRepository.save(event) : eventDataRepository.updateDetails(event);
+        if (!saved) return new SaveResult(null, Problem.FAILED);
+        rotation.scheduleChanged();
+        return new SaveResult(event, null);
     }
 }

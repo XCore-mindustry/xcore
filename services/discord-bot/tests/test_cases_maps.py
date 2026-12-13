@@ -21,7 +21,7 @@ from cases_maps_fakes import (
 )
 from test_cases_msav import msav, v13_assets
 
-from xcore_discord_bot.cases.flows import maps
+from xcore_discord_bot.cases.flows import map_review, map_review_card, maps
 from xcore_discord_bot.cases.model import (
     AccessDenied,
     ActionFailed,
@@ -273,7 +273,7 @@ async def test_data_patches_are_attached_once_as_json():
     )
     await maps.on_thread_create(service, thread)
     case = await service.store.by_submission(f"map:{thread.id}")
-    await maps._refresh(service, await service.get(case.number))
+    await map_review._refresh(service, await service.get(case.number))
     sent = [m for m in thread.messages if getattr(m, "file", None)]
     assert len(sent) == 1 and sent[0].file.filename == "arena-patches.json"
     assert json.loads(sent[0].file.fp.read()) == {
@@ -539,7 +539,11 @@ async def test_unknown_upload_blocks_second_press_recheck_and_replacement_withou
     with pytest.raises((ActionFailed, MapUploadFailed)):
         await do_accept(service, case)
     current = await service.get(case.number)
-    assert current.actionable and not current.pending_action and maps._unknown(current)
+    assert (
+        current.actionable
+        and not current.pending_action
+        and map_review._unknown(current)
+    )
     with pytest.raises(ActionFailed, match="unknown"):
         await do_accept(service, current)
     with pytest.raises(ActionFailed, match="unknown"):
@@ -608,7 +612,11 @@ async def test_crash_without_completion_then_abandoned_guard_still_blocks_upload
     service.now = lambda: NOW + timedelta(minutes=11)
     await reconcile_cases(service)
     current = await service.get(case.number)
-    assert not current.pending_action and maps._unknown(current) and current.actionable
+    assert (
+        not current.pending_action
+        and map_review._unknown(current)
+        and current.actionable
+    )
     with pytest.raises(ActionFailed):
         await do_accept(service, current)
     assert not bus.upload_calls
@@ -1086,7 +1094,7 @@ async def test_confirmed_upload_state_is_known_when_senior_reopens_case():
     final = await do_accept(service, case)
     assert final.payload["upload_attempt"]["state"] == "installed"
     await service.reopen(case.number, member(102, (20,)))
-    assert not maps._unknown(await service.get(case.number))
+    assert not map_review._unknown(await service.get(case.number))
     await service.dispatch_action(case.number, "recheck", reviewer(), "en")
     assert len(bus.upload_calls) == 1
 
@@ -1123,11 +1131,11 @@ async def test_starter_is_retried_briefly_when_message_arrives_after_thread(
         return await original(id)
 
     thread.fetch_message = fetch
-    monkeypatch.setattr(maps.asyncio, "sleep", AsyncMock())
+    monkeypatch.setattr(map_review.asyncio, "sleep", AsyncMock())
     await maps.on_thread_create(service, thread)
     assert await service.store.by_submission(f"map:{thread.id}")
     assert attempts >= 2
-    maps.asyncio.sleep.assert_awaited_once_with(0.25)
+    map_review.asyncio.sleep.assert_awaited_once_with(0.25)
 
 
 async def test_post_before_flag_activation_is_untouched_even_if_created_after_process_start():
@@ -1267,12 +1275,12 @@ class _Renderer:
 
 
 async def _previewed(renderer, monkeypatch):
-    monkeypatch.setattr(maps, "PREVIEW_RETRY_SECONDS", 0)
+    monkeypatch.setattr(map_review, "PREVIEW_RETRY_SECONDS", 0)
     env = await map_core()
     service, _, bot, _, _, _, thread, _, _ = env
     bot.container.map_images = MapImages(renderer, files=renderer)
     await maps.on_thread_create(service, thread)
-    await asyncio.gather(*maps._previews.values())
+    await asyncio.gather(*map_review._previews.values())
     return env
 
 
@@ -1290,8 +1298,8 @@ async def test_review_thread_gets_the_render_of_the_submitted_file_once(monkeypa
         renderer, monkeypatch
     )
     case = await service.store.by_submission(f"map:{thread.id}")
-    await maps._refresh(service, await service.get(case.number))
-    await asyncio.gather(*maps._previews.values())
+    await map_review._refresh(service, await service.get(case.number))
+    await asyncio.gather(*map_review._previews.values())
 
     [render] = _renders(thread)
     assert render.file.filename == "arena-detailed.png"
@@ -1305,13 +1313,13 @@ async def test_review_thread_gets_the_render_of_the_submitted_file_once(monkeypa
         )
         + "\n-# Rendered in 0.42 s"
     )
-    assert renderer.style == maps.REVIEW_STYLE
+    assert renderer.style == map_review.REVIEW_STYLE
     # The recheck found the posted render: the file was drawn once.
     assert renderer.files == [attachment.data]
 
 
 async def test_busy_renderer_is_asked_again(monkeypatch):
-    renderer = _Renderer(busy=maps.PREVIEW_ATTEMPTS - 1)
+    renderer = _Renderer(busy=map_review.PREVIEW_ATTEMPTS - 1)
     _, _, _, _, _, _, thread, _, _ = await _previewed(renderer, monkeypatch)
 
     assert len(_renders(thread)) == 1
@@ -1319,7 +1327,7 @@ async def test_busy_renderer_is_asked_again(monkeypatch):
 
 @pytest.mark.parametrize(
     "state",
-    [{"online": False}, {"busy": maps.PREVIEW_ATTEMPTS}],
+    [{"online": False}, {"busy": map_review.PREVIEW_ATTEMPTS}],
     ids=["offline", "always-busy"],
 )
 async def test_no_render_leaves_the_review_as_it_was(state, monkeypatch):
@@ -1353,12 +1361,12 @@ async def test_a_review_closed_while_drawing_gets_no_render(monkeypatch):
         )
 
     renderer = _Renderer(during=close_review)
-    monkeypatch.setattr(maps, "PREVIEW_RETRY_SECONDS", 0)
+    monkeypatch.setattr(map_review, "PREVIEW_RETRY_SECONDS", 0)
     service, _, bot, _, _, _, thread, _, _ = await map_core()
     holder["service"] = service
     bot.container.map_images = MapImages(renderer, files=renderer)
     await maps.on_thread_create(service, thread)
-    await asyncio.gather(*maps._previews.values())
+    await asyncio.gather(*map_review._previews.values())
 
     assert renderer.files and _renders(thread) == []
 
@@ -1518,6 +1526,6 @@ async def test_findings_do_not_repeat_the_translation_in_english():
             ]
         }
     )
-    lines = [maps._finding(f, "ru") for f in case.payload["findings"]]
+    lines = [map_review_card._finding(f, "ru") for f in case.payload["findings"]]
     assert "these checks ignored them" not in lines[0]
     assert "Required mods: exotic" in lines[1]

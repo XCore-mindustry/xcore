@@ -4,11 +4,8 @@ import arc.files.Fi;
 import arc.struct.StringMap;
 import mindustry.maps.Map;
 import org.junit.jupiter.api.Test;
-import org.xcore.plugin.config.TomlSecretsConfig;
-import org.xcore.plugin.config.TomlXcoreConfig;
 import org.xcore.plugin.database.repository.MapUploadRepository;
 import org.xcore.plugin.model.MapDiscordUpload;
-import org.xcore.plugin.service.MapService;
 
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
@@ -26,7 +23,10 @@ class MapAttributionCacheTest {
         var after = new CompletableFuture<java.util.Map<String, MapDiscordUpload>>();
         when(catalog.snapshot()).thenReturn(new MapIdentityCatalog.Snapshot(1, List.of(), java.util.Map.of()));
         when(repository.snapshotAsync(anyList())).thenReturn(before, after);
-        var service = new MapService(null, null, null, new TomlXcoreConfig(), new TomlSecretsConfig(), null, null, null, null, catalog, repository);
+        var fixture = new MapCatalogServiceFixture();
+        fixture.catalog = catalog;
+        fixture.uploads = repository;
+        var service = fixture.build();
         var map = new Map(new Fi("arena.msav"), 10, 10, StringMap.of("name", "Arena", "author", "Author"), true);
         var oldUpload = new MapDiscordUpload("123", "Old", 1, null, null);
         var currentUpload = new MapDiscordUpload("456", "Current", 2, null, null);
@@ -56,7 +56,10 @@ class MapAttributionCacheTest {
             when(catalog.snapshot()).thenReturn(new MapIdentityCatalog.Snapshot(1, List.of(), java.util.Map.of()));
             var upload = new MapDiscordUpload("123", "Old", 1, null, null);
             when(repository.snapshotAsync(anyList())).thenReturn(CompletableFuture.completedFuture(java.util.Map.of("arena.msav", upload)));
-            var service = new MapService(null, null, null, new TomlXcoreConfig(), new TomlSecretsConfig(), null, null, null, null, catalog, repository);
+            var fixture = new MapCatalogServiceFixture();
+            fixture.catalog = catalog;
+            fixture.uploads = repository;
+            var service = fixture.build();
             service.refreshAttribution();
             clearInvocations(repository);
             var ready = service.rebuildIdentityCatalogAsync();

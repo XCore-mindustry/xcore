@@ -8,7 +8,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
 import org.xcore.plugin.concurrent.Async;
-import org.xcore.plugin.concurrent.StorageExecutor;
+import org.xcore.plugin.concurrent.RealStorageExecutor;
+import org.xcore.plugin.concurrent.ScheduledTasks;
 import org.xcore.plugin.config.TomlXcoreConfig;
 import org.xcore.plugin.localization.Localization;
 import org.xcore.plugin.model.PlayerData;
@@ -32,6 +33,7 @@ import java.util.concurrent.TimeUnit;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
+import static org.mockito.ArgumentMatchers.anyFloat;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
@@ -43,7 +45,7 @@ import static org.mockito.Mockito.when;
 class ChatDeliveryServiceTest {
 
     /** Runs the marshalled game-thread work inline. */
-    private final Async async = new Async(new StorageExecutor(1), Runnable::run);
+    private final Async async = new Async(RealStorageExecutor.create(), Runnable::run);
     private final TomlXcoreConfig config = new TomlXcoreConfig();
     private final SessionService sessionService = mock(SessionService.class);
     private final ChatFormatService chatFormatService = mock(ChatFormatService.class);
@@ -73,8 +75,13 @@ class ChatDeliveryServiceTest {
 
     private ChatDeliveryService service() {
         config.translation.normalize();
+        var tasks = mock(ScheduledTasks.class);
+        when(tasks.after(anyFloat(), any())).thenAnswer(invocation -> {
+            scheduled.add(invocation.getArgument(1));
+            return null;
+        });
         return new ChatDeliveryService(config, sessionService, chatFormatService, compatibility, translations,
-                mock(TranslationMetricsService.class), async, (delayMillis, task) -> scheduled.add(task), () -> now);
+                mock(TranslationMetricsService.class), async, tasks, () -> now);
     }
 
     private void translate(String text, String target, String translation) {

@@ -307,30 +307,32 @@ class GameDataServiceTest {
     @DisplayName("with statistics off, plugin-owned matches are recorded only while no lifecycle game runs")
     void recordMatchKeepsLegacyRuleUntilStatisticsAreEnabled() {
         var repository = mock(GameDataRepository.class);
-        org.mockito.Mockito.when(repository.saveOnce(org.mockito.ArgumentMatchers.any())).thenReturn(true);
+        org.mockito.Mockito.when(repository.saveOnceAsync(org.mockito.ArgumentMatchers.any()))
+                .thenReturn(java.util.concurrent.CompletableFuture.completedFuture(true));
         var config = config("hexedcore");
         var service = new GameDataService(config, repository);
         var record = new org.xcore.plugin.integration.gamehistory.MatchHistoryRecord("m1", "hexedcore", "1", 1, 2,
                 "NATURAL", "a", List.of(new org.xcore.plugin.integration.gamehistory.MatchHistoryRecord
                         .MatchParticipantRecord("a", "A", 1, true, true)), true);
 
-        assertThat(service.recordMatch(record)).isTrue();
+        assertThat(service.recordMatchAsync(record).toCompletableFuture().join()).isTrue();
 
         service.startNewGame(new MapData("Map", "map.msav", "Author", "pvp"), "pvp", null);
-        assertThat(service.recordMatch(record)).isFalse();
+        assertThat(service.recordMatchAsync(record).toCompletableFuture().join()).isFalse();
         // The owner may be set ahead of the rollout; it takes effect only with statistics on.
         config.statistics.historyOwner = "external";
-        assertThat(service.recordMatch(record)).isFalse();
+        assertThat(service.recordMatchAsync(record).toCompletableFuture().join()).isFalse();
 
         config.statistics.enabled = true;
-        assertThat(service.recordMatch(record)).isTrue();
+        assertThat(service.recordMatchAsync(record).toCompletableFuture().join()).isTrue();
     }
 
     @Test
     @DisplayName("a plugin-owned match keeps each participant's own presence; unknown times mean the whole match")
     void recordMatchKeepsParticipantPresence() {
         var repository = mock(GameDataRepository.class);
-        org.mockito.Mockito.when(repository.saveOnce(org.mockito.ArgumentMatchers.any())).thenReturn(true);
+        org.mockito.Mockito.when(repository.saveOnceAsync(org.mockito.ArgumentMatchers.any()))
+                .thenReturn(java.util.concurrent.CompletableFuture.completedFuture(true));
         var config = config("hexedcore");
         config.statistics.enabled = true;
         config.statistics.historyOwner = "external";
@@ -341,10 +343,10 @@ class GameDataServiceTest {
                 new org.xcore.plugin.integration.gamehistory.MatchHistoryRecord.MatchParticipantRecord("b", "B", 2, false, false,
                         301_000, 401_000)), true);
 
-        assertThat(service.recordMatch(record)).isTrue();
+        assertThat(service.recordMatchAsync(record).toCompletableFuture().join()).isTrue();
 
         var captor = ArgumentCaptor.forClass(GameData.class);
-        verify(repository).saveOnce(captor.capture());
+        verify(repository).saveOnceAsync(captor.capture());
         var rows = captor.getValue().getPlayerStats();
         assertThat(rows.get(0).presentMs).isEqualTo(600_000);
         assertThat(rows.get(1).presenceIntervals).singleElement()

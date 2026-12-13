@@ -15,6 +15,7 @@ import org.incendo.cloud.annotations.CommandDescription;
 import org.xcore.cloud.mindustry.selector.annotation.DenySelectors;
 import org.xcore.plugin.cloud.XCoreSender;
 import org.xcore.plugin.command.controller.CloudServerController;
+import org.xcore.plugin.concurrent.Async;
 import org.xcore.plugin.config.ServerLocalConfigPathEditor;
 import org.xcore.plugin.config.ServerLocalConfigTomlRenderer;
 import org.xcore.plugin.config.ServerLocalConfigTomlStore;
@@ -37,6 +38,7 @@ public class DataController implements CloudServerController {
     private final ServerLocalConfigPathEditor pathEditor;
     private final ServerLocalConfigTomlRenderer tomlRenderer;
     private final ServerLocalConfigTomlStore tomlStore;
+    private final Async async;
 
     @Inject
     public DataController(PlayerDataRepository playerDataRepository,
@@ -46,7 +48,8 @@ public class DataController implements CloudServerController {
                           TopMenuCacheService topMenuCacheService,
                           ServerLocalConfigPathEditor pathEditor,
                           ServerLocalConfigTomlRenderer tomlRenderer,
-                          ServerLocalConfigTomlStore tomlStore) {
+                          ServerLocalConfigTomlStore tomlStore,
+                          Async async) {
         this.playerDataRepository = playerDataRepository;
         this.config = config;
         this.prettyGson = prettyGson;
@@ -55,16 +58,7 @@ public class DataController implements CloudServerController {
         this.pathEditor = pathEditor;
         this.tomlRenderer = tomlRenderer;
         this.tomlStore = tomlStore;
-    }
-
-    public DataController(PlayerDataRepository playerDataRepository,
-                          TomlXcoreConfig config,
-                          Gson prettyGson,
-                          FindService find,
-                          ServerLocalConfigPathEditor pathEditor,
-                          ServerLocalConfigTomlRenderer tomlRenderer,
-                          ServerLocalConfigTomlStore tomlStore) {
-        this(playerDataRepository, config, prettyGson, find, null, pathEditor, tomlRenderer, tomlStore);
+        this.async = async;
     }
 
     @Command("xconfig")
@@ -115,26 +109,37 @@ public class DataController implements CloudServerController {
                          @Argument(value = "field", description = "The database field name") String field,
                          @Argument(value = "value", description = "The new value") @Greedy String value) {
 
-        PlayerData data = find.playerData(player);
-        if (data == null) {
-            Log.err("Player not found.");
-            return;
-        }
+        async.onMain(find.playerDataAsync(player), (data, error) -> {
+            if (error != null) {
+                Log.err("Player lookup of '" + player + "' failed", error);
+                return;
+            }
+            if (data == null) {
+                Log.err("Player not found.");
+                return;
+            }
 
-        JsonValue root = new JsonReader().parse(prettyGson.toJson(data));
+            JsonValue root = new JsonReader().parse(prettyGson.toJson(data));
 
-        if (!root.has(field)) {
-            Log.err("Field '@' not found in PlayerData.", field);
-            return;
-        }
+            if (!root.has(field)) {
+                Log.err("Field '@' not found in PlayerData.", field);
+                return;
+            }
 
-        modifyJson(root.get(field), value);
-        PlayerData result = prettyGson.fromJson(root.toJson(JsonWriter.OutputType.json), PlayerData.class);
-        result.id = data.id;
-        if (playerDataRepository.save(result) && topMenuCacheService != null) {
-            topMenuCacheService.invalidateAllAsync();
-        }
-        Log.info("PlayerData for @ updated. Field '@' -> '@'.", data.nickname, field, value);
+            modifyJson(root.get(field), value);
+            PlayerData result = prettyGson.fromJson(root.toJson(JsonWriter.OutputType.json), PlayerData.class);
+            result.id = data.id;
+            async.onMain(playerDataRepository.saveAsync(result), (saved, saveError) -> {
+                if (saveError != null) {
+                    Log.err("Failed to save the PlayerData of " + data.nickname, saveError);
+                    return;
+                }
+                if (Boolean.TRUE.equals(saved)) {
+                    topMenuCacheService.invalidateAllAsync();
+                }
+                Log.info("PlayerData for @ updated. Field '@' -> '@'.", data.nickname, field, value);
+            });
+        });
     }
 
     private boolean isDedicatedRuntimeTogglePath(String field) {
@@ -155,12 +160,15 @@ public class DataController implements CloudServerController {
     public void dbInfo(XCoreSender sender,
                        @Argument(value = "player", description = "Player Name/#ID/UUID") String player) {
 
-        PlayerData data = find.playerData(player);
-        if (data == null) {
-            Log.err("Player not found.");
-            return;
-        }
-        Log.info(prettyGson.toJson(data));
+        async.onMain(find.playerDataAsync(player), (data, error) -> {
+            if (error != null) {
+                Log.err("Player lookup of '" + player + "' failed", error);
+            } else if (data == null) {
+                Log.err("Player not found.");
+            } else {
+                Log.info(prettyGson.toJson(data));
+            }
+        });
     }
 
     private void modifyJson(JsonValue jfield, String value) {

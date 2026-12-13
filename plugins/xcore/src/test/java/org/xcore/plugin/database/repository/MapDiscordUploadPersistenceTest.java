@@ -177,7 +177,10 @@ class MapDiscordUploadPersistenceTest {
         var data = new MapData("Arena", "arena.msav", "Author", "pvp");
         data.like = 42;
         when(oldQuery.first()).thenReturn(data);
-        var statsRepository = new MapDataRepository(database, secrets);
+        var fixture = new MapDataRepositoryFixture();
+        fixture.database = database;
+        fixture.secrets = secrets;
+        var statsRepository = fixture.build();
         clearInvocations(statistics);
         assertThat(statsRepository.findOrCreate("Arena", "arena.msav", "Author", "pvp").like).isEqualTo(42);
         verify(statistics, times(1)).find(any(Bson.class));

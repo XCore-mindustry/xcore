@@ -1,12 +1,11 @@
 package org.xcore.plugin.ui.menu;
 
 import org.bson.types.ObjectId;
-import org.xcore.plugin.common.CustomGatherers;
 import org.xcore.plugin.model.PlayerData;
 import org.xcore.plugin.model.PrivateMessage;
 import org.xcore.plugin.service.PrivateMessageService;
+import org.xcore.plugin.service.PrivateMessageService.InboxPage;
 import org.xcore.plugin.session.Session;
-import org.xcore.plugin.session.SessionService;
 import org.xcore.plugin.ui.flow.BaseMenuFlow;
 import org.xcore.plugin.ui.flow.MenuButton;
 import org.xcore.plugin.ui.flow.MenuGrid;
@@ -14,6 +13,8 @@ import org.xcore.plugin.ui.flow.MenuPrompt;
 import org.xcore.plugin.ui.flow.MenuRenderContext;
 import org.xcore.plugin.ui.flow.MenuScreen;
 import org.xcore.plugin.ui.route.MenuRoute;
+
+import java.util.List;
 
 import static com.ospx.flubundle.Bundle.args;
 
@@ -30,70 +31,51 @@ final class MessageFlows {
     private MessageFlows() {
     }
 
-    static final class InboxFlow extends BaseMenuFlow<InboxState> {
-        private final MessageMenu menu;
-        private final PrivateMessageService privateMessageService;
+    private abstract static class LoadedFlow<T> extends BaseMenuFlow<T> {
+        final MessageMenu menu;
 
-        InboxFlow(MessageMenu menu, PrivateMessageService privateMessageService) {
-            super(ROUTE_INBOX, InboxState.class);
+        LoadedFlow(String route, Class<T> type, MessageMenu menu) {
+            super(route, type);
             this.menu = menu;
-            this.privateMessageService = privateMessageService;
-
-            action("previous", ctx -> {
-                Session session = ctx.session();
-                int currentPage = Math.max(1, ctx.state().page);
-                session.menuService.renderRoute(session,
-                        MenuRoute.of(ROUTE_INBOX).withParam("page", String.valueOf(currentPage - 1)));
-            });
-            action("next", ctx -> {
-                Session session = ctx.session();
-                int currentPage = Math.max(1, ctx.state().page);
-                session.menuService.renderRoute(session,
-                        MenuRoute.of(ROUTE_INBOX).withParam("page", String.valueOf(currentPage + 1)));
-            });
-            action("compose", ctx -> promptCompose(menu, privateMessageService, menu.getUuid(ctx.session()), ctx::render));
-            action("blocked", ctx -> ctx.openRoute(MenuRoute.of(ROUTE_BLOCKED).withParam("page", "1")));
-            actionPrefix("message:", (ctx, messageIdHex) -> {
-                ObjectId messageId = new ObjectId(messageIdHex);
-                int currentPage = Math.max(1, ctx.state().page);
-                ctx.openRoute(MenuRoute.of(ROUTE_DETAILS)
-                        .withParam("messageId", messageId.toHexString())
-                        .withParam("returnPage", String.valueOf(currentPage)));
-            });
+            action("back", ctx -> menu.back(ctx.session()));
         }
 
         @Override
-        public InboxState createState(Session session, MenuRoute route, InboxState currentState) {
-            InboxState state = currentState == null ? new InboxState() : currentState;
-            state.page = route.intParam("page", 1);
-            return state;
+        public T createState(Session session, MenuRoute route, T loaded) {
+            return loaded;
+        }
+    }
+
+    static final class InboxFlow extends LoadedFlow<InboxPage> {
+        InboxFlow(MessageMenu menu, PrivateMessageService service) {
+            super(ROUTE_INBOX, InboxPage.class, menu);
+            action("previous", ctx -> menu.loadInbox(ctx.session(), ctx.state().page() - 1, false));
+            action("next", ctx -> menu.loadInbox(ctx.session(), ctx.state().page() + 1, false));
+            action("compose", ctx -> promptCompose(menu, service, menu.getUuid(ctx.session()),
+                    () -> menu.loadInbox(ctx.session(), ctx.state().page(), false)));
+            action("blocked", ctx -> menu.loadBlocked(ctx.session(), 1, ctx.route()));
+            actionPrefix("message:", (ctx, id) ->
+                    menu.loadDetails(ctx.session(), new ObjectId(id), ctx.state().page(), ctx.route()));
         }
 
         @Override
-        public MenuScreen render(MenuRenderContext<InboxState> context) {
+        public MenuScreen render(MenuRenderContext<InboxPage> context) {
             Session session = context.session();
-            String uuid = menu.getUuid(session);
-            int requestedPage = Math.max(1, context.state().page);
-
-            long total = privateMessageService.countInbox(session.data.uuid);
-            var pagination = CustomGatherers.calculatePagination(total, menu.secretsConfig.pagination.privateMessagesPerPage);
-            int validPage = pagination.totalPages() <= 0 ? 1 : pagination.clampPage(requestedPage);
-            context.state().page = validPage;
-            java.util.List<PrivateMessage> messages = privateMessageService.inbox(session.data.uuid, validPage);
-
+            InboxPage inbox = context.state();
+            int validPage = inbox.page();
             var grid = new MenuGrid();
             var pagingRow = new java.util.ArrayList<MenuButton>();
             if (validPage > 1) {
                 pagingRow.add(MenuButton.of(session.locale().t("previous"), "previous"));
             }
-            if (validPage < Math.max(1, pagination.totalPages())) {
+            if (validPage < inbox.pages()) {
                 pagingRow.add(MenuButton.of(session.locale().t("next"), "next"));
             }
             if (!pagingRow.isEmpty()) {
                 grid.row(pagingRow.toArray(new MenuButton[0]));
             }
 
-            for (PrivateMessage message : messages) {
+            for (PrivateMessage message : inbox.messages()) {
                 String text = session.locale().t(
                         message.readAt > 0 ? "private-message-menu-entry-read" : "private-message-menu-entry-unread",
                         args(
@@ -115,97 +97,49 @@ final class MessageFlows {
 
             return MenuScreen.normal(
                     session.locale().t("private-message-menu-title"),
-                    session.locale().t(total == 0 ? "private-message-menu-empty" : "private-message-menu-content", args(
+                    session.locale().t(inbox.messages().isEmpty() ? "private-message-menu-empty" : "private-message-menu-content", args(
                             "page", validPage,
-                            "total", Math.max(1, pagination.totalPages()),
-                            "unread", privateMessageService.countUnread(session.data.uuid)
+                            "total", inbox.pages(),
+                            "unread", inbox.unread()
                     )),
                     grid.build()
             );
         }
     }
 
-    static final class DetailsFlow extends BaseMenuFlow<DetailsState> {
-        private final MessageMenu menu;
-        private final PrivateMessageService privateMessageService;
-
-        DetailsFlow(MessageMenu menu, PrivateMessageService privateMessageService) {
-            super(ROUTE_DETAILS, DetailsState.class);
-            this.menu = menu;
-            this.privateMessageService = privateMessageService;
-
-            action("reply", ctx -> {
-                DetailsView view = resolveDetailsView(ctx.session(), ctx.state(), privateMessageService);
-                if (view != null) {
-                    ctx.openPrompt(new MenuPrompt(
-                            PROMPT_REPLY,
-                            ctx.session().locale().t("private-message-reply-title"),
-                            ctx.session().locale().t("private-message-reply-message", args("pid", view.message.fromPid)),
-                            menu.secretsConfig.messages.privateMessages.maxLength,
-                            "",
-                            false
-                    ));
-                }
-            });
+    static final class DetailsFlow extends LoadedFlow<DetailsState> {
+        DetailsFlow(MessageMenu menu, PrivateMessageService service) {
+            super(ROUTE_DETAILS, DetailsState.class, menu);
+            action("reply", ctx -> ctx.openPrompt(new MenuPrompt(
+                    PROMPT_REPLY,
+                    ctx.locale().t("private-message-reply-title"),
+                    ctx.locale().t("private-message-reply-message", args("pid", ctx.state().message.fromPid)),
+                    menu.secretsConfig.messages.privateMessages.maxLength, "", false)));
             action("delete", ctx -> {
                 Session session = ctx.session();
-                DetailsView view = resolveDetailsView(session, ctx.state(), privateMessageService);
-                if (view == null) {
-                    if (ctx.session().hasRouteHistory()) {
-                        ctx.goBack();
-                    } else {
-                        menu.inbox(menu.getUuid(session), ctx.state().returnPage);
-                    }
-                    return;
-                }
-                privateMessageService.softDelete(view.message.id, session.data.uuid);
-                if (session.hasRouteHistory()) {
-                    ctx.goBack();
-                } else {
-                    menu.inbox(menu.getUuid(session), ctx.state().returnPage);
-                }
+                menu.await(session, service.softDelete(ctx.state().message.id, session.data.uuid), deleted -> {
+                    if (session.hasRouteHistory()) menu.back(session);
+                    else menu.loadInbox(session, ctx.state().returnPage, false);
+                });
             });
             action("toggle-block", ctx -> {
                 Session session = ctx.session();
-                DetailsView view = resolveDetailsView(session, ctx.state(), privateMessageService);
-                if (view != null) {
-                    if (view.blocked) {
-                        privateMessageService.unblock(session, view.message.fromPid);
-                    } else {
-                        privateMessageService.block(session, view.message.fromPid);
-                    }
-                    ctx.render();
-                }
+                int pid = ctx.state().message.fromPid;
+                var change = ctx.state().blocked(session) ? service.unblock(session, pid) : service.block(session, pid);
+                menu.await(session, change, ignored -> ctx.render());
             });
-
-            onPrompt(PROMPT_REPLY,
-                    ctx -> {
-                        Session session = ctx.renderContext().session();
-                        DetailsView view = resolveDetailsView(session, ctx.renderContext().state(), privateMessageService);
-                        if (view != null) {
-                            privateMessageService.send(session, view.message.fromPid, ctx.text());
-                        }
-                        ctx.renderContext().render();
-                    },
-                    ctx -> ctx.render()
-            );
-        }
-
-        @Override
-        public DetailsState createState(Session session, MenuRoute route, DetailsState currentState) {
-            DetailsState state = currentState == null ? new DetailsState() : currentState;
-            state.messageId = route.param("messageId");
-            state.returnPage = route.intParam("returnPage", 1);
-            return state;
+            onPrompt(PROMPT_REPLY, prompt -> {
+                var ctx = prompt.renderContext();
+                menu.await(ctx.session(), service.send(ctx.session(), ctx.state().message.fromPid, prompt.text()),
+                        ignored -> ctx.render());
+            }, MenuRenderContext::render);
         }
 
         @Override
         public MenuScreen render(MenuRenderContext<DetailsState> context) {
             Session session = context.session();
-            DetailsView view = resolveDetailsView(session, context.state(), privateMessageService);
-            if (view == null) {
-                return notFoundScreen(session);
-            }
+            PrivateMessage message = context.state().message;
+            if (message == null) return notFoundScreen(session);
 
             var grid = new MenuGrid();
             grid.row(
@@ -213,7 +147,7 @@ final class MessageFlows {
                     MenuButton.of(session.locale().t("delete"), "delete")
             );
             grid.row(MenuButton.of(
-                    session.locale().t(view.blocked ? "private-message-unblock" : "private-message-block"),
+                    session.locale().t(context.state().blocked(session) ? "private-message-unblock" : "private-message-block"),
                     "toggle-block"
             ));
             grid.defaultNavigation(session, session.locale());
@@ -221,78 +155,45 @@ final class MessageFlows {
             return MenuScreen.normal(
                     session.locale().t("private-message-details-title"),
                     session.locale().t("private-message-details-content", args(
-                            "author", view.message.fromName,
-                            "pid", view.message.fromPid,
-                            "time", menu.formatTime(view.message.createdModelTime, session),
-                            "message", view.message.message,
-                            "status", session.locale().t(view.markedRead || view.message.readAt > 0 ? "private-message-status-read" : "private-message-status-unread")
+                            "author", message.fromName,
+                            "pid", message.fromPid,
+                            "time", menu.formatTime(message.createdModelTime, session),
+                            "message", message.message,
+                            "status", session.locale().t(message.readAt > 0 ? "private-message-status-read" : "private-message-status-unread")
                     )),
                     grid.build()
             );
         }
     }
 
-    static final class BlockedFlow extends BaseMenuFlow<BlockedState> {
-        private final MessageMenu menu;
-        private final PrivateMessageService privateMessageService;
-
-        BlockedFlow(MessageMenu menu, PrivateMessageService privateMessageService) {
-            super(ROUTE_BLOCKED, BlockedState.class);
-            this.menu = menu;
-            this.privateMessageService = privateMessageService;
-
-            action("previous", ctx -> {
-                Session session = ctx.session();
-                int currentPage = Math.max(1, ctx.state().page);
-                session.menuService.renderRoute(session,
-                        MenuRoute.of(ROUTE_BLOCKED).withParam("page", String.valueOf(currentPage - 1)));
-            });
-            action("next", ctx -> {
-                Session session = ctx.session();
-                int currentPage = Math.max(1, ctx.state().page);
-                session.menuService.renderRoute(session,
-                        MenuRoute.of(ROUTE_BLOCKED).withParam("page", String.valueOf(currentPage + 1)));
-            });
-            actionPrefix("unblock:", (ctx, pidStr) -> {
-                int pid = Integer.parseInt(pidStr);
-                privateMessageService.unblock(ctx.session(), pid);
-                ctx.render();
-            });
-        }
-
-        @Override
-        public BlockedState createState(Session session, MenuRoute route, BlockedState currentState) {
-            BlockedState state = currentState == null ? new BlockedState() : currentState;
-            state.page = route.intParam("page", 1);
-            return state;
+    static final class BlockedFlow extends LoadedFlow<BlockedState> {
+        BlockedFlow(MessageMenu menu, PrivateMessageService service) {
+            super(ROUTE_BLOCKED, BlockedState.class, menu);
+            action("previous", ctx -> menu.loadBlocked(ctx.session(), ctx.state().page - 1, null));
+            action("next", ctx -> menu.loadBlocked(ctx.session(), ctx.state().page + 1, null));
+            actionPrefix("unblock:", (ctx, pid) ->
+                    menu.await(ctx.session(), service.unblock(ctx.session(), Integer.parseInt(pid)),
+                            ignored -> menu.loadBlocked(ctx.session(), ctx.state().page, null)));
         }
 
         @Override
         public MenuScreen render(MenuRenderContext<BlockedState> context) {
             Session session = context.session();
-            int requestedPage = Math.max(1, context.state().page);
-
-            java.util.List<PlayerData> blockedPlayers = privateMessageService.listBlocked(session);
-            var pagination = CustomGatherers.calculatePagination(blockedPlayers.size(), menu.secretsConfig.pagination.privateMessagesPerPage);
-            int validPage = pagination.totalPages() <= 0 ? 1 : pagination.clampPage(requestedPage);
-            context.state().page = validPage;
-            int start = (validPage - 1) * menu.secretsConfig.pagination.privateMessagesPerPage;
-            int end = Math.min(start + menu.secretsConfig.pagination.privateMessagesPerPage, blockedPlayers.size());
-            java.util.List<PlayerData> pageItems = start >= blockedPlayers.size() ? java.util.List.of() : blockedPlayers.subList(start, end);
-
+            var blocked = context.state();
+            int validPage = blocked.page;
             var grid = new MenuGrid();
             var pagingRow = new java.util.ArrayList<MenuButton>();
             if (validPage > 1) {
                 pagingRow.add(MenuButton.of(session.locale().t("previous"), "previous"));
             }
-            if (validPage < Math.max(1, pagination.totalPages())) {
+            if (validPage < blocked.pages) {
                 pagingRow.add(MenuButton.of(session.locale().t("next"), "next"));
             }
             if (!pagingRow.isEmpty()) {
                 grid.row(pagingRow.toArray(new MenuButton[0]));
             }
 
-            for (PlayerData playerData : pageItems) {
+            for (PlayerData playerData : blocked.players) {
                 grid.row(MenuButton.of(
                         session.locale().t("private-message-blocked-entry", args("target", playerData.nickname, "pid", playerData.pid)),
                         "unblock:" + playerData.pid
@@ -303,27 +204,22 @@ final class MessageFlows {
 
             return MenuScreen.normal(
                     session.locale().t("private-message-blocked-title"),
-                    session.locale().t(blockedPlayers.isEmpty() ? "private-message-blocked-empty" : "private-message-blocked-content", args(
+                    session.locale().t(blocked.count == 0 ? "private-message-blocked-empty" : "private-message-blocked-content", args(
                             "page", validPage,
-                            "total", Math.max(1, pagination.totalPages()),
-                            "count", blockedPlayers.size()
+                            "total", blocked.pages,
+                            "count", blocked.count
                     )),
                     grid.build()
             );
         }
     }
 
-    static final class InboxState {
-        public int page = 1;
-    }
+    record BlockedState(int page, int pages, int count, List<PlayerData> players) {}
 
-    static final class BlockedState {
-        public int page = 1;
-    }
-
-    static final class DetailsState {
-        public String messageId;
-        public int returnPage = 1;
+    record DetailsState(PrivateMessage message, int returnPage) {
+        boolean blocked(Session session) {
+            return session.data.blockedPrivateUuids != null && session.data.blockedPrivateUuids.contains(message.fromUuid);
+        }
     }
 
     private static void promptCompose(MessageMenu menu, PrivateMessageService privateMessageService, String uuid, Runnable onBack) {
@@ -365,10 +261,8 @@ final class MessageFlows {
                         menu.secretsConfig.messages.privateMessages.maxLength,
                         "",
                         false),
-                message -> {
-                    privateMessageService.send(session, targetPid, message);
-                    onBack.run();
-                },
+                message -> menu.await(session, privateMessageService.send(session, targetPid, message),
+                        ignored -> onBack.run()),
                 onBack);
     }
 
@@ -377,30 +271,6 @@ final class MessageFlows {
             return "";
         }
         return message.length() <= 40 ? message : message.substring(0, 37) + "...";
-    }
-
-    private static DetailsView resolveDetailsView(Session session,
-                                                    DetailsState state,
-                                                    PrivateMessageService privateMessageService) {
-        if (session == null || session.data == null || state == null || state.messageId == null) {
-            return null;
-        }
-
-        ObjectId messageId;
-        try {
-            messageId = new ObjectId(state.messageId);
-        } catch (IllegalArgumentException e) {
-            return null;
-        }
-
-        PrivateMessage message = privateMessageService.getMessage(messageId, session.data.uuid);
-        if (message == null) {
-            return null;
-        }
-
-        boolean markedRead = privateMessageService.markRead(messageId, session.data.uuid);
-        boolean blocked = session.data.blockedPrivateUuids != null && session.data.blockedPrivateUuids.contains(message.fromUuid);
-        return new DetailsView(message, markedRead, blocked);
     }
 
     private static MenuScreen notFoundScreen(Session session) {
@@ -412,8 +282,5 @@ final class MessageFlows {
                         MenuButton.of(session.locale().t("close"), "close")
                 ).build()
         );
-    }
-
-    private record DetailsView(PrivateMessage message, boolean markedRead, boolean blocked) {
     }
 }

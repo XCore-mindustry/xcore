@@ -16,12 +16,12 @@ import org.mockito.ArgumentCaptor;
 import org.xcore.plugin.config.TomlXcoreConfig;
 import org.xcore.plugin.concurrent.Async;
 import org.xcore.plugin.concurrent.InlineStorageExecutor;
+import org.xcore.plugin.concurrent.RealStorageExecutor;
 import org.xcore.plugin.concurrent.StorageExecutor;
 import org.xcore.plugin.database.repository.MapDataRepository;
 import org.xcore.plugin.service.MapService;
 import org.xcore.plugin.service.NetworkService;
 import org.xcore.plugin.service.network.RedisNetworkBackend;
-import org.xcore.protocol.generated.messages.maps.MapsMessages.MapsListRequestV1;
 import org.xcore.protocol.generated.messages.maps.MapsMessages.MapsLoadCommandV1;
 import org.xcore.protocol.generated.messages.maps.MapsMessages.MapsRemoveRequestV1;
 import org.xcore.protocol.generated.shared.MapFileSourceV1;
@@ -53,206 +53,37 @@ class MapTransportHandlerTest {
      * stay synchronous. The marshalling itself is asserted separately, below.
      */
     private Async async;
+    private final org.xcore.plugin.service.map.MapCatalogService catalog = mock(org.xcore.plugin.service.map.MapCatalogService.class);
+
+    private MapTransportHandlerFixture fixture(NetworkService network, TomlXcoreConfig config, MapService mapService,
+                                               MapDataRepository maps, Async async) {
+        var fixture = new MapTransportHandlerFixture();
+        fixture.network = network;
+        fixture.config = config;
+        fixture.mapService = mapService;
+        fixture.catalog = catalog;
+        fixture.maps = maps;
+        fixture.async = async;
+        fixture.uploads = uploadRepository;
+        return fixture;
+    }
+
+    private MapTransportHandler handler(NetworkService network, TomlXcoreConfig config, MapService mapService,
+                                        MapDataRepository maps, Async async) {
+        return fixture(network, config, mapService, maps, async).build();
+    }
 
     @BeforeEach
     void setUp() {
         originalMaps = Vars.maps;
         originalState = Vars.state;
-        async = new Async(new StorageExecutor(4), Runnable::run);
+        async = new Async(RealStorageExecutor.create(), Runnable::run);
     }
 
     @AfterEach
     void tearDown() {
         Vars.maps = originalMaps;
         Vars.state = originalState;
-    }
-
-    @Test
-    @DisplayName("maps list request is ignored for other servers")
-    void mapsListRequest_isIgnoredForOtherServers() {
-        NetworkService network = mock(NetworkService.class);
-        TomlXcoreConfig config = new TomlXcoreConfig();
-        config.server.name = "mini-pvp";
-        MapService mapService = mock(MapService.class);
-        MapDataRepository mapDataRepository = mock(MapDataRepository.class);
-
-        MapTransportHandler handler = new MapTransportHandler(network, config, mapService, mapDataRepository, async, uploadRepository, mock(org.xcore.plugin.service.map.MapInspectionService.class));
-
-        Map<Class<?>, Cons<?>> listeners = new HashMap<>();
-        captureListeners(network, listeners);
-
-        handler.registerListeners();
-
-        listener(listeners, MapsListRequestV1.class)
-                .get(new MapsListRequestV1("other-server"));
-
-        verifyNoInteractions(mapService);
-        verifyNoInteractions(mapDataRepository);
-        verify(network, never()).respond(any(), any());
-    }
-
-    @Test
-    @DisplayName("maps list request is handled for same server")
-    void mapsListRequest_isHandledForSameServer() {
-        NetworkService network = mock(NetworkService.class);
-        TomlXcoreConfig config = new TomlXcoreConfig();
-        config.server.name = "mini-pvp";
-        MapService mapService = mock(MapService.class);
-        MapDataRepository mapDataRepository = mock(MapDataRepository.class);
-
-        Maps maps = mock(Maps.class);
-        Vars.maps = maps;
-        when(maps.customMaps()).thenReturn(Seq.with());
-
-        Vars.state = new mindustry.core.GameState();
-        Vars.state.rules = mock(Rules.class);
-        when(Vars.state.rules.mode()).thenReturn(Gamemode.pvp);
-
-        MapTransportHandler handler = new MapTransportHandler(network, config, mapService, mapDataRepository,
-                // The list path reads the engine on the game thread, queries Mongo on the
-                // storage executor, then builds the response back on the game thread. Running
-                // the executor inline is the only way to observe the end of that chain from
-                // a test without sleeping.
-                new Async(InlineStorageExecutor.create(), Runnable::run), uploadRepository, mock(org.xcore.plugin.service.map.MapInspectionService.class));
-
-        Map<Class<?>, Cons<?>> listeners = new HashMap<>();
-        captureListeners(network, listeners);
-
-        handler.registerListeners();
-
-        listener(listeners, MapsListRequestV1.class)
-                .get(new MapsListRequestV1("mini-pvp"));
-
-        verify(network).respond(any(), any());
-    }
-
-    @Test
-    @DisplayName("a failed map lookup still answers the peer")
-    void mapsListRequest_respondsEvenWhenTheRepositoryFails() {
-        NetworkService network = mock(NetworkService.class);
-        TomlXcoreConfig config = new TomlXcoreConfig();
-        config.server.name = "mini-pvp";
-        MapService mapService = mock(MapService.class);
-        MapDataRepository mapDataRepository = mock(MapDataRepository.class);
-        // thenMain completes exceptionally when the storage stage throws, and nothing
-        // observes that future. Swallowing it would leave the peer waiting out its timeout
-        // with no answer and nothing in the log.
-        when(mapDataRepository.find(anyString(), anyString(), anyString(), anyString()))
-                .thenThrow(new IllegalStateException("mongodb is unreachable"));
-
-        Maps maps = mock(Maps.class);
-        Vars.maps = maps;
-        // A real map, not an empty list: with no maps the repository is never consulted, so
-        // the test would pass whether or not the failure path works. Built into a local
-        // first, because realMap stubs a mock and nesting that inside an unfinished when()
-        // corrupts the stubbing.
-        mindustry.maps.Map alpha = realMap("Alpha");
-        when(maps.customMaps()).thenReturn(Seq.with(alpha));
-        when(mapService.discordUploadFor(alpha)).thenReturn(new org.xcore.plugin.model.MapDiscordUpload("123", "Reviewer", 1, null, null));
-
-        Vars.state = new mindustry.core.GameState();
-        Vars.state.rules = mock(Rules.class);
-        when(Vars.state.rules.mode()).thenReturn(Gamemode.pvp);
-
-        MapTransportHandler handler = new MapTransportHandler(network, config, mapService, mapDataRepository,
-                new Async(InlineStorageExecutor.create(), Runnable::run), uploadRepository, mock(org.xcore.plugin.service.map.MapInspectionService.class));
-
-        Map<Class<?>, Cons<?>> listeners = new HashMap<>();
-        captureListeners(network, listeners);
-        handler.registerListeners();
-
-        listener(listeners, MapsListRequestV1.class).get(new MapsListRequestV1("mini-pvp"));
-
-        verify(mapDataRepository).find(anyString(), anyString(), anyString(), anyString());
-        var response = ArgumentCaptor.forClass(org.xcore.protocol.generated.messages.maps.MapsMessages.MapsListResponseV1.class);
-        verify(network).respond(any(), response.capture());
-        assertThat(response.getValue().maps().getFirst().discordUpload().uploadedBy().discordId()).isEqualTo("123");
-    }
-
-    @Test
-    @DisplayName("one unreachable map does not cost the peer the rest of the list")
-    void mapsListRequest_isolatesAFailingLookupPerMap() {
-        NetworkService network = mock(NetworkService.class);
-        TomlXcoreConfig config = new TomlXcoreConfig();
-        config.server.name = "mini-pvp";
-        MapService mapService = mock(MapService.class);
-        MapDataRepository mapDataRepository = mock(MapDataRepository.class);
-        when(mapDataRepository.find(anyString(), anyString(), anyString(), anyString()))
-                .thenThrow(new IllegalStateException("mongodb is unreachable"));
-
-        mindustry.maps.Map first = realMap("Alpha");
-        mindustry.maps.Map second = realMap("Beta");
-        Maps maps = mock(Maps.class);
-        Vars.maps = maps;
-        Seq<mindustry.maps.Map> bothMaps = Seq.with(first, second);
-        when(maps.customMaps()).thenReturn(bothMaps);
-
-        Vars.state = new mindustry.core.GameState();
-        Vars.state.rules = mock(Rules.class);
-        when(Vars.state.rules.mode()).thenReturn(Gamemode.pvp);
-
-        MapTransportHandler handler = new MapTransportHandler(network, config, mapService, mapDataRepository,
-                new Async(InlineStorageExecutor.create(), Runnable::run), uploadRepository, mock(org.xcore.plugin.service.map.MapInspectionService.class));
-
-        Map<Class<?>, Cons<?>> listeners = new HashMap<>();
-        captureListeners(network, listeners);
-        handler.registerListeners();
-
-        listener(listeners, MapsListRequestV1.class).get(new MapsListRequestV1("mini-pvp"));
-
-        ArgumentCaptor<Object> response = ArgumentCaptor.forClass(Object.class);
-        verify(network).respond(any(), response.capture());
-        // Both maps still appear, without metadata. A map with no persisted record already
-        // serialises this way, so a failed lookup is the same answer a missing one gives.
-        assertThat(response.getValue().toString()).contains("Alpha", "Beta");
-    }
-
-    @Test
-    @DisplayName("the list shows the ratings of the whole map, not only this file and mode")
-    void mapsListRequest_showsTheTotalsOfTheMap() {
-        NetworkService network = mock(NetworkService.class);
-        TomlXcoreConfig config = new TomlXcoreConfig();
-        config.server.name = "mini-pvp";
-        MapService mapService = mock(MapService.class);
-        MapDataRepository mapDataRepository = mock(MapDataRepository.class);
-        var own = new org.xcore.plugin.model.MapData("Alpha", "alpha.msav", "somebody", "pvp");
-        own.like = 2;
-        own.popularity = 4.5;
-        when(mapDataRepository.findByFileName("alpha.msav", "pvp")).thenReturn(java.util.Optional.of(own));
-        var entities = mock(org.xcore.plugin.service.map.MapEntities.class);
-        when(entities.totals(List.of("alpha.msav", "beta.msav")))
-                .thenReturn(Map.of("alpha.msav", new org.xcore.plugin.service.map.MapEntities.Totals(9, 1, 7)));
-
-        Maps maps = mock(Maps.class);
-        Vars.maps = maps;
-        mindustry.maps.Map alpha = realMap("Alpha");
-        mindustry.maps.Map beta = realMap("Beta");
-        when(maps.customMaps()).thenReturn(Seq.with(alpha, beta));
-        Vars.state = new mindustry.core.GameState();
-        Vars.state.rules = mock(Rules.class);
-        when(Vars.state.rules.mode()).thenReturn(Gamemode.pvp);
-
-        MapTransportHandler handler = new MapTransportHandler(network, config, mapService, mapDataRepository,
-                new Async(InlineStorageExecutor.create(), Runnable::run), uploadRepository,
-                mock(org.xcore.plugin.service.map.MapInspectionService.class),
-                new org.xcore.plugin.service.map.MapTrash(new org.xcore.plugin.config.TomlSecretsConfig()), entities);
-        Map<Class<?>, Cons<?>> listeners = new HashMap<>();
-        captureListeners(network, listeners);
-        handler.registerListeners();
-
-        listener(listeners, MapsListRequestV1.class).get(new MapsListRequestV1("mini-pvp"));
-
-        var response = ArgumentCaptor.forClass(org.xcore.protocol.generated.messages.maps.MapsMessages.MapsListResponseV1.class);
-        verify(network).respond(any(), response.capture());
-        var listed = response.getValue().maps();
-        assertThat(listed.get(0).like()).isEqualTo(9);
-        assertThat(listed.get(0).dislike()).isEqualTo(1);
-        assertThat(listed.get(0).reputation()).isEqualTo(7);
-        assertThat(listed.get(0).popularity()).isEqualTo(4.5);
-        assertThat(listed.get(0).gameMode()).isEqualTo("pvp");
-        // A file whose map is not known yet keeps what it had: here, no record at all.
-        assertThat(listed.get(1).like()).isNull();
-        assertThat(own.like).isEqualTo(2);
     }
 
     /**
@@ -280,7 +111,7 @@ class MapTransportHandlerTest {
         MapService mapService = mock(MapService.class);
         MapDataRepository mapDataRepository = mock(MapDataRepository.class);
 
-        MapTransportHandler handler = new MapTransportHandler(network, config, mapService, mapDataRepository, async, uploadRepository, mock(org.xcore.plugin.service.map.MapInspectionService.class));
+        MapTransportHandler handler = handler(network, config, mapService, mapDataRepository, async);
 
         Map<Class<?>, Cons<?>> listeners = new HashMap<>();
         captureListeners(network, listeners);
@@ -290,7 +121,7 @@ class MapTransportHandlerTest {
         listener(listeners, MapsRemoveRequestV1.class)
                 .get(new MapsRemoveRequestV1("other-server", "test.msav", null));
 
-        verifyNoInteractions(mapService);
+        verifyNoInteractions(mapService, catalog);
         verify(network, never()).respond(any(), any());
     }
 
@@ -315,7 +146,7 @@ class MapTransportHandlerTest {
         Maps maps = mock(Maps.class);
         Vars.maps = maps;
 
-        MapTransportHandler handler = new MapTransportHandler(network, config, mapService, mapDataRepository, async, uploadRepository, mock(org.xcore.plugin.service.map.MapInspectionService.class));
+        MapTransportHandler handler = handler(network, config, mapService, mapDataRepository, async);
 
         Map<Class<?>, Cons<?>> listeners = new HashMap<>();
         captureListeners(network, listeners);
@@ -353,8 +184,7 @@ class MapTransportHandlerTest {
 
         // Stands in for a game thread that has not come back around yet.
         java.util.List<Runnable> marshalled = new java.util.ArrayList<>();
-        MapTransportHandler handler = new MapTransportHandler(network, config, mapService, mapDataRepository,
-                new Async(InlineStorageExecutor.create(), marshalled::add), uploadRepository, mock(org.xcore.plugin.service.map.MapInspectionService.class));
+        MapTransportHandler handler = handler(network, config, mapService, mapDataRepository, new Async(InlineStorageExecutor.create(), marshalled::add));
 
         Map<Class<?>, Cons<?>> listeners = new HashMap<>();
         captureListeners(network, listeners);
@@ -387,7 +217,7 @@ class MapTransportHandlerTest {
         MapService mapService = mock(MapService.class);
         MapDataRepository mapDataRepository = mock(MapDataRepository.class);
 
-        MapTransportHandler handler = new MapTransportHandler(network, config, mapService, mapDataRepository, async, uploadRepository, mock(org.xcore.plugin.service.map.MapInspectionService.class));
+        MapTransportHandler handler = handler(network, config, mapService, mapDataRepository, async);
 
         Map<Class<?>, Cons<?>> listeners = new HashMap<>();
         captureListeners(network, listeners);
@@ -399,7 +229,7 @@ class MapTransportHandlerTest {
                         new MapFileSourceV1("https://example/maps/a.msav", "a.msav", null, null, null)
                 )));
 
-        verifyNoInteractions(mapService);
+        verifyNoInteractions(mapService, catalog);
         verifyNoInteractions(mapDataRepository);
     }
 
@@ -438,8 +268,7 @@ class MapTransportHandlerTest {
                     return null;
                 }).when(request).submit(any());
             }
-            var handler = new MapTransportHandler(network, config, service, repository,
-                    new Async(InlineStorageExecutor.create(), Runnable::run), uploadRepository, mock(org.xcore.plugin.service.map.MapInspectionService.class));
+            var handler = handler(network, config, service, repository, new Async(InlineStorageExecutor.create(), Runnable::run));
             Map<Class<?>, Cons<?>> listeners = new HashMap<>();
             captureListeners(network, listeners);
             handler.registerListeners();
@@ -497,7 +326,7 @@ class MapTransportHandlerTest {
                 when(request.error(any())).thenAnswer(call -> { errors.put(url, call.getArgument(0)); return request; });
                 doAnswer(call -> { success.put(url, call.getArgument(0)); return null; }).when(request).submit(any());
             }
-            var handler = new MapTransportHandler(network, config, service, repository, new Async(InlineStorageExecutor.create(), Runnable::run), uploadRepository, mock(org.xcore.plugin.service.map.MapInspectionService.class));
+            var handler = handler(network, config, service, repository, new Async(InlineStorageExecutor.create(), Runnable::run));
             Map<Class<?>, Cons<?>> listeners = new HashMap<>();
             captureListeners(network, listeners);
             handler.registerListeners();
@@ -534,8 +363,7 @@ class MapTransportHandlerTest {
         var writes = new java.util.ArrayList<String>();
         when(uploadRepository.save(anyString(), anyString(), any()))
                 .thenAnswer(call -> { writes.add(call.getArgument(1)); return true; });
-        var handler = new MapTransportHandler(mock(NetworkService.class), new TomlXcoreConfig(), mock(MapService.class),
-                repository, new Async(storage, Runnable::run), uploadRepository, mock(org.xcore.plugin.service.map.MapInspectionService.class));
+        var handler = handler(mock(NetworkService.class), new TomlXcoreConfig(), mock(MapService.class), repository, new Async(storage, Runnable::run));
         var older = handler.enqueueDiscordUpload("Arena", "arena.msav", "Author", "pvp", "old", null, () -> true);
         var newer = handler.enqueueDiscordUpload("Arena", "arena.msav", "Author", "pvp", "new", null, () -> true);
         var other = handler.enqueueDiscordUpload("Other", "other.msav", "Author", "pvp", "other", null, () -> true);
@@ -558,8 +386,7 @@ class MapTransportHandlerTest {
         var repository = mock(MapDataRepository.class);
         when(uploadRepository.save(anyString(), anyString(), any()))
                 .thenThrow(new IllegalStateException("storage unavailable")).thenReturn(true);
-        var handler = new MapTransportHandler(mock(NetworkService.class), new TomlXcoreConfig(), mock(MapService.class),
-                repository, new Async(storage, Runnable::run), uploadRepository, mock(org.xcore.plugin.service.map.MapInspectionService.class));
+        var handler = handler(mock(NetworkService.class), new TomlXcoreConfig(), mock(MapService.class), repository, new Async(storage, Runnable::run));
         handler.enqueueDiscordUpload("Arena", "arena.msav", "Author", "pvp", "stale", null, () -> false);
         handler.enqueueDiscordUpload("Arena", "arena.msav", "Author", "pvp", "failed", null, () -> true);
         var newest = handler.enqueueDiscordUpload("Arena", "arena.msav", "Author", "pvp", "current", null, () -> true);
@@ -586,8 +413,8 @@ class MapTransportHandlerTest {
         Vars.maps = registry;
         Vars.state = new mindustry.core.GameState();
         var ready = new java.util.concurrent.CompletableFuture<Void>();
-        when(service.rebuildIdentityCatalogAsync()).thenReturn(ready);
-        when(service.refreshAttribution()).thenReturn(java.util.concurrent.CompletableFuture.completedFuture(null));
+        when(catalog.rebuildIdentityCatalogAsync()).thenReturn(ready);
+        when(catalog.refreshAttribution()).thenReturn(java.util.concurrent.CompletableFuture.completedFuture(null));
         var installed = realMap("Arena");
         when(service.findMapByFileName("arena.msav")).thenReturn(installed);
         when(uploadRepository.save(anyString(), anyString(), any())).thenReturn(true);
@@ -601,8 +428,7 @@ class MapTransportHandlerTest {
                 when(download.error(any())).thenAnswer(call -> { errors.put(url, call.getArgument(0)); return download; });
                 doAnswer(call -> { success.put(url, call.getArgument(0)); return null; }).when(download).submit(any());
             }
-            var handler = new MapTransportHandler(network, config, service, repository,
-                    new Async(InlineStorageExecutor.create(), Runnable::run), uploadRepository, mock(org.xcore.plugin.service.map.MapInspectionService.class));
+            var handler = handler(network, config, service, repository, new Async(InlineStorageExecutor.create(), Runnable::run));
             Map<Class<?>, Cons<?>> listeners = new HashMap<>();
             captureListeners(network, listeners);
             handler.registerListeners();
@@ -664,7 +490,7 @@ class MapTransportHandlerTest {
                     return null;
                 }).when(Vars.maps).removeMap(installed);
                 when(uploadRepository.save(org.mockito.ArgumentMatchers.eq("arena.msav"), org.mockito.ArgumentMatchers.isNull(), org.mockito.ArgumentMatchers.isNull())).thenReturn(true);
-                var handler = new MapTransportHandler(network, config, service, mock(MapDataRepository.class), new Async(storage, main::add), uploadRepository, mock(org.xcore.plugin.service.map.MapInspectionService.class));
+                var handler = handler(network, config, service, mock(MapDataRepository.class), new Async(storage, main::add));
                 Map<Class<?>, Cons<?>> listeners = new HashMap<>();
                 captureListeners(network, listeners);
                 handler.registerListeners();

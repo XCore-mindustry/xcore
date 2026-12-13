@@ -1,9 +1,7 @@
 package org.xcore.plugin.rating.view;
 
 import arc.util.Log;
-import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
-import org.jspecify.annotations.Nullable;
 import org.xcore.plugin.database.repository.PlayerDataRepository;
 import org.xcore.plugin.localization.Localization;
 import org.xcore.plugin.rating.RatingLeague;
@@ -21,7 +19,6 @@ import java.time.Clock;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Objects;
 import java.util.OptionalLong;
 
 import static com.ospx.flubundle.Bundle.args;
@@ -44,25 +41,18 @@ public class LadderViews {
     private final SeasonStore seasons;
     private final SeasonResolver resolver;
     private final SeasonSchedule schedule;
-    @Nullable
     private final PlayerDataRepository players;
     private final PrizeGrantRepository grants;
     private final SeasonText text;
     private final LadderProgressText progressText;
 
     public LadderViews(SeasonStore seasons, SeasonResolver resolver, SeasonSchedule schedule,
-                       PlayerDataRepository players, PrizeGrantRepository grants) {
-        this(seasons, resolver, schedule, players, grants, Clock.systemUTC());
-    }
-
-    @Inject
-    public LadderViews(SeasonStore seasons, SeasonResolver resolver, SeasonSchedule schedule,
-                       @Nullable PlayerDataRepository players, PrizeGrantRepository grants, Clock clock) {
-        this.seasons = Objects.requireNonNull(seasons, "seasons");
-        this.resolver = Objects.requireNonNull(resolver, "resolver");
-        this.schedule = Objects.requireNonNull(schedule, "schedule");
+                       PlayerDataRepository players, PrizeGrantRepository grants, Clock clock) {
+        this.seasons = seasons;
+        this.resolver = resolver;
+        this.schedule = schedule;
         this.players = players;
-        this.grants = Objects.requireNonNull(grants, "grants");
+        this.grants = grants;
         this.text = new SeasonText(schedule.zone(), clock);
         this.progressText = new LadderProgressText(text);
     }

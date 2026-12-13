@@ -5,21 +5,9 @@ from __future__ import annotations
 import discord
 
 from .i18n import DEFAULT, t
-from .map_list import map_contributor, map_text
+from .map_list import map_contributor, map_float, map_int, map_text
 from .presentation import format_size
 from .utils.mindustry_colors import strip_mindustry_colors
-
-
-def _int(item: dict[str, str], key: str) -> int | None:
-    value = str(item.get(key, "")).strip()
-    return int(value) if value.lstrip("-").isdigit() else None
-
-
-def _float(item: dict[str, str], key: str) -> float | None:
-    try:
-        return float(str(item.get(key, "")).strip())
-    except ValueError:
-        return None
 
 
 def find_map(maps: list[dict[str, str]], file_name: str) -> dict[str, str] | None:
@@ -36,8 +24,8 @@ def find_map(maps: list[dict[str, str]], file_name: str) -> dict[str, str] | Non
 
 
 def _rating(item: dict[str, str], locale: str) -> str:
-    like, dislike = _int(item, "like"), _int(item, "dislike")
-    reputation = _int(item, "reputation")
+    like, dislike = map_int(item, "like", None), map_int(item, "dislike", None)
+    reputation = map_int(item, "reputation", None)
     if like is None and dislike is None and reputation is None:
         return ""
     rating = f"👍 {like or 0} • 👎 {dislike or 0}"
@@ -47,7 +35,10 @@ def _rating(item: dict[str, str], locale: str) -> str:
 
 
 def _activity(item: dict[str, str], locale: str) -> str:
-    popularity, interest = _float(item, "popularity"), _float(item, "interest")
+    popularity, interest = (
+        map_float(item, "popularity", None),
+        map_float(item, "interest", None),
+    )
     if popularity is None and interest is None:
         return ""
     return t(
@@ -111,7 +102,7 @@ def map_card(
     embed = discord.Embed(title=name, color=discord.Color.green())
     embed.add_field(name=t(locale, "maps-card-author"), value=f"`{author}`")
 
-    width, height = _int(item, "width"), _int(item, "height")
+    width, height = map_int(item, "width", None), map_int(item, "height", None)
     if width is not None and height is not None:
         embed.add_field(name=t(locale, "maps-card-size"), value=f"{width}×{height}")
     mode = str(item.get("game_mode", "")).strip()
@@ -133,7 +124,7 @@ def map_card(
     _review_fields(embed, locale, review_thread_id, fixed_by)
 
     file_line = f"`{map_text(item.get('file_name', ''), 100, inline_code=True)}`"
-    size = _int(item, "file_size_bytes")
+    size = map_int(item, "file_size_bytes", None)
     if size is not None and size >= 0:
         file_line += f" • {format_size(size)}"
     embed.add_field(name=t(locale, "maps-card-file"), value=file_line, inline=False)

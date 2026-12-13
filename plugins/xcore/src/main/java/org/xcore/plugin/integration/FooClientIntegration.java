@@ -8,7 +8,6 @@ import arc.util.Ratekeeper;
 import arc.util.serialization.Jval;
 import io.avaje.inject.PostConstruct;
 import jakarta.inject.Inject;
-import jakarta.inject.Provider;
 import jakarta.inject.Singleton;
 import mindustry.Vars;
 import mindustry.game.EventType;
@@ -37,12 +36,12 @@ public class FooClientIntegration {
 
     public static final String PROTOCOL_VERSION = "2.0";
 
-    private final Provider<CloudService> cloudProvider;
+    private final CloudService cloudService;
     private final IntMap<Ratekeeper> playerTransmissions = new IntMap<>();
 
     @Inject
-    public FooClientIntegration(Provider<CloudService> cloudProvider) {
-        this.cloudProvider = cloudProvider;
+    public FooClientIntegration(CloudService cloudService) {
+        this.cloudService = cloudService;
     }
 
     @PostConstruct
@@ -134,8 +133,7 @@ public class FooClientIntegration {
     Map<String, String> collectCommands(Player player) {
         Map<String, String> commands = new LinkedHashMap<>();
 
-        CloudService cloudService = cloudProvider != null ? cloudProvider.get() : null;
-        if (cloudService != null && cloudService.getClientManager() != null) {
+        if (cloudService.getClientManager() != null) {
             MindustrySender rawSender = player != null
                     ? new MindustrySender.PlayerSender(player)
                     : new MindustrySender.ConsoleSender();
@@ -168,7 +166,7 @@ public class FooClientIntegration {
         if (Vars.netServer != null && Vars.netServer.clientCommands != null) {
             for (var cmd : Vars.netServer.clientCommands.getCommandList()) {
                 if (cmd instanceof MindustryCloudCommand) continue;
-                if (cloudService != null && cloudService.isCommandDisabled(cmd.text)) continue;
+                if (cloudService.isCommandDisabled(cmd.text)) continue;
 
                 String params = cmd.paramText != null ? cmd.paramText.trim() : "";
                 commands.putIfAbsent(cmd.text, params);

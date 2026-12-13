@@ -2,7 +2,6 @@ package org.xcore.plugin.localization;
 
 import arc.struct.Seq;
 import arc.struct.OrderedMap;
-import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import org.xcore.plugin.service.TranslationFallbackService;
 
@@ -13,11 +12,6 @@ public class TranslatorLanguagesProvider {
 
     private final OrderedMap<String, String> translatorLanguages = new OrderedMap<>();
 
-    public TranslatorLanguagesProvider() {
-        this(null);
-    }
-
-    @Inject
     public TranslatorLanguagesProvider(TranslationFallbackService translationProvider) {
         addIfSupported(translationProvider, "ca", "Català");
         addIfSupported(translationProvider, "id", "Indonesian");
@@ -85,7 +79,7 @@ public class TranslatorLanguagesProvider {
     }
 
     private void addIfSupported(TranslationProvider translationProvider, String languageCode, String languageName) {
-        if (translationProvider == null || translationProvider.supports(languageCode)) {
+        if (translationProvider.supports(languageCode)) {
             translatorLanguages.put(languageCode, languageName);
         }
     }

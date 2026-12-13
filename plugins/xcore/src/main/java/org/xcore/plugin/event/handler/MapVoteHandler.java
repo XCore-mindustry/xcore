@@ -4,7 +4,6 @@ import arc.func.Cons;
 import org.xcore.plugin.common.PLog;
 import arc.util.Strings;
 import jakarta.inject.Inject;
-import jakarta.inject.Provider;
 import jakarta.inject.Singleton;
 import mindustry.core.GameState;
 import mindustry.game.EventType.GameOverEvent;
@@ -29,7 +28,7 @@ import static mindustry.Vars.*;
 public class MapVoteHandler {
 
     private final MapDataRepository mapDataRepository;
-    private final Provider<MapMenu> mapMenu;
+    private final MapMenu mapMenu;
     private final GameDataService gameDataService;
     private final MatchStartService matchStarts;
     private final Async async;
@@ -38,7 +37,7 @@ public class MapVoteHandler {
 
     @Inject
     public MapVoteHandler(MapDataRepository mapDataRepository,
-                          Provider<MapMenu> mapMenu,
+                          MapMenu mapMenu,
                           GameDataService gameDataService,
                           MatchStartService matchStarts,
                           Async async,
@@ -112,7 +111,7 @@ public class MapVoteHandler {
                 return;
             }
             if (state.map != current || !state.gameOver) return;
-            mapMenu.get().showGameOverMenu(records[0], records[1], winner, next);
+            mapMenu.showGameOverMenu(records[0], records[1], winner, next);
         });
     }
 }

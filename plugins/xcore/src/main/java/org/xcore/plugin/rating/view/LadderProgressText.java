@@ -4,7 +4,6 @@ import org.xcore.plugin.localization.Localization;
 import org.xcore.plugin.rating.RatingLeague;
 import org.xcore.plugin.rating.ladder.LadderStanding;
 import org.xcore.plugin.rating.prize.PrizeGrant;
-import org.xcore.plugin.ui.menu.PlayerProfileUiController;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -79,10 +78,25 @@ final class LadderProgressText {
             return local.t("player-stats-max-league");
         }
         RatingLeague next = league.next();
-        String bar = PlayerProfileUiController.renderRatingLeagueProgressBar(league, standing.rating(), PROGRESS_BAR_WIDTH, local);
+        String bar = progressBar(league, standing.rating(), PROGRESS_BAR_WIDTH);
         return bar + "  " + local.t("player-stats-league-elo-left", args(
                 "elo", Math.max(0, next.minimumRating() - standing.rating()),
                 "league", next.icon() + " " + local.t(next.localizationKey())));
+    }
+
+    /** The way from {@code league} to the next one, as a bar of {@code barWidth} squares and a percentage. */
+    static String progressBar(RatingLeague league, int currentRating, int barWidth) {
+        RatingLeague next = league.next();
+        int min = league.minimumRating();
+        int max = next.minimumRating();
+        int span = Math.max(1, max - min);
+        float pct = Math.clamp((float) (currentRating - min) / span, 0f, 1f);
+        int filled = Math.round(pct * barWidth);
+        int empty = barWidth - filled;
+
+        return "[sky]" + "■".repeat(Math.max(0, filled))
+                + "[darkgray]" + "■".repeat(Math.max(0, empty))
+                + "[] [white]" + Math.round(pct * 100f) + "%[]";
     }
 
     /** "Season 3 · ends in 12d 4h"; empty for a ladder without seasons. */

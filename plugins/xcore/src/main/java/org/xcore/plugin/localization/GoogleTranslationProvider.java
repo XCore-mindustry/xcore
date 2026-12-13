@@ -3,8 +3,6 @@ package org.xcore.plugin.localization;
 import arc.util.Strings;
 import arc.util.serialization.JsonReader;
 import arc.util.serialization.JsonValue;
-import jakarta.inject.Inject;
-import jakarta.inject.Singleton;
 
 import java.io.IOException;
 import java.net.URI;
@@ -23,20 +21,15 @@ import java.util.concurrent.CompletionStage;
  * into parallel calls. With {@code sl=auto} each answer is {@code [["translation","en"]]} and
  * carries the detected source language; with an explicit source it is {@code ["translation"]}.
  */
-@Singleton
 public final class GoogleTranslationProvider implements TranslationProvider {
 
-    private static final String ENDPOINT = "https://clients5.google.com/translate_a/t?client=dict-chrome-ex&dt=t";
+    static final URI ENDPOINT = URI.create(
+            "https://clients5.google.com/translate_a/t?client=dict-chrome-ex&dt=t");
     private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(10);
 
     private final TranslationExecutor translationExecutor;
     private final HttpClient client;
     private final URI endpoint;
-
-    @Inject
-    public GoogleTranslationProvider(TranslationExecutor translationExecutor) {
-        this(translationExecutor, URI.create(ENDPOINT));
-    }
 
     GoogleTranslationProvider(TranslationExecutor translationExecutor, URI endpoint) {
         this.translationExecutor = translationExecutor;

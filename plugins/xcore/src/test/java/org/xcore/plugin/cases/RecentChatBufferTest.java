@@ -3,6 +3,7 @@ package org.xcore.plugin.cases;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.xcore.plugin.concurrent.GameThread;
+import org.xcore.plugin.config.TestClocks;
 import org.xcore.plugin.model.PlayerPids;
 import org.xcore.protocol.generated.shared.CaseChatLineV1Role;
 
@@ -13,7 +14,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class RecentChatBufferTest {
     private final CasesWorld world = new CasesWorld();
     private final AtomicLong now = new AtomicLong(1_000_000);
-    private final RecentChatBuffer chat = new RecentChatBuffer(world.feature, world.sessions, now::get);
+    private final RecentChatBuffer chat = new RecentChatBuffer(world.feature, world.sessions, TestClocks.millis(now::get));
 
     @AfterEach
     void resetThread() {

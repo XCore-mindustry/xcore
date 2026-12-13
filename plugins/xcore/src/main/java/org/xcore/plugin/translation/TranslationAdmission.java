@@ -1,6 +1,6 @@
 package org.xcore.plugin.translation;
 
-import jakarta.inject.Inject;
+import jakarta.inject.Named;
 import jakarta.inject.Singleton;
 import org.xcore.plugin.config.TomlXcoreConfig;
 
@@ -25,12 +25,7 @@ public class TranslationAdmission {
     private final Semaphore slots;
     private final Map<String, Bucket> buckets = new HashMap<>();
 
-    @Inject
-    public TranslationAdmission(TomlXcoreConfig config) {
-        this(config, System::nanoTime);
-    }
-
-    TranslationAdmission(TomlXcoreConfig config, LongSupplier nanoTime) {
+    public TranslationAdmission(TomlXcoreConfig config, @Named("nanoTime") LongSupplier nanoTime) {
         this.config = config;
         this.nanoTime = nanoTime;
         this.slots = new Semaphore(config.translation.limits.maxConcurrentRequests);

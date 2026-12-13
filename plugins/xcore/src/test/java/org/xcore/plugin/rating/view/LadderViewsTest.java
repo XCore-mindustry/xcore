@@ -13,6 +13,7 @@ import org.xcore.plugin.integration.profile.ProfileSection;
 import org.xcore.plugin.integration.profile.ProfileSectionView;
 import org.xcore.plugin.localization.Localization;
 import org.xcore.plugin.model.PlayerData;
+import org.xcore.plugin.rating.RatingLeague;
 import org.xcore.plugin.rating.ladder.LadderStanding;
 
 import java.time.Duration;
@@ -242,5 +243,13 @@ class LadderViewsTest {
 
         assertThat(world.views.progress(world.ladder, "ace").prizes()).extracting(PrizeGrant::value)
                 .containsExactly("gift6", "gift5", "gift4", "gift3");
+    }
+
+    @Test
+    @DisplayName("the league progress bar fills by the share of the way to the next league")
+    void progressBar_fillsTowardsNextLeague() {
+        // Lead (1000) to Graphite (1200): at 1100, progress is 50%
+        String bar = LadderProgressText.progressBar(RatingLeague.LEAD, 1100, 10);
+        assertThat(bar).contains("[sky]", "[darkgray]", "50%");
     }
 }

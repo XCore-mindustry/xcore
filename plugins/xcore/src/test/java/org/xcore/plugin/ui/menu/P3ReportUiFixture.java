@@ -9,10 +9,9 @@ import org.xcore.plugin.cases.ReportService;
 import org.xcore.plugin.cases.ReportTarget;
 import org.xcore.plugin.concurrent.Async;
 import org.xcore.plugin.concurrent.StorageExecutor;
-import org.xcore.plugin.config.TomlSecretsConfig;
-import org.xcore.plugin.database.repository.PlayerDataRepository;
 import org.xcore.plugin.model.PlayerData;
 import org.xcore.plugin.session.Session;
+import org.xcore.plugin.session.SessionFixture;
 import org.xcore.plugin.session.SessionService;
 import org.xcore.plugin.ui.MenuService;
 import org.xcore.plugin.ui.MindustryMenuGateway;
@@ -48,8 +47,7 @@ final class P3ReportUiFixture implements AutoCloseable {
         when(player.isAdded()).thenReturn(true);
         when(player.uuid()).thenReturn("private-reporter-uuid");
         when(player.team()).thenReturn(Team.sharded);
-        session = new Session(new TomlSecretsConfig(), Bundle.INSTANCE, menus, mock(PlayerDataRepository.class),
-                player, new PlayerData(player.uuid(), true));
+        session = SessionFixture.withBundle(Bundle.INSTANCE, player, new PlayerData(player.uuid(), true), menus);
         session.localization = LayoutAssert.localization("en");
         when(sessions.getActive(player)).thenReturn(session);
         when(reports.enabled()).thenReturn(true);

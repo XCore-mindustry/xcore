@@ -3,7 +3,6 @@ package org.xcore.plugin.ui;
 import arc.files.Fi;
 import arc.struct.Seq;
 import arc.struct.StringMap;
-import com.ospx.flubundle.Bundle;
 import jakarta.inject.Provider;
 import mindustry.core.GameState;
 import mindustry.game.Gamemode;
@@ -16,6 +15,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.xcore.plugin.permission.RolesWorld;
 import org.xcore.plugin.concurrent.Async;
 import org.xcore.plugin.concurrent.InlineStorageExecutor;
 import org.xcore.plugin.concurrent.StorageExecutor;
@@ -33,12 +33,16 @@ import org.xcore.plugin.service.EventEditorService.Draft;
 import org.xcore.plugin.service.EventEditorService.MapChoice;
 import org.xcore.plugin.service.EventService;
 import org.xcore.plugin.service.EventViewService;
+import org.xcore.plugin.service.EventRotation;
 import org.xcore.plugin.service.MapService;
+import org.xcore.plugin.service.map.MapPreviewService;
 import org.xcore.plugin.session.Session;
+import org.xcore.plugin.session.SessionFixture;
 import org.xcore.plugin.session.SessionService;
 import org.xcore.plugin.ui.menu.EventMenu;
 import org.xcore.plugin.ui.menu.MapMenu;
-import org.xcore.plugin.ui.menu.event.EventUiBackend;
+import org.xcore.plugin.ui.menu.event.EventBrowseView;
+import org.xcore.plugin.ui.menu.event.EventEditorView;
 import org.xcore.plugin.ui.menu.event.EventUiController;
 import org.xcore.plugin.ui.menu.event.EventUiModel;
 import org.xcore.plugin.ui.menu.event.EventUiModel.Catalog;
@@ -58,7 +62,6 @@ import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
 import java.util.Locale;
-import java.util.Optional;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
 
@@ -81,6 +84,7 @@ class EventMenuTest {
     private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-10-16T14:52:30Z"), ZoneOffset.ofHours(3));
 
     private SessionService sessionService;
+    private final EventRotation rotation = mock(EventRotation.class);
     private EventDataRepository eventDataRepository;
     private MapDataRepository mapDataRepository;
     private PlayerDataRepository playerDataRepository;
@@ -128,7 +132,6 @@ class EventMenuTest {
         session = session();
         when(sessionService.get(session.data.uuid)).thenReturn(session);
 
-        when(eventDataRepository.findActive()).thenReturn(Optional.empty());
         when(eventDataRepository.count(any(Listing.class), any())).thenReturn(0L);
         when(eventDataRepository.findPage(any(Listing.class), any(), anyInt(), anyInt())).thenReturn(List.of());
         when(eventDataRepository.save(any(EventData.class))).thenReturn(true);
@@ -142,20 +145,22 @@ class EventMenuTest {
 
     private EventMenu eventMenu(StorageExecutor storage) {
         return new EventMenu(secretsConfig, sessionService, mapService, eventService,
-                new EventEditorService(eventDataRepository, mapDataRepository),
-                new EventViewService(eventDataRepository, mapDataRepository, playerDataRepository),
-                voteService, () -> mapMenu, null, menuService, new Async(storage, mainThread::add), CLOCK);
+                new EventEditorService(eventDataRepository, mapDataRepository, rotation),
+                new EventViewService(eventDataRepository, mapDataRepository, playerDataRepository, rotation),
+                voteService, () -> mapMenu, mock(MapPreviewService.class), menuService, new Async(storage, mainThread::add), CLOCK,
+                new EventBrowseView(CLOCK), new EventEditorView(CLOCK, secretsConfig));
     }
 
     private Session session() {
         Player player = Player.create();
         player.con = mock(NetConnection.class);
+        when(player.con.isConnected()).thenReturn(true);
         PlayerData data = new PlayerData("test-uuid", true);
         data.uuid = "test-uuid";
         data.id = new ObjectId();
         data.nickname = "ospx";
-        Session session = new Session(new TomlSecretsConfig(), mock(Bundle.class), menuService,
-                mock(PlayerDataRepository.class), player, data);
+        Session session = SessionFixture.create(player, data, menuService);
+        session.permissions = RolesWorld.permissionsFor(session);
         Localization localization = mock(Localization.class);
         when(localization.t(anyString())).thenAnswer(invocation -> invocation.getArgument(0));
         when(localization.t(anyString(), anyMap())).thenAnswer(invocation -> invocation.getArgument(0));
@@ -262,6 +267,31 @@ class EventMenuTest {
     }
 
     @Test
+    @DisplayName("a list read for a player who left does not reopen their menu")
+    void main_yieldsToDisconnect() {
+        eventMenu.main(session.data.uuid);
+        when(sessionService.get(session.data.uuid)).thenReturn(null);
+
+        settle();
+
+        assertThat(session.hasActiveUiSession()).isFalse();
+        verifyShown(0);
+    }
+
+    @Test
+    @DisplayName("an old list read does not open after the player reconnects with a new session")
+    void main_yieldsToReconnect() {
+        eventMenu.main(session.data.uuid);
+        Session reconnected = session();
+        when(sessionService.get(session.data.uuid)).thenReturn(reconnected);
+
+        settle();
+
+        assertThat(session.hasActiveUiSession()).isFalse();
+        verifyShown(0);
+    }
+
+    @Test
     @DisplayName("events that could not be read are said so in the chat, and nothing opens")
     void main_failedLoad() {
         StorageExecutor failing = mock(StorageExecutor.class);
@@ -315,14 +345,16 @@ class EventMenuTest {
         MapData record = new MapData("Frozen Forest", "Frozen Forest.msav", "author", "pvp");
         record.id = new ObjectId();
         when(mapDataRepository.findOrCreate("Frozen Forest", "Frozen Forest.msav", "author", "pvp")).thenReturn(record);
-        when(mapDataRepository.findById(record.id)).thenReturn(record);
+        when(mapDataRepository.findByIdAsync(record.id)).thenAnswer(i -> CompletableFuture.completedFuture(record));
+        when(playerDataRepository.findByIdAsync(any())).thenAnswer(i -> CompletableFuture.completedFuture(null));
         ArgumentCaptor<EventData> saved = ArgumentCaptor.forClass(EventData.class);
         // Storage gives a new event its id, as the driver does on an insert.
         when(eventDataRepository.save(saved.capture())).thenAnswer(i -> {
             i.<EventData>getArgument(0).id = new ObjectId();
             return true;
         });
-        when(eventDataRepository.findById(any(ObjectId.class))).thenAnswer(i -> saved.getValue());
+        when(eventDataRepository.findByIdAsync(any(ObjectId.class)))
+                .thenAnswer(i -> CompletableFuture.completedFuture(saved.getValue()));
         eventMenu.main(session.data.uuid);
         settle();
 
@@ -381,7 +413,7 @@ class EventMenuTest {
         EventData active = new EventData();
         active.id = new ObjectId();
         active.isActive = true;
-        when(eventDataRepository.findActive()).thenReturn(Optional.of(active));
+        when(rotation.activeForStorage()).thenReturn(active);
         ObjectId viewer = new ObjectId();
         List<EventData> events = stored(2);
         when(eventDataRepository.count(Listing.PAST, viewer)).thenReturn(12L);
@@ -418,20 +450,24 @@ class EventMenuTest {
         event.map = map.id;
         PlayerData author = new PlayerData("author-uuid", true);
         author.nickname = "plain";
-        when(eventDataRepository.findById(event.id)).thenReturn(event);
-        when(mapDataRepository.findById(map.id)).thenReturn(map);
-        when(playerDataRepository.findById(event.author)).thenReturn(author);
+        ObjectId gone = new ObjectId();
+        when(eventDataRepository.findByIdAsync(gone)).thenAnswer(i -> CompletableFuture.completedFuture(null));
+        when(eventDataRepository.findByIdAsync(event.id)).thenAnswer(i -> CompletableFuture.completedFuture(event));
+        when(mapDataRepository.findByIdAsync(map.id)).thenAnswer(i -> CompletableFuture.completedFuture(map));
+        when(playerDataRepository.findByIdAsync(event.author)).thenAnswer(i -> CompletableFuture.completedFuture(author));
 
-        assertThat(eventMenu.event(event.id)).isEqualTo(new EventUiBackend.Stored(event, map, "plain"));
+        assertThat(eventMenu.event(event.id).toCompletableFuture().join())
+                .isEqualTo(new EventMenu.Stored(event, map, "plain"));
 
         author.customNickname = "[gold]custom";
-        assertThat(eventMenu.event(event.id).author()).isEqualTo("[gold]custom");
+        assertThat(eventMenu.event(event.id).toCompletableFuture().join().author()).isEqualTo("[gold]custom");
 
-        when(playerDataRepository.findById(event.author)).thenReturn(null);
-        when(mapDataRepository.findById(map.id)).thenReturn(null);
-        assertThat(eventMenu.event(event.id)).isEqualTo(new EventUiBackend.Stored(event, null, ""));
+        when(playerDataRepository.findByIdAsync(event.author)).thenAnswer(i -> CompletableFuture.completedFuture(null));
+        when(mapDataRepository.findByIdAsync(map.id)).thenAnswer(i -> CompletableFuture.completedFuture(null));
+        assertThat(eventMenu.event(event.id).toCompletableFuture().join())
+                .isEqualTo(new EventMenu.Stored(event, null, ""));
 
-        assertThat(eventMenu.event(new ObjectId())).isNull();
+        assertThat(eventMenu.event(gone).toCompletableFuture().join()).isNull();
     }
 
     @Test
@@ -469,7 +505,6 @@ class EventMenuTest {
         assertThat(eventMenu.maps()).containsExactly(
                 new MapChoice(null, "Caldera", "Caldera.msav", "author", "pvp"),
                 new MapChoice(null, "Frozen Forest", "Frozen Forest.msav", "author", "pvp"));
-        assertThat(eventMenu.mapsPerPage()).isEqualTo(10);
     }
 
     @Test

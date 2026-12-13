@@ -1,6 +1,5 @@
 package org.xcore.plugin.ui;
 
-import com.ospx.flubundle.Bundle;
 import jakarta.inject.Provider;
 import mindustry.gen.Player;
 import mindustry.net.NetConnection;
@@ -10,11 +9,11 @@ import org.junit.jupiter.api.Test;
 import org.xcore.plugin.common.BuildInfo;
 import org.xcore.plugin.config.TomlSecretsConfig;
 import org.xcore.plugin.config.TomlXcoreConfig;
-import org.xcore.plugin.database.repository.PlayerDataRepository;
 import org.xcore.plugin.gamemode.pvp.guide.MiniPvPGuideService;
 import org.xcore.plugin.localization.Localization;
 import org.xcore.plugin.model.PlayerData;
 import org.xcore.plugin.session.Session;
+import org.xcore.plugin.session.SessionFixture;
 import org.xcore.plugin.session.SessionService;
 import org.xcore.plugin.ui.flow.MenuMode;
 import org.xcore.plugin.ui.menu.EventMenu;
@@ -297,14 +296,7 @@ class InformationMenuTest {
         player.con = mock(NetConnection.class);
         PlayerData data = new PlayerData("viewer-1", true);
         data.uuid = "viewer-1";
-        Session session = new Session(
-                new TomlSecretsConfig(),
-                mock(Bundle.class),
-                menuService,
-                mock(PlayerDataRepository.class),
-                player,
-                data
-        );
+        Session session = SessionFixture.create(player, data, menuService);
         Localization localization = mock(Localization.class);
         when(localization.t(anyString())).thenAnswer(invocation -> invocation.getArgument(0));
         when(localization.t(anyString(), anyMap())).thenAnswer(invocation -> invocation.getArgument(0));

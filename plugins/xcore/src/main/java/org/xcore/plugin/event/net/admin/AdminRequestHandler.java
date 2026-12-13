@@ -21,10 +21,13 @@ import org.xcore.plugin.model.BanRequestData;
 import org.xcore.plugin.model.PlayerPids;
 import org.xcore.plugin.permission.PermissionNodes;
 import org.xcore.plugin.permission.PermissionService;
+import org.xcore.plugin.service.moderation.ModerationActor;
 import org.xcore.plugin.service.moderation.ModerationService;
 import org.xcore.plugin.session.ObserverService;
 import org.xcore.plugin.session.SessionService;
 import org.xcore.plugin.ui.menu.BanMenu;
+
+import org.xcore.plugin.concurrent.Async;
 
 import static com.ospx.flubundle.Bundle.args;
 
@@ -38,6 +41,7 @@ public class AdminRequestHandler {
     private final Gson rawGson;
     private final PermissionService permissions;
     private final ModerationService moderationService;
+    private final Async async;
 
     @Inject
     public AdminRequestHandler(SessionService sessionService,
@@ -46,7 +50,8 @@ public class AdminRequestHandler {
                                AdminModIntegration adminModIntegration,
                                @Named("raw") Gson rawGson,
                                PermissionService permissions,
-                               ModerationService moderationService) {
+                               ModerationService moderationService,
+                               Async async) {
         this.sessionService = sessionService;
         this.observerService = observerService;
         this.banMenu = banMenu;
@@ -54,6 +59,7 @@ public class AdminRequestHandler {
         this.rawGson = rawGson;
         this.permissions = permissions;
         this.moderationService = moderationService;
+        this.async = async;
     }
 
     /** The admin menu of the client needs {@link PermissionNodes#MINDUSTRY_ADMIN}; each of its actions also has a node of its own. */
@@ -87,8 +93,7 @@ public class AdminRequestHandler {
                 target.kick(Packets.KickReason.kick);
                 moderationService.recordKick(target.uuid(),
                         targetSession != null && targetSession.data != null ? targetSession.data.pid : PlayerPids.NONE,
-                        target.plainName(), new Actor.PlayerActor(admin.uuid(), adminSession).auditName(),
-                        adminSession != null && adminSession.data != null ? adminSession.data.discordId : null);
+                        target.plainName(), ModerationActor.of(new Actor.PlayerActor(admin.uuid(), adminSession)));
 
                 sessionService.broadcast("notification-admin-kick", args(
                         "admin", admin.coloredName(),
@@ -113,9 +118,8 @@ public class AdminRequestHandler {
                     banMenu.open(admin, target);
                 }
             }
-            case trace -> {
-                var data = sessionService.getOrLoadFromDb(target.uuid());
-
+            case trace -> async.onMainForPlayer(admin, sessionService.getOrLoadFromDbAsync(target.uuid()), (requester, data) -> {
+                if (!Async.isPlayerOnline(target)) return;
                 var trace = new TraceInfo(
                         target.ip(),
                         String.valueOf(data == null ? -1 : data.pid),
@@ -130,7 +134,7 @@ public class AdminRequestHandler {
 
                 Call.traceInfo(con, target, trace);
                 Log.info("@ has requested trace info of @.", admin.plainName(), target.plainName());
-            }
+            });
             case wave -> {
                 Vars.logic.skipWave();
                 sessionService.broadcast("notification-admin-wave-skip", args(

@@ -16,6 +16,4 @@ public interface MetricsService {
     void increment(CounterDef def);
 
     void increment(CounterDef def, Tags tags);
-
-    Timer.Sample startTimer();
 }

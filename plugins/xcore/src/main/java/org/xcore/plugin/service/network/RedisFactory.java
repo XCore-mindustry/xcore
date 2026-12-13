@@ -18,9 +18,4 @@ public class RedisFactory {
     public RedisProtocolRouteAdapter redisProtocolRouteAdapter() {
         return new RedisProtocolRouteAdapter();
     }
-
-    @Bean
-    public RedisStreamRouter redisStreamRouter(RedisProtocolRouteAdapter adapter) {
-        return new RedisStreamRouter(adapter);
-    }
 }

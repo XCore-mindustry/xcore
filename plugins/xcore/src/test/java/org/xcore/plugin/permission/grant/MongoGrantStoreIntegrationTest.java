@@ -2,7 +2,6 @@ package org.xcore.plugin.permission.grant;
 
 import com.mongodb.client.MongoClient;
 import com.mongodb.client.MongoClients;
-import org.bson.Document;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -11,6 +10,7 @@ import org.junit.jupiter.api.Test;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
+import org.xcore.plugin.config.TomlSecretsConfig;
 
 import java.time.Instant;
 import java.util.List;
@@ -41,9 +41,9 @@ class MongoGrantStoreIntegrationTest {
 
     @BeforeEach
     void setUp() {
-        var collection = client.getDatabase("xcore_test").getCollection(MongoGrantStore.COLLECTION, Document.class);
-        collection.drop();
-        store = new MongoGrantStore(collection);
+        var database = client.getDatabase("xcore_test");
+        database.getCollection(MongoGrantStore.COLLECTION).drop();
+        store = new MongoGrantStore(database, new TomlSecretsConfig());
     }
 
     private static Grant role(String id, String role, Instant expiresAt) {

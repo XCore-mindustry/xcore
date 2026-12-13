@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from typing import TypeVar
 
 import discord
 
@@ -29,17 +30,21 @@ def _map_rating_part(item: dict[str, str], locale: str) -> str:
     return f" • {' • '.join(parts)}" if parts else ""
 
 
-def _map_int_value(item: dict[str, str], key: str) -> int:
+_Default = TypeVar("_Default")
+_MISSING_SCORE = -(10**9)
+
+
+def map_int(item: dict[str, str], key: str, default: _Default) -> int | _Default:
     value = str(item.get(key, "")).strip()
-    return int(value) if value.lstrip("-").isdigit() else -(10**9)
+    return int(value) if value.lstrip("-").isdigit() else default
 
 
-def _map_float_value(item: dict[str, str], key: str) -> float:
+def map_float(item: dict[str, str], key: str, default: _Default) -> float | _Default:
     value = str(item.get(key, "")).strip()
     try:
         return float(value)
     except ValueError:
-        return float("-inf")
+        return default
 
 
 def _sort_maps(maps: list[dict[str, str]], mode: str) -> list[dict[str, str]]:
@@ -49,16 +54,16 @@ def _sort_maps(maps: list[dict[str, str]], mode: str) -> list[dict[str, str]]:
         return sorted(
             maps,
             key=lambda item: (
-                -_map_float_value(item, "popularity"),
-                -_map_int_value(item, "reputation"),
+                -map_float(item, "popularity", float("-inf")),
+                -map_int(item, "reputation", _MISSING_SCORE),
                 str(item.get("name", "")).lower(),
             ),
         )
     return sorted(
         maps,
         key=lambda item: (
-            -_map_int_value(item, "reputation"),
-            -_map_int_value(item, "like"),
+            -map_int(item, "reputation", _MISSING_SCORE),
+            -map_int(item, "like", _MISSING_SCORE),
             str(item.get("name", "")).lower(),
         ),
     )

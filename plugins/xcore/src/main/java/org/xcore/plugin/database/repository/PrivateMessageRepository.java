@@ -13,10 +13,13 @@ import org.xcore.plugin.database.MongoAsync;
 import org.xcore.plugin.database.ReactiveMongoStore;
 import org.xcore.plugin.model.PrivateMessage;
 
-import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionStage;
 
 import static com.mongodb.client.model.Filters.eq;
+import static com.mongodb.client.model.Updates.combine;
+import static com.mongodb.client.model.Updates.set;
 
 @Singleton
 public class PrivateMessageRepository extends DataRepository<PrivateMessage> {
@@ -40,20 +43,15 @@ public class PrivateMessageRepository extends DataRepository<PrivateMessage> {
         collection.createIndex(new Document("to_uuid", 1).append("from_uuid", 1).append("created_at", -1), new IndexOptions());
     }
 
-    public PrivateMessageRepository(MongoDatabase database, TomlSecretsConfig secretsConfig) {
-        this(database, null, secretsConfig);
-    }
-
-    public List<PrivateMessage> findInbox(String uuid, int skip, int limit) {
-        return collection.find(inboxFilter(uuid))
+    public CompletionStage<List<PrivateMessage>> findInboxAsync(String uuid, int skip, int limit) {
+        return MongoAsync.list(reactiveCollection.find(inboxFilter(uuid))
                 .sort(Sorts.descending("created_at", "_id"))
                 .skip(skip)
-                .limit(limit)
-                .into(new ArrayList<>());
+                .limit(limit));
     }
 
-    public long countInbox(String uuid) {
-        return collection.countDocuments(inboxFilter(uuid));
+    public CompletionStage<Long> countInboxAsync(String uuid) {
+        return MongoAsync.first(reactiveCollection.countDocuments(inboxFilter(uuid)));
     }
 
     public long countUnread(String uuid) {
@@ -64,10 +62,7 @@ public class PrivateMessageRepository extends DataRepository<PrivateMessage> {
         ));
     }
 
-    public java.util.concurrent.CompletionStage<Long> countUnreadAsync(String uuid) {
-        if (reactiveCollection == null) {
-            return java.util.concurrent.CompletableFuture.completedFuture(countUnread(uuid));
-        }
+    public CompletionStage<Long> countUnreadAsync(String uuid) {
         return MongoAsync.first(reactiveCollection.countDocuments(Filters.and(
                 eq("to_uuid", uuid),
                 eq("recipient_deleted", false),
@@ -75,9 +70,20 @@ public class PrivateMessageRepository extends DataRepository<PrivateMessage> {
         )));
     }
 
-    @Override
-    public PrivateMessage findById(ObjectId id) {
-        return super.findById(id);
+    public CompletionStage<Boolean> markReadAsync(ObjectId id, String uuid, long time) {
+        if (isReadOnly()) return CompletableFuture.completedFuture(false);
+        return MongoAsync.first(reactiveCollection.updateOne(
+                Filters.and(inboxFilter(uuid), eq("_id", id), eq("read_at", 0L)),
+                combine(set("read_at", time), set("updated_at", time))))
+                .thenApply(result -> result.getModifiedCount() > 0);
+    }
+
+    public CompletionStage<Boolean> softDeleteAsync(ObjectId id, String uuid) {
+        if (isReadOnly()) return CompletableFuture.completedFuture(false);
+        return MongoAsync.first(reactiveCollection.updateOne(
+                Filters.and(inboxFilter(uuid), eq("_id", id)),
+                combine(set("recipient_deleted", true), set("updated_at", System.currentTimeMillis()))))
+                .thenApply(result -> result.getModifiedCount() > 0);
     }
 
     public PrivateMessage findLatestConversationMessage(String uuid) {

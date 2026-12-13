@@ -3,12 +3,16 @@ package org.xcore.plugin.gamemode;
 import mindustry.game.Team;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.xcore.plugin.concurrent.Async;
+import org.xcore.plugin.concurrent.InlineStorageExecutor;
 import org.xcore.plugin.service.network.RedisObserverStateStore;
 import org.xcore.plugin.session.ObserverService;
 import org.xcore.plugin.session.SessionService;
 import org.xcore.testkit.fixtures.HeadlessWorld;
 import org.xcore.testkit.fixtures.MockPlayer;
 import org.xcore.testkit.fixtures.junit.WithHeadlessWorld;
+
+import java.util.concurrent.CompletableFuture;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -24,12 +28,13 @@ class ObserverFlowRegressionTest {
         SessionService sessionService = mock(SessionService.class);
         RedisObserverStateStore observerStateStore = mock(RedisObserverStateStore.class);
 
-        when(observerStateStore.get("uuid-1")).thenReturn(
+        when(observerStateStore.getAsync("uuid-1")).thenReturn(CompletableFuture.completedFuture(
                 new RedisObserverStateStore.CachedObserverState(Team.crux.id, System.currentTimeMillis())
-        );
+        ));
         when(observerStateStore.resolveReturnTeam(any())).thenReturn(Team.crux);
 
-        ObserverService observerService = new ObserverService(sessionService, observerStateStore);
+        ObserverService observerService = new ObserverService(sessionService, observerStateStore,
+                new Async(InlineStorageExecutor.create(), Runnable::run));
 
         MockPlayer player = world.addPlayer(b -> b.uuid("uuid-1").name("ObserverTester"));
 

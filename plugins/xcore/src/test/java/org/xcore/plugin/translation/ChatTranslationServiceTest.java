@@ -56,8 +56,8 @@ class ChatTranslationServiceTest {
 
     private ChatTranslationService service() {
         config.translation.normalize();
-        return new ChatTranslationService(config, pipeline, redisCache, new TranslationMemoryCache(config),
-                new TranslationPrefilter(config), new TranslationAdmission(config), mock(TranslationMetricsService.class));
+        return new ChatTranslationService(config, pipeline, redisCache, new TranslationMemoryCache(config, System::nanoTime),
+                new TranslationPrefilter(config), new TranslationAdmission(config, System::nanoTime), mock(TranslationMetricsService.class));
     }
 
     /** Translates every target to {@code [target] text}. */

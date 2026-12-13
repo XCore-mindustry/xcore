@@ -31,6 +31,7 @@ import org.xcore.cloud.mindustry.selector.impl.SingleUnitSelectorImpl;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.BiFunction;
 
 public final class TargetSelectorParsers {
 
@@ -41,7 +42,11 @@ public final class TargetSelectorParsers {
     }
 
     public static <C> ParserDescriptor<C, SinglePlayerSelector> singlePlayerSelector(SpatialSelectorEngine engine, SelectorRestrictions restrictions) {
-        return ParserDescriptor.of(new SinglePlayerSelectorParser<>(engine, restrictions), SinglePlayerSelector.class);
+        return ParserDescriptor.of(new SelectorParser<>(restrictions, (token, spec) -> {
+            requirePlayer(spec);
+            requireSingle(token, spec, "players", "target");
+            return new SinglePlayerSelectorImpl(token, spec, engine);
+        }), SinglePlayerSelector.class);
     }
 
     public static <C> ParserDescriptor<C, MultiplePlayerSelector> multiplePlayerSelector(SpatialSelectorEngine engine) {
@@ -49,7 +54,10 @@ public final class TargetSelectorParsers {
     }
 
     public static <C> ParserDescriptor<C, MultiplePlayerSelector> multiplePlayerSelector(SpatialSelectorEngine engine, SelectorRestrictions restrictions) {
-        return ParserDescriptor.of(new MultiplePlayerSelectorParser<>(engine, restrictions), MultiplePlayerSelector.class);
+        return ParserDescriptor.of(new SelectorParser<>(restrictions, (token, spec) -> {
+            requirePlayer(spec);
+            return new MultiplePlayerSelectorImpl(token, spec, engine);
+        }), MultiplePlayerSelector.class);
     }
 
     public static <C> ParserDescriptor<C, SingleUnitSelector> singleUnitSelector(SpatialSelectorEngine engine) {
@@ -57,7 +65,13 @@ public final class TargetSelectorParsers {
     }
 
     public static <C> ParserDescriptor<C, SingleUnitSelector> singleUnitSelector(SpatialSelectorEngine engine, SelectorRestrictions restrictions) {
-        return ParserDescriptor.of(new SingleUnitSelectorParser<>(engine, restrictions), SingleUnitSelector.class);
+        return ParserDescriptor.of(new SelectorParser<>(restrictions, (token, spec) -> {
+            if (spec.isPlayerOnly() && spec.kind() != SelectorKind.SELF) {
+                throw new SelectorDeniedException(spec.kind());
+            }
+            requireSingle(token, spec, "units", "unit");
+            return new SingleUnitSelectorImpl(token, spec, engine);
+        }), SingleUnitSelector.class);
     }
 
     public static <C> ParserDescriptor<C, MultipleUnitSelector> multipleUnitSelector(SpatialSelectorEngine engine) {
@@ -65,27 +79,29 @@ public final class TargetSelectorParsers {
     }
 
     public static <C> ParserDescriptor<C, MultipleUnitSelector> multipleUnitSelector(SpatialSelectorEngine engine, SelectorRestrictions restrictions) {
-        return ParserDescriptor.of(new MultipleUnitSelectorParser<>(engine, restrictions), MultipleUnitSelector.class);
+        return ParserDescriptor.of(new SelectorParser<>(restrictions, (token, spec) ->
+                new MultipleUnitSelectorImpl(token, spec, engine)), MultipleUnitSelector.class);
     }
 
-    /**
-     * Shared parse flow: read one token, parse it into a spec, apply the argument's restrictions,
-     * record it for the command-level guard, then let {@link #create} validate and build.
-     * Selector failures are reported as {@link SelectorParseException}s.
-     */
-    abstract static class AbstractSelectorParser<C, T>
-            implements ArgumentParser<C, T>, TargetSelectorSuggestionProvider<C> {
-
-        protected final SpatialSelectorEngine engine;
-        protected final SelectorRestrictions restrictions;
-
-        AbstractSelectorParser(SpatialSelectorEngine engine, SelectorRestrictions restrictions) {
-            this.engine = engine;
-            this.restrictions = restrictions;
+    private static void requirePlayer(TargetSelectorSpec spec) {
+        if (spec.kind() == SelectorKind.ALL_ENTITIES) {
+            throw new SelectorDeniedException(spec.kind());
         }
+    }
+
+    private static void requireSingle(String token, TargetSelectorSpec spec, String targets, String expected) {
+        if (spec.kind().defaultMultiple() && spec.limit() > 1) {
+            throw new TooManyTargetsException(token, "Selector '" + token + "' targets multiple " + targets + " where single " + expected + " expected");
+        }
+    }
+
+    private record SelectorParser<C, T>(
+            SelectorRestrictions restrictions,
+            BiFunction<String, TargetSelectorSpec, T> factory
+    ) implements ArgumentParser<C, T>, TargetSelectorSuggestionProvider<C> {
 
         @Override
-        public final @NonNull ArgumentParseResult<T> parse(
+        public @NonNull ArgumentParseResult<T> parse(
                 @NonNull CommandContext<C> context,
                 @NonNull CommandInput input
         ) {
@@ -95,7 +111,7 @@ public final class TargetSelectorParsers {
             try {
                 TargetSelectorSpec spec = SelectorSyntaxParser.parse(token);
                 restrictions.enforce(spec);
-                T value = create(context, token, spec);
+                T value = factory.apply(token, spec);
                 SelectorGuard.checkGuard(context, spec);
                 return ArgumentParseResult.success(value);
             } catch (SelectorException ex) {
@@ -119,90 +135,6 @@ public final class TargetSelectorParsers {
                 names.add(player.plainName());
             }
             return names;
-        }
-
-        /**
-         * Builds the parsed value; throws a {@link SelectorException} to reject the spec.
-         */
-        protected abstract T create(CommandContext<C> context, String token, TargetSelectorSpec spec);
-    }
-
-    public static final class SinglePlayerSelectorParser<C> extends AbstractSelectorParser<C, SinglePlayerSelector> {
-
-        public SinglePlayerSelectorParser(SpatialSelectorEngine engine) {
-            this(engine, SelectorRestrictions.NONE);
-        }
-
-        public SinglePlayerSelectorParser(SpatialSelectorEngine engine, SelectorRestrictions restrictions) {
-            super(engine, restrictions);
-        }
-
-        @Override
-        protected SinglePlayerSelector create(CommandContext<C> context, String token, TargetSelectorSpec spec) {
-            if (spec.kind() == SelectorKind.ALL_ENTITIES) {
-                throw new SelectorDeniedException(spec.kind());
-            }
-            if (spec.kind().defaultMultiple() && spec.limit() > 1) {
-                throw new TooManyTargetsException(token, "Selector '" + token + "' targets multiple players where single target expected");
-            }
-            return new SinglePlayerSelectorImpl(token, spec.kind(), spec, engine);
-        }
-    }
-
-    public static final class MultiplePlayerSelectorParser<C> extends AbstractSelectorParser<C, MultiplePlayerSelector> {
-
-        public MultiplePlayerSelectorParser(SpatialSelectorEngine engine) {
-            this(engine, SelectorRestrictions.NONE);
-        }
-
-        public MultiplePlayerSelectorParser(SpatialSelectorEngine engine, SelectorRestrictions restrictions) {
-            super(engine, restrictions);
-        }
-
-        @Override
-        protected MultiplePlayerSelector create(CommandContext<C> context, String token, TargetSelectorSpec spec) {
-            if (spec.kind() == SelectorKind.ALL_ENTITIES) {
-                throw new SelectorDeniedException(spec.kind());
-            }
-            return new MultiplePlayerSelectorImpl(token, spec.kind(), spec, engine);
-        }
-    }
-
-    public static final class SingleUnitSelectorParser<C> extends AbstractSelectorParser<C, SingleUnitSelector> {
-
-        public SingleUnitSelectorParser(SpatialSelectorEngine engine) {
-            this(engine, SelectorRestrictions.NONE);
-        }
-
-        public SingleUnitSelectorParser(SpatialSelectorEngine engine, SelectorRestrictions restrictions) {
-            super(engine, restrictions);
-        }
-
-        @Override
-        protected SingleUnitSelector create(CommandContext<C> context, String token, TargetSelectorSpec spec) {
-            if (spec.isPlayerOnly() && spec.kind() != SelectorKind.SELF) {
-                throw new SelectorDeniedException(spec.kind());
-            }
-            if (spec.limit() > 1 && spec.kind().defaultMultiple()) {
-                throw new TooManyTargetsException(token, "Selector '" + token + "' targets multiple units where single unit expected");
-            }
-            return new SingleUnitSelectorImpl(token, spec.kind(), spec, engine);
-        }
-    }
-
-    public static final class MultipleUnitSelectorParser<C> extends AbstractSelectorParser<C, MultipleUnitSelector> {
-
-        public MultipleUnitSelectorParser(SpatialSelectorEngine engine) {
-            this(engine, SelectorRestrictions.NONE);
-        }
-
-        public MultipleUnitSelectorParser(SpatialSelectorEngine engine, SelectorRestrictions restrictions) {
-            super(engine, restrictions);
-        }
-
-        @Override
-        protected MultipleUnitSelector create(CommandContext<C> context, String token, TargetSelectorSpec spec) {
-            return new MultipleUnitSelectorImpl(token, spec.kind(), spec, engine);
         }
     }
 }

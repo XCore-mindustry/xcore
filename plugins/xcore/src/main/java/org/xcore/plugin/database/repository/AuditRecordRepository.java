@@ -60,24 +60,9 @@ public class AuditRecordRepository extends DataRepository<AuditRecord> {
         collection.createIndex(new Document("integrity.dedupe_key", 1));
     }
 
-    public AuditRecordRepository(MongoDatabase database, TomlSecretsConfig secretsConfig) {
-        this(database, null, secretsConfig);
-    }
-
-    public Optional<AuditRecord> findByAuditId(String auditId) {
-        if (auditId == null || auditId.isBlank()) {
-            return Optional.empty();
-        }
-        return Optional.ofNullable(collection.find(eq("audit_id", auditId)).first());
-    }
-
     public java.util.concurrent.CompletionStage<Optional<AuditRecord>> findByAuditIdAsync(String auditId) {
         if (auditId == null || auditId.isBlank()) {
             return java.util.concurrent.CompletableFuture.completedFuture(Optional.empty());
-        }
-        if (reactiveCollection == null) {
-            return java.util.concurrent.CompletableFuture.failedFuture(new IllegalStateException(
-                    "Reactive MongoDB store is required for findByAuditIdAsync"));
         }
         return MongoAsync.first(reactiveCollection.find(eq("audit_id", auditId)))
                 .thenApply(Optional::ofNullable);

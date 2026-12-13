@@ -11,7 +11,6 @@ from __future__ import annotations
 import json
 import re
 import sys
-from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -103,10 +102,6 @@ def fields(collection: str, component: str, role: str = "x-read-by") -> set[str]
     """Top-level fields that a component reads (x-read-by) or writes (x-written-by)."""
     properties = schemas()[collection]["properties"]
     return {name for name, field in properties.items() if component in field.get(role, {})}
-
-
-def declared(collection: str) -> set[str]:
-    return set(schemas()[collection]["properties"])
 
 
 def literal_misses() -> list[str]:
@@ -244,11 +239,6 @@ def _merge(props: dict[str, Any], role: str) -> dict[str, list[str]]:
         for component, paths in field.get(role, {}).items():
             merged.setdefault(component, []).extend(paths)
     return merged
-
-
-def documents(collection: str, *kinds: str) -> Iterator[tuple[Path, Any]]:
-    for path in fixtures(collection, *kinds):
-        yield path, load(path)
 
 
 if __name__ == "__main__":

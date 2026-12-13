@@ -25,6 +25,7 @@ import org.xcore.plugin.session.Session;
 import org.xcore.plugin.session.SessionService;
 import org.xcore.plugin.service.DiscordLinkService;
 import org.xcore.plugin.service.NetworkService;
+import org.xcore.plugin.service.PlayerProfileSettingsService;
 import org.xcore.plugin.ui.menu.DiscordMenu;
 
 import static com.ospx.flubundle.Bundle.args;
@@ -41,6 +42,7 @@ public class SocialController implements CloudClientController {
     private final RecentChatBuffer recentChat;
     private final DiscordLinkService discordLinkService;
     private final DiscordMenu discordMenu;
+    private final PlayerProfileSettingsService profileSettings;
 
     @Inject
     public SocialController(SessionService sessionService,
@@ -51,7 +53,8 @@ public class SocialController implements CloudClientController {
                             ChatDeliveryService chatDeliveryService,
                             RecentChatBuffer recentChat,
                             DiscordLinkService discordLinkService,
-                            DiscordMenu discordMenu) {
+                            DiscordMenu discordMenu,
+                            PlayerProfileSettingsService profileSettings) {
         this.sessionService = sessionService;
         this.network = network;
         this.config = config;
@@ -61,6 +64,7 @@ public class SocialController implements CloudClientController {
         this.recentChat = recentChat;
         this.discordLinkService = discordLinkService;
         this.discordMenu = discordMenu;
+        this.profileSettings = profileSettings;
     }
 
     @RequiresMuteCheck
@@ -157,16 +161,16 @@ public class SocialController implements CloudClientController {
         String input = language.toLowerCase();
 
         if (input.equals("off")) {
-            session.updateTranslatorLanguage("off");
+            profileSettings.updateTranslatorLanguage(data, "off");
             local.send("commands-tr-off", args());
             return;
         }
 
         if (input.equals("auto")) {
             var lang = findTranslatorLanguage(session.player.locale);
-            session.updateTranslatorLanguage((lang == null) ? "en" : lang);
+            profileSettings.updateTranslatorLanguage(data, (lang == null) ? "en" : lang);
         } else {
-            session.updateTranslatorLanguage(input);
+            profileSettings.updateTranslatorLanguage(data, input);
         }
 
         String langName = translatorLanguagesProvider.getLanguages().get(data.translatorLanguage);

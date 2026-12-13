@@ -138,7 +138,7 @@ class MapInspectionServiceTest {
             var previewMap = mock(mindustry.maps.Map.class); when(previewMap.previewFile()).thenReturn(previewFile);
             when(previewMap.plainName()).thenReturn("Fixture");
             var image = mock(XcoreImageService.class); when(image.ensureDelivered(any(), any())).thenReturn("region");
-            var preview = new MapPreviewService(null, image, lock);
+            var preview = new MapPreviewService(new org.xcore.plugin.concurrent.Async(org.xcore.plugin.concurrent.InlineStorageExecutor.create(), Runnable::run), image, lock);
             var downloader = mock(MapDownloader.class);
             Path file = new MsavFixture().write(directory);
             when(downloader.download(anyString(), anyInt())).thenReturn(new MapDownloader.Download(file, "d".repeat(64), (int) Files.size(file)));
@@ -241,10 +241,11 @@ class MapInspectionServiceTest {
         var secrets = new TomlSecretsConfig();
         try (var scope = BeanScope.builder().bean(TomlSecretsConfig.class, secrets)
                 .modules(new AvajeModule() {
-                    @Override public Class<?>[] classes() { return new Class<?>[]{MapInspectionService.class, MapPreviewService.class, DetachedMapReadLock.class, MapDownloader.class}; }
+                    @Override public Class<?>[] classes() { return new Class<?>[]{MapInspectionService.class, MapPreviewService.class, DetachedMapReadLock.class, org.xcore.plugin.service.map.inspect.MapInspectionBeans.class, MapDownloader.class}; }
                     @Override public void build(Builder builder) {
                         org.xcore.plugin.service.map.inspect.DetachedMapReadLock$DI.build(builder);
-                        org.xcore.plugin.service.map.inspect.MapDownloader$DI.build(builder);
+                        org.xcore.plugin.service.map.inspect.MapInspectionBeans$DI.build(builder);
+                        org.xcore.plugin.service.map.inspect.MapInspectionBeans$DI.build_mapDownloader(builder);
                         MapInspectionService$DI.build(builder); MapPreviewService$DI.build(builder);
                     }
                 }).forTesting().mock(Async.class).mock(XcoreImageService.class).build()) {

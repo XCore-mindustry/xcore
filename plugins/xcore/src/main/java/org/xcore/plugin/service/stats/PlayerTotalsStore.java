@@ -76,14 +76,14 @@ public class PlayerTotalsStore {
     private final StorageExecutor storage;
     private final TomlXcoreConfig config;
     private final TomlSecretsConfig secrets;
-    private final @Nullable MetricsService metrics;
+    private final MetricsService metrics;
     private final ScheduledTasks tasks = new ScheduledTasks(PlayerTotalsStore.class);
     private final AtomicBoolean running = new AtomicBoolean();
     private long sampledAt;
 
     @Inject
     public PlayerTotalsStore(MongoDatabase database, MongoTransactions transactions, StorageExecutor storage,
-                             TomlXcoreConfig config, TomlSecretsConfig secrets, @Nullable MetricsService metrics) {
+                             TomlXcoreConfig config, TomlSecretsConfig secrets, MetricsService metrics) {
         this.totals = database.getCollection("player_totals").withReadPreference(ReadPreference.primary());
         this.games = database.getCollection("games_v2").withReadPreference(ReadPreference.primary());
         this.settings = database.getCollection("settings");
@@ -92,11 +92,6 @@ public class PlayerTotalsStore {
         this.config = config;
         this.secrets = secrets;
         this.metrics = metrics;
-    }
-
-    public PlayerTotalsStore(MongoDatabase database, MongoTransactions transactions, StorageExecutor storage,
-                             TomlXcoreConfig config, TomlSecretsConfig secrets) {
-        this(database, transactions, storage, config, secrets, null);
     }
 
     public boolean enabled() {
@@ -181,7 +176,7 @@ public class PlayerTotalsStore {
 
     private void sampleBacklog() {
         long now = System.currentTimeMillis();
-        if (metrics == null || now - sampledAt < SAMPLE_INTERVAL_MS) return;
+        if (now - sampledAt < SAMPLE_INTERVAL_MS) return;
         sampledAt = now;
         var dirty = eq("rebuild.dirty", true);
         metrics.gauge(XcoreMetrics.STATS_DIRTY_PLAYERS).set(totals.countDocuments(dirty));
@@ -414,7 +409,6 @@ public class PlayerTotalsStore {
     }
 
     private void countRebuild(String result, long startedAt) {
-        if (metrics == null) return;
         metrics.increment(XcoreMetrics.STATS_REBUILDS_TOTAL, Tags.of("result", result));
         metrics.histogram(XcoreMetrics.STATS_REBUILD_DURATION_SECONDS)
                 .observe((System.currentTimeMillis() - startedAt) / 1000.0d);

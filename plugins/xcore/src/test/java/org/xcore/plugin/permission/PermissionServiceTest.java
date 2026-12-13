@@ -198,18 +198,4 @@ class PermissionServiceTest {
         assertThat(permissions.canTarget(regular, admin)).isFalse();
         assertThat(permissions.canTarget(admin, null)).isFalse();
     }
-
-    @Test
-    @DisplayName("Without a registry a session is taken at its word")
-    void standalone() {
-        Session session = mock(Session.class);
-        session.player = RolesWorld.player("a");
-        // A standalone service reads the wall clock, so the set is loaded now.
-        RolesWorld.asAdmin(session, java.time.Instant.now());
-
-        assertThat(new PermissionService().has(session, STAFF_NODE)).isTrue();
-
-        session.staffAuthenticated = false;
-        assertThat(new PermissionService().has(session, STAFF_NODE)).isFalse();
-    }
 }

@@ -12,11 +12,11 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.xcore.cloud.mindustry.MindustryCommandManager;
 import org.xcore.cloud.mindustry.MindustrySender;
+import org.xcore.plugin.permission.RolesWorld;
 import org.xcore.plugin.cloud.annotation.PlayTimeLimit;
 import org.xcore.plugin.cloud.annotation.RequiresMuteCheck;
 import org.xcore.plugin.cloud.annotation.RequiresPlayTime;
 import org.xcore.plugin.cloud.config.CloudManagerFactory;
-import org.xcore.plugin.permission.PermissionService;
 import org.xcore.plugin.permission.RemoteConsoleScope;
 import org.xcore.plugin.cloud.exception.XCoreCommandException;
 import org.xcore.plugin.config.TomlXcoreConfig;
@@ -73,7 +73,7 @@ class RequiresMuteCheckIntegrationTest {
                 bundle,
                 () -> sessionService,
                 metricsService,
-                new PermissionService(), new RemoteConsoleScope(),
+                RolesWorld.permissions(() -> sessionService), new RemoteConsoleScope(),
                 mock(org.xcore.plugin.cloud.config.CloudCaptionConfigurer.class)
         );
         manager = factory.createManager(handler);

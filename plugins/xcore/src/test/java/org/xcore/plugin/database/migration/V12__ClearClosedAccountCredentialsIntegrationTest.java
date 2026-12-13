@@ -11,8 +11,7 @@ import org.junit.jupiter.api.Test;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
-import org.xcore.plugin.config.TomlSecretsConfig;
-import org.xcore.plugin.database.repository.PlayerDataRepository;
+import org.xcore.plugin.database.repository.PlayerDataRepositoryFixture;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -56,7 +55,9 @@ class V12__ClearClosedAccountCredentialsIntegrationTest {
         database = client.getDatabase("v12_migration_test");
         database.drop();
         // The plugin's own indexes, the unique case-insensitive username among them.
-        new PlayerDataRepository(database, new TomlSecretsConfig());
+        var players = new PlayerDataRepositoryFixture();
+        players.database = database;
+        players.build();
         try (var collections = Files.list(BEFORE)) {
             for (var dir : collections.toList()) {
                 var docs = files(dir).stream().map(V12__ClearClosedAccountCredentialsIntegrationTest::read).toList();

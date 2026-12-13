@@ -5,13 +5,13 @@ import io.avaje.inject.PostConstruct;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import mindustry.gen.Player;
+import org.xcore.plugin.concurrent.Async;
 import org.xcore.plugin.permission.Actor;
 import org.xcore.plugin.permission.PermissionNodes;
 import org.xcore.plugin.permission.TargetHierarchy;
 import org.xcore.plugin.config.TomlSecretsConfig;
-import org.xcore.plugin.model.BanData;
 import org.xcore.plugin.service.TimeService;
-import org.xcore.plugin.service.moderation.ModerationResult;
+import org.xcore.plugin.service.moderation.ModerationActor;
 import org.xcore.plugin.service.moderation.ModerationService;
 import org.xcore.plugin.session.Session;
 import org.xcore.plugin.session.SessionService;
@@ -41,6 +41,7 @@ public class BanMenu extends Menu {
     private final TimeService timeService;
     private final MenuService menuService;
     private final TargetHierarchy hierarchy;
+    private final Async async;
 
     @Inject
     public BanMenu(TomlSecretsConfig secretsConfig,
@@ -48,20 +49,14 @@ public class BanMenu extends Menu {
                    ModerationService moderationService,
                    TimeService timeService,
                    MenuService menuService,
-                   TargetHierarchy hierarchy) {
+                   TargetHierarchy hierarchy,
+                   Async async) {
         super(secretsConfig, sessionService);
         this.moderationService = moderationService;
         this.timeService = timeService;
         this.menuService = menuService;
         this.hierarchy = hierarchy;
-    }
-
-    public BanMenu(TomlSecretsConfig secretsConfig,
-                   SessionService sessionService,
-                   ModerationService moderationService,
-                   TimeService timeService,
-                   MenuService menuService) {
-        this(secretsConfig, sessionService, moderationService, timeService, menuService, TargetHierarchy.none());
+        this.async = async;
     }
 
     @PostConstruct
@@ -73,22 +68,29 @@ public class BanMenu extends Menu {
         var session = sessionService.get(admin);
         if (session == null || session.data == null || target == null) return;
 
-        var targetData = sessionService.getOrLoadFromDb(target.uuid());
-        if (targetData == null) {
-            session.locale().send("error-player-not-found", args());
-            return;
-        }
-
         var state = new BanFlowState();
         state.targetUuid = target.uuid();
-        state.targetPid = targetData.pid;
         state.targetColoredName = target.coloredName();
         state.targetPlainName = target.plainName();
         state.step = BanFlowState.Step.DURATION;
 
-        session.clear();
-        session.setDraft(BanFlowState.class, state);
-        session.menuService.renderRoute(session, MenuRoute.of(ROUTE_FLOW));
+        async.onMain(sessionService.getOrLoadFromDbAsync(state.targetUuid), (targetData, error) -> {
+            if (sessionService.get(session.data.uuid) != session) return;
+            if (error != null) {
+                Log.err("Ban menu: lookup of @ failed", state.targetUuid);
+                Log.err(error);
+                session.locale().send("error-internal", args());
+                return;
+            }
+            if (targetData == null) {
+                session.locale().send("error-player-not-found", args());
+                return;
+            }
+            state.targetPid = targetData.pid;
+            session.clear();
+            session.setDraft(BanFlowState.class, state);
+            session.menuService.renderRoute(session, MenuRoute.of(ROUTE_FLOW));
+        });
     }
 
     private final class BanFlow extends BaseMenuFlow<BanFlowState> {
@@ -207,36 +209,36 @@ public class BanMenu extends Menu {
         }
         state.submitted = true;
 
+        long uiVersion = session.uiVersion();
+        String adminName = session.player.coloredName();
         // Asked again here, not only when the menu was opened: roles may have changed since.
-        hierarchy.whenAllowed(session, state.targetUuid, PermissionNodes.MODERATION_BAN, () -> {
-            ModerationResult<BanData> result;
-            try {
-                result = moderationService.banById(state.targetPid, new Actor.PlayerActor(session.player.uuid(), session).auditName(), session.data.discordId, state.reason, state.duration, true);
-            } catch (RuntimeException error) {
-                // With submitted set, a press after a silent failure would do nothing; end the flow instead.
+        hierarchy.whenAllowed(session, state.targetUuid, PermissionNodes.MODERATION_BAN, () -> async.onMain(sessionService.getOrLoadFromDbAsync(state.targetUuid).thenCompose(target -> moderationService.ban(
+                () -> target,
+                ModerationActor.of(new Actor.PlayerActor(session.player.uuid(), session)),
+                state.reason, state.duration, true)), (result, error) -> {
+            if (error != null) {
                 Log.err("Ban menu: ban of pid @ failed", state.targetPid);
                 Log.err(error);
+            }
+            if (session.hasDraft(BanFlowState.class) && session.getDraft(BanFlowState.class) == state) {
                 session.clearDraft(BanFlowState.class);
+            }
+            if (error == null && result.isSuccess() && result.getData().isPresent()) {
+                sessionService.broadcast("tempban-player-banned", args(
+                        "adminName", adminName, "playerName", state.targetColoredName));
+            }
+            // A completed ban still gets announced, but its reply must not close a newer menu.
+            if (sessionService.get(session.data.uuid) != session || session.uiVersion() != uiVersion) return;
+            if (error != null) {
                 session.locale().send("error-internal", args());
-                context.close();
-                return;
-            }
-            session.clearDraft(BanFlowState.class);
-
-            if (!result.isSuccess() || result.getData().isEmpty()) {
+            } else if (!result.isSuccess() || result.getData().isEmpty()) {
                 session.locale().send("error-player-not-found", args());
-                context.close();
-                return;
+            } else {
+                session.locale().send("commands-ban-success", args("nickname", result.getData().get().name));
             }
-
-            BanData ban = result.getData().get();
-            sessionService.broadcast("tempban-player-banned", args(
-                    "adminName", session.player.coloredName(),
-                    "playerName", state.targetColoredName
-            ));
-            session.locale().send("commands-ban-success", args("nickname", ban.name));
             context.close();
-        }, () -> {
+        }), () -> {
+            if (sessionService.get(session.data.uuid) != session || session.uiVersion() != uiVersion) return;
             session.clearDraft(BanFlowState.class);
             session.locale().send(TargetHierarchy.DENIED_KEY, args());
             context.close();

@@ -1,7 +1,6 @@
 package org.xcore.plugin.permission;
 
 import jakarta.inject.Inject;
-import jakarta.inject.Provider;
 import jakarta.inject.Singleton;
 import mindustry.gen.Player;
 import org.xcore.plugin.common.PLog;
@@ -22,31 +21,19 @@ public class TargetHierarchy {
 
     private final PermissionService permissions;
     private final PermissionGrants grants;
-    private final Provider<SessionService> sessions;
+    private final SessionService sessions;
     private final Async async;
 
     @Inject
-    public TargetHierarchy(PermissionService permissions, PermissionGrants grants, Provider<SessionService> sessions, Async async) {
+    public TargetHierarchy(PermissionService permissions, PermissionGrants grants, SessionService sessions, Async async) {
         this.permissions = permissions;
         this.grants = grants;
         this.sessions = sessions;
         this.async = async;
     }
 
-    /** No hierarchy at all: everything here says yes. For tests of what lies behind the check. */
-    public static TargetHierarchy none() {
-        return new TargetHierarchy(null, null, null, null);
-    }
-
-    private boolean enforced() {
-        return permissions != null;
-    }
-
     /** For two players who are both online here. No I/O. */
     public boolean outranks(Player actor, Player target) {
-        if (!enforced()) {
-            return true;
-        }
         return permissions.canTarget(actor, target);
     }
 
@@ -56,16 +43,13 @@ public class TargetHierarchy {
      * {@code whenAllowed} is for.
      */
     public boolean mayTarget(Session actor, String targetUuid) {
-        if (!enforced()) {
-            return true;
-        }
         if (actor == null || actor.player == null || targetUuid == null) {
             return false;
         }
         if (targetUuid.equals(actor.player.uuid())) {
             return true;
         }
-        Session target = sessions.get().get(targetUuid);
+        Session target = sessions.get(targetUuid);
         if (target != null && target.player != null) {
             return permissions.canTarget(actor.player, target.player);
         }
@@ -86,15 +70,11 @@ public class TargetHierarchy {
      * the actor may have lost it in the meantime.
      */
     public void whenAllowed(Session actor, String targetUuid, String node, Runnable action, Runnable denied) {
-        if (!enforced()) {
-            action.run();
-            return;
-        }
         if (actor == null || actor.player == null || targetUuid == null) {
             denied.run();
             return;
         }
-        Session target = sessions.get().get(targetUuid);
+        Session target = sessions.get(targetUuid);
         if (targetUuid.equals(actor.player.uuid()) || (target != null && target.player != null)) {
             (mayTarget(actor, targetUuid) ? action : denied).run();
             return;
@@ -110,10 +90,6 @@ public class TargetHierarchy {
      * always did.
      */
     public void whenAllowed(Session actor, Callable<String> targetUuid, String node, Runnable action, Runnable denied) {
-        if (!enforced()) {
-            action.run();
-            return;
-        }
         if (actor == null || actor.player == null) {
             denied.run();
             return;
@@ -130,7 +106,7 @@ public class TargetHierarchy {
 
     /** Game thread, after the store was read: everything that may have changed meanwhile is asked again. */
     private void decide(Session actor, Target read, Throwable error, String node, Runnable action, Runnable denied) {
-        if (actor.player == null || sessions.get().get(actor.player.uuid()) != actor) {
+        if (actor.player == null || sessions.get(actor.player.uuid()) != actor) {
             // The actor left while the store was read; there is nobody to act for or to tell.
             return;
         }
@@ -148,7 +124,7 @@ public class TargetHierarchy {
             return;
         }
         // The target may have joined meanwhile; what they hold here then counts, not the store.
-        Session target = sessions.get().get(read.uuid());
+        Session target = sessions.get(read.uuid());
         boolean allowed = target != null && target.player != null
                 ? permissions.canTarget(actor.player, target.player)
                 : permissions.canTarget(actor, read.weight());

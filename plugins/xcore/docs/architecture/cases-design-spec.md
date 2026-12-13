@@ -570,7 +570,7 @@ As implemented (P0): the TOML loader maps keys in snake_case and silently ignore
 
 Map check policy (P4 corrections). `severities` and the four bounds default to "nothing configured", which is exactly the behaviour of the table in 7.9 and the global `max_tiles`. The check ids are the sixteen codes of that table. Bounds belong to a profile id (`pvp`, `survival`, `attack`, `sandbox`, `editor`, `tower-defense`); the road, border and drop-zone keys act only under `tower-defense`, whose defaults stay in force when the file defines another profile's table only. An invalid value never stops start-up: when `secrets.toml` is loaded it is repaired and reported once per value as a `[Config] maps.checks: …` warning in the server log — an unknown check id or an unknown severity is ignored (the default severity applies), a negative bound becomes `0`, and a maximum below its minimum is raised to that minimum. A value of the wrong TOML type is a load error, as for every other key. `InspectionSettings` captures the repaired values into immutable records on the game thread for each request.
 
-Server-local kill switch: `"reports"` in `runtime.disabledFeatures` (`config/TomlXcoreConfig.java:264`, checked the way `service/MapService.java:500` does). `/report` is available when the shared flag is on and the local switch is not set.
+Server-local kill switch: `"reports"` in `runtime.disabledFeatures` (`config/TomlXcoreConfig.java:264`, checked the way `vote/SkipVoteService.java` does). `/report` is available when the shared flag is on and the local switch is not set.
 
 ### 7.3 Recent chat buffer
 

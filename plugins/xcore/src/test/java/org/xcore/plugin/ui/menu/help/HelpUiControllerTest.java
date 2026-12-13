@@ -1,15 +1,13 @@
 package org.xcore.plugin.ui.menu.help;
 
 import org.xcore.plugin.ui.kit.TextWidth;
-import com.ospx.flubundle.Bundle;
 import mindustry.ui.builder.MenuResult;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.xcore.plugin.config.TomlSecretsConfig;
-import org.xcore.plugin.database.repository.PlayerDataRepository;
 import org.xcore.plugin.localization.Localization;
 import org.xcore.plugin.model.PlayerData;
 import org.xcore.plugin.session.Session;
+import org.xcore.plugin.session.SessionFixture;
 import org.xcore.plugin.ui.kit.LayoutAssert;
 import org.xcore.plugin.ui.kit.Screen;
 import org.xcore.ui.VNode;
@@ -35,14 +33,7 @@ class HelpUiControllerTest {
         PlayerData data = new PlayerData("viewer-1", true);
         data.uuid = "viewer-1";
 
-        Session session = new Session(
-                new TomlSecretsConfig(),
-                mock(Bundle.class),
-                null,
-                mock(PlayerDataRepository.class),
-                player,
-                data
-        );
+        Session session = SessionFixture.create(player, data, null);
 
         Localization localization = mock(Localization.class);
         when(localization.t(org.mockito.ArgumentMatchers.anyString())).thenAnswer(inv -> inv.getArgument(0));

@@ -112,7 +112,7 @@ class DetachedMapPreviewTest {
             when(imageService.ensureDelivered(any(), any())).thenReturn("preview-region");
             var delivered = new AtomicReference<String>();
             int oldColor = Blocks.stone.mapColor.rgba();
-            new MapPreviewService(null, imageService, new DetachedMapReadLock())
+            new MapPreviewService(new org.xcore.plugin.concurrent.Async(org.xcore.plugin.concurrent.InlineStorageExecutor.create(), Runnable::run), imageService, new DetachedMapReadLock())
                     .requestPreview(engine.addPlayer("Preview", Team.sharded).player(), map, (region, error) -> {
                         assertThat(error).isNull();
                         delivered.set(region);

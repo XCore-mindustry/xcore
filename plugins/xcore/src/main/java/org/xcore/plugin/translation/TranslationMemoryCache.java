@@ -1,6 +1,6 @@
 package org.xcore.plugin.translation;
 
-import jakarta.inject.Inject;
+import jakarta.inject.Named;
 import jakarta.inject.Singleton;
 import org.xcore.plugin.config.TomlXcoreConfig;
 
@@ -26,12 +26,7 @@ public class TranslationMemoryCache {
         }
     };
 
-    @Inject
-    public TranslationMemoryCache(TomlXcoreConfig config) {
-        this(config, System::nanoTime);
-    }
-
-    TranslationMemoryCache(TomlXcoreConfig config, LongSupplier nanoTime) {
+    public TranslationMemoryCache(TomlXcoreConfig config, @Named("nanoTime") LongSupplier nanoTime) {
         this.config = config;
         this.nanoTime = nanoTime;
     }

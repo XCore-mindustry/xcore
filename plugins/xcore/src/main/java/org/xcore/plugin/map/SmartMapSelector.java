@@ -15,14 +15,16 @@ import mindustry.game.Gamemode;
 import mindustry.maps.Map;
 import mindustry.maps.Maps.MapProvider;
 import org.bson.types.ObjectId;
+import org.xcore.plugin.concurrent.ScheduledTasks;
 import org.xcore.plugin.config.TomlXcoreConfig;
-import org.xcore.plugin.database.repository.EventDataRepository;
 import org.xcore.plugin.database.repository.MapDataRepository;
 import org.xcore.plugin.event.EventSubscriptions;
 import org.xcore.plugin.model.EventData;
 import org.xcore.plugin.model.MapData;
-import org.xcore.plugin.service.EventService;
+import org.xcore.plugin.service.EventRotation;
 import org.xcore.plugin.startup.ShutdownOrder;
+
+import java.util.List;
 
 @Singleton
 public class SmartMapSelector implements MapProvider {
@@ -35,28 +37,45 @@ public class SmartMapSelector implements MapProvider {
 
     private final TomlXcoreConfig config;
 
-    private final EventDataRepository eventDataRepository;
-    private final MapDataRepository mapDataRepository;
-
-    private final EventService eventService;
+    private final EventRotation rotation;
+    private final MapRecords records;
+    private final ScheduledTasks tasks = new ScheduledTasks(SmartMapSelector.class);
 
     @Inject
-    public SmartMapSelector(TomlXcoreConfig config, EventDataRepository eventDataRepository, MapDataRepository mapDataRepository, EventService eventService) {
+    public SmartMapSelector(TomlXcoreConfig config, EventRotation rotation, MapRecords records) {
         this.config = config;
-        this.eventDataRepository = eventDataRepository;
-        this.mapDataRepository = mapDataRepository;
-        this.eventService = eventService;
+        this.rotation = rotation;
+        this.records = records;
     }
 
     @PostConstruct
     public void start() {
         // recorded when a map starts, so votes, events and the map running at a restart count too
-        subscriptions.on(PlayEvent.class, event -> played(Vars.state.map));
+        subscriptions.on(PlayEvent.class, event -> {
+            played(Vars.state.map);
+            records.refresh();
+            refreshEvents();
+        });
+        records.refresh();
+        if ("event".equals(config.server.name)) {
+            refreshEvents();
+            // Editors on other servers can change the schedule during a round.
+            tasks.every(30, 30, this::refreshEvents);
+        }
+    }
+
+    private void refreshEvents() {
+        if (!"event".equals(config.server.name)) return;
+        rotation.refresh();
+        if (config.eventHub.enabled && config.eventHub.mapId != null && ObjectId.isValid(config.eventHub.mapId)) {
+            records.record(new ObjectId(config.eventHub.mapId));
+        }
     }
 
     @PreDestroy(priority = ShutdownOrder.STOP_PRODUCERS)
     public void stop() {
         subscriptions.close();
+        tasks.close();
     }
 
     void played(Map map) {
@@ -75,21 +94,19 @@ public class SmartMapSelector implements MapProvider {
     @Override
     public Map next(Gamemode mode, Map previous) {
         if ("event".equals(config.server.name)) {
-            eventService.checkTimedEvents();
-
-            var activeEventOpt = eventDataRepository.findActive();
-            if (activeEventOpt.isPresent()) {
-                Map map = findMindustryMap(activeEventOpt.get().map);
+            EventData active = rotation.activeForRotation();
+            if (active != null) {
+                Map map = findMindustryMap(active.map);
                 if (map != null) return map;
-            }
-
-            var nextEventOpt = eventDataRepository.findNextScheduled();
-            if (nextEventOpt.isPresent()) {
-                EventData nextEvent = nextEventOpt.get();
-                eventDataRepository.activateEvent(nextEvent);
-
-                Map map = findMindustryMap(nextEvent.map);
-                if (map != null) return map;
+            } else {
+                for (EventData next : rotation.due()) {
+                    Map map = findMindustryMap(next.map);
+                    if (map != null) {
+                        rotation.activate(next);
+                        return map;
+                    }
+                    Log.warn("Event '@' is due, but its map is not available.", next.name);
+                }
             }
 
             if (config.eventHub.enabled && config.eventHub.mapId != null && !config.eventHub.mapId.isEmpty()) {
@@ -113,7 +130,7 @@ public class SmartMapSelector implements MapProvider {
         // same map name and author does not borrow its rating (MapDataRepository.resolve).
         // resolve() matches the mode anyway: only this mode's records are scanned per candidate.
         String modeName = mode.name();
-        java.util.List<MapData> records = mapDataRepository.findAll().stream()
+        List<MapData> records = this.records.ratings().stream()
                 .filter(r -> modeName.equals(r.gameMode)).toList();
         java.util.Set<String> installed = new java.util.HashSet<>();
         for (Map m : allMaps) installed.add(m.file.name().toLowerCase(java.util.Locale.ROOT));
@@ -171,9 +188,7 @@ public class SmartMapSelector implements MapProvider {
     }
 
     private Map findMindustryMap(ObjectId mapId) {
-        if (mapId == null) return null;
-
-        MapData data = mapDataRepository.findById(mapId);
+        MapData data = records.record(mapId);
         if (data == null) return null;
 
         return Vars.maps.all().find(m ->

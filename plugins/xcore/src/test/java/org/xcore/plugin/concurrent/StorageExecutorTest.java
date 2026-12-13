@@ -30,7 +30,7 @@ class StorageExecutorTest {
 
     @Test
     void supplyRunsOffCallerThreadAndReturnsValue() throws Exception {
-        executor = new StorageExecutor(2);
+        executor = RealStorageExecutor.create();
         String caller = Thread.currentThread().getName();
 
         var result = executor.supply(() -> Thread.currentThread().getName());
@@ -41,28 +41,19 @@ class StorageExecutorTest {
 
     @Test
     void capacityRejectsWithoutCreatingUnboundedQueue() throws Exception {
-        executor = new StorageExecutor(1);
-        CountDownLatch started = new CountDownLatch(1);
+        executor = RealStorageExecutor.create();
         CountDownLatch release = new CountDownLatch(1);
-
-        executor.execute(() -> {
-            started.countDown();
-            try {
-                release.await();
-            } catch (InterruptedException interrupted) {
-                Thread.currentThread().interrupt();
-            }
-        });
-        assertThat(started.await(1, TimeUnit.SECONDS)).isTrue();
+        CountDownLatch finished = holdEveryPermit(executor, release);
 
         assertThatThrownBy(() -> executor.execute(() -> {}))
                 .isInstanceOf(RejectedExecutionException.class);
         release.countDown();
+        assertThat(finished.await(1, TimeUnit.SECONDS)).isTrue();
     }
 
     @Test
     void supplyPropagatesTaskFailure() {
-        executor = new StorageExecutor(1);
+        executor = RealStorageExecutor.create();
 
         var result = executor.supply(() -> {
             throw new IllegalStateException("database unavailable");
@@ -76,7 +67,7 @@ class StorageExecutorTest {
     @Test
     void storageMetricsTrackActiveRejectedAndDuration() throws Exception {
         LocalMetricRegistry registry = new LocalMetricRegistry();
-        executor = new StorageExecutor(1, new DefaultMetricsService(registry, enabledConfig()));
+        executor = new StorageExecutor(new DefaultMetricsService(registry, enabledConfig()));
 
         CountDownLatch release = new CountDownLatch(1);
         CountDownLatch finished = new CountDownLatch(1);
@@ -90,33 +81,36 @@ class StorageExecutorTest {
             }
         });
 
-        // The single permit is held; the active gauge must reflect that.
+        // One permit is held; the active gauge must reflect that.
         assertThat(sampleByName(registry.snapshot(), XcoreMetrics.STORAGE_TASKS_ACTIVE.name()).value()).isEqualTo(1d);
-
-        // A second task cannot start and must be rejected explicitly.
-        assertThatThrownBy(() -> executor.execute(() -> {
-        })).isInstanceOf(RejectedExecutionException.class);
 
         release.countDown();
         assertThat(finished.await(1, TimeUnit.SECONDS)).isTrue();
         awaitGauge(registry, XcoreMetrics.STORAGE_TASKS_ACTIVE.name(), 0d);
 
         List<MetricSampleV1> samples = registry.snapshot();
-        assertThat(sampleByName(samples, XcoreMetrics.STORAGE_TASKS_ACTIVE.name()).value()).isEqualTo(0d);
-        MetricSampleV1 rejected = sampleByName(samples, XcoreMetrics.STORAGE_TASKS_REJECTED_TOTAL.name());
-        assertThat(rejected.value()).isEqualTo(1d);
-
         MetricSampleV1 duration = sampleByName(samples, XcoreMetrics.STORAGE_TASK_DURATION_SECONDS.name());
         assertThat(duration.type()).isEqualTo(MetricSampleV1Type.HISTOGRAM);
         assertThat(duration.count()).isEqualTo(1L);
         assertThat(duration.sum()).isGreaterThanOrEqualTo(0d);
+
+        // With every permit held, a further task cannot start and must be rejected explicitly.
+        CountDownLatch releaseAll = new CountDownLatch(1);
+        CountDownLatch allFinished = holdEveryPermit(executor, releaseAll);
+        assertThatThrownBy(() -> executor.execute(() -> {
+        })).isInstanceOf(RejectedExecutionException.class);
+        MetricSampleV1 rejected = sampleByName(registry.snapshot(), XcoreMetrics.STORAGE_TASKS_REJECTED_TOTAL.name());
+        assertThat(rejected.value()).isEqualTo(1d);
+
+        releaseAll.countDown();
+        assertThat(allFinished.await(1, TimeUnit.SECONDS)).isTrue();
     }
 
     @Test
     void slowStorageTasksDoNotBlockCallerOrSaturateUnbounded() throws Exception {
         // Chaos guard: a storage task that stalls for seconds must never block the
         // calling (main) thread and must not grow an unbounded waiting queue.
-        executor = new StorageExecutor(2);
+        executor = RealStorageExecutor.create();
 
         long callerStart = System.nanoTime();
         CompletableFuture<String> slow = executor.supply(() -> {
@@ -128,6 +122,27 @@ class StorageExecutorTest {
         assertThat(callerBlockedMillis).isLessThan(1_000);
         assertThat(slow.get(3, TimeUnit.SECONDS)).isEqualTo("stored");
         awaitActiveTasks(executor, 0);
+    }
+
+    /** Fills every permit with a task that waits for {@code release}; the returned latch opens when all finish. */
+    private static CountDownLatch holdEveryPermit(StorageExecutor executor, CountDownLatch release) throws InterruptedException {
+        int permits = StorageExecutor.MAX_CONCURRENT_TASKS;
+        CountDownLatch started = new CountDownLatch(permits);
+        CountDownLatch finished = new CountDownLatch(permits);
+        for (int i = 0; i < permits; i++) {
+            executor.execute(() -> {
+                started.countDown();
+                try {
+                    release.await();
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                } finally {
+                    finished.countDown();
+                }
+            });
+        }
+        assertThat(started.await(1, TimeUnit.SECONDS)).isTrue();
+        return finished;
     }
 
     private static void awaitActiveTasks(StorageExecutor executor, int expected) throws InterruptedException {

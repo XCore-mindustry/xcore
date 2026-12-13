@@ -44,6 +44,9 @@ public class VoteKick extends VoteSession {
     private final NetworkService network;
     private final TomlXcoreConfig config;
     private final TomlSecretsConfig secretsConfig;
+    /** Taken while both players are online: the target may leave, and lose its session, before the vote ends. */
+    private final PlayerData starterData;
+    private final PlayerData targetData;
 
     @Inject
     public VoteKick(
@@ -66,6 +69,8 @@ public class VoteKick extends VoteSession {
         this.network = network;
         this.config = config;
         this.secretsConfig = secretsConfig;
+        this.starterData = dataOf(starter);
+        this.targetData = dataOf(target);
     }
 
     public static void setOnKick(Cons<Player> onKick) {
@@ -80,10 +85,7 @@ public class VoteKick extends VoteSession {
     @Override
     public void vote(Player player, int sign) {
         super.vote(player, sign);
-        var playerSession = sessionService.get(player.uuid());
-        var targetSession = sessionService.get(target.uuid());
-        PlayerData playerData = playerSession != null ? playerSession.data : sessionService.getOrLoadFromDb(player.uuid());
-        PlayerData targetData = targetSession != null ? targetSession.data : sessionService.getOrLoadFromDb(target.uuid());
+        PlayerData playerData = dataOf(player);
 
         int playerPid = PlayerPids.of(playerData);
         int targetPid = PlayerPids.of(targetData);
@@ -109,15 +111,10 @@ public class VoteKick extends VoteSession {
             );
         }
 
-        if (network != null) {
-            network.post(new ServerActionV1(stripColors(message), config.server.name));
-        }
+        network.post(new ServerActionV1(stripColors(message), config.server.name));
     }
 
     private ModerationVoteKickCreatedV1 buildVoteKickEvent() {
-        var targetData = sessionService.getOrLoadFromDb(target.uuid());
-        var starterData = sessionService.getOrLoadFromDb(starter.uuid());
-
         var votesFor = new ArrayList<VoteKickParticipantV1>();
         var votesAgainst = new ArrayList<VoteKickParticipantV1>();
 
@@ -149,6 +146,12 @@ public class VoteKick extends VoteSession {
                 config.server.name,
                 Instant.now()
         );
+    }
+
+    /** Reads only the live session; no storage read on the game thread. */
+    private PlayerData dataOf(Player player) {
+        var session = sessionService.get(player);
+        return session != null ? session.data : null;
     }
 
     private VoteKickParticipantV1 toParticipant(PlayerData data) {
@@ -211,11 +214,9 @@ public class VoteKick extends VoteSession {
         sessionService.broadcast(messageKey, bundleArgs);
         target.kick(Packets.KickReason.vote, (long) secretsConfig.moderation.votekick.banDurationMinutes * 60 * 1000);
 
-        if (network != null) {
-            network.post(buildVoteKickEvent());
-            network.post(new ServerActionV1(
-                    stripColors(systemLocal.format(messageKey, bundleArgs)), config.server.name));
-        }
+        network.post(buildVoteKickEvent());
+        network.post(new ServerActionV1(
+                stripColors(systemLocal.format(messageKey, bundleArgs)), config.server.name));
         onKick.get(target);
     }
 

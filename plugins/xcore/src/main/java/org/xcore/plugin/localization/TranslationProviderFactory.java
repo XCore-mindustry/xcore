@@ -24,6 +24,11 @@ public class TranslationProviderFactory {
     }
 
     @Bean
+    public GoogleTranslationProvider googleTranslationProvider(TranslationExecutor translationExecutor) {
+        return new GoogleTranslationProvider(translationExecutor, GoogleTranslationProvider.ENDPOINT);
+    }
+
+    @Bean
     public TranslationProviderPipeline translationProviderPipeline(GoogleTranslationProvider googleTranslationProvider,
                                                                   TranslationSafetyService translationSafetyService,
                                                                   TranslationExecutor translationExecutor) {

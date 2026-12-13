@@ -160,19 +160,6 @@ public class GameDataService {
         });
     }
 
-    /**
-     * Legacy synchronous persistence API. Internal gameplay uses finishGameAsync.
-     * Finishes the current game and returns the persisted snapshot to integrations
-     * that need to correlate a match with an external settlement operation.
-     * The legacy void method above intentionally remains for compatibility.
-     */
-    @Deprecated
-    public Optional<GameData> finishGameResult(Team winner, FinishReason finishReason) {
-        var result = finishSnapshot(winner, finishReason);
-        result.ifPresent(gameDataRepository::saveOnce);
-        return result;
-    }
-
     public CompletionStage<Optional<GameData>> finishGameAsync(Team winner, FinishReason reason) {
         var result = finishSnapshot(winner, reason);
         if (result.isEmpty()) return CompletableFuture.completedFuture(result);
@@ -366,11 +353,6 @@ public class GameDataService {
     }
 
     /** Records a plugin-owned match without taking over the legacy current-game lifecycle. */
-    public boolean recordMatch(MatchHistoryRecord record) {
-        if (record == null || !acceptsExternalHistory()) return false;
-        return gameDataRepository.saveOnce(buildGameData(record));
-    }
-
     public CompletionStage<Boolean> recordMatchAsync(MatchHistoryRecord record) {
         if (record == null || !acceptsExternalHistory()) {
             return CompletableFuture.completedFuture(false);

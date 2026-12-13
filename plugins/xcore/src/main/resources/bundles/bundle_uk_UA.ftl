@@ -6,43 +6,13 @@
 # ==============================================================================
 # General & Help
 # ==============================================================================
-menu-main = Головне меню
 commands-main-description = Відкрийте інтерактивне головне меню.
 menu-main-title = [orange]{ -xcore } — Головне меню
 menu-main-content = Головне меню сервера
 help-menu = Меню довідки
 commands-help-description = Відкрийте інтерактивне меню довідки.
-help-menu-title = [orange]{ -xcore } — Команди
-help-menu-content =
-    [gray]Сторінка [white]{ $page }[gray]/[white]{ $total }
-    [lightgray]Оберіть команду для детальної інформації:
-help-menu-button = [accent]/{ $command } [gray]» Опис: [white]{ $description }
-help-command-with-overload-count = { $name } ({ $count })
-help-command-title = [orange]» Назва: [white]/{ $name }
-help-command-header =
-    [orange]» [accent]Синтаксис: [white]{ $syntax }
-    [orange]» [accent]Опис: [lightgray]{ $description }
-help-aliases = [orange]» [accent]Псевдоніми: [white]{ $aliases }
-help-args-title = [orange]» [accent]Аргументи:
-help-usages-title = [orange]» [accent]Використання:
-help-usage-entry = [gray]• [white]{ $syntax }
-help-usage-args-title = [orange]» [accent]Для [white]{ $syntax }[accent]:
-help-arg-entry = [gray]• [white]{ $arg } [lightgray]- { $description }
-help-no-arguments = [gray]Додаткові аргументи не потрібні.
 help-no-arg-description = Немає опису.
 help-no-description = Опис для цієї команди не надано.
-help-legacy-command-content =
-    [orange]» [accent]Команда: [white]/{ $name }
-    [orange]» [accent]Параметри: [white]{ $params }
-    [orange]» [accent]Опис: [lightgray]{ $description }
-    { "" }
-    [gray](Це застаріла команда з обмеженою інформацією)
-help-legacy-command-content-no-params =
-    [orange]» [accent]Команда: [white]/{ $name }
-    [orange]» [accent]Опис: [lightgray]{ $description }
-    { "" }
-    [gray](Це застаріла команда з обмеженою інформацією)
-help-back = [lightgray]« Назад
 
 # ==============================================================================
 # Modern Reactive Help & Commands Guide (xcore-ui)
@@ -213,8 +183,8 @@ private-message-menu-content =
     [white]Сторінка [green]{ $page }[] з [green]{ $total }[]
     [white]Непрочитано: [accent]{ $unread }[]
 private-message-menu-empty = [lightgray]У вас поки немає приватних повідомлень.
-private-message-menu-entry-unread = [accent]Непрочитано[] [white]{ $author } [gray]#{ $pid }[] [lightgray]({ $time })[]: [white]{ $message }
-private-message-menu-entry-read = [gray]Прочитано[] [white]{ $author } [gray]#{ $pid }[] [lightgray]({ $time })[]: [white]{ $message }
+private-message-menu-entry-unread = [accent]Непрочитано[][white] { $author }[gray] #{ $pid }[][lightgray] ({ $time }):[white] { $message }
+private-message-menu-entry-read = [gray]Прочитано[][white] { $author }[gray] #{ $pid }[][lightgray] ({ $time }):[white] { $message }
 private-message-details-title = [orange]{ -xcore } — Повідомлення
 private-message-details-content =
     [white]Від: [accent]{ $author } [gray]#{ $pid }[]
@@ -245,9 +215,7 @@ private-message-compose-body-message = Введіть приватне пові�
 # Authentication & Admin Access
 # ==============================================================================
 commands-login-description = Активувати права адміністратора, якщо одна з ваших ролей на цьому сервері дає вхід як стафф.
-commands-login-incorrect-password = [scarlet]⚠ Невірний пароль!
 commands-login-success = [green]Права адміністратора отримано.
-commands-login-confirmed = [green]Discord-доступ адміністратора підтверджено.
 commands-login-admin-password-created =
     [green]Пароль адміністратора створено.
     [red]Не забудьте свій пароль! Якщо ви його забудете, вам доведеться просити головного адміністратора скинути його.
@@ -430,36 +398,8 @@ votekick-success =
 # Maps & RTV
 # ==============================================================================
 commands-map-description = Статистика конкретної мапи та швидкі дії.
-commands-map-title = [orange]{ -xcore } — Мапа
-commands-map-content =
-    [gray]━━━━━━━━━━━━━━━━━━━━━━━━━[]
-    [white]{ $name }[] [sky]{ $authorLabel }[]
-    [lightgray]{ $description }[]
-    [gray]━━━━━━━━━━━━━━━━━━━━━━━━━[]
-    { "" }
-    [accent]■ Загальне[]
-    [gray]Розмір: [white]{ $width }x{ $height } [darkgray]|[gray] Голоси: [lime]+{ $like } [darkgray]/[scarlet] -{ $dislike }[]
-    { "" }
-    [accent]■ Активність[]
-    [gray]Зіграно всього: [white]{ $played } [darkgray]|[gray] За рік: [white]{ $playedYear }[]
-    [gray]Остання гра: [white]{ $lastPlayed }[]
-    [gray]Популярність: [white]{ $popularity } [darkgray]|[gray] Інтерес: [white]{ $interest } [darkgray]|[gray] Репутація: [white]{ $reputation }[]
-    { "" }
-    [accent]■ Тривалість партій[]
-    [gray]Мін: [white]{ $min } [darkgray]|[gray] Сер: [white]{ $avg } [darkgray]|[gray] Макс: [white]{ $max }[]
 commands-maps-description = Список усіх мап на цьому сервері.
-commands-maps-title = [orange]{ -xcore } — Мапи
-commands-maps-content =
-    [gray]Поточна мапа: [accent]{ $current }[]
-    [white]Сторінка [green]{ $page }[] з [green]{ $total }[]
-commands-maps-current-row = { $name } ★
 commands-maps-text-description = Список усіх мап на цьому сервері.
-commands-maps-text-start-content =
-    [accent]Поточна мапа: []{ $name }[white]
-    [orange][gold]Список мап [lightgray]{ $page }[gray]/[lightgray]{ $total }
-commands-maps-text-content =
-    { "" }
-    { $index }. [orange] - [white]{ $name }[orange] | [green]{ $reputation }[orange] | [white]{ $width }x{ $height }[orange] | [white]{ $lastPlayed }[orange] | Від: [sky]{ $author }
 commands-artv-description = Примусово змінити мапу.
 commands-artv-map-skipped = { $nickname }[accent] пропустив мапу. Наступна мапа: { $name }.
 commands-artv-event-skipped = { $nickname }[accent] пропустив подію. Наступна подія: { $name }
@@ -484,8 +424,6 @@ map-vote-like = [green]👍 Подобається
 map-vote-dislike = [red]👎 Не подобається
 map-vote-like-selected = [gray]Вам вже подобається
 map-vote-dislike-selected = [gray]Вам вже не подобається
-map-rtv = [orange]Голосування
-map-artv = [red]Миттєва зміна
 map-maps = Мапи
 map-maps-back = До списку мап
 current-map = Поточна мапа
@@ -561,36 +499,11 @@ vnw-obsolete = [lightgray]Хвиля [orange]{ $wave }[lightgray] вже поч�
 commands-player-description = Переглянути статистику гравця.
 commands-settings-description = Відкрити налаштування гравця.
 player-menu-player = Гравець
-player-menu-player-title = [orange]{ -xcore } — Статистика гравця
-player-menu-player-content =
-    [gray]━━━━━━━━━━━━━━━━━━━━━━━━━[]
-    [white]{ $customNickname }[] [gray]#{ $pid }[]
-    [lightgray]{ $description }[]
-    [gray]━━━━━━━━━━━━━━━━━━━━━━━━━[]
-    { "" }
-    [accent]■ Профіль[]
-    [gray]Ім'я: [white]{ $nickname } [darkgray]|[gray] Адмін: [lime]{ $admin }[]
-    [gray]Відзнака: [white]{ $activeBadge } [darkgray]|[gray] Системна: [coral]{ $systemBadge }[]
-    [gray]Реєстрація: [white]{ $accountCreated }[]
-    { "" }
-    [accent]■ Ігрові рейтинги[]
-    [gray]Час у грі: [white]{ $totalPlayTime }[]
-    [gray]MiniPvP: [sky]{ $pvpRating } [darkgray]|[gray] Колишній MiniHexed: [sky]{ $hexedRankName } [gray]({ $hexedPoints } очк.) [darkgray]|[gray] Топ: [accent]{ $hexedTopRank }[]
-    { "" }
-    [accent]■ Матчі: [white]{ $gamesPlayed } [gray]ігор [darkgray]|[lime] { $gamesWon } [gray]перемог [darkgray]|[sky] { $winRate }% [gray]вінрейт[]
-    [gray]• [white]PvP: { $pvpSummary }[]
-    [gray]• [white]Surv: { $survivalSummary }[]
-    [gray]• [white]Колишній MiniHexed: { $hexedSummary }[]
-    { "" }
-    [accent]■ Бойова ефективність[]
-    [gray]Блоки (Буд/Роз/Знищ): [lime]{ $blocksBuilt } [darkgray]/ [orange]{ $blocksDeconstructed } [darkgray]/ [scarlet]{ $blocksDestroyed }[]
 
 # Modern Player Stats UI
 player-stats-title = [orange]{ -xcore } — Профіль гравця
 player-stats-tab-overview = Огляд
 player-stats-tab-stats = Статистика
-player-stats-tab-matches = Матчі
-player-stats-tab-blocks = Блоки
 player-stats-tab-players = У мережі ({ $count })
 
 player-stats-status-online = [lime]● У мережі[]
@@ -601,7 +514,6 @@ player-stats-no-stats = [gray]Немає записів матчів[]
 player-stats-filter-all = Фільтр: Всі
 player-stats-filter-admins = Фільтр: Тільки адміни
 player-stats-filter-non-admins = Фільтр: Звичайні
-player-stats-refresh = Оновити
 player-stats-max-rank = [gold]★ МАКСИМАЛЬНИЙ РАНГ ★[]
 player-stats-max-league = [gold]★ МАКСИМАЛЬНА ЛІГА ★[]
 player-stats-hexed-wins-left = [lightgray]{ $wins } перемог до [white]{ $rank }[]
@@ -627,37 +539,11 @@ player-stats-hexed-points = [gray]({ $points } очк.)[]
 player-stats-btn-settings = Налаштування
 player-stats-btn-matches = Матчі
 player-stats-btn-audit = Аудит
-player-stats-btn-players = У мережі
-player-stats-btn-close = Закрити
-player-stats-admin-tag = [coral]<Адмін>[]
 player-menu-players = У мережі гравці
 player-menu-players-title = [orange]{ -xcore } — Гравці у мережі
-player-menu-players-content = [white]Сторінка [green]{ $page }[] з [green]{ $total }[]
 player-menu-players-empty = Гравців у мережі не знайдено
-player-menu-players-row = [white]{ $nickname } [gray](PID: { $pid })[]
-player-menu-settings = Налаштування
 player-menu-settings-title = [orange]{ -xcore } — Налаштування гравця
-player-menu-settings-content =
-    [gray]━━━━━━━━━━━━━━━━━━━━━━━━━[]
-    [white]{ $displayNickname }[] [gray]#{ $pid }[]
-    [lightgray]{ $description }[]
-    [gray]━━━━━━━━━━━━━━━━━━━━━━━━━[]
-    { "" }
-    [accent]■ Профіль[]
-    [gray]Ім'я: [white]{ $nickname } [darkgray]|[gray] Відображення: [lime]{ $customNickname }[]
-    [gray]Бейдж: [white]{ $activeBadge } [darkgray]|[gray] Системний: [coral]{ $systemBadge }[]
-    { "" }
-    [accent]■ Видимість[]
-    [gray]Таблиця лідерів: [white]{ $leaderboard }[]
-    { "" }
-    [accent]■ Чат[]
-    [gray]Global: [white]{ $globalChat } [darkgray]|[gray] Discord: [white]{ $discordRelay }[]
-    [gray]Перекладач: [white]{ $translatorLanguage }[]
-    { "" }
-    [accent]■ Локалізація[]
-    [gray]Мова: [white]{ $language }[]
 player-menu-settings-chat = Налаштування чату
-player-menu-settings-chat-title = [orange]{ -xcore } — Налаштування чату
 
 # Modern Player Settings Form
 player-settings-tab-profile = Профіль
@@ -683,7 +569,6 @@ player-settings-leaderboard = Показувати таблицю лідерів
 player-settings-language = Мова
 player-settings-saved = [lime]Налаштування збережено![]
 player-settings-reset-feedback = [lightgray]Ім'я скинуто.[]
-player-settings-edit-badges = [accent]Редагувати[]
 player-settings-tab-language = Мова
 player-settings-identity = Ім'я та опис
 player-settings-interface = Екран
@@ -692,38 +577,11 @@ player-settings-global-chat-hint = Повідомлення гравців з і
 player-settings-discord-relay-hint = Повідомлення з Discord-каналу сервера в ігровому чаті.
 player-settings-translator-hint = Повідомлення інших гравців перекладаються обраною мовою.
 player-settings-language-hint = Мова меню та повідомлень сервера. Auto бере мову вашої гри.
-player-menu-settings-chat-content =
-    [gray]━━━━━━━━━━━━━━━━━━━━━━━━━[]
-    [accent]■ Видимість чату[]
-    [gray]Global чат: [white]{ $globalChat }[]
-    [gray]Discord relay: [white]{ $discordRelay }[]
-    { "" }
-    [accent]■ Переклад[]
-    [gray]Мова перекладача: [white]{ $translatorLanguage }[]
-player-menu-settings-translator-title = [orange]{ -xcore } — Вибір мови перекладача
-player-menu-settings-language-title = [orange]{ -xcore } — Вибір мови
 player-menu-settings-customNickname = Редагувати ім'я
-player-menu-settings-customNickname-title = [orange]{ -xcore } — Редагувати ім'я
 player-menu-settings-customNickname-message = [lightgray]Залиште пустим для скидання
 player-menu-settings-customNickname-reset = [scarlet]Скинути ім'я
 player-menu-settings-description = Редагувати опис
-player-menu-settings-description-title = [orange]{ -xcore } — Редагувати опис
-player-menu-settings-badges = Відзнаки
-player-menu-settings-global-chat-on = [green]Global чат
-player-menu-settings-global-chat-off = [red]Global чат
-player-menu-settings-discord-relay-on = [green]Discord relay
-player-menu-settings-discord-relay-off = [red]Discord relay
-audit-menu-open = Історія аудиту
 audit-menu-actions-open = Дії
-audit-menu-history-title = [orange]{ -xcore } — Історія аудиту
-audit-menu-history-content =
-    [gray]━━━━━━━━━━━━━━━━━━━━━━━━━[]
-    [white]{ $player }[] [gray]#{ $pid }[]
-    [gray]Показано записів: [accent]{ $entriesShown }[]
-    [gray]{ $pageState } [darkgray]|[] { $nextState }
-    [lightgray]{ $hint }[]
-audit-menu-history-page-first = Новіші записи
-audit-menu-history-page-older = Старіші записи
 audit-menu-tab-sanctions = Отримані санкції
 audit-menu-tab-actions = Дії адміністратора
 audit-menu-filter-all = Всі
@@ -745,43 +603,13 @@ audit-menu-section-time = Час
 audit-menu-field-occurred = Коли
 audit-menu-field-duration = Тривалість
 audit-menu-field-expires = Спливає
-audit-menu-btn-revoke = Зняти покарання
-audit-menu-revoke-success = Покарання успішно анульовано.
 audit-menu-status-active = АКТИВНО
 audit-menu-status-expired = ЗАКІНЧИЛОСЯ
 audit-menu-status-permanent = НАЗАВЖДИ
-audit-menu-history-more = Є ще записи
-audit-menu-history-end = Кінець історії
 audit-menu-history-empty = Для цього гравця ще немає записів аудиту.
 audit-menu-history-hint = Виберіть запис нижче, щоб переглянути деталі.
-audit-menu-actions-title = [orange]{ -xcore } — Дії аудиту
-audit-menu-actions-content =
-    [gray]━━━━━━━━━━━━━━━━━━━━━━━━━[]
-    [white]{ $player }[] [gray]#{ $pid }[]
-    [gray]Показано записів: [accent]{ $entriesShown }[]
-    [gray]{ $pageState } [darkgray]|[] { $nextState }
-    [lightgray]{ $hint }[]
 audit-menu-actions-empty = Для цього гравця ще немає дій аудиту.
 audit-menu-actions-hint = Виберіть запис нижче, щоб переглянути, що робив цей гравець.
-audit-menu-summary-row = [accent]{ $action }[] [darkgray]•[] [white]{ $actor }[] [gray]— { $reason }
-audit-menu-action-summary-row = [accent]{ $action }[] [darkgray]•[] [white]{ $target }[] [gray]— { $reason }
-audit-menu-details-title = [orange]{ -xcore } — Деталі аудиту
-audit-menu-details-content =
-    [gray]━━━━━━━━━━━━━━━━━━━━━━━━━[]
-    [white]{ $player }[] [gray]#{ $pid }[]
-    { "" }
-    [accent]■ Подія аудиту[]
-    [gray]Дія: [white]{ $action }[]
-    [gray]Хто виконав: [white]{ $actor }[]
-    [gray]Причина: [white]{ $reason }[]
-    { "" }
-    [accent]■ Час[]
-    [gray]Коли: [white]{ $occurredAt }[]
-    [gray]Тривалість: [white]{ $duration }[]
-    [gray]Закінчується: [white]{ $expiresAt }[]
-    { "" }
-    [accent]■ Метадані[]
-    [gray]Audit ID: [white]{ $auditId }[]
 audit-menu-unknown-actor = Невідомо
 audit-menu-unknown-target = Невідомо
 audit-menu-reason-unspecified = Не вказано
@@ -795,37 +623,13 @@ audit-menu-action-kick = Вигнати
 audit-menu-action-note = Нотатка
 audit-menu-action-quarantine = Карантин
 audit-menu-action-unquarantine = Зняття карантину
-player-menu-player-max-rank = Досягнуто максимального рангу
-player-menu-player-hexed-progress = [gray]До [white]{ $nextRankName } [gray]залишилось перемог: [accent]{ $requiredPoints }[]
-player-menu-player-pvp-summary = [gray]ігор [white]{ $gamesPlayed }[], перемог [lime]{ $gamesWon }[], [sky]{ $winRate }%[]
-player-menu-player-survival-summary = [gray]хвилі: макс [lime]{ $bestWave }[], сер [white]{ $averageWave }[] [gray](забігів: { $gamesPlayed })[]
-player-menu-player-hexed-summary = [gray]матчів [white]{ $gamesPlayed }[], топ-1 [lime]{ $gamesWon }[], краще місце [accent]#{ $bestPlacement }[]
 player-menu-time-days = { $value }д
 player-menu-time-hours = { $value }г
 player-menu-time-minutes = { $value }хв
-settings-language-label = Мова: [green]{ $lang }[]
-settings-translator-label = Перекладач: [green]{ $lang }[]
 
-badge-menu-title = [orange]{ -xcore } — Відзнаки
-badge-menu-content =
-    [white]Системна відзнака: [green]{ $systemBadge }[]
-    [white]Активна відзнака: [green]{ $activeBadge }[]
-    [white]Колір символу: [green]{ $symbolColorMode }[]
-badge-menu-empty = [lightgray]У вас поки що немає відкритих відзнак.
-badge-menu-row = [white]{ $badge }[] [gray]-[] { $description }
-badge-menu-symbol-color-button = Колір символу: [green]{ $mode }[]
-badge-menu-symbol-color-title = [orange]{ -xcore } — Колір символу відзнаки
-badge-menu-symbol-color-content =
-    [white]Поточний режим: [green]{ $mode }[]
-    [lightgray]Виберіть, як має зафарбовуватися символ відзнаки.
 badge-menu-symbol-color-default = Стандартний колір відзнаки
 badge-menu-symbol-color-player-color = Символ у кольорі гравця
 badge-menu-symbol-color-player-color-full = Уся відзнака в кольорі гравця
-badge-menu-view-all = Усі відзнаки
-badge-menu-all-title = [orange]{ -xcore } — Усі відзнаки
-badge-menu-all-content = [lightgray]Перегляд усіх відзнак, їхнього статусу та опису.
-badge-menu-all-row = [white]{ $badge }[] [gray]-[] [accent]{ $state }[] [gray]-[] { $description }
-badge-clear-button = Прибрати активну відзнаку
 badge-state-system = Системна
 badge-state-system-active = Системна активна
 badge-state-active = Активна
@@ -833,10 +637,6 @@ badge-state-unlocked = Відкрита
 badge-state-locked = Закрита
 badge-set-success = [accent]Активну відзнаку встановлено: [green]{ $badge }[].
 badge-clear-success = [accent]Активну відзнаку прибрано.
-badge-grant-success = [accent]Відзнаку [green]{ $badge }[] видано гравцеві [green]{ $nickname }[][gray]#{ $pid }[].
-badge-revoke-success = [accent]Відзнаку [green]{ $badge }[] знято з гравця [green]{ $nickname }[][gray]#{ $pid }[].
-badge-already-unlocked = [scarlet]⚠ Відзнаку [accent]{ $badge }[scarlet] уже відкрито.
-badge-not-owned = [scarlet]⚠ Гравець не має відзнаки [accent]{ $badge }[scarlet].
 error-badge-not-found = [scarlet]⚠ Відзнаку [accent]{ $badge }[scarlet] не знайдено.
 error-badge-not-unlocked = [scarlet]⚠ Відзнаку [accent]{ $badge }[scarlet] не відкрито.
 error-badge-not-selectable = [scarlet]⚠ Відзнаку [accent]{ $badge }[scarlet] не можна вибрати вручну.
@@ -868,78 +668,39 @@ commands-lb-success =
 leaderboard = [blue]Таблиця лідерів
 commands-observer-description = Перейти в режим спостерігача. Це знищить вашу поточну одиницю та переведе вас до команди спостерігачів.
 commands-rank-description = Показати ваш ранг або ранг іншого гравця.
-commands-rank-content =
-    { $nickname }
-    { $rankTag } [accent]{ $rankName }
-    [gold]Перемог: { $points }/{ $requiredPoints }
 commands-ranks-description = Показує інформацію про систему рангів.
-commands-ranks-content =
-    { $rankTag } [accent]{ $rankName }
-    [gold]Вимоги: [grey]{ $requiredPoints } [accent]перемог[]
-commands-ranks-footer = Кількість перемог збільшується лише при перемозі над гравцем вашого рангу або вище.
 commands-top-description = Топ гравців.
 commands-season-description = Рейтинговий сезон: скільки лишилось, ваше місце та переможці минулого
 commands-matches-description = Ваші рейтингові матчі: підсумки, зміни рейтингу та з ким ви грали.
 commands-pvp-description = Гайд з MiniPvP: раунд, правила сервера і як рахується рейтинг.
-commands-top-hexed-content = [orange]{ $index }. { $nickname }[accent]: [blue]{ $rankName } [cyan]{ $points } []перемог
-commands-top-pvp-content = [orange]{ $index }. { $nickname }[accent]: [cyan]{ $rating }
 top-menu-title = [orange]{ -xcore } — Топ гравців: [accent]{ $category }
-top-menu-content =
-    [lightgray]Натисніть на гравця, щоб відкрити його профіль.[]
-    [lightgray]Сторінка [green]{ $page }[]/[green]{ $totalPages }[] [gold]•[] [lightgray]Гравців: [green]{ $totalEntries }[]
-    { $selfRankLine }
 top-menu-empty =
     [accent]Категорія: [green]{ $category }[]
     [gray]Гравців поки немає.
-top-menu-categories-title = [orange]{ -xcore } — Категорія топу
-top-menu-categories-content =
-    [lightgray]Виберіть параметр рейтингу.[]
-    [lightgray]Поточна: [green]{ $category }[]
-top-menu-category-button = [accent]Категорія: [green]{ $category }[]
 top-menu-category-mini-pvp = MiniPvP
 top-menu-category-playtime = Час гри
 top-menu-category-hexed = Hexed
-top-menu-self-rank-known = [lightgray]Ваша позиція: [accent]#{ $rank }[]
-top-menu-self-rank-unknown = [lightgray]Ваша позиція: [gray]не знайдена[]
-top-menu-entry-mini-pvp = { $rankLabel } { $leagueIcon } [accent]{ $nickname }[] [gray]—[] [sky]{ $value }[]
 top-menu-entry-playtime = { $rankLabel } [accent]{ $nickname }[] [gray]—[] [green]{ $value }[]
 top-menu-entry-hexed = { $rankLabel } [accent]{ $nickname }[] [gray]—[] [violet]{ $rankName }[] [gold]•[] [cyan]{ $value }[]
 top-menu-total-count = { $count } гравців
-top-menu-btn-find-self = Знайти себе
 top-menu-on-this-page = на цій сторінці
 top-menu-unranked = Ви ще не кваліфіковані в цій категорії
 top-menu-self-rank-line = Ваша позиція: { $rank }
 top-menu-score-points = { $points } очк.
-top-menu-score-minutes = { $time }
 
 # ==============================================================================
 # Game Modes (Hexed, PvP, Surrender, AI)
 # ==============================================================================
 commands-surrender-description = Здатися в Hexed. Це знищить вашу поточну команду, прибере вашу одиницю та переведе вас до команди спостерігачів.
-commands-surrender-success = [green]Ви здалися і тепер спостерігаєте за грою
 commands-observer-success = [green]Тепер ви спостерігаєте за грою
 commands-observer-exit-success = [green]Ви більше не спостерігаєте за грою
 commands-ai-description = Керування ШІ (AI).
-commands-ai-usage = [red]attack(a) []або [accent]idle(i)
-hexed-popup = [blue]{ DURATION($remaining, style: "timer") }[] до кінця гри.
-hexed-eliminated = { $nickname } [gold]був [scarlet]знищений[]!
-hexed-leaderboard-content = [orange]{ $index }. { $nickname }[accent]: [cyan]{ $hexes } [accent]гексів
 hexed-ranks-newbie = Новачок
 hexed-ranks-regular = Звичайний
 hexed-ranks-advanced = Досвідчений
 hexed-ranks-veteran = Ветеран
 hexed-ranks-davastator = Руйнівник
 hexed-ranks-the_legend = Легенда
-hexed-game-over-header = Гру закінчено. Переможці:
-hexed-game-over-winner-row =
-    [orange]{ $index }. { $name }[][accent]: [cyan]{ $cores } { $cores ->
-    [one] гекс
-    [few] гекси
-    [many] гексів
-    *[other] гекса
-    }
-hexed-game-over-no-winners = Гру закінчено. На жаль, переможців не знайдено.
-hexed-game-over-restart = Нова гра через 10 секунд…
 rating_league_scrap = Брухт
 rating_league_copper = Мідь
 rating_league_lead = Свинець
@@ -950,8 +711,6 @@ rating_league_thorium = Торій
 rating_league_plastanium = Пластаній
 rating_league_phase_fabric = Фазова тканина
 rating_league_surge_alloy = Кінетичний сплав
-pvp-team-won = Ваша команда перемогла. Ваш рейтинг зріс на { $increased }
-pvp-team-lose = Ваша команда програла. Ваш рейтинг знизився на { $reduced }
 pvp-match-settlement-win = [accent]■ Підсумки матчу: [green]Перемога![] Ваш рейтинг: [stat]{ $oldRating }[] -> [stat]{ $newRating }[] [green](+{ $delta })[] { $leagueIcon } { $leagueName }
 pvp-match-settlement-loss = [accent]■ Підсумки матчу: [scarlet]Поразка![] Ваш рейтинг: [stat]{ $oldRating }[] -> [stat]{ $newRating }[] [scarlet]({ $delta })[] { $leagueIcon } { $leagueName }
 pvp-match-settlement-draw = [accent]■ Підсумки матчу: [yellow]Нічия![] Ваш рейтинг: [stat]{ $oldRating }[] -> [stat]{ $newRating }[] [yellow]({ $delta })[] { $leagueIcon } { $leagueName }
@@ -996,7 +755,6 @@ prize-status-delivered = видано
 prize-status-failed = адміністратор розбереться
 season-menu-empty = Рейтингових сезонів поки немає.
 pvp-hud-status = [accent]MiniPvP[] | [stat]Живі:[] { $teams } | [gray]{ $time }[]
-pvp-leaderboard-content = [orange]{ $index }. { $nickname }[accent]:[cyan] { $rating } [accent]рейтинг
 pvp-you-spectator = [scarlet]Ви програли. Будь ласка, зачекайте наступної гри.
 
 # MiniPvP guide (/pvp info)
@@ -1245,7 +1003,6 @@ event-end = Подія [green]{ $name }[] завершилася!
 # ==============================================================================
 error-access-denied = [scarlet]⚠ Доступ заборонено.
 error-ip-changed = [scarlet]⚠ Ваша IP-адреса змінилася. Права адміністратора було відкликано.
-error-not-enough-params = [scarlet]⚠ Недостатньо параметрів.
 error-player-not-found = [scarlet]⚠ Гравця не знайдено.
 error-player-not-teammate = [scarlet]⚠ Цей гравець не у вашій команді.
 error-player-admin = [scarlet]⚠ Не намагайтеся вигнати адміністратора. ⚠
@@ -1257,35 +1014,14 @@ error-playtime-requirement =
     [many] хвилин
     *[other] хвилини
     } для використання цієї функції.
-error-globalchat-total-playtime =
-    [scarlet]⚠ Щоб писати в глобальний чат, вам потрібно відіграти { $globalChatPlayTime } { $globalChatPlayTime ->
-    [one] хвилину
-    [few] хвилини
-    [many] хвилин
-    *[other] хвилини
-    }.
-error-votekick-total-playtime =
-    [scarlet]⚠ Щоб почати голосування за вигнання, вам потрібно відіграти { $votekickPlayTime } { $votekickPlayTime ->
-    [one] хвилину
-    [few] хвилини
-    [many] хвилин
-    *[other] хвилини
-    }.
 error-vote-yourself = [scarlet]⚠ Ви не можете голосувати у власному голосуванні.
 error-vote-in-progress = [scarlet]⚠ Голосування вже триває.
 error-no-voting = [scarlet]⚠ На даний момент голосування не проводиться.
 error-wave-vote-unavailable = [scarlet]⚠ Достроковий запуск нової хвилі доступний лише в режимах із хвилями.
-error-no-map = [scarlet]⚠ Мапу не задано.
 error-map-not-event = [scarlet]⚠ Мапа не входить у теперішню подію.
 error-map-not-found = [scarlet]⚠ Мапу не знайдено! [accent]Використовуйте [cyan]/maps[], щоб побачити список доступних мап.
-error-maps-empty = [scarlet]⚠ Список мап порожній.
 error-event-not-found = [scarlet]⚠ Подію не знайдено! [accent]Використовуйте [cyan]/events[], щоб побачити список доступних подій.
-error-page-between = [scarlet]⚠ 'сторінка' має бути числом від[orange] 1[] до [orange]{ $totalPages }[].
-error-page-number = [scarlet]'сторінка' має бути числом.
-error-wrong-number = [scarlet]⚠ Неправильний формат числа.
 error-wrong-period-format = [scarlet]⚠ Неправильний формат періоду. Приклад: 1h 30m, 30 ({ hours })
-error-invalid-id = [scarlet]⚠ Невірний ID гравця.
-error-spectator = [scarlet]⚠ Ви спостерігач і не можете використовувати цю команду.
 error-admin-password-too-short = [scarlet]⚠ Пароль адміністратора має бути не коротшим за 8 символів.
 error-wrong-admin-password = [scarlet]⚠ Невірний пароль адміністратора.
 error-internal = [scarlet]Внутрішня помилка сервера.
@@ -1313,7 +1049,6 @@ ban-menu-confirm-content =
     [white]Причина: [accent]{ $reason }[]
 ban-menu-confirm-action = [scarlet]Заблокувати гравця
 error-invalid-syntax = [scarlet]⚠ Невірний синтаксис команди. Використання: [lightgray]/'{ $syntax }'.
-error-invalid-sender = [scarlet]⚠ Невірний відправник команди. Потрібно: '[lightgray]{ $type }[]'.
 error-argument-parse-generic = [scarlet]⚠ Помилка аргументу.
 exception-unexpected = [scarlet]⚠ Внутрішня помилка під час виконання команди.
 exception-invalid-argument = [scarlet]⚠ Невірний аргумент команди: '{ $cause }'.
@@ -1355,28 +1090,6 @@ argument-parse-failure-player-info-ip-denied = [scarlet]⚠ Шукати гра�
 mindustry-sender-player-required = [scarlet]⚠ Цю команду можуть використовувати лише гравці.
 
 # ==============================================================================
-# Button Status
-# ==============================================================================
-finished = завершено
-finished-neutral = [orange]Завершено
-finished-active = [green]Завершено
-finished-inactive = [red]Завершено
-major = Масштабна
-major-neutral = [orange]Масштабна
-major-active = [green]Масштабна
-major-inactive = [red]Масштабна
-active = Активна
-active-neutral = [orange]Активна
-active-active = [green]Активна
-active-inactive = [red]Активна
-admin = Адмін
-admin-neutral = [orange]Адмін
-admin-active = [green]Адмін
-admin-inactive = [red]Адмін
-player-leaderboard-active = [green]Таблиця лідерів: увімкнено[]
-player-leaderboard-inactive = [red]Таблиця лідерів: вимкнено[]
-
-# ==============================================================================
 # Miscellaneous
 # ==============================================================================
 hours = годин
@@ -1393,7 +1106,6 @@ back = Назад
 yes = Так
 no = Ні
 test = Тест
-no-description = Без опису
 site = Сторінка проєкту
 discord = Discord
 github = GitHub
@@ -1573,12 +1285,10 @@ admin-cmd-suicide-done = [accent]Ваш юніт знищено.
 admin-cmd-alert-message = [gold][Оповіщення][white] { $message }
 admin-cmd-alert-done = [accent]Оповіщення надіслано гравцям: [green]{ $count }[accent].
 admin-cmd-toast-done = [accent]Сповіщення надіслано гравцям: [green]{ $count }[accent].
-admin-cmd-announcement-unavailable = [scarlet]Сервіс оголошень недоступний.
 admin-cmd-announcement-list = [accent]Активні оголошення ([gold]{ $count }[accent]): [white]{ $keys } [gray](use_custom_list={ $custom })
 admin-cmd-announcement-sent = [accent]Оголошення [white]'{ $key }'[accent] надіслано гравцям: [green]{ $count }[accent].
 admin-cmd-announcement-rotated = [accent]Надіслано оголошення з ротації: [white]'{ $key }'[accent].
 admin-cmd-announcement-skipped = [scarlet]Оголошення пропущено (вимкнено, немає гравців або гра не йде).
-
 
 # Materialized player statistics
 player-stats-rebuilding = Статистика перераховується.

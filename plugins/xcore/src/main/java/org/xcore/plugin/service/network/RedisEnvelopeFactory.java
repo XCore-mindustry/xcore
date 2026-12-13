@@ -20,7 +20,7 @@ final class RedisEnvelopeFactory {
         this.gson = gson;
     }
 
-    Map<String, String> eventFields(RedisStreamRouter.Route route, String payloadJson, long now) {
+    Map<String, String> eventFields(RedisProtocolRouteAdapter.Route route, String payloadJson, long now) {
         Map<String, String> fields = new LinkedHashMap<>();
         fields.put("schema_version", "1");
         fields.put("event_type", route.messageType());
@@ -43,7 +43,7 @@ final class RedisEnvelopeFactory {
         return fields;
     }
 
-    Map<String, String> rpcRequestFields(RedisStreamRouter.Route route,
+    Map<String, String> rpcRequestFields(RedisProtocolRouteAdapter.Route route,
                                          String requestJson,
                                          String replyTo,
                                          String correlationId,

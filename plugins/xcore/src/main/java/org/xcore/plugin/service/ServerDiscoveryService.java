@@ -2,6 +2,7 @@ package org.xcore.plugin.service;
 
 import arc.Core;
 import jakarta.inject.Inject;
+import jakarta.inject.Named;
 import jakarta.inject.Singleton;
 import mindustry.core.Version;
 import mindustry.gen.Groups;
@@ -12,6 +13,7 @@ import org.xcore.plugin.config.TomlXcoreConfig;
 
 import java.nio.ByteBuffer;
 import java.util.concurrent.TimeUnit;
+import java.util.function.LongSupplier;
 
 import static mindustry.Vars.state;
 import static org.xcore.plugin.common.PacketUtils.writeString;
@@ -22,17 +24,13 @@ public class ServerDiscoveryService {
     private final TomlXcoreConfig config;
     private final Async async;
 
-    @Inject
-    public ServerDiscoveryService(TomlXcoreConfig config, Async async) {
-        this(config, async, REFRESH_INTERVAL_NANOS);
-    }
+    private final LongSupplier nanoTime;
 
-    /** Test seam: the interval is what staleness is measured against, so a test can set it
-     * to zero rather than sleeping through a real one. */
-    ServerDiscoveryService(TomlXcoreConfig config, Async async, long refreshIntervalNanos) {
+    @Inject
+    public ServerDiscoveryService(TomlXcoreConfig config, Async async, @Named("nanoTime") LongSupplier nanoTime) {
         this.config = config;
         this.async = async;
-        this.refreshIntervalNanos = refreshIntervalNanos;
+        this.nanoTime = nanoTime;
     }
 
     /**
@@ -41,8 +39,6 @@ public class ServerDiscoveryService {
      * taken a moment earlier, and it bounds how much game-thread work a flood can cause.
      */
     private static final long REFRESH_INTERVAL_NANOS = TimeUnit.MILLISECONDS.toNanos(500);
-
-    private final long refreshIntervalNanos;
 
     /**
      * Sampled state, read only on the game thread. Volatile rather than atomic because
@@ -53,24 +49,10 @@ public class ServerDiscoveryService {
     private volatile boolean refreshPending;
 
     /**
-     * Discovery is served on an ArcNet UDP thread. The fields a snapshot needs belong to the
-     * running game — the current map can be swapped by a reload while a query is in flight,
-     * and {@code Groups.player.count} walks a list the tick loop is mutating — so they are
-     * sampled on the game thread.
-     *
-     * <p>A query is answered from the cached snapshot and never waits for the game thread.
-     * Posting a task per query would make the discovery endpoint a lever on the tick loop:
-     * discovery is unauthenticated UDP, so anyone could queue thousands of tasks per second,
-     * each walking the full player list. Sampling periodically instead means the work is
-     * bounded by elapsed time rather than by request volume, and a flood costs the game
-     * thread one task per interval.
-     *
-     * <p>The first query after startup has nothing to answer from and takes the original
-     * path: it samples, then replies. That is once per server lifetime.
-     *
-     * <p>Staleness costs a stale number, never a torn one. A snapshot is always a
-     * consistent capture of a moment, because it is assembled on the game thread and
-     * published whole.
+     * Runs on an ArcNet UDP thread and answers from a snapshot sampled periodically on the game
+     * thread, which owns the map and the player list. Sampling per query would let anyone flood
+     * the tick loop: discovery is unauthenticated UDP. Only the first query after startup waits
+     * for a sample.
      */
     public void handleDiscovery(ByteBuffer buffer, Runnable respond) {
         DiscoverySnapshot snapshot = cached;
@@ -124,7 +106,7 @@ public class ServerDiscoveryService {
     }
 
     private boolean isStale(DiscoverySnapshot snapshot) {
-        return System.nanoTime() - snapshot.capturedAtNanos() >= refreshIntervalNanos;
+        return nanoTime.getAsLong() - snapshot.capturedAtNanos() >= REFRESH_INTERVAL_NANOS;
     }
 
     private DiscoverySnapshot capture() {
@@ -140,7 +122,7 @@ public class ServerDiscoveryService {
                 state.rules.mode().ordinal(),
                 config.server.playerLimit > 0 ? config.server.playerLimit + Groups.player.count(player -> player.admin) : 0,
                 state.rules.modeName,
-                System.nanoTime()
+                nanoTime.getAsLong()
         );
     }
 

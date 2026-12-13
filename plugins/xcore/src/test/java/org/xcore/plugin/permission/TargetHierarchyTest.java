@@ -44,7 +44,7 @@ class TargetHierarchyTest {
             });
             return future;
         });
-        hierarchy = new TargetHierarchy(world.permissions, world.grants, () -> world.sessionService,
+        hierarchy = new TargetHierarchy(world.permissions, world.grants, world.sessionService,
                 new Async(executor, world.main::execute));
 
         world.grants.addRole(RolesWorld.data("mod"), "moderator", null, null, "r", Actor.LOCAL_CONSOLE);
@@ -142,14 +142,5 @@ class TargetHierarchyTest {
 
         readStore();
         assertThat(outcome).containsExactly("denied");
-    }
-
-    @Test
-    @DisplayName("Without roles there is no hierarchy and nothing is read")
-    void legacy() {
-        TargetHierarchy.none().whenAllowed(moderator, "admin", MUTE, () -> outcome.add("allowed"), () -> outcome.add("denied"));
-        TargetHierarchy.none().whenAllowed(moderator, () -> "admin", MUTE, () -> outcome.add("allowed"), () -> outcome.add("denied"));
-
-        assertThat(outcome).containsExactly("allowed", "allowed");
     }
 }

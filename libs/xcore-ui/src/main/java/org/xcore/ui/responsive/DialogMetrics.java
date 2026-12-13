@@ -1,7 +1,5 @@
 package org.xcore.ui.responsive;
 
-import java.util.Objects;
-
 /**
  * Upper bounds for a server-driven dialog, resolved by the client.
  *
@@ -94,18 +92,5 @@ public record DialogMetrics(
         int end = budget - 1;
         if (end > 0 && Character.isHighSurrogate(flat.charAt(end - 1))) end--;
         return flat.substring(0, end) + "…";
-    }
-
-    @Override
-    public boolean equals(Object o) {
-        return o instanceof DialogMetrics other
-                && Float.compare(other.maxDialogWidth, maxDialogWidth) == 0
-                && Float.compare(other.maxBodyHeight, maxBodyHeight) == 0
-                && other.textBudget == textBudget;
-    }
-
-    @Override
-    public int hashCode() {
-        return Objects.hash(maxDialogWidth, maxBodyHeight, textBudget);
     }
 }

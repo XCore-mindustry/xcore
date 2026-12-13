@@ -38,8 +38,15 @@ class LadderMatchHistoryTest {
     }
 
     private Ladder ladder(MatchStore history) {
-        return new LadderService(store, ledger, LadderSeasons.single(), history)
-                .register(new LadderDefinition("duel", "duel-name", POLICY));
+        return service(history).register(new LadderDefinition("duel", "duel-name", POLICY));
+    }
+
+    private LadderService service(MatchStore history) {
+        var ladders = new LadderServiceFixture();
+        ladders.store = store;
+        ladders.ledger = ledger;
+        ladders.matches = history;
+        return ladders.build();
     }
 
     private static MatchReport report(MatchParticipant... participants) {
@@ -133,7 +140,7 @@ class LadderMatchHistoryTest {
     @Test
     @DisplayName("merging accounts moves the matches along with the standings")
     void mergePlayer_movesMatches() {
-        LadderService service = new LadderService(store, ledger, LadderSeasons.single(), matches);
+        LadderService service = service(matches);
         Ladder duel = service.register(new LadderDefinition("duel", "duel-name", POLICY));
         duel.settle(rated("m5"));
 
@@ -168,7 +175,7 @@ class LadderMatchHistoryTest {
     void mergePlayer_survivesHistoryFailure() {
         MatchStore broken = spy(new InMemoryMatchStore());
         doThrow(new IllegalStateException("history is down")).when(broken).reassignPlayer(any(), any(), any());
-        LadderService service = new LadderService(store, ledger, LadderSeasons.single(), broken);
+        LadderService service = service(broken);
         Ladder duel = service.register(new LadderDefinition("duel", "duel-name", POLICY));
         duel.settle(rated("m7"));
 

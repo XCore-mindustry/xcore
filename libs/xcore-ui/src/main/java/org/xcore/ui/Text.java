@@ -59,11 +59,6 @@ public sealed interface Text permits Text.Raw, Text.Localized, Text.Positional, 
         return new Positional(key, args);
     }
 
-    /** Alias for {@link #pos(String, Object...)}. */
-    static Text positional(String key, Object... args) {
-        return new Positional(key, args);
-    }
-
     /** Concatenates two descriptors lazily; resolution happens once, at render time. */
     static Text join(Text first, Text second) {
         return new Joined(first, second);

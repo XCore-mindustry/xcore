@@ -26,7 +26,7 @@ class CloudExceptionConfigurerTest {
     void setUp() {
         bundle = mock(Bundle.class);
         sessionService = mock(SessionService.class);
-        configurer = new CloudExceptionConfigurer(bundle, () -> sessionService);
+        configurer = new CloudExceptionConfigurer(bundle, sessionService);
     }
 
     @Test

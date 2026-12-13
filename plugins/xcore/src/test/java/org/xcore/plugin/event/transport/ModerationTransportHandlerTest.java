@@ -1,7 +1,6 @@
 package org.xcore.plugin.event.transport;
 
 import arc.func.Cons;
-import com.ospx.flubundle.Bundle;
 import mindustry.Vars;
 import mindustry.core.NetServer;
 import mindustry.gen.Player;
@@ -13,14 +12,14 @@ import org.junit.jupiter.api.Test;
 import org.xcore.plugin.config.TomlXcoreConfig;
 import org.xcore.plugin.concurrent.Async;
 import org.xcore.plugin.concurrent.MainThreadDispatcher;
-import org.xcore.plugin.concurrent.StorageExecutor;
+import org.xcore.plugin.concurrent.RealStorageExecutor;
 import org.xcore.plugin.model.PlayerData;
 import org.xcore.plugin.rating.ladder.LadderService;
-import org.xcore.plugin.database.repository.PlayerDataRepository;
 import org.xcore.plugin.service.NetworkService;
 import org.xcore.plugin.service.PlayerDisplayService;
 import org.xcore.plugin.service.network.RedisNetworkBackend;
 import org.xcore.plugin.session.Session;
+import org.xcore.plugin.session.SessionFixture;
 import org.xcore.plugin.session.SessionService;
 import org.xcore.plugin.ui.MenuService;
 import org.xcore.protocol.generated.messages.identity.IdentityMessages.PlayerActiveBadgeChangedCommandV1;
@@ -57,7 +56,7 @@ class ModerationTransportHandlerTest {
         NetServer netServer = mock(NetServer.class);
         netServer.admins = mock(Administration.class);
         Vars.netServer = netServer;
-        async = new Async(new StorageExecutor(4), Runnable::run);
+        async = new Async(RealStorageExecutor.create(), Runnable::run);
     }
 
     @AfterEach
@@ -87,14 +86,7 @@ class ModerationTransportHandlerTest {
         playerData.customNickname = "Old";
         playerData.activeBadge = "";
         playerData.badgeSymbolColorMode = "default";
-        Session session = new Session(
-                mock(org.xcore.plugin.config.TomlSecretsConfig.class),
-                mock(Bundle.class),
-                mock(MenuService.class),
-                mock(PlayerDataRepository.class),
-                mock(Player.class),
-                playerData
-        );
+        Session session = SessionFixture.create(mock(Player.class), playerData, mock(MenuService.class));
         when(sessionService.get("uuid-1")).thenReturn(session);
 
         handler.registerListeners();
@@ -133,14 +125,7 @@ class ModerationTransportHandlerTest {
         playerData.uuid = "uuid-1";
         playerData.activeBadge = "old-badge";
         playerData.unlockedBadges = new java.util.HashSet<>();
-        Session session = new Session(
-                mock(org.xcore.plugin.config.TomlSecretsConfig.class),
-                mock(Bundle.class),
-                mock(MenuService.class),
-                mock(PlayerDataRepository.class),
-                mock(Player.class),
-                playerData
-        );
+        Session session = SessionFixture.create(mock(Player.class), playerData, mock(MenuService.class));
         when(sessionService.get("uuid-1")).thenReturn(session);
 
         handler.registerListeners();
@@ -170,7 +155,7 @@ class ModerationTransportHandlerTest {
 
         ModerationTransportHandler handler = new ModerationTransportHandler(
                 network, sessionService, config, playerDisplayService,
-                mock(LadderService.class), new Async(new StorageExecutor(4), deferred),
+                mock(LadderService.class), new Async(RealStorageExecutor.create(), deferred),
                 new org.xcore.plugin.permission.RemoteConsoleScope());
 
         Map<Class<?>, Cons<?>> listeners = new HashMap<>();
@@ -179,14 +164,7 @@ class ModerationTransportHandlerTest {
         PlayerData playerData = new PlayerData();
         playerData.uuid = "uuid-1";
         playerData.activeBadge = "old-badge";
-        Session session = new Session(
-                mock(org.xcore.plugin.config.TomlSecretsConfig.class),
-                mock(Bundle.class),
-                mock(MenuService.class),
-                mock(PlayerDataRepository.class),
-                mock(Player.class),
-                playerData
-        );
+        Session session = SessionFixture.create(mock(Player.class), playerData, mock(MenuService.class));
         when(sessionService.get("uuid-1")).thenReturn(session);
 
         handler.registerListeners();

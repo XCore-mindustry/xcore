@@ -8,6 +8,7 @@ import mindustry.net.NetConnection;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.xcore.plugin.permission.RolesWorld;
 import org.xcore.plugin.config.TomlSecretsConfig;
 import org.xcore.plugin.database.repository.GameDataRepository;
 import org.xcore.plugin.database.repository.PlayerDataRepository;
@@ -22,16 +23,18 @@ import org.xcore.plugin.service.PlayerDisplayService;
 import org.xcore.plugin.service.PlayerProfileSettingsService;
 import org.xcore.plugin.service.moderation.AuditService;
 import org.xcore.plugin.session.Session;
+import org.xcore.plugin.session.SessionFixture;
 import org.xcore.plugin.session.SessionService;
 import org.xcore.plugin.ui.MenuService;
 import org.xcore.plugin.ui.MindustryMenuGateway;
 import org.xcore.plugin.ui.menu.AuditHistoryMenu;
+import org.xcore.plugin.ui.menu.AuditHistoryView;
 import org.xcore.plugin.ui.menu.PlayerMenu;
+import org.xcore.plugin.ui.menu.PlayerMenuFixture;
 
 import java.util.Locale;
 import java.util.stream.Stream;
 
-import org.xcore.plugin.common.StatusEnum;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -57,6 +60,7 @@ class PlayerMenuTest {
     private AuditHistoryMenu auditHistoryMenu;
     private MindustryMenuGateway gateway;
     private MenuService menuService;
+    private PlayerMenuFixture fixture;
     private PlayerMenu playerMenu;
     private Session session;
     private PlayerData targetData;
@@ -84,20 +88,24 @@ class PlayerMenuTest {
         when(bundle.getAvailableLocales()).thenReturn(new Seq<>());
 
         playerDataRepository = mock(PlayerDataRepository.class);
-        auditHistoryMenu = new AuditHistoryMenu(secretsConfig, sessionService, auditService, menuService);
-        auditHistoryMenu.init();
+        auditHistoryMenu = new AuditHistoryMenu(secretsConfig, sessionService, auditService, menuService,
+                mock(org.xcore.plugin.concurrent.Async.class), new AuditHistoryView());
         when(playerDisplayService.resolveBaseName(any(), any())).thenAnswer(invocation -> {
             PlayerData data = invocation.getArgument(0);
             return data.nickname;
         });
 
-        playerMenu = new PlayerMenu(
-                secretsConfig, sessionService,
-                gameDataRepository,
-                bundle,
-                playerDisplayService, profileSettings,
-                auditHistoryMenu,
-                menuService);
+        fixture = new PlayerMenuFixture();
+        fixture.secrets = secretsConfig;
+        fixture.sessions = sessionService;
+        fixture.games = gameDataRepository;
+        fixture.players = playerDataRepository;
+        fixture.bundle = bundle;
+        fixture.display = playerDisplayService;
+        fixture.profileSettings = profileSettings;
+        fixture.auditHistory = auditHistoryMenu;
+        fixture.menus = menuService;
+        playerMenu = fixture.build();
         playerMenu.init();
 
         session = session();
@@ -133,14 +141,9 @@ class PlayerMenuTest {
         MenuService freshMenuService = new MenuService(sessionProvider, gateway);
 
         org.xcore.plugin.concurrent.Async async = mock(org.xcore.plugin.concurrent.Async.class);
-        PlayerMenu asyncMenu = new PlayerMenu(
-                new TomlSecretsConfig(), sessionService,
-                gameDataRepository,
-                bundle,
-                playerDisplayService, profileSettings,
-                auditHistoryMenu,
-                freshMenuService,
-                async);
+        fixture.menus = freshMenuService;
+        fixture.async = async;
+        PlayerMenu asyncMenu = fixture.build();
 
         org.mockito.Mockito.doAnswer(invocation -> {
             Player p = invocation.getArgument(0);
@@ -182,9 +185,9 @@ class PlayerMenuTest {
             callback.accept(invocation.getArgument(0), task.call());
             return null;
         }).when(async).forPlayer(any(), any(), any());
-        PlayerMenu menu = new PlayerMenu(
-                new TomlSecretsConfig(), sessionService, gameDataRepository, playerDataRepository, bundle,
-                playerDisplayService, profileSettings, auditHistoryMenu, menuService, async, sections);
+        fixture.async = async;
+        fixture.sections = sections;
+        PlayerMenu menu = fixture.build();
         when(playerDataRepository.findTopRank(any(), any())).thenReturn(7);
 
         menu.player("viewer-1", targetData);
@@ -327,14 +330,8 @@ class PlayerMenuTest {
 
         when(playerDataRepository.findByUuid("viewer-1")).thenReturn(data);
 
-        Session session = new Session(
-                new TomlSecretsConfig(),
-                mock(Bundle.class),
-                menuService,
-                playerDataRepository,
-                player,
-                data
-        );
+        Session session = SessionFixture.create(player, data, menuService, playerDataRepository);
+        session.permissions = RolesWorld.permissionsFor(session);
 
         Localization localization = mock(Localization.class);
         when(localization.t(anyString())).thenAnswer(invocation -> invocation.getArgument(0));
@@ -342,7 +339,6 @@ class PlayerMenuTest {
         when(localization.format(anyString())).thenAnswer(invocation -> invocation.getArgument(0));
         when(localization.format(anyString(), anyMap())).thenAnswer(invocation -> invocation.getArgument(0));
         when(localization.getLocale()).thenReturn(Locale.US);
-        when(localization.getLanguageName(anyString(), anyString())).thenReturn("English");
         session.localization = localization;
 
         return session;
@@ -367,14 +363,8 @@ class PlayerMenuTest {
         data.activeBadge = "";
         data.badgeSymbolColorMode = "default";
 
-        Session s = new Session(
-                new TomlSecretsConfig(),
-                mock(Bundle.class),
-                menuService,
-                playerDataRepository,
-                player,
-                data
-        );
+        Session s = SessionFixture.create(player, data, menuService, playerDataRepository);
+        s.permissions = RolesWorld.permissionsFor(s);
 
         Localization localization = mock(Localization.class);
         when(localization.t(anyString())).thenAnswer(invocation -> invocation.getArgument(0));
@@ -382,7 +372,6 @@ class PlayerMenuTest {
         when(localization.format(anyString())).thenAnswer(invocation -> invocation.getArgument(0));
         when(localization.format(anyString(), anyMap())).thenAnswer(invocation -> invocation.getArgument(0));
         when(localization.getLocale()).thenReturn(Locale.US);
-        when(localization.getLanguageName(anyString(), anyString())).thenReturn("English");
         s.localization = localization;
 
         return s;

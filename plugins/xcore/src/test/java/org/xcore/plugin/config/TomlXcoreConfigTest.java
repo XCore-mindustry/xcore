@@ -94,38 +94,6 @@ class TomlXcoreConfigTest {
     }
 
     @Test
-    @DisplayName("normalize repairs null nested sections")
-    void normalize_repairsNullNestedSections() {
-        TomlXcoreConfig toml = new TomlXcoreConfig();
-        toml.server = null;
-        toml.paths = null;
-        toml.discord = null;
-        toml.transport = null;
-        toml.runtime = null;
-        toml.eventHub = null;
-        toml.telemetry = null;
-        toml.translation = null;
-        toml.announcements = null;
-
-        toml.normalize();
-
-        assertThat(toml.server).isNotNull();
-        assertThat(toml.paths).isNotNull();
-        assertThat(toml.discord).isNotNull();
-        assertThat(toml.transport).isNotNull();
-        assertThat(toml.runtime).isNotNull();
-        assertThat(toml.eventHub).isNotNull();
-        assertThat(toml.telemetry).isNotNull();
-        assertThat(toml.translation).isNotNull();
-        assertThat(toml.announcements).isNotNull();
-
-        assertThat(toml.server.name).isEqualTo("server");
-        assertThat(toml.transport.redis.url).isEqualTo("redis://127.0.0.1:6379");
-        assertThat(toml.translation.pipeline).containsExactly("google");
-        assertThat(toml.announcements.messages).containsExactly("announcement-hub", "announcement-discord", "announcement-help", "announcement-report");
-    }
-
-    @Test
     @DisplayName("normalize converts blank optional strings to null")
     void normalize_convertsBlankOptionalStringsToNull() {
         TomlXcoreConfig toml = new TomlXcoreConfig();
@@ -139,13 +107,9 @@ class TomlXcoreConfigTest {
     }
 
     @Test
-    @DisplayName("normalize repairs autoStartGamemode when null or blank and normalizes case")
+    @DisplayName("normalize repairs a blank autoStartGamemode and normalizes case")
     void normalize_repairsAutoStartGamemode() {
         TomlXcoreConfig toml = new TomlXcoreConfig();
-        toml.server.autoStartGamemode = null;
-        toml.normalize();
-        assertThat(toml.server.autoStartGamemode).isEqualTo("survival");
-
         toml.server.autoStartGamemode = "   ";
         toml.normalize();
         assertThat(toml.server.autoStartGamemode).isEqualTo("survival");
@@ -201,33 +165,4 @@ class TomlXcoreConfigTest {
         assertThat(toml.translation.pipeline).containsExactly("google");
     }
 
-    @Test
-    @DisplayName("normalize repairs null redis nested sections")
-    void normalize_repairsNullRedisNestedSections() {
-        TomlXcoreConfig toml = new TomlXcoreConfig();
-        toml.transport.redis.reclaim = null;
-        toml.transport.redis.dlq = null;
-
-        toml.normalize();
-
-        assertThat(toml.transport.redis.reclaim).isNotNull();
-        assertThat(toml.transport.redis.reclaim.enabled).isTrue();
-        assertThat(toml.transport.redis.dlq).isNotNull();
-        assertThat(toml.transport.redis.dlq.prefix).isEqualTo("xcore:dlq");
-    }
-
-    @Test
-    @DisplayName("normalize repairs null translation nested sections")
-    void normalize_repairsNullTranslationNestedSections() {
-        TomlXcoreConfig toml = new TomlXcoreConfig();
-        toml.translation.cache = null;
-        toml.translation.metrics = null;
-        toml.translation.llm = null;
-
-        toml.normalize();
-
-        assertThat(toml.translation.cache).isNotNull();
-        assertThat(toml.translation.metrics).isNotNull();
-        assertThat(toml.translation.llm).isNotNull();
-    }
 }

@@ -9,7 +9,8 @@ import jakarta.inject.Singleton;
 import mindustry.Vars;
 import mindustry.gen.AdminRequestCallPacket;
 import mindustry.net.ArcNetProvider;
-import org.xcore.plugin.event.NetEventService;
+import org.xcore.plugin.event.net.admin.AdminRequestHandler;
+import org.xcore.plugin.event.net.chat.ChatMessageHandler;
 import org.xcore.plugin.service.ServerDiscoveryService;
 
 import java.io.IOException;
@@ -20,12 +21,15 @@ import static mindustry.Vars.netServer;
 @Singleton
 public class RuntimeHookRegistrar {
 
-    private final NetEventService netEvents;
+    private final ChatMessageHandler chatMessageHandler;
+    private final AdminRequestHandler adminRequestHandler;
     private final ServerDiscoveryService discoveryService;
 
     @Inject
-    public RuntimeHookRegistrar(NetEventService netEvents, ServerDiscoveryService discoveryService) {
-        this.netEvents = netEvents;
+    public RuntimeHookRegistrar(ChatMessageHandler chatMessageHandler, AdminRequestHandler adminRequestHandler,
+                                ServerDiscoveryService discoveryService) {
+        this.chatMessageHandler = chatMessageHandler;
+        this.adminRequestHandler = adminRequestHandler;
         this.discoveryService = discoveryService;
     }
 
@@ -47,7 +51,7 @@ public class RuntimeHookRegistrar {
             });
         });
 
-        netServer.admins.addChatFilter(netEvents::chat);
-        Vars.net.handleServer(AdminRequestCallPacket.class, netEvents::adminRequest);
+        netServer.admins.addChatFilter(chatMessageHandler::handle);
+        Vars.net.handleServer(AdminRequestCallPacket.class, adminRequestHandler::handle);
     }
 }

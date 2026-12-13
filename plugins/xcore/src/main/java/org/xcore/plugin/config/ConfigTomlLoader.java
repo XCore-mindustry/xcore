@@ -1,6 +1,7 @@
 package org.xcore.plugin.config;
 
 import arc.files.Fi;
+import com.fasterxml.jackson.annotation.Nulls;
 import tools.jackson.core.JacksonException;
 import tools.jackson.dataformat.toml.TomlMapper;
 
@@ -22,6 +23,15 @@ import java.nio.file.Files;
 public final class ConfigTomlLoader {
     private static final String XCORE_TOML = "xcore.toml";
     private static final String SECRETS_TOML = "secrets.toml";
+
+    /**
+     * Jackson binds {@code key = ""} on a table or list field to null; skipping that null keeps the
+     * field default, which is what the file means. Bare {@code channel_id = 123} needs no help: an
+     * integer binds to the String field as its exact digits.
+     */
+    private static final TomlMapper MAPPER = PluginConfigLoader.lenientTomlMapper().rebuild()
+            .changeDefaultNullHandling(nulls -> nulls.withValueNulls(Nulls.SKIP))
+            .build();
 
     private ConfigTomlLoader() {
     }
@@ -121,15 +131,18 @@ public final class ConfigTomlLoader {
     public static LoadResult<TomlSecretsConfig> loadTomlSecretsConfig(String globalConfigDirectory) {
         Fi tomlFile = resolveSecretsToml(globalConfigDirectory);
         if (tomlFile.exists()) {
-            TomlSecretsConfig toml = readToml(tomlFile, TomlSecretsConfig.class);
-            toml.normalize();
-            return new LoadResult<>(toml, Source.TOML, tomlFile);
+            return new LoadResult<>(readSecretsToml(tomlFile), Source.TOML, tomlFile);
         }
 
         ConfigTomlTemplateWriter.writeDefaultSecretsToml(tomlFile);
-        TomlSecretsConfig toml = readToml(tomlFile, TomlSecretsConfig.class);
-        toml.normalize();
-        return new LoadResult<>(toml, Source.DEFAULT_TEMPLATE, tomlFile);
+        return new LoadResult<>(readSecretsToml(tomlFile), Source.DEFAULT_TEMPLATE, tomlFile);
+    }
+
+    /** Parses and normalizes an existing file without creating templates or writing anything. */
+    public static TomlSecretsConfig readSecretsToml(Fi file) {
+        TomlSecretsConfig config = readToml(file, TomlSecretsConfig.class);
+        config.normalize();
+        return config;
     }
 
     // ------------------------------------------------------------------
@@ -144,100 +157,10 @@ public final class ConfigTomlLoader {
 
     private static <T> T readToml(Fi file, Class<T> type) {
         try {
-            TomlMapper mapper = createTomlMapper();
-            String content = Files.readString(file.file().toPath());
-            if (type == TomlXcoreConfig.class) {
-                content = quoteBareDiscordChannelId(content);
-            }
-            return mapper.readValue(content, type);
+            return MAPPER.readValue(Files.readString(file.file().toPath()), type);
         } catch (IOException | JacksonException e) {
             throw new IllegalStateException(
                     "Failed to read TOML from " + file.absolutePath() + ": " + e.getMessage(), e);
         }
-    }
-
-    private static String quoteBareDiscordChannelId(String content) {
-        StringBuilder output = new StringBuilder(content.length() + 2);
-        boolean discordSection = false;
-        int index = 0;
-        while (index < content.length()) {
-            int lineStart = index;
-            while (index < content.length() && content.charAt(index) != '\n' && content.charAt(index) != '\r') {
-                index++;
-            }
-
-            String line = content.substring(lineStart, index);
-            String trimmed = line.trim();
-            if (trimmed.startsWith("[") && trimmed.endsWith("]")) {
-                discordSection = "[discord]".equals(trimmed);
-            }
-            output.append(discordSection ? quoteBareChannelIdLine(line) : line);
-
-            if (index < content.length()) {
-                char current = content.charAt(index++);
-                output.append(current);
-                if (current == '\r' && index < content.length() && content.charAt(index) == '\n') {
-                    output.append(content.charAt(index++));
-                }
-            }
-        }
-        return output.toString();
-    }
-
-    private static String quoteBareChannelIdLine(String line) {
-        int keyStart = firstNonWhitespace(line, 0);
-        String key = "channel_id";
-        if (!line.startsWith(key, keyStart)) {
-            return line;
-        }
-
-        int cursor = firstNonWhitespace(line, keyStart + key.length());
-        if (cursor >= line.length() || line.charAt(cursor) != '=') {
-            return line;
-        }
-
-        int valueStart = firstNonWhitespace(line, cursor + 1);
-        if (valueStart >= line.length()) {
-            return line;
-        }
-        char firstValue = line.charAt(valueStart);
-        if (firstValue == '"' || firstValue == '\'') {
-            return line;
-        }
-
-        int valueEnd = valueStart;
-        while (valueEnd < line.length()) {
-            char ch = line.charAt(valueEnd);
-            if (ch < '0' || ch > '9') {
-                break;
-            }
-            valueEnd++;
-        }
-        if (valueEnd == valueStart) {
-            return line;
-        }
-
-        int suffixStart = firstNonWhitespace(line, valueEnd);
-        if (suffixStart < line.length() && line.charAt(suffixStart) != '#') {
-            return line;
-        }
-
-        return line.substring(0, valueStart)
-                + '"'
-                + line.substring(valueStart, valueEnd)
-                + '"'
-                + line.substring(valueEnd);
-    }
-
-    private static int firstNonWhitespace(String value, int start) {
-        int index = start;
-        while (index < value.length() && Character.isWhitespace(value.charAt(index))) {
-            index++;
-        }
-        return index;
-    }
-
-    private static TomlMapper createTomlMapper() {
-        return PluginConfigLoader.lenientTomlMapper();
     }
 }

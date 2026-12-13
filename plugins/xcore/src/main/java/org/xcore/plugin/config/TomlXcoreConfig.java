@@ -10,9 +10,9 @@ import java.util.Set;
  * Pure-data DTO for the server-local {@code xcore.toml} configuration.
  * Mirrors the TOML section structure with sane defaults.
  *
- * <p>Normalization repairs null nested objects and collections, converts blank
- * optional strings to defaults or null where appropriate, and enforces positive
- * numeric defaults.</p>
+ * <p>Each default lives in its field initializer. {@link ConfigTomlLoader} keeps it when the
+ * file leaves a key out or blanks a table, and {@code normalize()} restores it when the file
+ * gives a blank string or a number out of range. Blank optional strings become null.</p>
  */
 public class TomlXcoreConfig implements SelfNormalizing {
 
@@ -28,7 +28,7 @@ public class TomlXcoreConfig implements SelfNormalizing {
 
         /** A misspelt owner would let both the map lifecycle and the satellite write history, so it stops the boot. */
         public void normalize() {
-            historyOwner = historyOwner == null || historyOwner.isBlank() ? "map" : historyOwner.trim().toLowerCase(Locale.ROOT);
+            historyOwner = historyOwner.isBlank() ? new StatisticsConfig().historyOwner : historyOwner.trim().toLowerCase(Locale.ROOT);
             if (!historyOwner.equals("map") && !historyOwner.equals("external")) {
                 throw new IllegalArgumentException("statistics.history_owner must be \"map\" or \"external\", not \""
                         + historyOwner + "\"");
@@ -47,44 +47,11 @@ public class TomlXcoreConfig implements SelfNormalizing {
     public PermissionsConfig permissions = new PermissionsConfig();
 
     public void normalize() {
-        if (statistics == null) statistics = new StatisticsConfig();
-        if (server == null) {
-            server = new ServerConfig();
-        }
-        if (paths == null) {
-            paths = new PathsConfig();
-        }
-        if (discord == null) {
-            discord = new DiscordConfig();
-        }
-        if (transport == null) {
-            transport = new TransportConfig();
-        }
-        if (runtime == null) {
-            runtime = new RuntimeConfig();
-        }
-        if (eventHub == null) {
-            eventHub = new EventHubConfig();
-        }
-        if (telemetry == null) {
-            telemetry = new TelemetryConfig();
-        }
-        if (translation == null) {
-            translation = new TranslationConfig();
-        }
-        if (announcements == null) {
-            announcements = new AnnouncementConfig();
-        }
-        if (permissions == null) {
-            permissions = new PermissionsConfig();
-        }
-
         statistics.normalize();
         server.normalize();
         paths.normalize();
         discord.normalize();
         transport.normalize();
-        runtime.normalize();
         telemetry.normalize();
         translation.normalize();
         announcements.normalize();
@@ -121,30 +88,24 @@ public class TomlXcoreConfig implements SelfNormalizing {
         public String ingressFailureMode = "closed";
 
         public void normalize() {
-            if (name == null || name.isBlank()) {
-                name = "server";
+            ServerConfig defaults = new ServerConfig();
+            if (name.isBlank()) {
+                name = defaults.name;
             }
-            if (displayName == null || displayName.isBlank()) {
-                displayName = "";
+            if (displayName.isBlank()) {
+                displayName = defaults.displayName;
             }
+            // normalize() runs again on a loaded config, so the null it leaves here must be accepted.
             if (publicHostOverride != null && publicHostOverride.isBlank()) {
                 publicHostOverride = null;
             }
-            if (autoStartGamemode == null || autoStartGamemode.isBlank()) {
-                autoStartGamemode = "survival";
-            } else {
-                autoStartGamemode = autoStartGamemode.trim().toLowerCase();
-            }
+            autoStartGamemode = autoStartGamemode.isBlank() ? defaults.autoStartGamemode : autoStartGamemode.trim().toLowerCase();
             if (ingressHandshakeBudgetMillis <= 0) {
-                ingressHandshakeBudgetMillis = 2000;
+                ingressHandshakeBudgetMillis = defaults.ingressHandshakeBudgetMillis;
             }
-            if (ingressFailureMode == null || ingressFailureMode.isBlank()) {
-                ingressFailureMode = "closed";
-            } else {
-                ingressFailureMode = ingressFailureMode.trim().toLowerCase();
-                if (!ingressFailureMode.equals("closed") && !ingressFailureMode.equals("open")) {
-                    ingressFailureMode = "closed";
-                }
+            ingressFailureMode = ingressFailureMode.trim().toLowerCase();
+            if (!ingressFailureMode.equals("closed") && !ingressFailureMode.equals("open")) {
+                ingressFailureMode = defaults.ingressFailureMode;
             }
         }
 
@@ -172,11 +133,7 @@ public class TomlXcoreConfig implements SelfNormalizing {
         public String channelId = "0";
 
         public void normalize() {
-            if (channelId == null || channelId.isBlank()) {
-                channelId = "0";
-            } else {
-                channelId = channelId.trim();
-            }
+            channelId = channelId.isBlank() ? new DiscordConfig().channelId : channelId.trim();
         }
 
         public long channelIdAsLong() {
@@ -199,9 +156,6 @@ public class TomlXcoreConfig implements SelfNormalizing {
         public RedisConfig redis = new RedisConfig();
 
         public void normalize() {
-            if (redis == null) {
-                redis = new RedisConfig();
-            }
             redis.normalize();
         }
     }
@@ -214,20 +168,15 @@ public class TomlXcoreConfig implements SelfNormalizing {
         public DlqConfig dlq = new DlqConfig();
 
         public void normalize() {
-            if (url == null || url.isBlank()) {
-                url = "redis://127.0.0.1:6379";
+            RedisConfig defaults = new RedisConfig();
+            if (url.isBlank()) {
+                url = defaults.url;
             }
-            if (groupPrefix == null || groupPrefix.isBlank()) {
-                groupPrefix = "xcore:cg";
+            if (groupPrefix.isBlank()) {
+                groupPrefix = defaults.groupPrefix;
             }
-            if (consumerName == null || consumerName.isBlank()) {
-                consumerName = "xcore-node";
-            }
-            if (reclaim == null) {
-                reclaim = new ReclaimConfig();
-            }
-            if (dlq == null) {
-                dlq = new DlqConfig();
+            if (consumerName.isBlank()) {
+                consumerName = defaults.consumerName;
             }
             reclaim.normalize();
             dlq.normalize();
@@ -240,11 +189,12 @@ public class TomlXcoreConfig implements SelfNormalizing {
         public int batch = 50;
 
         public void normalize() {
+            ReclaimConfig defaults = new ReclaimConfig();
             if (minIdleMs < 0) {
-                minIdleMs = 15000;
+                minIdleMs = defaults.minIdleMs;
             }
             if (batch <= 0) {
-                batch = 50;
+                batch = defaults.batch;
             }
         }
     }
@@ -255,11 +205,12 @@ public class TomlXcoreConfig implements SelfNormalizing {
         public String prefix = "xcore:dlq";
 
         public void normalize() {
+            DlqConfig defaults = new DlqConfig();
             if (maxDeliveryAttempts <= 0) {
-                maxDeliveryAttempts = 3;
+                maxDeliveryAttempts = defaults.maxDeliveryAttempts;
             }
-            if (prefix == null || prefix.isBlank()) {
-                prefix = "xcore:dlq";
+            if (prefix.isBlank()) {
+                prefix = defaults.prefix;
             }
         }
     }
@@ -267,15 +218,6 @@ public class TomlXcoreConfig implements SelfNormalizing {
     public static class RuntimeConfig {
         public Set<String> disabledCommands = new HashSet<>();
         public Set<String> disabledFeatures = new HashSet<>();
-
-        public void normalize() {
-            if (disabledCommands == null) {
-                disabledCommands = new HashSet<>();
-            }
-            if (disabledFeatures == null) {
-                disabledFeatures = new HashSet<>();
-            }
-        }
     }
 
     public static class EventHubConfig {
@@ -293,23 +235,24 @@ public class TomlXcoreConfig implements SelfNormalizing {
         public int maxUncompressedSnapshotBytes = 524288;
 
         public void normalize() {
+            TelemetryConfig defaults = new TelemetryConfig();
             if (nodeId != null && nodeId.isBlank()) {
                 nodeId = null;
             }
             if (publishIntervalMs <= 0) {
-                publishIntervalMs = 15000;
+                publishIntervalMs = defaults.publishIntervalMs;
             }
             if (sampleIntervalMs <= 0) {
-                sampleIntervalMs = 5000;
+                sampleIntervalMs = defaults.sampleIntervalMs;
             }
             if (ttlSeconds <= 0) {
-                ttlSeconds = 60;
+                ttlSeconds = defaults.ttlSeconds;
             }
             if (maxCompressedSnapshotBytes <= 0) {
-                maxCompressedSnapshotBytes = 131072;
+                maxCompressedSnapshotBytes = defaults.maxCompressedSnapshotBytes;
             }
             if (maxUncompressedSnapshotBytes <= 0) {
-                maxUncompressedSnapshotBytes = 524288;
+                maxUncompressedSnapshotBytes = defaults.maxUncompressedSnapshotBytes;
             }
         }
     }
@@ -326,29 +269,8 @@ public class TomlXcoreConfig implements SelfNormalizing {
         public TranslationChannelsConfig channels = new TranslationChannelsConfig();
 
         public void normalize() {
-            if (pipeline == null || pipeline.isEmpty()) {
-                pipeline = new ArrayList<>(List.of("google"));
-            }
-            if (cache == null) {
-                cache = new CacheConfig();
-            }
-            if (metrics == null) {
-                metrics = new MetricsConfig();
-            }
-            if (llm == null) {
-                llm = new LlmConfig();
-            }
-            if (delivery == null) {
-                delivery = new TranslationDeliveryConfig();
-            }
-            if (limits == null) {
-                limits = new TranslationLimitsConfig();
-            }
-            if (prefilter == null) {
-                prefilter = new TranslationPrefilterConfig();
-            }
-            if (channels == null) {
-                channels = new TranslationChannelsConfig();
+            if (pipeline.isEmpty()) {
+                pipeline = new TranslationConfig().pipeline;
             }
             cache.normalize();
             metrics.normalize();
@@ -367,17 +289,18 @@ public class TomlXcoreConfig implements SelfNormalizing {
         public int memoryTtlSeconds = 600;
 
         public void normalize() {
+            CacheConfig defaults = new CacheConfig();
             if (ttlSeconds <= 0) {
-                ttlSeconds = 1800;
+                ttlSeconds = defaults.ttlSeconds;
             }
             if (maxTextLength <= 0) {
-                maxTextLength = 500;
+                maxTextLength = defaults.maxTextLength;
             }
             if (memoryEntries < 0) {
-                memoryEntries = 2000;
+                memoryEntries = defaults.memoryEntries;
             }
             if (memoryTtlSeconds <= 0) {
-                memoryTtlSeconds = 600;
+                memoryTtlSeconds = defaults.memoryTtlSeconds;
             }
         }
     }
@@ -399,15 +322,16 @@ public class TomlXcoreConfig implements SelfNormalizing {
         public int lateTranslationMillis = 10000;
 
         public void normalize() {
-            mode = mode == null ? MODE_DEADLINE : mode.trim().toLowerCase(Locale.ROOT).replace('_', '-');
+            TranslationDeliveryConfig defaults = new TranslationDeliveryConfig();
+            mode = mode.trim().toLowerCase(Locale.ROOT).replace('_', '-');
             if (!mode.equals(MODE_DEADLINE) && !mode.equals(MODE_ORIGINAL_FIRST) && !mode.equals(MODE_WAIT)) {
-                mode = MODE_DEADLINE;
+                mode = defaults.mode;
             }
             if (deadlineMillis < 0) {
-                deadlineMillis = 1500;
+                deadlineMillis = defaults.deadlineMillis;
             }
             if (lateTranslationMillis < deadlineMillis) {
-                lateTranslationMillis = Math.max(10000, deadlineMillis);
+                lateTranslationMillis = Math.max(defaults.lateTranslationMillis, deadlineMillis);
             }
         }
     }
@@ -423,17 +347,18 @@ public class TomlXcoreConfig implements SelfNormalizing {
         public int requestTimeoutSeconds = 45;
 
         public void normalize() {
+            TranslationLimitsConfig defaults = new TranslationLimitsConfig();
             if (maxConcurrentRequests <= 0) {
-                maxConcurrentRequests = 16;
+                maxConcurrentRequests = defaults.maxConcurrentRequests;
             }
             if (authorBurst <= 0) {
-                authorBurst = 5;
+                authorBurst = defaults.authorBurst;
             }
             if (authorRefillPerMinute <= 0) {
-                authorRefillPerMinute = 30;
+                authorRefillPerMinute = defaults.authorRefillPerMinute;
             }
             if (requestTimeoutSeconds <= 0) {
-                requestTimeoutSeconds = 45;
+                requestTimeoutSeconds = defaults.requestTimeoutSeconds;
             }
         }
     }
@@ -443,19 +368,13 @@ public class TomlXcoreConfig implements SelfNormalizing {
         /** Messages with fewer letters (after colour tags and icons are removed) are not translated. */
         public int minLetters = 2;
         /** Whole messages that read the same in every language, compared case-insensitively. */
-        public List<String> skipWords = new ArrayList<>(defaultSkipWords());
+        public List<String> skipWords = new ArrayList<>(List.of("gg", "ggwp", "wp", "gl", "hf", "glhf", "ok", "okay", "lol",
+                "xd", "afk", "brb", "ez", "rip", "omg", "wtf", "pls", "plz", "thx", "ty", "np"));
 
         public void normalize() {
             if (minLetters < 0) {
-                minLetters = 2;
+                minLetters = new TranslationPrefilterConfig().minLetters;
             }
-            if (skipWords == null) {
-                skipWords = new ArrayList<>(defaultSkipWords());
-            }
-        }
-
-        private static List<String> defaultSkipWords() {
-            return List.of("gg", "ggwp", "wp", "gl", "hf", "glhf", "ok", "okay", "lol", "xd", "afk", "brb", "ez", "rip", "omg", "wtf", "pls", "plz", "thx", "ty", "np");
         }
     }
 
@@ -478,19 +397,15 @@ public class TomlXcoreConfig implements SelfNormalizing {
         ));
 
         public void normalize() {
+            AnnouncementConfig defaults = new AnnouncementConfig();
             if (intervalSeconds <= 0) {
-                intervalSeconds = 360;
+                intervalSeconds = defaults.intervalSeconds;
             }
             if (firstDelaySeconds < 0) {
-                firstDelaySeconds = 120;
+                firstDelaySeconds = defaults.firstDelaySeconds;
             }
-            if (messages == null || messages.isEmpty()) {
-                messages = new ArrayList<>(List.of(
-                        "announcement-hub",
-                        "announcement-discord",
-                        "announcement-help",
-                        "announcement-report"
-                ));
+            if (messages.isEmpty()) {
+                messages = defaults.messages;
             }
         }
     }
@@ -502,7 +417,7 @@ public class TomlXcoreConfig implements SelfNormalizing {
 
         public void normalize() {
             if (minuteBucketTtlSeconds <= 0) {
-                minuteBucketTtlSeconds = 21600;
+                minuteBucketTtlSeconds = new MetricsConfig().minuteBucketTtlSeconds;
             }
         }
     }
@@ -515,11 +430,12 @@ public class TomlXcoreConfig implements SelfNormalizing {
         public boolean stripControlCharacters = true;
 
         public void normalize() {
+            LlmConfig defaults = new LlmConfig();
             if (maxInputChars <= 0) {
-                maxInputChars = 500;
+                maxInputChars = defaults.maxInputChars;
             }
             if (maxOutputChars <= 0) {
-                maxOutputChars = 1200;
+                maxOutputChars = defaults.maxOutputChars;
             }
         }
     }

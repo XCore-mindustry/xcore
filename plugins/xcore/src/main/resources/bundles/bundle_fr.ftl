@@ -5,43 +5,13 @@
 # ==============================================================================
 # General & Help
 # ==============================================================================
-menu-main = Menu principal
 commands-main-description = Ouvre le menu principal interactif.
 menu-main-title = [orange]{ -xcore } — Menu principal
 menu-main-content = Menu principal du serveur
 help-menu = Menu d'aide
 commands-help-description = Ouvre le menu d'aide interactif.
-help-menu-title = [orange]{ -xcore } — Commandes
-help-menu-content =
-    [gray]Page [white]{ $page }[gray]/[white]{ $total }
-    [lightgray]Choisissez une commande pour voir son utilisation détaillée :
-help-menu-button = [accent]/{ $command } [gray]» Description : [white]{ $description }
-help-command-with-overload-count = { $name } sur ({ $count })
-help-command-title = [orange]» Nom : [white]/{ $name }
-help-command-header =
-    [orange]» [accent]Syntaxe : [white]{ $syntax }
-    [orange]» [accent]Infos : [lightgray]{ $description }
-help-aliases = [orange]» [accent]Alias : [white]{ $aliases }
-help-args-title = [orange]» [accent]Arguments :
-help-usages-title = [orange]» [accent]Utilisation :
-help-usage-entry = [gray]• [white]{ $syntax }
-help-usage-args-title = [orange]» [accent]Pour [white]{ $syntax }[accent] :
-help-arg-entry = [gray]• [white]{ $arg } [lightgray]- { $description }
-help-no-arguments = [gray]Aucun argument supplémentaire requis.
 help-no-arg-description = Aucune description.
 help-no-description = Aucune description pour cette commande.
-help-legacy-command-content =
-    [orange]» [accent]Commande : [white]/{ $name }
-    [orange]» [accent]Paramètres : [white]{ $params }
-    [orange]» [accent]Infos : [lightgray]{ $description }
-    { "" }
-    [gray](Ancienne commande, informations limitées)
-help-legacy-command-content-no-params =
-    [orange]» [accent]Commande : [white]/{ $name }
-    [orange]» [accent]Infos : [lightgray]{ $description }
-    { "" }
-    [gray](Ancienne commande, informations limitées)
-help-back = [lightgray]« Retour
 
 # ==============================================================================
 # Modern Reactive Help & Commands Guide (xcore-ui)
@@ -204,8 +174,8 @@ private-message-menu-content =
     [white]Page [green]{ $page }[] sur [green]{ $total }[]
     [white]Non lus : [accent]{ $unread }[]
 private-message-menu-empty = [lightgray]Votre boîte de réception est vide.
-private-message-menu-entry-unread = [accent]Non lu[] [white]{ $author } [gray]#{ $pid }[] [lightgray]({ $time })[]: [white]{ $message }
-private-message-menu-entry-read = [gray]Lu[] [white]{ $author } [gray]#{ $pid }[] [lightgray]({ $time })[]: [white]{ $message }
+private-message-menu-entry-unread = [accent]Non lu[][white] { $author }[gray] #{ $pid }[][lightgray] ({ $time }):[white] { $message }
+private-message-menu-entry-read = [gray]Lu[][white] { $author }[gray] #{ $pid }[][lightgray] ({ $time }):[white] { $message }
 private-message-details-title = [orange]{ -xcore } — Message
 private-message-details-content =
     [white]De : [accent]{ $author } [gray]#{ $pid }[]
@@ -235,9 +205,7 @@ private-message-compose-body-message = Saisissez un message privé pour [accent]
 # Authentication & Admin Access
 # ==============================================================================
 commands-login-description = Active les droits d'admin si l'un de vos rôles sur ce serveur permet une connexion staff.
-commands-login-incorrect-password = [scarlet]⚠ Mot de passe incorrect !
 commands-login-success = [green]Droits d'admin accordés.
-commands-login-confirmed = [green]Accès admin Discord confirmé.
 commands-login-admin-password-created =
     [green]Mot de passe admin créé.
     [red]N'oubliez pas votre mot de passe ! Sinon, il faudra demander à un administrateur principal de le réinitialiser.
@@ -408,36 +376,8 @@ votekick-success =
 # Maps & RTV
 # ==============================================================================
 commands-map-description = Statistiques d'une carte précise.
-commands-map-title = [orange]{ -xcore } — Carte
-commands-map-content =
-    [gray]━━━━━━━━━━━━━━━━━━━━━━━━━[]
-    [white]{ $name }[] [sky]{ $authorLabel }[]
-    [lightgray]{ $description }[]
-    [gray]━━━━━━━━━━━━━━━━━━━━━━━━━[]
-    { "" }
-    [accent]■ Aperçu[]
-    [gray]Taille : [white]{ $width }x{ $height } [darkgray]|[gray] Votes : [lime]+{ $like } [darkgray]/[scarlet] -{ $dislike }[]
-    { "" }
-    [accent]■ Activité[]
-    [gray]Parties au total : [white]{ $played } [darkgray]|[gray] Cette année : [white]{ $playedYear }[]
-    [gray]Dernière partie : [white]{ $lastPlayed }[]
-    [gray]Popularité : [white]{ $popularity } [darkgray]|[gray] Intérêt : [white]{ $interest } [darkgray]|[gray] Réputation : [white]{ $reputation }[]
-    { "" }
-    [accent]■ Durée des parties[]
-    [gray]Min : [white]{ $min } [darkgray]|[gray] Moy. : [white]{ $avg } [darkgray]|[gray] Max : [white]{ $max }[]
 commands-maps-description = Liste de toutes les cartes de ce serveur.
-commands-maps-title = [orange]{ -xcore } — Cartes
-commands-maps-content =
-    [gray]Carte actuelle : [accent]{ $current }[]
-    [white]Page [green]{ $page }[] sur [green]{ $total }[]
-commands-maps-current-row = { $name } ★
 commands-maps-text-description = Liste de toutes les cartes de ce serveur.
-commands-maps-text-start-content =
-    [accent]Carte actuelle : []{ $name }[white]
-    [orange][gold]Liste des cartes [lightgray]{ $page }[gray]/[lightgray]{ $total }
-commands-maps-text-content =
-    { "" }
-    { $index }. [orange] - [white]{ $name }[orange] | [green]{ $reputation }[orange] | [white]{ $width }x{ $height }[orange] | [white]{ $lastPlayed }[orange] | Par : [sky]{ $author }
 commands-artv-description = Change de carte immédiatement.
 commands-artv-map-skipped = { $nickname }[accent] a passé la carte. Carte suivante : { $name }.
 commands-artv-event-skipped = { $nickname }[accent] a passé l'événement. Événement suivant : { $name }.
@@ -460,8 +400,6 @@ map-vote-like = [green]👍 J'aime
 map-vote-dislike = [red]👎 Je n'aime pas
 map-vote-like-selected = [gray]Vous l'avez aimée
 map-vote-dislike-selected = [gray]Vous ne l'avez pas aimée
-map-rtv = [orange]Vote
-map-artv = [red]Changement immédiat
 map-maps = Cartes
 map-maps-back = Retour à la liste des cartes
 current-map = Carte actuelle
@@ -534,36 +472,11 @@ vnw-obsolete = [lightgray]La vague [orange]{ $wave }[lightgray] a déjà commenc
 commands-player-description = Affiche les statistiques d'un joueur.
 commands-settings-description = Ouvre vos paramètres de joueur.
 player-menu-player = Joueur
-player-menu-player-title = [orange]{ -xcore } — Statistiques du joueur
-player-menu-player-content =
-    [gray]━━━━━━━━━━━━━━━━━━━━━━━━━[]
-    [white]{ $customNickname }[] [gray]#{ $pid }[]
-    [lightgray]{ $description }[]
-    [gray]━━━━━━━━━━━━━━━━━━━━━━━━━[]
-    { "" }
-    [accent]■ Profil[]
-    [gray]Nom : [white]{ $nickname } [darkgray]|[gray] Admin : [lime]{ $admin }[]
-    [gray]Badge : [white]{ $activeBadge } [darkgray]|[gray] Système : [coral]{ $systemBadge }[]
-    [gray]Inscrit le : [white]{ $accountCreated }[]
-    { "" }
-    [accent]■ Classements[]
-    [gray]Temps de jeu : [white]{ $totalPlayTime }[]
-    [gray]MiniPvP : [sky]{ $pvpRating } [darkgray]|[gray] Ancien Hexed : [sky]{ $hexedRankName } [gray]({ $hexedPoints } pts) [darkgray]|[gray] Top : [accent]{ $hexedTopRank }[]
-    { "" }
-    [accent]■ Parties : [white]{ $gamesPlayed } [gray]jouées [darkgray]|[lime] { $gamesWon } [gray]victoires [darkgray]|[sky] { $winRate }% [gray]de victoires[]
-    [gray]• [white]PvP : { $pvpSummary }[]
-    [gray]• [white]Survie : { $survivalSummary }[]
-    [gray]• [white]Ancien Hexed : { $hexedSummary }[]
-    { "" }
-    [accent]■ Efficacité au combat[]
-    [gray]Blocs (Construits/Démontés/Détruits) : [lime]{ $blocksBuilt } [darkgray]/ [orange]{ $blocksDeconstructed } [darkgray]/ [scarlet]{ $blocksDestroyed }[]
 
 # Modern Player Stats UI
 player-stats-title = [orange]{ -xcore } — Profil du joueur
 player-stats-tab-overview = Aperçu
 player-stats-tab-stats = Stats
-player-stats-tab-matches = Parties
-player-stats-tab-blocks = Blocs
 player-stats-tab-players = En ligne ({ $count })
 
 player-stats-status-online = [lime]● En ligne[]
@@ -574,7 +487,6 @@ player-stats-no-stats = [gray]Aucune donnée de partie enregistrée.[]
 player-stats-filter-all = Filtre : Tous
 player-stats-filter-admins = Filtre : Admins uniquement
 player-stats-filter-non-admins = Filtre : Non-admins
-player-stats-refresh = Actualiser
 player-stats-max-rank = [gold]★ RANG MAXIMAL ATTEINT ★[]
 player-stats-max-league = [gold]★ LIGUE MAXIMALE ATTEINTE ★[]
 player-stats-hexed-wins-left = [lightgray]{ $wins } victoires avant [white]{ $rank }[]
@@ -600,37 +512,11 @@ player-stats-hexed-points = [gray]({ $points } pts)[]
 player-stats-btn-settings = Paramètres
 player-stats-btn-matches = Matchs
 player-stats-btn-audit = Historique
-player-stats-btn-players = En ligne
-player-stats-btn-close = Fermer
-player-stats-admin-tag = [coral]<Admin>[]
 player-menu-players = Joueurs en ligne
 player-menu-players-title = [orange]{ -xcore } — Joueurs en ligne
-player-menu-players-content = [white]Page [green]{ $page }[] sur [green]{ $total }[]
 player-menu-players-empty = Aucun joueur en ligne
-player-menu-players-row = [white]{ $nickname } [gray](PID : { $pid })[]
-player-menu-settings = Paramètres
 player-menu-settings-title = [orange]{ -xcore } — Paramètres du joueur
-player-menu-settings-content =
-    [gray]━━━━━━━━━━━━━━━━━━━━━━━━━[]
-    [white]{ $displayNickname }[] [gray]#{ $pid }[]
-    [lightgray]{ $description }[]
-    [gray]━━━━━━━━━━━━━━━━━━━━━━━━━[]
-    { "" }
-    [accent]■ Profil[]
-    [gray]Nom : [white]{ $nickname } [darkgray]|[gray] Affiché : [lime]{ $customNickname }[]
-    [gray]Badge : [white]{ $activeBadge } [darkgray]|[gray] Système : [coral]{ $systemBadge }[]
-    { "" }
-    [accent]■ Visibilité[]
-    [gray]Classement : [white]{ $leaderboard }[]
-    { "" }
-    [accent]■ Chat[]
-    [gray]Global : [white]{ $globalChat } [darkgray]|[gray] Discord : [white]{ $discordRelay }[]
-    [gray]Traducteur : [white]{ $translatorLanguage }[]
-    { "" }
-    [accent]■ Localisation[]
-    [gray]Langue : [white]{ $language }[]
 player-menu-settings-chat = Paramètres du chat
-player-menu-settings-chat-title = [orange]{ -xcore } — Paramètres du chat
 
 # Modern Player Settings Form
 player-settings-tab-profile = Profil
@@ -656,7 +542,6 @@ player-settings-leaderboard = Afficher le classement
 player-settings-language = Langue
 player-settings-saved = [lime]Paramètres enregistrés ![]
 player-settings-reset-feedback = [lightgray]Pseudo personnalisé réinitialisé.[]
-player-settings-edit-badges = [accent]Modifier[]
 player-settings-tab-language = Langue
 player-settings-identity = Nom et description
 player-settings-interface = Écran
@@ -665,38 +550,11 @@ player-settings-global-chat-hint = Messages des joueurs des autres serveurs XCor
 player-settings-discord-relay-hint = Messages du salon Discord du serveur dans le chat du jeu.
 player-settings-translator-hint = Les messages des autres joueurs sont traduits dans la langue choisie.
 player-settings-language-hint = La langue des menus et des messages du serveur. Auto suit la langue de votre jeu.
-player-menu-settings-chat-content =
-    [gray]━━━━━━━━━━━━━━━━━━━━━━━━━[]
-    [accent]■ Visibilité du chat[]
-    [gray]Chat global : [white]{ $globalChat }[]
-    [gray]Relais Discord : [white]{ $discordRelay }[]
-    { "" }
-    [accent]■ Traduction[]
-    [gray]Langue du traducteur : [white]{ $translatorLanguage }[]
-player-menu-settings-translator-title = [orange]{ -xcore } — Choix de la langue du traducteur
-player-menu-settings-language-title = [orange]{ -xcore } — Choix de la langue
 player-menu-settings-customNickname = Modifier le nom
-player-menu-settings-customNickname-title = [orange]{ -xcore } — Modifier le nom
 player-menu-settings-customNickname-message = [lightgray]Laissez vide pour réinitialiser
 player-menu-settings-customNickname-reset = [scarlet]Réinitialiser le nom
 player-menu-settings-description = Modifier la description
-player-menu-settings-description-title = [orange]{ -xcore } — Modifier la description
-player-menu-settings-badges = Badges
-player-menu-settings-global-chat-on = [green]Chat global
-player-menu-settings-global-chat-off = [red]Chat global
-player-menu-settings-discord-relay-on = [green]Relais Discord
-player-menu-settings-discord-relay-off = [red]Relais Discord
-audit-menu-open = Historique
 audit-menu-actions-open = Actions
-audit-menu-history-title = [orange]{ -xcore } — Historique
-audit-menu-history-content =
-    [gray]━━━━━━━━━━━━━━━━━━━━━━━━━[]
-    [white]{ $player }[] [gray]#{ $pid }[]
-    [gray]Entrées affichées : [accent]{ $entriesShown }[]
-    [gray]{ $pageState } [darkgray]|[] { $nextState }
-    [lightgray]{ $hint }[]
-audit-menu-history-page-first = Entrées récentes
-audit-menu-history-page-older = Entrées plus anciennes
 audit-menu-tab-sanctions = Sanctions reçues
 audit-menu-tab-actions = Actions effectuées
 audit-menu-filter-all = Toutes
@@ -718,43 +576,13 @@ audit-menu-section-time = Temps
 audit-menu-field-occurred = Quand
 audit-menu-field-duration = Durée
 audit-menu-field-expires = Expire
-audit-menu-btn-revoke = Lever la sanction
-audit-menu-revoke-success = Sanction levée.
 audit-menu-status-active = ACTIVE
 audit-menu-status-expired = EXPIRÉE
 audit-menu-status-permanent = PERMANENTE
-audit-menu-history-more = D'autres entrées sont disponibles
-audit-menu-history-end = Fin de l'historique
 audit-menu-history-empty = Aucune entrée pour ce joueur pour l'instant.
 audit-menu-history-hint = Choisissez une entrée ci-dessous pour voir les détails.
-audit-menu-actions-title = [orange]{ -xcore } — Actions
-audit-menu-actions-content =
-    [gray]━━━━━━━━━━━━━━━━━━━━━━━━━[]
-    [white]{ $player }[] [gray]#{ $pid }[]
-    [gray]Entrées affichées : [accent]{ $entriesShown }[]
-    [gray]{ $pageState } [darkgray]|[] { $nextState }
-    [lightgray]{ $hint }[]
 audit-menu-actions-empty = Aucune action pour ce joueur pour l'instant.
 audit-menu-actions-hint = Choisissez une entrée ci-dessous pour voir ce que ce joueur a fait.
-audit-menu-summary-row = [accent]{ $action }[] [darkgray]•[] [white]{ $actor }[] [gray]— { $reason }
-audit-menu-action-summary-row = [accent]{ $action }[] [darkgray]•[] [white]{ $target }[] [gray]— { $reason }
-audit-menu-details-title = [orange]{ -xcore } — Détails de l'entrée
-audit-menu-details-content =
-    [gray]━━━━━━━━━━━━━━━━━━━━━━━━━[]
-    [white]{ $player }[] [gray]#{ $pid }[]
-    { "" }
-    [accent]■ Événement[]
-    [gray]Action : [white]{ $action }[]
-    [gray]Auteur : [white]{ $actor }[]
-    [gray]Raison : [white]{ $reason }[]
-    { "" }
-    [accent]■ Temps[]
-    [gray]Date : [white]{ $occurredAt }[]
-    [gray]Durée : [white]{ $duration }[]
-    [gray]Expire : [white]{ $expiresAt }[]
-    { "" }
-    [accent]■ Métadonnées[]
-    [gray]ID de l'entrée : [white]{ $auditId }[]
 audit-menu-unknown-actor = Inconnu
 audit-menu-unknown-target = Inconnu
 audit-menu-reason-unspecified = Non précisée
@@ -768,36 +596,12 @@ audit-menu-action-kick = Expulsion
 audit-menu-action-note = Note
 audit-menu-action-quarantine = Quarantaine
 audit-menu-action-unquarantine = Fin de quarantaine
-player-menu-player-max-rank = Rang maximal atteint
-player-menu-player-hexed-progress = [gray]Victoires nécessaires pour [white]{ $nextRankName }[gray] : [accent]{ $requiredPoints }[]
-player-menu-player-pvp-summary = [gray]parties [white]{ $gamesPlayed }[], victoires [lime]{ $gamesWon }[], [sky]{ $winRate }%[]
-player-menu-player-survival-summary = [gray]vagues : max [lime]{ $bestWave }[], moy. [white]{ $averageWave }[] [gray](parties : { $gamesPlayed })[]
-player-menu-player-hexed-summary = [gray]parties [white]{ $gamesPlayed }[], 1re place [lime]{ $gamesWon }[], meilleure place [accent]#{ $bestPlacement }[]
 player-menu-time-days = { $value } j
 player-menu-time-hours = { $value } h
 player-menu-time-minutes = { $value } min
-settings-language-label = Langue : [green]{ $lang }[]
-settings-translator-label = Traducteur : [green]{ $lang }[]
-badge-menu-title = [orange]{ -xcore } — Badges
-badge-menu-content =
-    [white]Badge système : [green]{ $systemBadge }[]
-    [white]Badge actif : [green]{ $activeBadge }[]
-    [white]Couleur du symbole : [green]{ $symbolColorMode }[]
-badge-menu-empty = [lightgray]Vous n'avez encore débloqué aucun badge.
-badge-menu-row = [white]{ $badge }[] [gray]-[] { $description }
-badge-menu-symbol-color-button = Couleur du symbole : [green]{ $mode }[]
-badge-menu-symbol-color-title = [orange]{ -xcore } — Couleur du symbole du badge
-badge-menu-symbol-color-content =
-    [white]Mode actuel : [green]{ $mode }[]
-    [lightgray]Choisissez comment colorer le symbole du badge.
 badge-menu-symbol-color-default = Couleur par défaut du badge
 badge-menu-symbol-color-player-color = Symbole à la couleur du joueur
 badge-menu-symbol-color-player-color-full = Badge entier à la couleur du joueur
-badge-menu-view-all = Voir tous les badges
-badge-menu-all-title = [orange]{ -xcore } — Tous les badges
-badge-menu-all-content = [lightgray]Tous les badges, avec leur statut et leur description.
-badge-menu-all-row = [white]{ $badge }[] [gray]-[] [accent]{ $state }[] [gray]-[] { $description }
-badge-clear-button = Retirer le badge actif
 badge-state-system = Système
 badge-state-system-active = Système actif
 badge-state-active = Actif
@@ -805,10 +609,6 @@ badge-state-unlocked = Débloqué
 badge-state-locked = Verrouillé
 badge-set-success = [accent]Badge actif : [green]{ $badge }[].
 badge-clear-success = [accent]Badge actif retiré.
-badge-grant-success = [accent][green]{ $badge }[] accordé à [green]{ $nickname }[][gray]#{ $pid }[].
-badge-revoke-success = [accent][green]{ $badge }[] retiré à [green]{ $nickname }[][gray]#{ $pid }[].
-badge-already-unlocked = [scarlet]⚠ Le badge [accent]{ $badge }[scarlet] est déjà débloqué.
-badge-not-owned = [scarlet]⚠ Le joueur n'a pas le badge [accent]{ $badge }[scarlet].
 error-badge-not-found = [scarlet]⚠ Le badge [accent]{ $badge }[scarlet] est introuvable.
 error-badge-not-unlocked = [scarlet]⚠ Le badge [accent]{ $badge }[scarlet] n'est pas débloqué.
 error-badge-not-selectable = [scarlet]⚠ Le badge [accent]{ $badge }[scarlet] ne peut pas être choisi manuellement.
@@ -839,75 +639,38 @@ commands-lb-success =
 leaderboard = [blue]Classement
 commands-observer-description = Passe en mode spectateur. Votre unité actuelle est retirée et vous rejoignez l'équipe des spectateurs.
 commands-rank-description = Affiche votre rang ou celui d'un autre joueur.
-commands-rank-content =
-    { $nickname }
-    { $rankTag } [accent]{ $rankName }
-    [gold]Victoires : { $points }/{ $requiredPoints }
 commands-ranks-description = Affiche des informations sur les rangs.
-commands-ranks-content =
-    { $rankTag } [accent]{ $rankName }
-    [gold]Condition : [grey]{ $requiredPoints } [accent]victoires[]
-commands-ranks-footer = Les victoires ne comptent que contre un joueur de votre rang ou d'un rang supérieur.
 commands-top-description = Meilleurs joueurs.
 commands-season-description = Saison classée : temps restant, votre position et les gagnants de la saison précédente.
 commands-matches-description = Vos matchs classés : résultats, variations de classement et vos coéquipiers et adversaires.
 commands-pvp-description = Guide MiniPvP : la manche, les règles du serveur et le fonctionnement du classement.
-commands-top-hexed-content = [orange]{ $index }. { $nickname }[accent] : [blue]{ $rankName } [cyan]{ $points } []victoires
-commands-top-pvp-content = [orange]{ $index }. { $nickname }[accent] : [cyan]{ $rating }
 top-menu-title = [orange]{ -xcore } — Meilleurs joueurs : [accent]{ $category }
-top-menu-content =
-    [lightgray]Choisissez un joueur pour ouvrir son profil.[]
-    [lightgray]Page [green]{ $page }[]/[green]{ $totalPages }[] [gold]•[] [lightgray]Joueurs : [green]{ $totalEntries }[]
-    { $selfRankLine }
 top-menu-empty =
     [accent]Catégorie : [green]{ $category }[]
     [gray]Aucun joueur pour l'instant.
-top-menu-categories-title = [orange]{ -xcore } — Catégorie du classement
-top-menu-categories-content =
-    [lightgray]Choisissez le classement à afficher.[]
-    [lightgray]Actuel : [green]{ $category }[]
-top-menu-category-button = [accent]Catégorie : [green]{ $category }[]
 top-menu-category-mini-pvp = MiniPvP
 top-menu-category-playtime = Temps de jeu
 top-menu-category-hexed = Hexed
-top-menu-self-rank-known = [lightgray]Votre position : [accent]#{ $rank }[]
-top-menu-self-rank-unknown = [lightgray]Votre position : [gray]introuvable[]
-top-menu-entry-mini-pvp = { $rankLabel } { $leagueIcon } [accent]{ $nickname }[] [gray]—[] [sky]{ $value }[]
 top-menu-entry-playtime = { $rankLabel } [accent]{ $nickname }[] [gray]—[] [green]{ $value }[]
 top-menu-entry-hexed = { $rankLabel } [accent]{ $nickname }[] [gray]—[] [violet]{ $rankName }[] [gold]•[] [cyan]{ $value }[]
 top-menu-total-count = { $count } joueurs
-top-menu-btn-find-self = Me trouver
 top-menu-on-this-page = sur cette page
 top-menu-unranked = Vous n'êtes pas encore classé dans cette catégorie
 top-menu-self-rank-line = Votre rang : { $rank }
 top-menu-score-points = { $points } pts
-top-menu-score-minutes = { $time }
 # ==============================================================================
 # Game Modes (Hexed, PvP, Surrender, AI)
 # ==============================================================================
 commands-surrender-description = Abandonner en Hexed. Votre équipe actuelle est détruite, votre unité retirée et vous rejoignez l'équipe des spectateurs.
-commands-surrender-success = [green]Vous avez abandonné et êtes maintenant spectateur
 commands-observer-success = [green]Vous êtes maintenant spectateur
 commands-observer-exit-success = [green]Vous n'êtes plus spectateur
 commands-ai-description = Contrôle l'IA.
-commands-ai-usage = [red]attack(a) []ou [accent]idle(i)
-hexed-popup = [blue]{ DURATION($remaining, style: "timer") }[] avant la fin de la partie.
-hexed-eliminated = { $nickname } [gold]a été [scarlet]éliminé[] !
-hexed-leaderboard-content = [orange]{ $index }. { $nickname }[accent] : [cyan]{ $hexes } [accent]hexagones
 hexed-ranks-newbie = Débutant
 hexed-ranks-regular = Habitué
 hexed-ranks-advanced = Confirmé
 hexed-ranks-veteran = Vétéran
 hexed-ranks-davastator = Dévastateur
 hexed-ranks-the_legend = La Légende
-hexed-game-over-header = Partie terminée. Gagnants :
-hexed-game-over-winner-row =
-    [orange]{ $index }. { $name }[][accent] : [cyan]{ $cores } { $cores ->
-        [one] hexagone
-       *[other] hexagones
-    }
-hexed-game-over-no-winners = Partie terminée. Malheureusement, aucun gagnant n'a été trouvé.
-hexed-game-over-restart = Nouvelle partie dans 10 secondes…
 rating_league_scrap = Ferraille
 rating_league_copper = Cuivre
 rating_league_lead = Plomb
@@ -918,8 +681,6 @@ rating_league_thorium = Thorium
 rating_league_plastanium = Plastanium
 rating_league_phase_fabric = Tissu phasé
 rating_league_surge_alloy = Alliage de surtension
-pvp-team-won = Votre équipe a gagné. Votre classement augmente de { $increased }
-pvp-team-lose = Votre équipe a perdu. Votre classement baisse de { $reduced }
 pvp-match-settlement-win = [accent]■ Résultat : [green]Victoire ![] Votre classement : [stat]{ $oldRating }[] -> [stat]{ $newRating }[] [green](+{ $delta })[] { $leagueIcon } { $leagueName }
 pvp-match-settlement-loss = [accent]■ Résultat : [scarlet]Défaite ![] Votre classement : [stat]{ $oldRating }[] -> [stat]{ $newRating }[] [scarlet]({ $delta })[] { $leagueIcon } { $leagueName }
 pvp-match-settlement-draw = [accent]■ Résultat : [yellow]Égalité ![] Votre classement : [stat]{ $oldRating }[] -> [stat]{ $newRating }[] [yellow]({ $delta })[] { $leagueIcon } { $leagueName }
@@ -964,7 +725,6 @@ prize-status-delivered = livrée
 prize-status-failed = un admin va s'en occuper
 season-menu-empty = Il n'y a pas encore de saisons classées.
 pvp-hud-status = [accent]MiniPvP[] | [stat]En vie :[] { $teams } | [gray]{ $time }[]
-pvp-leaderboard-content = [orange]{ $index }. { $nickname }[accent] :[cyan] { $rating } [accent]points
 pvp-you-spectator = [scarlet]Vous avez été éliminé. Attendez la prochaine partie.
 
 # MiniPvP guide (/pvp info)
@@ -1204,7 +964,6 @@ event-end = L'événement [green]{ $name }[] est terminé !
 # ==============================================================================
 error-access-denied = [scarlet]⚠ Accès refusé.
 error-ip-changed = [scarlet]⚠ Votre adresse IP a changé. Les droits d'admin ont été retirés.
-error-not-enough-params = [scarlet]⚠ Pas assez de paramètres de position.
 error-player-not-found = [scarlet]Joueur introuvable.
 error-player-not-teammate = [scarlet]⚠ Ce joueur n'est pas dans votre équipe.
 error-player-admin = [scarlet]⚠ N'essayez pas d'expulser un admin. ⚠
@@ -1214,31 +973,14 @@ error-playtime-requirement =
         [one] minute
        *[other] minutes
     } pour utiliser cette fonction.
-error-globalchat-total-playtime =
-    [scarlet]⚠ Pour écrire dans le chat global, vous devez avoir joué { $globalChatPlayTime } { $globalChatPlayTime ->
-        [one] minute
-       *[other] minutes
-    }.
-error-votekick-total-playtime =
-    [scarlet]⚠ Pour lancer un vote d'expulsion, vous devez avoir joué { $votekickPlayTime } { $votekickPlayTime ->
-        [one] minute
-       *[other] minutes
-    }.
 error-vote-yourself = [scarlet]⚠ Vous ne pouvez pas voter dans votre propre vote.
 error-vote-in-progress = [scarlet]⚠ Un vote est déjà en cours.
 error-no-voting = [scarlet]⚠ Aucun vote en cours pour le moment.
 error-wave-vote-unavailable = [scarlet]⚠ Lancer une vague plus tôt n'est possible que dans les modes à vagues.
-error-no-map = [scarlet]⚠ Aucune carte définie.
 error-map-not-event = [scarlet]⚠ Cette carte ne fait pas partie de l'événement actuel.
 error-map-not-found = [scarlet]⚠ Carte introuvable ! [accent]Utilisez [cyan]/maps[] pour voir toutes les cartes disponibles.
-error-maps-empty = [scarlet]⚠ La liste des cartes est vide.
 error-event-not-found = [scarlet]⚠ Événement introuvable ! [accent]Utilisez [cyan]/events[] pour voir les événements disponibles.
-error-page-between = [scarlet]⚠ 'page' doit être un nombre entre[orange] 1[] et [orange]{ $totalPages }[].
-error-page-number = [scarlet]'page' doit être un nombre.
-error-wrong-number = [scarlet]⚠ Format de nombre incorrect.
 error-wrong-period-format = [scarlet]⚠ Format de durée incorrect. Exemple : 1h 30m, 30 ({ hours })
-error-invalid-id = [scarlet]⚠ ID de joueur invalide.
-error-spectator = [scarlet]⚠ Vous êtes spectateur et ne pouvez pas utiliser cette commande.
 error-admin-password-too-short = [scarlet]⚠ Le mot de passe administrateur doit comporter au moins 8 caractères.
 error-wrong-admin-password = [scarlet]⚠ Mot de passe admin incorrect.
 error-internal = [scarlet]Erreur interne.
@@ -1266,7 +1008,6 @@ ban-menu-confirm-content =
     [white]Raison : [accent]{ $reason }[]
 ban-menu-confirm-action = [scarlet]Bannir le joueur
 error-invalid-syntax = [scarlet]⚠ Syntaxe de commande invalide. Utilisation : [lightgray]/'{ $syntax }'.
-error-invalid-sender = [scarlet]⚠ Expéditeur de commande invalide. Cette commande nécessite : '[lightgray]{ $type }[]'.
 error-argument-parse-generic = [scarlet]⚠ Argument invalide.
 exception-unexpected = [scarlet]⚠ Une erreur interne s'est produite lors de l'exécution de cette commande.
 exception-invalid-argument = [scarlet]⚠ Argument de commande invalide : '{ $cause }'.
@@ -1307,27 +1048,6 @@ argument-parse-failure-player-info-ambiguous = [scarlet]⚠ '{ $input }' corresp
 argument-parse-failure-player-info-ip-denied = [scarlet]⚠ La recherche de joueurs par IP n'est possible que depuis la console.
 mindustry-sender-player-required = [scarlet]⚠ Cette commande ne peut être utilisée que par les joueurs.
 # ==============================================================================
-# Button Status
-# ==============================================================================
-finished = terminé
-finished-neutral = [orange]Terminés
-finished-active = [green]Terminés
-finished-inactive = [red]Terminés
-major = Majeur
-major-neutral = [orange]Majeurs
-major-active = [green]Majeurs
-major-inactive = [red]Majeurs
-active = Actif
-active-neutral = [orange]Actifs
-active-active = [green]Actifs
-active-inactive = [red]Actifs
-admin = Admin
-admin-neutral = [orange]Admin
-admin-active = [green]Admin
-admin-inactive = [red]Admin
-player-leaderboard-active = [green]Classement : activé[]
-player-leaderboard-inactive = [red]Classement : désactivé[]
-# ==============================================================================
 # Miscellaneous
 # ==============================================================================
 hours = heures
@@ -1344,7 +1064,6 @@ back = Retour
 yes = Oui
 no = Non
 test = Test
-no-description = Aucune description
 site = Site
 discord = Discord
 github = Github
@@ -1398,7 +1117,6 @@ announcement-help =
 announcement-report =
     [gold]★ [accent]Signalements XCore [lightgray]» [white]Quelqu'un grief ou enfreint les règles ?
     [lightgray]Signalez-le avec [accent]/report[lightgray], l'équipe s'en occupe !
-
 
 error-only-players = [scarlet]⚠ Cette commande ne peut être utilisée que par les joueurs.
 

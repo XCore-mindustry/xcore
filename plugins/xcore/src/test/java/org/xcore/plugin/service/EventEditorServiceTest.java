@@ -29,6 +29,7 @@ class EventEditorServiceTest {
 
     private EventDataRepository eventDataRepository;
     private MapDataRepository mapDataRepository;
+    private final EventRotation rotation = mock(EventRotation.class);
     private EventEditorService service;
     private ObjectId author;
     private MapChoice storedMap;
@@ -37,7 +38,7 @@ class EventEditorServiceTest {
     void setUp() {
         eventDataRepository = mock(EventDataRepository.class);
         mapDataRepository = mock(MapDataRepository.class);
-        service = new EventEditorService(eventDataRepository, mapDataRepository);
+        service = new EventEditorService(eventDataRepository, mapDataRepository, rotation);
         author = new ObjectId();
         storedMap = new MapChoice(new ObjectId(), "Caldera", "caldera.msav", "ospx", "pvp");
         when(eventDataRepository.save(any(EventData.class))).thenReturn(true);
@@ -151,6 +152,7 @@ class EventEditorServiceTest {
         assertThat(event.plannedStartTime).isEqualTo(START);
         assertThat(event.plannedEndTime).isEqualTo(START + HOUR);
         verify(eventDataRepository).save(event);
+        verify(rotation).scheduleChanged();
         verify(mapDataRepository, never()).findOrCreate(anyString(), anyString(), anyString(), anyString());
     }
 
@@ -213,6 +215,7 @@ class EventEditorServiceTest {
     @Test
     @DisplayName("a change is written over the stored event, whose author stays")
     void save_existingEvent() {
+        when(eventDataRepository.updateDetails(any())).thenReturn(true);
         EventData event = stored(author);
         Draft draft = Draft.of(event, null).withTexts("New name", "New text").withMap(storedMap);
 

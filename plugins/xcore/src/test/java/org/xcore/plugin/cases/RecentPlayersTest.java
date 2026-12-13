@@ -1,6 +1,7 @@
 package org.xcore.plugin.cases;
 
 import org.junit.jupiter.api.Test;
+import org.xcore.plugin.config.TestClocks;
 import org.xcore.plugin.model.PlayerPids;
 
 import java.util.concurrent.atomic.AtomicLong;
@@ -10,7 +11,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class RecentPlayersTest {
     private final CasesWorld world = new CasesWorld();
     private final AtomicLong now = new AtomicLong(1_000_000);
-    private final RecentPlayers recent = new RecentPlayers(world.feature, world.secrets, now::get);
+    private final RecentPlayers recent = new RecentPlayers(world.feature, world.secrets, TestClocks.millis(now::get));
 
     @Test
     void leavesExpireAtConfiguredBoundaryAndJoiningRemovesOldSnapshot() {

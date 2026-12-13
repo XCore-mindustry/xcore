@@ -9,7 +9,6 @@ import mindustry.maps.Map;
 import org.xcore.plugin.concurrent.Async;
 import org.xcore.plugin.concurrent.ScheduledTasks;
 import org.xcore.plugin.config.TomlXcoreConfig;
-import org.xcore.plugin.database.repository.EventDataRepository;
 import org.xcore.plugin.database.repository.MapDataRepository;
 import org.xcore.plugin.model.EventData;
 import org.xcore.plugin.model.GameData;
@@ -30,13 +29,13 @@ public class MatchStartService {
 
     private final Async async;
     private final MapDataRepository maps;
-    private final EventDataRepository events;
+    private final EventRotation events;
     private final GameDataService games;
     private final TomlXcoreConfig config;
     private final ScheduledTasks tasks = new ScheduledTasks(MatchStartService.class);
 
     @Inject
-    public MatchStartService(Async async, MapDataRepository maps, EventDataRepository events,
+    public MatchStartService(Async async, MapDataRepository maps, EventRotation events,
                              GameDataService games, TomlXcoreConfig config) {
         this.async = async;
         this.maps = maps;
@@ -72,7 +71,7 @@ public class MatchStartService {
         boolean eventServer = "event".equals(config.server.name);
         async.supply(() -> new Records(
                 maps.findOrCreate(key.name(), key.file(), key.author(), key.mode()),
-                eventServer && game != null ? events.findActive().orElse(null) : null
+                eventServer && game != null ? events.activeForStorage() : null
         )).thenMain((records, error) -> {
             if (error == null) {
                 // attachMap ignores a match that is no longer the running one.

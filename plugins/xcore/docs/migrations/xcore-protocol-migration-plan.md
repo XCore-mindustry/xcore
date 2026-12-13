@@ -74,9 +74,8 @@ Legacy fallback paths (raw transport, snake_case aliases, `TransportEvents.Serve
 
 - Plugin publishes and consumes only canonical generated protocol DTOs.
 - `RedisProtocolRouteAdapter` derives route metadata from generated `ProtocolRoutes` instead of maintaining a hand-written duplicate catalog.
-- `RedisProtocolRouteCatalog` is a compatibility/assertion view over generated `ProtocolRoutes`, not an independent source of truth.
 - `RedisNetworkBackend` serializes protocol payloads via `ProtocolPayload.toPayload()`.
-- `RedisStreamRouter` routes strictly by generated type.
+- `RedisProtocolRouteAdapter` also routes payloads to streams, strictly by generated type.
 - Consumer idempotency is driven by generated route `idempotentConsumerRecommended`, not by local read-only/mutating buckets.
 - Bot uses strict `from_payload()` parsing with no legacy alias normalization.
 

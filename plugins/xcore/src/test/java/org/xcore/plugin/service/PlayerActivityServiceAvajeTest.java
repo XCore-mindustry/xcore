@@ -1,7 +1,6 @@
 package org.xcore.plugin.service;
 
 import arc.Events;
-import com.ospx.flubundle.Bundle;
 import io.avaje.inject.BeanScope;
 import io.avaje.inject.spi.AvajeModule;
 import io.avaje.inject.spi.Builder;
@@ -9,11 +8,11 @@ import mindustry.game.EventType.PlayerChatEvent;
 import mindustry.gen.Player;
 import org.junit.jupiter.api.Test;
 import org.xcore.plugin.config.TomlSecretsConfig;
-import org.xcore.plugin.database.repository.PlayerDataRepository;
 import org.xcore.plugin.database.repository.StaffActivityStore;
 import org.xcore.plugin.model.PlayerData;
 import org.xcore.plugin.permission.StaffAccess;
 import org.xcore.plugin.session.Session;
+import org.xcore.plugin.session.SessionFixture;
 import org.xcore.plugin.session.SessionService;
 import org.xcore.plugin.ui.MenuService;
 import org.xcore.testkit.fixtures.HeadlessWorld;
@@ -61,8 +60,7 @@ class PlayerActivityServiceAvajeTest {
             Player player = Player.create();
             var data = new PlayerData();
             data.uuid = "idle-uuid";
-            var session = new Session(new TomlSecretsConfig(), mock(Bundle.class),
-                    mock(MenuService.class), mock(PlayerDataRepository.class), player, data);
+            var session = SessionFixture.create(player, data, mock(MenuService.class));
             when(sessions.getAllCachedSnapshot()).thenReturn(List.of(session));
             when(sessions.get(player.uuid())).thenReturn(session);
             when(scope.get(FindService.class).playerByUuid("idle-uuid")).thenReturn(player);
@@ -139,8 +137,7 @@ class PlayerActivityServiceAvajeTest {
         var data = new PlayerData();
         data.uuid = uuid;
         data.discordId = discordId;
-        var session = new Session(new TomlSecretsConfig(), mock(Bundle.class),
-                mock(MenuService.class), mock(PlayerDataRepository.class), player, data);
+        var session = SessionFixture.create(player, data, mock(MenuService.class));
         when(scope.get(FindService.class).playerByUuid(uuid)).thenReturn(player);
         return session;
     }

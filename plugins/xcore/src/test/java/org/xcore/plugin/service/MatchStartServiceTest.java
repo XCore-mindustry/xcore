@@ -9,7 +9,6 @@ import org.junit.jupiter.api.Test;
 import org.xcore.plugin.concurrent.Async;
 import org.xcore.plugin.concurrent.DeferredStorageExecutor;
 import org.xcore.plugin.config.TomlXcoreConfig;
-import org.xcore.plugin.database.repository.EventDataRepository;
 import org.xcore.plugin.database.repository.GameDataRepository;
 import org.xcore.plugin.database.repository.MapDataRepository;
 import org.xcore.plugin.model.EventData;
@@ -18,7 +17,6 @@ import org.xcore.plugin.model.MapData;
 import org.xcore.testkit.fixtures.HeadlessWorld;
 import org.xcore.testkit.fixtures.junit.WithHeadlessWorld;
 
-import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
@@ -30,7 +28,7 @@ import static org.mockito.Mockito.when;
 class MatchStartServiceTest {
     private final DeferredStorageExecutor storage = new DeferredStorageExecutor();
     private final MapDataRepository maps = mock(MapDataRepository.class);
-    private final EventDataRepository events = mock(EventDataRepository.class);
+    private final EventRotation events = mock(EventRotation.class);
 
     @Test
     @WithHeadlessWorld
@@ -48,7 +46,7 @@ class MatchStartServiceTest {
         assertThat(games.getStats(player.player().uuid())).isNotNull();
         answerStorage();
         assertThat(game.map).isEqualTo(record.id);
-        verify(events, never()).findActive();
+        verify(events, never()).activeForStorage();
     }
 
     @Test
@@ -92,7 +90,7 @@ class MatchStartServiceTest {
         when(maps.findOrCreate("Arena", "arena.msav", "Author", "survival")).thenReturn(record());
         var event = new EventData();
         event.id = new ObjectId();
-        when(events.findActive()).thenReturn(Optional.of(event));
+        when(events.activeForStorage()).thenReturn(event);
 
         service(games, "event").start(map("Arena"), "survival", "survival");
         answerStorage();

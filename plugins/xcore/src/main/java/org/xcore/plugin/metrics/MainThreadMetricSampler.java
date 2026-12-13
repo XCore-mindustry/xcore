@@ -12,8 +12,7 @@ import org.xcore.plugin.concurrent.ScheduledTasks;
 import org.xcore.plugin.event.EventSubscriptions;
 import org.xcore.plugin.startup.ShutdownOrder;
 
-import java.util.function.IntSupplier;
-import java.util.function.LongSupplier;
+import java.time.Clock;
 
 @Singleton
 public final class MainThreadMetricSampler {
@@ -24,30 +23,15 @@ public final class MainThreadMetricSampler {
     private final Gauge waveGauge;
     private final Gauge tpsGauge;
     private final Gauge pluginUptimeGauge;
+    private final Clock clock;
     private final long startTimeUnixMs;
-    private final IntSupplier tpsSupplier;
-    private final LongSupplier nowSupplier;
 
     private final EventSubscriptions subscriptions = new EventSubscriptions();
     private volatile boolean stopped;
     private final ScheduledTasks tasks = new ScheduledTasks(MainThreadMetricSampler.class);
     private ScheduledTasks.Handle playersOnlineTask;
 
-    public MainThreadMetricSampler(MetricsService metricsService, TomlXcoreConfig config) {
-        this(
-                metricsService,
-                config,
-                System.currentTimeMillis(),
-                () -> Core.graphics == null ? 0 : Core.graphics.getFramesPerSecond(),
-                System::currentTimeMillis
-        );
-    }
-
-    MainThreadMetricSampler(MetricsService metricsService,
-                            TomlXcoreConfig config,
-                            long startTimeUnixMs,
-                            IntSupplier tpsSupplier,
-                            LongSupplier nowSupplier) {
+    public MainThreadMetricSampler(MetricsService metricsService, TomlXcoreConfig config, Clock clock) {
         this.config = config;
         this.playerJoinsCounter = metricsService.counter(XcoreMetrics.PLAYER_JOINS_TOTAL);
         this.playerLeavesCounter = metricsService.counter(XcoreMetrics.PLAYER_LEAVES_TOTAL);
@@ -55,9 +39,8 @@ public final class MainThreadMetricSampler {
         this.waveGauge = metricsService.gauge(XcoreMetrics.WAVE);
         this.tpsGauge = metricsService.gauge(XcoreMetrics.TPS);
         this.pluginUptimeGauge = metricsService.gauge(XcoreMetrics.PLUGIN_UPTIME_SECONDS);
-        this.startTimeUnixMs = startTimeUnixMs;
-        this.tpsSupplier = tpsSupplier;
-        this.nowSupplier = nowSupplier;
+        this.clock = clock;
+        this.startTimeUnixMs = clock.millis();
     }
 
     @PostConstruct
@@ -106,10 +89,10 @@ public final class MainThreadMetricSampler {
     }
 
     void sampleTps() {
-        tpsGauge.set(Math.max(0, tpsSupplier.getAsInt()));
+        tpsGauge.set(Math.max(0, Core.graphics == null ? 0 : Core.graphics.getFramesPerSecond()));
     }
 
     void samplePluginUptime() {
-        pluginUptimeGauge.set(Math.max(0d, (nowSupplier.getAsLong() - startTimeUnixMs) / 1000d));
+        pluginUptimeGauge.set(Math.max(0d, (clock.millis() - startTimeUnixMs) / 1000d));
     }
 }

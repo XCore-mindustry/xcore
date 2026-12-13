@@ -12,14 +12,13 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.FieldSource;
-import org.xcore.plugin.config.TomlSecretsConfig;
-import org.xcore.plugin.database.repository.PlayerDataRepository;
 import org.xcore.plugin.localization.Localization;
 import org.xcore.plugin.model.PlayerData;
 import org.xcore.plugin.model.enums.IdentityDisplayMode;
 import org.xcore.plugin.player.Badge;
 import org.xcore.plugin.service.PlayerProfileSettingsService;
 import org.xcore.plugin.session.Session;
+import org.xcore.plugin.session.SessionFixture;
 import org.xcore.plugin.ui.kit.LayoutAssert;
 import org.xcore.plugin.ui.kit.Screen;
 import org.xcore.ui.LocalizerResolver;
@@ -93,30 +92,28 @@ class PlayerSettingsUiControllerTest {
         player.con = mock(NetConnection.class);
         player.con.mobile = mobile;
 
-        return new Session(
-                new TomlSecretsConfig(),
-                bundle,
-                null,
-                mock(PlayerDataRepository.class),
-                player,
-                data
-        );
+        return SessionFixture.withBundle(bundle, player, data, null);
     }
 
 
     /** The compiled dialog as the client's DSL, with bundle keys in place of texts. */
     private String dsl(boolean mobile, PlayerSettingsUiController.Tab tab) {
         Session session = createTestSession("uuid-1", mobile);
-        PlayerSettingsUiController controller = new PlayerSettingsUiController(null, null, session, session.data);
+        PlayerSettingsUiController controller = new PlayerSettingsUiController(null, mock(PlayerProfileSettingsService.class), session, session.data);
         VNode root = controller.render(PlayerSettingsUiController.createModel(session, session.data, tab));
         return UiDslWriter.write(new VNodeCompiler(LocalizerResolver.IDENTITY).compile(root));
     }
 
     /** A controller that renders with the real texts of {@code language}. */
     private PlayerSettingsUiController translated(String language) {
+        Session session = translatedSession(language);
+        return new PlayerSettingsUiController(null, mock(PlayerProfileSettingsService.class), session, session.data);
+    }
+
+    private Session translatedSession(String language) {
         Session session = createTestSession("uuid-1", false);
         session.localization = new Localization(realBundle, LocaleCodes.parse(language));
-        return new PlayerSettingsUiController(null, null, session, session.data);
+        return session;
     }
 
     /** Every tab, the badges both filtered and not, each with a feedback line on top. */
@@ -247,9 +244,9 @@ class PlayerSettingsUiControllerTest {
     @DisplayName("nothing in the dialog is left to find its own width")
     void nothingIsLeftToFindItsOwnWidth(String language) {
         for (PlayerSettingsUiController.SettingsModel model : everyPage(language)) {
-            PlayerSettingsUiController controller = translated(language);
+            var view = new PlayerSettingsView(translatedSession(language));
             for (Screen screen : Screen.ALL) {
-                LayoutAssert.assertLaidOut(controller.window(model, screen), screen);
+                LayoutAssert.assertLaidOut(view.window(model, screen), screen);
             }
         }
     }
@@ -292,7 +289,7 @@ class PlayerSettingsUiControllerTest {
     @DisplayName("PreviewBadge updates previewBadge in model and rerenders chat preview")
     void previewBadge_updatesPreviewInModel() {
         Session session = createTestSession("uuid-1", false);
-        PlayerSettingsUiController controller = new PlayerSettingsUiController(null, null, session, session.data);
+        PlayerSettingsUiController controller = new PlayerSettingsUiController(null, mock(PlayerProfileSettingsService.class), session, session.data);
         PlayerSettingsUiController.SettingsModel model = PlayerSettingsUiController.createModel(
                 session, session.data, PlayerSettingsUiController.Tab.BADGES
         );
@@ -326,7 +323,7 @@ class PlayerSettingsUiControllerTest {
     @DisplayName("SelectTab preserves form input values typed on previous tab")
     void selectTab_preservesFormValues() {
         Session session = createTestSession("uuid-1", false);
-        PlayerSettingsUiController controller = new PlayerSettingsUiController(null, null, session, session.data);
+        PlayerSettingsUiController controller = new PlayerSettingsUiController(null, mock(PlayerProfileSettingsService.class), session, session.data);
         PlayerSettingsUiController.SettingsModel model = PlayerSettingsUiController.createModel(session, session.data);
 
         MenuResult tabResult = new MenuResult("action:tab:chat");
@@ -500,7 +497,7 @@ class PlayerSettingsUiControllerTest {
     @DisplayName("update on Close invokes controllerContext.close")
     void update_close_invokesContextClose() {
         Session session = createTestSession("uuid-1", false);
-        PlayerSettingsUiController controller = new PlayerSettingsUiController(null, null, session, session.data);
+        PlayerSettingsUiController controller = new PlayerSettingsUiController(null, mock(PlayerProfileSettingsService.class), session, session.data);
         PlayerSettingsUiController.SettingsModel model = PlayerSettingsUiController.createModel(session, session.data);
 
         UpdateResult<PlayerSettingsUiController.SettingsModel> result = controller.update(
@@ -639,13 +636,13 @@ class PlayerSettingsUiControllerTest {
     @DisplayName("the username is a field while it can be changed and a line of text once it is settled")
     void window_showsTheUsernameAsItCanBeChanged() {
         Session session = createTestSession("uuid-1", false);
-        PlayerSettingsUiController controller = new PlayerSettingsUiController(null, null, session, session.data);
+        var view = new PlayerSettingsView(session);
         PlayerSettingsUiController.SettingsModel model = PlayerSettingsUiController.createModel(session, session.data);
 
-        String settled = LayoutAssert.dsl(controller.window(model.withUsername("steve"), Screen.NARROW));
+        String settled = LayoutAssert.dsl(view.window(model.withUsername("steve"), Screen.NARROW));
         assertThat(settled).doesNotContain("field_username");
 
-        String open = LayoutAssert.dsl(controller.window(model.withCanChangeUsername(true), Screen.NARROW));
+        String open = LayoutAssert.dsl(view.window(model.withCanChangeUsername(true), Screen.NARROW));
         assertThat(open).contains("field_username");
         for (IdentityDisplayMode mode : IdentityDisplayMode.values()) {
             assertThat(open).contains("action:identity_mode:" + mode.name().toLowerCase(Locale.ROOT));
@@ -662,13 +659,13 @@ class PlayerSettingsUiControllerTest {
                 .thenReturn(PlayerProfileSettingsService.NicknameValidationResult.ok());
         when(profileSettings.validateUsername("steve"))
                 .thenReturn(PlayerProfileSettingsService.UsernameValidationResult.ok());
-        PlayerSettingsUiController controller = new PlayerSettingsUiController(null, profileSettings, session, session.data);
+        PlayerSettingsUiController controller = new PlayerSettingsUiController(usernames(null), profileSettings, session, session.data);
         PlayerSettingsUiController.SettingsModel model = PlayerSettingsUiController.createModel(session, session.data);
 
         MenuResult save = new MenuResult("action:save");
         save.values.put("field_username", " steve ");
-        UpdateResult<PlayerSettingsUiController.SettingsModel> result = controller.update(
-                model, new PlayerSettingsUiController.SettingsEvent.Save(save), null);
+        UpdateResult<PlayerSettingsUiController.SettingsModel> result = runEffects(controller, controller.update(
+                model, new PlayerSettingsUiController.SettingsEvent.Save(save), null));
 
         verify(profileSettings).updateUsername(session.data, "steve");
         assertThat(result.model().username()).isEqualTo("steve");
@@ -688,15 +685,14 @@ class PlayerSettingsUiControllerTest {
                 .thenReturn(PlayerProfileSettingsService.UsernameValidationResult.error("error-username-length"));
         when(profileSettings.validateUsername("taken"))
                 .thenReturn(PlayerProfileSettingsService.UsernameValidationResult.ok());
-        when(session.playerDataRepository.findByUsername("taken")).thenReturn(new PlayerData("uuid-2", true));
-        PlayerSettingsUiController controller = new PlayerSettingsUiController(null, profileSettings, session, session.data);
+        PlayerSettingsUiController controller = new PlayerSettingsUiController(usernames("uuid-2"), profileSettings, session, session.data);
         PlayerSettingsUiController.SettingsModel model = PlayerSettingsUiController.createModel(session, session.data);
 
         for (String name : List.of("no", "taken")) {
             MenuResult save = new MenuResult("action:save");
             save.values.put("field_username", name);
-            UpdateResult<PlayerSettingsUiController.SettingsModel> result = controller.update(
-                    model, new PlayerSettingsUiController.SettingsEvent.Save(save), null);
+            UpdateResult<PlayerSettingsUiController.SettingsModel> result = runEffects(controller, controller.update(
+                    model, new PlayerSettingsUiController.SettingsEvent.Save(save), null));
 
             assertThat(result.model().isSuccess()).as(name).isFalse();
             assertThat(result.model().usernameDraft()).isEqualTo(name);
@@ -748,5 +744,58 @@ class PlayerSettingsUiControllerTest {
 
         controller.update(result.model(), event, null);
         verify(profileSettings, times(1)).updateIdentityDisplayMode(any(), any());
+    }
+
+    @Test
+    @DisplayName("the answer about a username keeps what was changed while it was looked up")
+    void usernameChecked_keepsChangesMadeMeanwhile() {
+        Session session = createTestSession("uuid-1", false);
+        PlayerProfileSettingsService profileSettings = mock(PlayerProfileSettingsService.class);
+        var controller = new PlayerSettingsUiController(null, profileSettings, session, session.data);
+        var saving = PlayerSettingsUiController.createModel(session, session.data)
+                .withUsernameDraft("steve").withDescription("saved text").withIdentityDisplayMode(IdentityDisplayMode.PID);
+        var shown = saving.withIdentityDisplayMode(IdentityDisplayMode.BOTH).withDescription("typed later");
+
+        var result = controller.update(shown,
+                new PlayerSettingsUiController.SettingsEvent.UsernameChecked(saving, false, null), null);
+
+        verify(profileSettings).updateUsername(session.data, "steve");
+        verify(profileSettings).updateDescription(session.data, "saved text");
+        assertThat(result.model().username()).isEqualTo("steve");
+        assertThat(result.model().identityDisplayMode()).isEqualTo(IdentityDisplayMode.BOTH);
+        assertThat(result.model().description()).isEqualTo("typed later");
+    }
+
+    /** A menu whose username check answers at once that {@code holderUuid} holds every name. */
+    @SuppressWarnings("unchecked")
+    private static PlayerMenu usernames(String holderUuid) {
+        PlayerMenu menu = mock(PlayerMenu.class);
+        when(menu.checkUsername(anyString(), any())).thenAnswer(call -> (org.xcore.ui.runtime.Effect<PlayerSettingsUiController.SettingsEvent>)
+                dialog -> dialog.dispatch(new PlayerSettingsUiController.SettingsEvent.UsernameChecked(call.getArgument(1), false, holderUuid)));
+        return menu;
+    }
+
+    /** Runs the effects of {@code result} the way the dialog does, feeding what they dispatch back to the controller. */
+    @SuppressWarnings("unchecked")
+    private static UpdateResult<PlayerSettingsUiController.SettingsModel> runEffects(
+            PlayerSettingsUiController controller, UpdateResult<PlayerSettingsUiController.SettingsModel> result) {
+        List<PlayerSettingsUiController.SettingsEvent> events = new ArrayList<>();
+        for (var command : result.effects()) {
+            ((org.xcore.ui.runtime.Effect<PlayerSettingsUiController.SettingsEvent>) command.effect()).run(new org.xcore.ui.runtime.Dispatcher<>() {
+                @Override
+                public boolean dispatch(PlayerSettingsUiController.SettingsEvent event) {
+                    return events.add(event);
+                }
+
+                @Override
+                public boolean isCurrent() {
+                    return true;
+                }
+            });
+        }
+        for (var event : events) {
+            result = controller.update(result.model(), event, null);
+        }
+        return result;
     }
 }

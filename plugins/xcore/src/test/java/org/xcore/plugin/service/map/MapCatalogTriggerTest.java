@@ -1,13 +1,13 @@
 package org.xcore.plugin.service.map;
 
+import org.xcore.plugin.event.transport.MapTransportHandlerFixture;
 import arc.Events;
 import mindustry.Vars;
 import mindustry.game.EventType;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.xcore.plugin.service.GameStateService;
-import org.xcore.plugin.service.MapService;
+import org.xcore.plugin.service.MapServiceFixture;
 
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -41,24 +41,16 @@ class MapCatalogTriggerTest {
         mapsField.set(null, originalMaps);
     }
 
-    private MapService serviceWithTracingCatalog() {
+    private MapCatalogService serviceWithTracingCatalog() {
         var catalog = mock(MapIdentityCatalog.class);
+        org.mockito.Mockito.when(catalog.snapshot()).thenReturn(new MapIdentityCatalog.Snapshot(0, List.of(), java.util.Map.of()));
         doAnswer(call -> {
             CAPTURED.add(List.copyOf(call.getArgument(0)));
             return java.util.concurrent.CompletableFuture.completedFuture(true);
         }).when(catalog).rebuild(any());
-        var service = new MapService(
-                mock(org.xcore.plugin.database.repository.EventDataRepository.class),
-                mock(org.xcore.plugin.database.repository.MapDataRepository.class),
-                mock(org.xcore.plugin.session.SessionService.class),
-                new org.xcore.plugin.config.TomlXcoreConfig(),
-                new org.xcore.plugin.config.TomlSecretsConfig(),
-                mock(org.xcore.plugin.vote.VoteService.class),
-                mock(org.xcore.plugin.vote.VoteNewWaveFactory.class),
-                mock(org.xcore.plugin.vote.VoteRtvFactory.class),
-                new GameStateService()
-        );
-        service.attachIdentityCatalog(catalog);
+        var fixture = new MapCatalogServiceFixture();
+        fixture.catalog = catalog;
+        var service = fixture.build();
         service.registerCatalogTriggers();
         return service;
     }
@@ -67,25 +59,6 @@ class MapCatalogTriggerTest {
     void serverLoadFiresCatalogRebuild() {
         serviceWithTracingCatalog();
         Events.fire(new EventType.ServerLoadEvent());
-        assertThat(CAPTURED).hasSize(1);
-        assertThat(CAPTURED.getFirst()).extracting(MapIdentityCatalog.Source::fileName).containsExactly("arena.msav");
-    }
-
-    @Test
-    void clientUploadReloadFiresCatalogRebuild() {
-        var transport = new org.xcore.plugin.event.transport.MapTransportHandler(
-                mock(org.xcore.plugin.service.NetworkService.class),
-                new org.xcore.plugin.config.TomlXcoreConfig(),
-                serviceWithTracingCatalog(),
-                mock(org.xcore.plugin.database.repository.MapDataRepository.class),
-                new org.xcore.plugin.concurrent.Async(
-                        new org.xcore.plugin.concurrent.StorageExecutor(4), Runnable::run)
-        , mock(org.xcore.plugin.database.repository.MapUploadRepository.class), mock(MapInspectionService.class));
-        transport.registerListeners();
-        Events.fire(new EventType.ServerLoadEvent());
-        assertThat(CAPTURED).hasSize(1);
-        CAPTURED.clear();
-        transport.onMapsReloaded();
         assertThat(CAPTURED).hasSize(1);
         assertThat(CAPTURED.getFirst()).extracting(MapIdentityCatalog.Source::fileName).containsExactly("arena.msav");
     }
@@ -102,15 +75,15 @@ class MapCatalogTriggerTest {
 
         var config = new org.xcore.plugin.config.TomlXcoreConfig();
         config.server.name = "test-server";
-        var mapService = serviceWithTracingCatalog();
-        var transport = new org.xcore.plugin.event.transport.MapTransportHandler(
-                network,
-                config,
-                mapService,
-                mock(org.xcore.plugin.database.repository.MapDataRepository.class),
-                new org.xcore.plugin.concurrent.Async(
-                        new org.xcore.plugin.concurrent.StorageExecutor(4), Runnable::run)
-        , mock(org.xcore.plugin.database.repository.MapUploadRepository.class), mock(MapInspectionService.class));
+        var catalog = serviceWithTracingCatalog();
+        var fixture = new MapTransportHandlerFixture();
+        fixture.network = network;
+        fixture.config = config;
+        fixture.mapService = new MapServiceFixture().build();
+        fixture.catalog = catalog;
+        fixture.async = new org.xcore.plugin.concurrent.Async(
+                org.xcore.plugin.concurrent.RealStorageExecutor.create(), Runnable::run);
+        var transport = fixture.build();
         transport.registerListeners();
         CAPTURED.clear();
 

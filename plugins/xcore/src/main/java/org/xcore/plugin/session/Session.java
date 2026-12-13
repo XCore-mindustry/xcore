@@ -7,7 +7,6 @@ import mindustry.game.Team;
 import mindustry.gen.Player;
 import com.ospx.flubundle.Bundle;
 import org.xcore.plugin.cloud.XCoreSender;
-import org.xcore.plugin.common.StatusEnum;
 import org.xcore.plugin.config.TomlSecretsConfig;
 import org.xcore.plugin.database.repository.PlayerDataRepository;
 import org.xcore.plugin.localization.Localization;
@@ -37,8 +36,8 @@ public class Session {
     public PlayerData data;
     public Localization localization;
     public XCoreSender sender;
-    /** Replaced by the shared service when the session is registered. */
-    public PermissionService permissions = new PermissionService();
+    /** Set to the shared service when the session is registered. */
+    public PermissionService permissions;
     /** What the player is granted on this server; replaced as a whole when the grants change. Roles mode only. */
     public volatile PermissionSet permissionSet = PermissionSet.EMPTY;
     /** Whether the player has logged in as staff on this connection. A role alone proves nothing about who holds the uuid. */
@@ -47,7 +46,6 @@ public class Session {
     public boolean nativeAdmin;
 
     public final List<Runnable> actions = new ArrayList<>();
-    public final Map<String, StatusEnum> sortStatus = new HashMap<>();
     public final Deque<Runnable> history = new ArrayDeque<>();
     public final Deque<MenuRoute> routeHistory = new ArrayDeque<>();
     public final Map<Class<?>, Object> drafts = new HashMap<>();
@@ -343,46 +341,5 @@ public class Session {
 
     public void clearRouteHistory() {
         routeHistory.clear();
-    }
-
-    public void clearSortStatus() {
-        sortStatus.clear();
-    }
-
-    public boolean updateLanguage(String language) {
-        String normalized = language == null || language.isBlank() ? "auto" : language;
-        data.language = normalized;
-        return playerDataRepository.updateLanguage(data.uuid, normalized);
-    }
-
-    public boolean updateTranslatorLanguage(String language) {
-        String normalized = language == null || language.isBlank() ? "off" : language;
-        data.translatorLanguage = normalized;
-        return playerDataRepository.updateTranslatorLanguage(data.uuid, normalized);
-    }
-
-    public boolean updateGlobalChatVisible(boolean visible) {
-        data.globalChatVisible = visible;
-        return playerDataRepository.updateGlobalChatVisible(data.uuid, visible);
-    }
-
-    public boolean updateDiscordRelayVisible(boolean visible) {
-        data.discordRelayVisible = visible;
-        return playerDataRepository.updateDiscordRelayVisible(data.uuid, visible);
-    }
-
-    public void setNextStatus(String key) {
-        StatusEnum current = sortStatus.getOrDefault(key, StatusEnum.Neutral);
-        StatusEnum next;
-
-        if (current == StatusEnum.Neutral) {
-            next = StatusEnum.Active;
-        } else if (current == StatusEnum.Active) {
-            next = StatusEnum.Inactive;
-        } else {
-            next = StatusEnum.Neutral;
-        }
-
-        sortStatus.put(key, next);
     }
 }

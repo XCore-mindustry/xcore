@@ -29,18 +29,6 @@ public class RedisObserverStateStore {
         this.config = config;
     }
 
-    public boolean put(String playerUuid, Team returnTeam) {
-        if (playerUuid == null || playerUuid.isBlank()) {
-            return false;
-        }
-
-        CachedObserverState payload = new CachedObserverState(resolveReturnTeamId(returnTeam), System.currentTimeMillis());
-        return backend.withCommands(commands -> {
-            commands.set(key(playerUuid), redisGson.toJson(payload), SetArgs.Builder.ex(OBSERVER_TTL_SECONDS));
-            return true;
-        }, false);
-    }
-
     /** Native Lettuce async write used by gameplay event handlers. */
     public CompletionStage<Boolean> putAsync(String playerUuid, Team returnTeam) {
         if (playerUuid == null || playerUuid.isBlank()) {
@@ -53,14 +41,6 @@ public class RedisObserverStateStore {
                 .toCompletableFuture()
                 .orTimeout(500, TimeUnit.MILLISECONDS)
                 .thenApply("OK"::equals), false));
-    }
-
-    public CachedObserverState get(String playerUuid) {
-        if (playerUuid == null || playerUuid.isBlank()) {
-            return null;
-        }
-
-        return getAsync(playerUuid).toCompletableFuture().join();
     }
 
     public CompletionStage<CachedObserverState> getAsync(String playerUuid) {
@@ -94,17 +74,6 @@ public class RedisObserverStateStore {
                 .toCompletableFuture()
                 .orTimeout(500, TimeUnit.MILLISECONDS)
                 .thenApply(deleted -> deleted != null && deleted > 0), false));
-    }
-
-    public boolean delete(String playerUuid) {
-        if (playerUuid == null || playerUuid.isBlank()) {
-            return false;
-        }
-
-        return backend.withCommands(commands -> {
-            commands.del(key(playerUuid));
-            return true;
-        }, false);
     }
 
     private CompletionStage<Boolean> observeWrite(CompletionStage<Boolean> stage) {

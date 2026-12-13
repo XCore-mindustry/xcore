@@ -44,11 +44,6 @@ public sealed interface VNode permits
         return List.of();
     }
 
-    /** Renders a {@link VComponentNode} subtree into plain nodes (component expansion happens at compile time). */
-    default VNode normalized() {
-        return this;
-    }
-
     /** VSlot accessors. */
     default boolean isSlot() {
         return false;

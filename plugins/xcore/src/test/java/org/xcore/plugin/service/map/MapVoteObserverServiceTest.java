@@ -8,7 +8,6 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.xcore.plugin.model.PlayerData;
 import org.xcore.plugin.session.Session;
 import org.xcore.plugin.session.SessionService;
-import org.xcore.plugin.ui.menu.map.MapUiController;
 import org.xcore.plugin.ui.menu.map.MapUiEvent;
 import org.xcore.plugin.ui.menu.map.MapUiModel;
 import org.xcore.ui.runtime.ControllerContext;
@@ -195,13 +194,9 @@ class MapVoteObserverServiceTest {
                 false, null, false, 0, 0, 0, false, 0);
     }
 
-    private static final class RecordingController extends MapUiController {
+    private static final class RecordingController implements UiController<MapUiModel, MapUiEvent> {
         private final List<MapUiEvent> events = new ArrayList<>();
         private boolean browser;
-
-        private RecordingController() {
-            super(null, null, null, null, null);
-        }
 
         @Override
         public UpdateResult<MapUiModel> update(MapUiModel model, MapUiEvent event, ControllerContext ctx) {

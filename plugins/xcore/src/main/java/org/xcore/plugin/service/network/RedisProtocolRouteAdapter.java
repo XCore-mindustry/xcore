@@ -42,6 +42,22 @@ public final class RedisProtocolRouteAdapter {
         }
     }
 
+    public record Route(String streamKey, String messageType, long ttlMillis) {
+    }
+
+    public Route route(Object event, String defaultServer) {
+        RedisRouteDescriptor descriptor = routeDescriptorFor(event);
+        if (descriptor == null) {
+            throw new UnsupportedOperationException("Redis route does not support payload type: " + event.getClass().getName());
+        }
+
+        return new Route(
+                resolveStreamKey(descriptor, event, defaultServer),
+                descriptor.messageType(),
+                descriptor.ttlMillis()
+        );
+    }
+
     public RedisRouteDescriptor routeDescriptorFor(Object payload) {
         return descriptorsByType.get(payload.getClass());
     }

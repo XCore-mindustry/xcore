@@ -15,6 +15,7 @@ import org.junit.jupiter.api.Test;
 import org.xcore.cloud.mindustry.MindustrySender;
 import org.xcore.cloud.mindustry.selector.TargetSelector.MultiplePlayerSelector;
 import org.xcore.plugin.cloud.XCoreSender;
+import org.xcore.plugin.service.AnnouncementService;
 
 import java.util.Locale;
 
@@ -32,7 +33,7 @@ class BroadcastControllerTest {
     @Test
     @DisplayName("alert sends announcement banner to targets")
     void alert_sendsAnnouncement() {
-        BroadcastController controller = new BroadcastController();
+        BroadcastController controller = new BroadcastController(mock(AnnouncementService.class), Messenger.of(Bundle.INSTANCE));
 
         XCoreSender sender = mock(XCoreSender.class);
         MindustrySender handle = mock(MindustrySender.class);
@@ -52,7 +53,7 @@ class BroadcastControllerTest {
     @Test
     @DisplayName("toast sends warning toast to targets")
     void toast_sendsWarningToast() {
-        BroadcastController controller = new BroadcastController();
+        BroadcastController controller = new BroadcastController(mock(AnnouncementService.class), Messenger.of(Bundle.INSTANCE));
 
         XCoreSender sender = mock(XCoreSender.class);
         MindustrySender handle = mock(MindustrySender.class);
@@ -74,7 +75,7 @@ class BroadcastControllerTest {
     void alert_bannerIsLocalized() {
         Bundle bundle = new Bundle(Locale.ENGLISH);
         bundle.addSource(new Fi("src/main/resources/bundles"));
-        BroadcastController controller = new BroadcastController(null, Messenger.of(bundle));
+        BroadcastController controller = new BroadcastController(mock(AnnouncementService.class), Messenger.of(bundle));
 
         XCoreSender sender = mock(XCoreSender.class);
         MindustrySender handle = mock(MindustrySender.class);

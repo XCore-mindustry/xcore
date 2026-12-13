@@ -68,7 +68,7 @@ class TopMenuCustomProviderTest {
         registry = new TopCategoryRegistry();
         topMenuService = new TopMenuService(tomlConfig, playerRepo, cacheService, registry);
         topMenu = new TopMenu(secretsConfig, sessionService, menuService, topMenuService, playerMenu, registry,
-                new Async(InlineStorageExecutor.create(), Runnable::run));
+                new Async(InlineStorageExecutor.create(), Runnable::run), new TopView());
         topMenu.init();
 
         Player player = Player.create();

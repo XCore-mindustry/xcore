@@ -14,7 +14,7 @@ and a target architecture with a phased migration.
 ### 1.1 Current flow
 
 ```
-NetEventService (chat filter, game thread)
+Chat filter (game thread)
   └─ ChatMessageHandler.handle
        ├─ author.sendMessage(original)
        ├─ TranslatorService.translate(author, text)          // global chat

@@ -11,9 +11,12 @@ import org.xcore.plugin.map.domain.MapContentHash;
 import org.xcore.plugin.model.MapDiscordUpload;
 
 import java.nio.file.Path;
+import java.time.Clock;
 import java.util.concurrent.atomic.AtomicLong;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 class MapTrashTest {
     private static final long DAY = 86_400_000L;
@@ -29,7 +32,9 @@ class MapTrashTest {
         previous = Vars.customMapDirectory;
         maps = new Fi(directory.toFile());
         Vars.customMapDirectory = maps;
-        trash = new MapTrash(secrets, now::get);
+        Clock clock = mock(Clock.class);
+        when(clock.millis()).thenAnswer(invocation -> now.get());
+        trash = new MapTrash(secrets, clock);
     }
 
     @AfterEach

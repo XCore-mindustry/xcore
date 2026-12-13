@@ -24,14 +24,10 @@ import org.xcore.ui.LocalizerResolver;
 import org.xcore.ui.UiPackets;
 import org.xcore.ui.VNode;
 import org.xcore.ui.VNodeCompiler;
-import org.xcore.ui.runtime.ControllerContext;
 import org.xcore.ui.runtime.UiController;
 import org.xcore.ui.runtime.UiSession;
-import mindustry.ui.builder.UiBuilder;
 
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.function.Consumer;
 
 @Singleton
@@ -39,14 +35,9 @@ public class MenuService {
 
     private final Provider<SessionService> sessionService;
     private final MindustryMenuGateway gateway;
-    private final Map<String, RoutedMenuFlow<?>> routedFlows = new HashMap<>();
+    private final MenuBuilderDialogs dialogs;
+    private final MenuFlowDispatcher flows = new MenuFlowDispatcher(this);
     private final List<MenuLifecycleListener> listeners = new java.util.concurrent.CopyOnWriteArrayList<>();
-
-    /**
-     * Tokens of built screens. UI sessions count theirs up from one, so a negative one is never
-     * taken for theirs, nor theirs for it.
-     */
-    private static final java.util.concurrent.atomic.AtomicLong BUILT_TOKENS = new java.util.concurrent.atomic.AtomicLong();
 
     private int globalMenuId = 0;
     private int globalTextId = 0;
@@ -64,6 +55,7 @@ public class MenuService {
     public MenuService(Provider<SessionService> sessionService, MindustryMenuGateway gateway) {
         this.sessionService = sessionService;
         this.gateway = gateway;
+        this.dialogs = new MenuBuilderDialogs(this, gateway);
     }
 
     @PostConstruct
@@ -115,7 +107,7 @@ public class MenuService {
         return session != null && session.hasActiveMenu();
     }
 
-    private void notifyMenuOpened(Session session) {
+    void notifyMenuOpened(Session session) {
         if (session == null) return;
         for (MenuLifecycleListener listener : listeners) {
             try {
@@ -125,7 +117,7 @@ public class MenuService {
         }
     }
 
-    private void notifyMenuClosed(Session session) {
+    void notifyMenuClosed(Session session) {
         if (session == null) return;
         for (MenuLifecycleListener listener : listeners) {
             try {
@@ -152,15 +144,7 @@ public class MenuService {
 
         long version = session.nextUiVersion();
         var screen = ActiveMenuScreen.create(version, mode, actions);
-        session.setActiveScreen(screen);
-        notifyMenuOpened(session);
-
-        String[][] buttons = convertListToArray(rows);
-        if (mode == MenuMode.FOLLOW_UP) {
-            gateway.followUpMenu(session.player, globalMenuId, title, content, buttons);
-        } else {
-            gateway.menu(session.player, globalMenuId, title, content, buttons);
-        }
+        showNative(session, screen, title, content, rows);
     }
 
     public <TState> void show(Session session, MenuScreen screen, MenuFlow<TState> flow, TState state) {
@@ -176,7 +160,7 @@ public class MenuService {
                 .flatMap(row -> row.stream().map(MenuButton::actionId))
                 .toList();
         var active = ActiveMenuScreen.create(version, screen.mode(), actions, flow, state, actionIds, route);
-        if (hasMenuBuilder() && showBuilt(session, active, MenuScreenToUiAdapter.toVNode(screen))) {
+        if (hasMenuBuilder() && dialogs.showBuilt(session, active, MenuScreenToUiAdapter.toVNode(screen))) {
             return;
         }
         // Not built: the client's own dialog shows it, and what the builder has on the screen
@@ -185,14 +169,17 @@ public class MenuService {
             gateway.hideMenuBuilder(session.player, globalMenuBuilderId);
             session.clearActiveUiSession();
         }
-        session.setActiveScreen(active);
-        notifyMenuOpened(session);
+        showNative(session, active, screen.title(), screen.content(), screen.toTextRows());
+    }
 
-        String[][] buttons = convertListToArray(screen.toTextRows());
+    private void showNative(Session session, ActiveMenuScreen screen, String title, String content, List<List<String>> rows) {
+        session.setActiveScreen(screen);
+        notifyMenuOpened(session);
+        String[][] buttons = convertListToArray(rows);
         if (screen.mode() == MenuMode.FOLLOW_UP) {
-            gateway.followUpMenu(session.player, globalMenuId, screen.title(), screen.content(), buttons);
+            gateway.followUpMenu(session.player, globalMenuId, title, content, buttons);
         } else {
-            gateway.menu(session.player, globalMenuId, screen.title(), screen.content(), buttons);
+            gateway.menu(session.player, globalMenuId, title, content, buttons);
         }
     }
 
@@ -205,27 +192,6 @@ public class MenuService {
         VNodeCompiler compiler = new VNodeCompiler(resolverFor(session));
         var compiled = UiPackets.requireFits(compiler.compile(node), "dialog");
         gateway.menuBuilder(session.player, globalMenuBuilderId, version, title, true, true, false, compiled);
-    }
-
-    /**
-     * Shows {@code screen} as a dialog the client builds from {@code tree}, in place of the one
-     * the menu builder has on the screen. The dialog stays until it is replaced or told to go.
-     *
-     * @return false when the tree is too large for a packet, and nothing was shown
-     */
-    private boolean showBuilt(Session session, ActiveMenuScreen screen, VNode tree) {
-        var compiled = new VNodeCompiler(resolverFor(session)).compile(tree);
-        if (!UiPackets.fits(compiled)) {
-            return false;
-        }
-
-        // The dialog of a UI session, if there is one, is the one replaced.
-        session.clearActiveUiSession();
-        var built = screen.built(tree, BUILT_TOKENS.decrementAndGet());
-        session.setActiveScreen(built);
-        notifyMenuOpened(session);
-        gateway.menuBuilder(session.player, globalMenuBuilderId, built.token(), null, false, true, true, compiled);
-        return true;
     }
 
     /** Takes {@code screen} off the client's screen, if it is one that stays there. */
@@ -251,13 +217,13 @@ public class MenuService {
                                          boolean fillScreen) {
         if (session == null || session.player == null || session.player.con == null) return null;
 
-        long version = session.nextUiVersion();
+        session.nextUiVersion();
         // The session's dialog takes the place of a built screen, which is then no longer open:
         // its flow is told so, as the client will not report the close of a dialog it replaced.
         ActiveMenuScreen replaced = session.activeScreen();
         if (replaced != null && replaced.isBuilt()) {
             if (replaced.hasFlow()) {
-                dispatchFlowClose(replaced, session);
+                flows.close(replaced, session);
             }
             if (session.activeScreen() == replaced) {
                 session.clearActiveScreen();
@@ -265,70 +231,8 @@ public class MenuService {
         }
         notifyMenuOpened(session);
 
-        @SuppressWarnings("unchecked")
-        final UiSession<M, E>[] sessionRef = (UiSession<M, E>[]) new UiSession<?, ?>[1];
-
-        ControllerContext ctx = new ControllerContext() {
-            @Override
-            public void post(Runnable action) {
-                arc.Core.app.post(action);
-            }
-
-            @Override
-            public String playerId() {
-                return session.player.uuid();
-            }
-
-            @Override
-            public void close() {
-                if (session.activeUiSession() == sessionRef[0]) {
-                    gateway.hideMenuBuilder(session.player, globalMenuBuilderId);
-                    session.clearActiveUiSession();
-                    notifyMenuClosed(session);
-                }
-            }
-        };
-
-        UiSession.DeliveryGateway deliveryGateway = new UiSession.DeliveryGateway() {
-            // A session another dialog replaced must not reach the client: its dialog is gone, and
-            // a show or a patch under the shared menu id would land on the dialog that replaced it.
-            @Override
-            public void show(String playerId, long token, UiBuilder.NodeBuilder<?> ui) {
-                if (session.activeUiSession() != sessionRef[0]) return;
-                gateway.menuBuilder(session.player, globalMenuBuilderId, token, null, false, true, fillScreen, ui);
-            }
-
-            @Override
-            public void update(String playerId, long token, String elementId, UiBuilder.NodeBuilder<?> ui) {
-                if (session.activeUiSession() != sessionRef[0]) return;
-                gateway.menuBuilderUpdate(session.player, globalMenuBuilderId, elementId, ui);
-            }
-
-            @Override
-            public void hide(String playerId) {
-                if (session.activeUiSession() == sessionRef[0]) {
-                    gateway.hideMenuBuilder(session.player, globalMenuBuilderId);
-                    session.clearActiveUiSession();
-                    notifyMenuClosed(session);
-                }
-            }
-
-            @Override
-            public void closed(String playerId) {
-                // The client closed the dialog itself; there is nothing to hide.
-                if (session.activeUiSession() == sessionRef[0]) {
-                    session.clearActiveUiSession();
-                    notifyMenuClosed(session);
-                }
-            }
-        };
-
-        LocalizerResolver resolver = resolverFor(session);
-        UiSession<M, E> uiSession = UiSession.start(controller, initialModel, ctx, deliveryGateway, resolver);
-        sessionRef[0] = uiSession;
-        session.setActiveUiSession(uiSession);
-        uiSession.open();
-        return uiSession;
+        return new MenuUiDelivery(session, gateway, this::getMenuBuilderId, fillScreen, this::notifyMenuClosed)
+                .open(controller, initialModel, resolverFor(session));
     }
 
     public LocalizerResolver resolverFor(Session session) {
@@ -350,21 +254,11 @@ public class MenuService {
     }
 
     public void registerRoute(RoutedMenuFlow<?> flow) {
-        RoutedMenuFlow<?> previous = routedFlows.putIfAbsent(flow.routeId(), flow);
-        if (previous != null) {
-            throw new IllegalStateException("Duplicate menu route id: " + flow.routeId());
-        }
+        flows.registerRoute(flow);
     }
 
     public void renderRoute(Session session, MenuRoute route) {
-        if (session == null || route == null) return;
-
-        RoutedMenuFlow<?> flow = routedFlows.get(route.id());
-        if (flow == null) {
-            throw new IllegalArgumentException("Unknown menu route: " + route.id());
-        }
-
-        renderResolvedRoute(session, route, flow);
+        flows.renderRoute(session, route);
     }
 
     public void openRoute(Session session, MenuRoute route) {
@@ -430,15 +324,17 @@ public class MenuService {
 
     public void close(Session session) {
         if (session == null) return;
-        var screen = session.activeScreen();
+        closeScreen(session, session.activeScreen(), true);
+    }
 
+    private void closeScreen(Session session, ActiveMenuScreen screen, boolean hideDialog) {
         session.clearActivePrompt();
         session.textHandler = null;
         session.actions.clear();
 
-        hide(session, screen);
+        if (hideDialog) hide(session, screen);
         if (screen != null && screen.hasFlow()) {
-            dispatchFlowClose(screen, session);
+            flows.close(screen, session);
         }
         if (session.activeScreen() == screen) {
             session.clearActiveScreen();
@@ -495,28 +391,11 @@ public class MenuService {
         var screen = session.activeScreen();
         if (screen != null) {
             if (option == -1) {
-                session.clearActivePrompt();
-                session.textHandler = null;
-                session.actions.clear();
-
-                if (!screen.isBuilt()) {
-                    hide(session, screen);
-                }
-                if (screen.hasFlow()) {
-                    dispatchFlowClose(screen, session);
-                }
-                if (session.activeScreen() == screen) {
-                    session.clearActiveScreen();
-                }
-                notifyMenuClosed(session);
+                closeScreen(session, screen, !screen.isBuilt());
                 return;
             }
             if (option >= 0 && option < screen.actionCount()) {
-                if (screen.hasFlow()) {
-                    dispatchFlowAction(screen, session, option);
-                } else {
-                    screen.runAction(option);
-                }
+                runAction(session, screen, option);
                 if (session.activeScreen() == screen && screen.mode() != MenuMode.FOLLOW_UP) {
                     session.clearActiveScreen();
                     notifyMenuClosed(session);
@@ -530,103 +409,18 @@ public class MenuService {
         }
     }
 
-    // Package-private for testing
-    void onMenuBuilderResult(Session session, MenuResult result) {
-        if (session == null || session.data == null || result == null) return;
-
-        if (session.hasActiveUiSession()) {
-            var uiSession = session.activeUiSession();
-            boolean currentWindow = result.token == 0 || result.token == uiSession.token();
-            if (currentWindow && !result.wasCancelled()) {
-                // Whether the client still reports a close is the UI session's to know; the time of
-                // the press is what keeps its dialog counted as open once it no longer does.
-                session.markUiPressed();
-            }
-            // A close the client reports ends the session, which clears it here through its gateway.
-            uiSession.handle(result);
-            return;
-        }
-
-        var screen = session.activeScreen();
-        if (screen != null && screen.isBuilt()) {
-            // A dialog that was replaced reports it as a cancel, under its own token.
-            if (result.token != screen.token()) return;
-            if (result.wasCancelled()) {
-                onMenuOption(session, -1);
-            } else {
-                onBuiltOption(session, screen, optionOf(screen, result.result));
-            }
-            return;
-        }
-        // From a built screen that is no longer the open one.
-        if (result.token < 0) return;
-
-        if (result.wasCancelled()) {
-            onMenuOption(session, -1);
-            return;
-        }
-
-        int option = optionOf(screen, result.result);
-        if (option >= 0) {
-            onMenuOption(session, option);
-        }
-    }
-
-    /** The button {@code result} names, by its number or by its action; -1 when it names none. */
-    private static int optionOf(ActiveMenuScreen screen, String result) {
-        if (result == null) return -1;
-        try {
-            return Integer.parseInt(result);
-        } catch (NumberFormatException ignored) {
-        }
-        return screen == null ? -1 : screen.actionIds().indexOf(result);
-    }
-
-    /**
-     * A press on a built screen. Its dialog does not close on a press, so what becomes of it is
-     * decided here, once the action has run.
-     */
-    private void onBuiltOption(Session session, ActiveMenuScreen screen, int option) {
-        if (option < 0 || option >= screen.actionCount()) return;
-
+    void runAction(Session session, ActiveMenuScreen screen, int option) {
         if (screen.hasFlow()) {
-            dispatchFlowAction(screen, session, option);
+            flows.action(screen, session, option);
         } else {
             screen.runAction(option);
         }
-
-        // The action showed another screen, or closed this one.
-        if (session.activeScreen() != screen) return;
-
-        if (session.hasActiveUiSession()) {
-            // A UI session's dialog took its place.
-            session.clearActiveScreen();
-            return;
-        }
-
-        if (screen.mode() != MenuMode.FOLLOW_UP) {
-            hide(session, screen);
-            session.clearActiveScreen();
-            notifyMenuClosed(session);
-            return;
-        }
-
-        // A follow-up stays open; while a prompt is over it, it is left as it is.
-        if (session.activePrompt() == null) {
-            rearm(session, screen);
-        }
     }
 
-    /**
-     * Sends the dialog of {@code screen} anew. The client reports that a dialog was closed only
-     * until its first press, so one that stays after a press would count as open for good.
-     */
-    private void rearm(Session session, ActiveMenuScreen screen) {
-        if (session.player == null || session.player.con == null) return;
-        var fresh = screen.built(screen.tree(), BUILT_TOKENS.decrementAndGet());
-        session.setActiveScreen(fresh);
-        gateway.menuBuilder(session.player, globalMenuBuilderId, fresh.token(), null, false, true, true,
-                new VNodeCompiler(resolverFor(session)).compile(screen.tree()));
+    void onMenuBuilderResult(Session session, MenuResult result) {
+        if (session == null || session.data == null || result == null) return;
+
+        dialogs.handle(session, result);
     }
 
     // Package-private for testing
@@ -639,7 +433,7 @@ public class MenuService {
             session.clearActivePrompt();
             notifyMenuClosed(session);
             if (prompt.hasFlow()) {
-                dispatchFlowPrompt(prompt, session, text);
+                flows.prompt(prompt, session, text);
             } else {
                 if (text == null) {
                     prompt.cancel();
@@ -650,7 +444,7 @@ public class MenuService {
             // A follow-up the prompt was opened over, when the answer showed nothing in its place.
             if (under != null && under.isBuilt() && session.activeScreen() == under
                     && session.activePrompt() == null && !session.hasActiveUiSession()) {
-                rearm(session, under);
+                dialogs.rearm(session, under);
             }
             return;
         }
@@ -662,50 +456,5 @@ public class MenuService {
             session.textHandler = null;
             handler.accept(text);
         }
-    }
-
-    @SuppressWarnings("unchecked")
-    private void dispatchFlowClose(ActiveMenuScreen screen, Session session) {
-        var flow = (MenuFlow<Object>) screen.flow();
-        var state = screen.state();
-        var context = new MenuRenderContext<>(this, session, flow, state, screen.route());
-        flow.onClose(context);
-    }
-
-    @SuppressWarnings("unchecked")
-    private void dispatchFlowAction(ActiveMenuScreen screen, Session session, int option) {
-        var flow = (MenuFlow<Object>) screen.flow();
-        var state = screen.state();
-        var context = new MenuRenderContext<>(this, session, flow, state, screen.route());
-        String actionId = screen.actionIdAt(option);
-        if (actionId != null) {
-            flow.onAction(context, actionId);
-        }
-    }
-
-    @SuppressWarnings("unchecked")
-    private void dispatchFlowPrompt(ActiveMenuPrompt prompt, Session session, String text) {
-        var flow = (MenuFlow<Object>) prompt.flow();
-        var state = prompt.state();
-        var context = new MenuRenderContext<>(this, session, flow, state, prompt.route());
-        if (text == null) {
-            flow.onPromptCancel(context, prompt.promptIdString());
-        } else {
-            flow.onPromptSubmit(context, prompt.promptIdString(), text);
-        }
-    }
-
-    @SuppressWarnings("unchecked")
-    private <TState> void renderResolvedRoute(Session session, MenuRoute route, RoutedMenuFlow<?> routedFlow) {
-        RoutedMenuFlow<TState> flow = (RoutedMenuFlow<TState>) routedFlow;
-        TState currentState = session.getDraft(flow.stateType());
-        TState state = flow.createState(session, route, currentState);
-        if (state != null) {
-            session.setDraft(flow.stateType(), state);
-        }
-
-        var context = new MenuRenderContext<>(this, session, flow, state, route);
-        MenuScreen screen = flow.render(context);
-        show(session, screen, flow, state, route);
     }
 }

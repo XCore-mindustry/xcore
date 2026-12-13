@@ -50,8 +50,25 @@ class PlayerAccountPersistenceIntegrationTest {
             assertThat(loaded.discordId).isEmpty();
             assertThat(loaded.discordUsername).isEmpty();
             assertThat(loaded.discordLinkedAt).isZero();
-            assertThat(players.updateDiscordLink(uuid, "123", "Discord", 50L)).isTrue();
+            assertThat(players.updateDiscordLink(uuid, loaded.pid, "123", "Discord", 50L)).isNotNull();
         }
+    }
+
+    @Test void revokingTokensLeavesOtherDevicesAndProfileFieldsIntact() throws Exception {
+        var data = PlayerData.builder().uuid("one").pid(7).nickname("Tester").password("hash").build();
+        data.addDeviceToken("first", System.currentTimeMillis() + 60000);
+        data.addDeviceToken("second", System.currentTimeMillis() + 60000);
+        players.save(data);
+        assertThat(players.revokeDeviceTokenAsync("one", "first").toCompletableFuture().get(5, TimeUnit.SECONDS)).isTrue();
+        var stored = players.findByUuid("one");
+        assertThat(stored.deviceTokens).containsOnlyKeys("second");
+        assertThat(stored.deviceTokenHashes).containsExactly("second");
+        assertThat(players.revokeAllDeviceTokensAsync("one").toCompletableFuture().get(5, TimeUnit.SECONDS)).isTrue();
+        stored = players.findByUuid("one");
+        assertThat(stored.deviceTokens).isEmpty();
+        assertThat(stored.deviceTokenHashes).isEmpty();
+        assertThat(stored.nickname).isEqualTo("Tester");
+        assertThat(stored.password).isEqualTo("hash");
     }
 
     @Test void explicitMergeRenamesSourceWithoutDuplicatingItAndWritesBinding() {
@@ -59,7 +76,7 @@ class PlayerAccountPersistenceIntegrationTest {
         var target = PlayerData.builder().uuid("target").pid(8).build();
         players.save(source);
         players.save(target);
-        players.updateDiscordLink("source", "123", "Discord", 50L);
+        players.updateDiscordLink("source", 7, "123", "Discord", 50L);
         source = players.findByUuid("source");
         var sourceBefore = players.findByUuid("source");
         var targetBefore = players.findByUuid("target");
@@ -73,7 +90,7 @@ class PlayerAccountPersistenceIntegrationTest {
         source.discordLinkedAt = 0L;
         assertThat(players.saveMergedPlayer(null, sourceBefore, source)).isTrue();
         assertThat(players.saveMergedPlayer(null, targetBefore, target)).isTrue();
-        assertThat(players.count()).isEqualTo(2);
+        assertThat(database.getCollection("players").countDocuments()).isEqualTo(2);
         assertThat(players.findByUuid("source")).isNull();
         assertThat(players.findByUuid("merged:source").discordId).isEmpty();
         assertThat(players.findByUuid("merged:source").password).isEmpty();
@@ -98,7 +115,7 @@ class PlayerAccountPersistenceIntegrationTest {
         var targetBefore = players.findByUuid("target");
 
         // Source linked after the snapshot: merge must not wipe the new binding.
-        players.updateDiscordLink("source", "123", "Discord", 50L);
+        players.updateDiscordLink("source", 7, "123", "Discord", 50L);
         var retired = players.findByUuid("source");
         retired.uuid = "merged:source";
         assertThat(players.saveMergedPlayer(null, sourceBefore, retired)).isFalse();
@@ -107,7 +124,7 @@ class PlayerAccountPersistenceIntegrationTest {
         // Target linked after the snapshot: merge must not overwrite it with the stale (empty) binding.
         var staleTarget = players.findByUuid("target");
         assertThat(players.saveMergedPlayer(null, targetBefore, staleTarget)).isTrue();
-        players.updateDiscordLink("target", "456", "Other", 60L);
+        players.updateDiscordLink("target", 8, "456", "Other", 60L);
         assertThat(players.saveMergedPlayer(null, targetBefore, staleTarget)).isFalse();
         assertThat(players.findByUuid("target").discordId).isEqualTo("456");
 
@@ -129,7 +146,7 @@ class PlayerAccountPersistenceIntegrationTest {
         cached.totalPlayTime = 99;
         assertThat(players.save(cached)).isFalse();
         assertThat(players.saveAsync(cached).toCompletableFuture().get(5, TimeUnit.SECONDS)).isFalse();
-        assertThat(players.count()).isEqualTo(1);
+        assertThat(database.getCollection("players").countDocuments()).isEqualTo(1);
         assertThat(players.findByUuid("source")).isNull();
         assertThat(players.findByUuid("merged:source").totalPlayTime).isZero();
     }
@@ -138,7 +155,7 @@ class PlayerAccountPersistenceIntegrationTest {
         var cached = PlayerData.builder().uuid("one").pid(7).nickname("Player").build();
         players.save(cached);
         assertThat(cached.id).isNotNull();
-        assertThat(players.updateDiscordLink("one", "123", "Discord", 50L)).isTrue();
+        assertThat(players.updateDiscordLink("one", 7, "123", "Discord", 50L)).isNotNull();
         cached.totalPlayTime = 42;
         assertThat(players.save(cached)).isTrue();
         assertThat(players.findByUuid("one").discordId).isEqualTo("123");
@@ -157,11 +174,11 @@ class PlayerAccountPersistenceIntegrationTest {
     }
     @Test void ownerAndGenerationFiltersRejectForeignAndStaleUnlinks() {
         players.save(PlayerData.builder().uuid("one").pid(7).build());
-        players.updateDiscordLink("one", "123", "Discord", 50L);
+        players.updateDiscordLink("one", 7, "123", "Discord", 50L);
         assertThat(players.clearDiscordLink("one", "foreign", 50L)).isFalse();
         assertThat(players.clearDiscordLink("one", "123", 49L)).isFalse();
         assertThat(players.clearDiscordLink("one", "123", 50L)).isTrue();
-        assertThat(players.updateDiscordLink("one", "123", "Discord", 100L)).isTrue();
+        assertThat(players.updateDiscordLink("one", 7, "123", "Discord", 100L)).isNotNull();
         assertThat(players.clearDiscordLink("one", "123", 50L)).isFalse();
         assertThat(players.findByUuid("one").discordLinkedAt).isEqualTo(100L);
     }

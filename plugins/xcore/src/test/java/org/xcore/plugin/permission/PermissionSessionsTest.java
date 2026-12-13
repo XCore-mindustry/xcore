@@ -349,7 +349,7 @@ class PermissionSessionsTest {
         assertThat(world.permissions.canTarget(mod.player, mod.player)).isTrue();
 
         // Offline targets: the weight comes from the store.
-        TargetHierarchy hierarchy = new TargetHierarchy(world.permissions, world.grants, () -> world.sessionService, null);
+        TargetHierarchy hierarchy = new TargetHierarchy(world.permissions, world.grants, world.sessionService, null);
         world.leave("admin-1");
         world.leave("player");
         assertThat(hierarchy.mayTarget(mod, "admin-1")).isFalse();

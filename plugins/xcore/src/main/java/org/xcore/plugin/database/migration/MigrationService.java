@@ -40,17 +40,14 @@ public class MigrationService {
     private final MongoDatabase database;
     private final TomlSecretsConfig secretsConfig;
     private final TomlXcoreConfig config;
-    @Nullable
     private final RedisConnectionManager redisConnectionManager;
     private final List<Migration> migrations;
-    private long waitPollIntervalMs = WAIT_POLL_INTERVAL_MS;
-    private long waitTimeoutMs = WAIT_TIMEOUT_MS;
 
     @Inject
     public MigrationService(MongoDatabase database,
                             TomlSecretsConfig secretsConfig,
                             TomlXcoreConfig config,
-                            @Nullable RedisConnectionManager redisConnectionManager,
+                            RedisConnectionManager redisConnectionManager,
                             List<Migration> migrations) {
         this.database = database;
         this.secretsConfig = secretsConfig;
@@ -59,18 +56,6 @@ public class MigrationService {
         this.migrations = migrations.stream()
                 .sorted(Comparator.comparingInt(Migration::getVersion))
                 .toList();
-    }
-
-    public MigrationService(MongoDatabase database,
-                            TomlSecretsConfig secretsConfig,
-                            TomlXcoreConfig config,
-                            List<Migration> migrations) {
-        this(database, secretsConfig, config, null, migrations);
-    }
-
-    void setWaitTimingForTesting(long waitTimeoutMs, long waitPollIntervalMs) {
-        this.waitTimeoutMs = waitTimeoutMs;
-        this.waitPollIntervalMs = waitPollIntervalMs;
     }
 
     public boolean run() {
@@ -101,14 +86,12 @@ public class MigrationService {
         }
 
         RedisCommands<String, String> redisCommands = null;
-        if (redisConnectionManager != null) {
-            try {
-                if (redisConnectionManager.ensureConnected()) {
-                    redisCommands = redisConnectionManager.commands();
-                }
-            } catch (Exception e) {
-                Log.warn("[Migrations] Redis unavailable for migration lock: @. Falling back to MongoDB lock.", e.getMessage());
+        try {
+            if (redisConnectionManager.ensureConnected()) {
+                redisCommands = redisConnectionManager.commands();
             }
+        } catch (Exception e) {
+            Log.warn("[Migrations] Redis unavailable for migration lock: @. Falling back to MongoDB lock.", e.getMessage());
         }
 
         return runLockedMigrations(settings, dbVersion, targetVersion, redisCommands);
@@ -176,12 +159,12 @@ public class MigrationService {
     private boolean waitForMigrationsAndSync(MongoCollection<Document> settings,
                                              int targetVersion,
                                              @Nullable RedisCommands<String, String> redisCommands) {
-        long deadline = System.currentTimeMillis() + waitTimeoutMs;
-        Log.info("[Migrations] Waiting up to @s for active migration to finish...", waitTimeoutMs / 1000);
+        long deadline = System.currentTimeMillis() + WAIT_TIMEOUT_MS;
+        Log.info("[Migrations] Waiting up to @s for active migration to finish...", WAIT_TIMEOUT_MS / 1000);
 
         while (System.currentTimeMillis() < deadline) {
             try {
-                Thread.sleep(waitPollIntervalMs);
+                Thread.sleep(WAIT_POLL_INTERVAL_MS);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
                 Log.warn("[Migrations] Interrupted while waiting for migrations.");
@@ -219,7 +202,7 @@ public class MigrationService {
             }
         }
 
-        Log.err("[Migrations] Timed out waiting for other instance to complete migrations (waited @s).", waitTimeoutMs / 1000);
+        Log.err("[Migrations] Timed out waiting for other instance to complete migrations (waited @s).", WAIT_TIMEOUT_MS / 1000);
         Log.warn("[Migrations] This server (@) will enter Read-Only mode until restart.", config.server.name);
         secretsConfig.database.readOnly = true;
         return true;

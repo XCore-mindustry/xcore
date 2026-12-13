@@ -67,7 +67,7 @@ class TextTest {
         };
 
         assertThat(Text.pos("items", "A", 123).resolve(resolver)).isEqualTo("items:A,123");
-        assertThat(Text.positional("items", "B").resolve(resolver)).isEqualTo("items:B");
+        assertThat(Text.pos("items", "B").resolve(resolver)).isEqualTo("items:B");
         assertThat(Text.pos("items").resolve(null)).isEqualTo("items");
     }
 

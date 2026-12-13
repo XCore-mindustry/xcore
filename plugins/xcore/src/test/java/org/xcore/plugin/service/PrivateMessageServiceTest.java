@@ -9,8 +9,11 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.xcore.protocol.generated.messages.chat.ChatMessages.ChatPrivateV1;
+import org.xcore.plugin.concurrent.Async;
+import org.xcore.plugin.concurrent.InlineStorageExecutor;
 import org.xcore.plugin.config.TomlSecretsConfig;
 import org.xcore.plugin.config.TomlXcoreConfig;
+import org.xcore.plugin.database.repository.PlayerDataRepository;
 import org.xcore.plugin.database.repository.PrivateMessageRepository;
 import org.xcore.plugin.localization.Localization;
 import org.xcore.plugin.model.PlayerData;
@@ -21,9 +24,11 @@ import org.xcore.plugin.session.SessionService;
 import java.util.HashSet;
 import java.util.List;
 
+import static java.util.concurrent.CompletableFuture.completedFuture;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyMap;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
@@ -33,6 +38,7 @@ class PrivateMessageServiceTest {
     private PrivateMessageService privateMessageService;
     private PrivateMessageRepository privateMessageRepository;
     private SessionService sessionService;
+    private FindService find;
     private SecurityService securityService;
     private NetworkService networkService;
 
@@ -43,6 +49,8 @@ class PrivateMessageServiceTest {
                 .forTesting()
                 .mock(PrivateMessageRepository.class)
                 .mock(SessionService.class)
+                .mock(FindService.class)
+                .mock(PlayerDataRepository.class)
                 .mock(SecurityService.class)
                 .mock(NetworkService.class)
                 .build();
@@ -50,6 +58,7 @@ class PrivateMessageServiceTest {
         privateMessageService = scope.get(PrivateMessageService.class);
         privateMessageRepository = scope.get(PrivateMessageRepository.class);
         sessionService = scope.get(SessionService.class);
+        find = scope.get(FindService.class);
         securityService = scope.get(SecurityService.class);
         networkService = scope.get(NetworkService.class);
     }
@@ -63,72 +72,92 @@ class PrivateMessageServiceTest {
     @DisplayName("send saves and updates reply state for valid pid")
     void send_savesAndUpdatesReplyState_forValidPid() {
         Session sender = mockSession("sender-uuid", 10, "Sender");
+        when(sessionService.get(sender.data.uuid)).thenReturn(sender);
         PlayerData target = PlayerData.builder().uuid("target-uuid").pid(42).nickname("Target").blockedPrivateUuids(new HashSet<>()).build();
 
         when(securityService.checkAndNotifyMuted(sender.player)).thenReturn(false);
-        when(sessionService.getOrLoadFromDb(42)).thenReturn(target);
-        when(privateMessageRepository.countUnread("target-uuid")).thenReturn(0L);
-        when(privateMessageRepository.save(any(PrivateMessage.class))).thenReturn(true);
+        when(find.getOrLoadFromDbAsync(42)).thenReturn(completedFuture(target));
+        when(privateMessageRepository.countUnreadAsync("target-uuid")).thenReturn(completedFuture(0L));
+        when(privateMessageRepository.saveAsync(any(PrivateMessage.class))).thenReturn(completedFuture(true));
         when(sessionService.get("target-uuid")).thenReturn(null);
 
-        boolean result = privateMessageService.send(sender, 42, "hello there");
+        boolean result = privateMessageService.send(sender, 42, "hello there").join();
 
         assertThat(result).isTrue();
         assertThat(sender.lastPrivateTargetPid).isEqualTo(42);
         assertThat(sender.lastPrivateMessageAt).isGreaterThan(0L);
         var transportEvent = org.mockito.ArgumentCaptor.forClass(ChatPrivateV1.class);
-        verify(privateMessageRepository).save(any(PrivateMessage.class));
+        verify(privateMessageRepository).saveAsync(any(PrivateMessage.class));
         verify(sender.locale()).send(eq("private-message-sent"), anyMap());
         verify(networkService).post(transportEvent.capture());
         assertThat(transportEvent.getValue().server()).isEqualTo("mini-pvp");
     }
 
     @Test
+    @DisplayName("send does nothing when the sender left while the target was looked up")
+    void send_doesNothing_whenSenderLeftDuringLookup() {
+        Session sender = mockSession("sender-uuid", 10, "Sender");
+        PlayerData target = PlayerData.builder().uuid("target-uuid").pid(42).nickname("Target").blockedPrivateUuids(new HashSet<>()).build();
+        when(securityService.checkAndNotifyMuted(sender.player)).thenReturn(false);
+        when(find.getOrLoadFromDbAsync(42)).thenReturn(completedFuture(target));
+        when(privateMessageRepository.countUnreadAsync("target-uuid")).thenReturn(completedFuture(0L));
+
+        boolean result = privateMessageService.send(sender, 42, "hello there").join();
+
+        assertThat(result).isFalse();
+        verify(privateMessageRepository, never()).saveAsync(any());
+        verify(sender.locale(), never()).send(anyString(), anyMap());
+    }
+
+    @Test
     @DisplayName("send rejects self messages")
     void send_rejectsSelfMessages() {
         Session sender = mockSession("same-uuid", 5, "Sender");
+        when(sessionService.get(sender.data.uuid)).thenReturn(sender);
         PlayerData target = PlayerData.builder().uuid("same-uuid").pid(5).nickname("Sender").blockedPrivateUuids(new HashSet<>()).build();
 
         when(securityService.checkAndNotifyMuted(sender.player)).thenReturn(false);
-        when(sessionService.getOrLoadFromDb(5)).thenReturn(target);
+        when(find.getOrLoadFromDbAsync(5)).thenReturn(completedFuture(target));
 
-        boolean result = privateMessageService.send(sender, 5, "hello");
+        boolean result = privateMessageService.send(sender, 5, "hello").join();
 
         assertThat(result).isFalse();
         verify(sender.locale()).send(eq("error-private-message-self"), anyMap());
-        verify(privateMessageRepository, never()).save(any());
+        verify(privateMessageRepository, never()).saveAsync(any());
     }
 
     @Test
     @DisplayName("send rejects when recipient blocked sender")
     void send_rejectsWhenRecipientBlockedSender() {
         Session sender = mockSession("sender-uuid", 1, "Sender");
+        when(sessionService.get(sender.data.uuid)).thenReturn(sender);
         var blocked = new HashSet<String>();
         blocked.add("sender-uuid");
         PlayerData target = PlayerData.builder().uuid("target-uuid").pid(6).nickname("Target").blockedPrivateUuids(blocked).build();
 
         when(securityService.checkAndNotifyMuted(sender.player)).thenReturn(false);
-        when(sessionService.getOrLoadFromDb(6)).thenReturn(target);
+        when(find.getOrLoadFromDbAsync(6)).thenReturn(completedFuture(target));
 
-        boolean result = privateMessageService.send(sender, 6, "hello");
+        boolean result = privateMessageService.send(sender, 6, "hello").join();
 
         assertThat(result).isFalse();
         verify(sender.locale()).send(eq("error-private-message-target-unavailable"), anyMap());
-        verify(privateMessageRepository, never()).save(any());
+        verify(privateMessageRepository, never()).saveAsync(any());
     }
 
     @Test
     @DisplayName("send returns false when persistence fails")
     void send_returnsFalse_whenPersistenceFails() {
         Session sender = mockSession("sender-uuid", 10, "Sender");
+        when(sessionService.get(sender.data.uuid)).thenReturn(sender);
         PlayerData target = PlayerData.builder().uuid("target-uuid").pid(42).nickname("Target").blockedPrivateUuids(new HashSet<>()).build();
 
         when(securityService.checkAndNotifyMuted(sender.player)).thenReturn(false);
-        when(sessionService.getOrLoadFromDb(42)).thenReturn(target);
-        when(privateMessageRepository.countUnread("target-uuid")).thenReturn(0L);
-        when(privateMessageRepository.save(any(PrivateMessage.class))).thenReturn(false);
+        when(find.getOrLoadFromDbAsync(42)).thenReturn(completedFuture(target));
+        when(privateMessageRepository.countUnreadAsync("target-uuid")).thenReturn(completedFuture(0L));
+        when(privateMessageRepository.saveAsync(any(PrivateMessage.class))).thenReturn(completedFuture(false));
 
-        boolean result = privateMessageService.send(sender, 42, "hello there");
+        boolean result = privateMessageService.send(sender, 42, "hello there").join();
 
         assertThat(result).isFalse();
         verify(sender.locale()).send(eq("error-processing-request"), anyMap());
@@ -140,16 +169,17 @@ class PrivateMessageServiceTest {
     @DisplayName("send does not publish cross-server event when recipient is local")
     void send_doesNotPublishCrossServerEvent_whenRecipientIsLocal() {
         Session sender = mockSession("sender-uuid", 10, "Sender");
+        when(sessionService.get(sender.data.uuid)).thenReturn(sender);
         Session recipient = mockSession("target-uuid", 42, "Target");
         PlayerData target = PlayerData.builder().uuid("target-uuid").pid(42).nickname("Target").blockedPrivateUuids(new HashSet<>()).build();
 
         when(securityService.checkAndNotifyMuted(sender.player)).thenReturn(false);
-        when(sessionService.getOrLoadFromDb(42)).thenReturn(target);
-        when(privateMessageRepository.countUnread("target-uuid")).thenReturn(0L);
-        when(privateMessageRepository.save(any(PrivateMessage.class))).thenReturn(true);
+        when(find.getOrLoadFromDbAsync(42)).thenReturn(completedFuture(target));
+        when(privateMessageRepository.countUnreadAsync("target-uuid")).thenReturn(completedFuture(0L));
+        when(privateMessageRepository.saveAsync(any(PrivateMessage.class))).thenReturn(completedFuture(true));
         when(sessionService.get("target-uuid")).thenReturn(recipient);
 
-        boolean result = privateMessageService.send(sender, 42, "hello there");
+        boolean result = privateMessageService.send(sender, 42, "hello there").join();
 
         assertThat(result).isTrue();
         verify(networkService, never()).post(any());
@@ -159,6 +189,7 @@ class PrivateMessageServiceTest {
     @DisplayName("reply falls back to repository latest correspondent")
     void reply_fallsBackToRepositoryLatestCorrespondent() {
         Session sender = mockSession("sender-uuid", 10, "Sender");
+        when(sessionService.get(sender.data.uuid)).thenReturn(sender);
         PrivateMessage latest = PrivateMessage.builder()
                 .id(new ObjectId())
                 .fromUuid("other-uuid")
@@ -171,80 +202,82 @@ class PrivateMessageServiceTest {
         PlayerData target = PlayerData.builder().uuid("other-uuid").pid(88).nickname("Other").blockedPrivateUuids(new HashSet<>()).build();
 
         when(privateMessageRepository.findLatestConversationMessage("sender-uuid")).thenReturn(latest);
-        when(sessionService.getOrLoadFromDb("other-uuid")).thenReturn(target);
+        when(sessionService.getOrLoadFromDbAsync("other-uuid")).thenReturn(completedFuture(target));
         when(securityService.checkAndNotifyMuted(sender.player)).thenReturn(false);
-        when(sessionService.getOrLoadFromDb(88)).thenReturn(target);
-        when(privateMessageRepository.countUnread("other-uuid")).thenReturn(0L);
-        when(privateMessageRepository.save(any(PrivateMessage.class))).thenReturn(true);
+        when(privateMessageRepository.countUnreadAsync("other-uuid")).thenReturn(completedFuture(0L));
+        when(privateMessageRepository.saveAsync(any(PrivateMessage.class))).thenReturn(completedFuture(true));
         when(sessionService.get("other-uuid")).thenReturn(null);
 
-        boolean result = privateMessageService.reply(sender, "reply text");
+        boolean result = privateMessageService.reply(sender, "reply text").join();
 
         assertThat(result).isTrue();
         assertThat(sender.lastPrivateTargetPid).isEqualTo(88);
-        verify(privateMessageRepository).save(any(PrivateMessage.class));
+        verify(privateMessageRepository).saveAsync(any(PrivateMessage.class));
     }
 
     @Test
     @DisplayName("block adds target uuid and unblock removes it")
     void block_addsTargetUuid_andUnblockRemovesIt() {
         Session sender = mockSession("sender-uuid", 10, "Sender");
+        when(sessionService.get(sender.data.uuid)).thenReturn(sender);
         PlayerData target = PlayerData.builder().uuid("target-uuid").pid(7).nickname("Target").build();
 
-        when(sessionService.getOrLoadFromDb(7)).thenReturn(target);
-        doAnswer(invocation -> {
-            Session session = invocation.getArgument(0);
-            String blockedUuid = invocation.getArgument(1);
-            session.data.blockedPrivateUuids.add(blockedUuid);
-            return true;
-        }).when(sessionService).addBlockedPrivateUuid(same(sender), eq("target-uuid"));
-        doAnswer(invocation -> {
-            Session session = invocation.getArgument(0);
-            String blockedUuid = invocation.getArgument(1);
-            session.data.blockedPrivateUuids.remove(blockedUuid);
-            return true;
-        }).when(sessionService).removeBlockedPrivateUuid(same(sender), eq("target-uuid"));
+        when(find.getOrLoadFromDbAsync(7)).thenReturn(completedFuture(target));
 
-        boolean blocked = privateMessageService.block(sender, 7);
-        boolean unblocked = privateMessageService.unblock(sender, 7);
+        boolean blocked = privateMessageService.block(sender, 7).join();
+        boolean unblocked = privateMessageService.unblock(sender, 7).join();
 
         assertThat(blocked).isTrue();
         assertThat(unblocked).isTrue();
         assertThat(sender.data.blockedPrivateUuids).doesNotContain("target-uuid");
+        var players = scope.get(PlayerDataRepository.class);
+        verify(players).addBlockedPrivateUuidAsync("sender-uuid", "target-uuid");
+        verify(players).removeBlockedPrivateUuidAsync("sender-uuid", "target-uuid");
         verify(sender.locale()).send(eq("private-message-block-success"), anyMap());
         verify(sender.locale()).send(eq("private-message-unblock-success"), anyMap());
     }
 
     @Test
-    @DisplayName("softDelete marks message as recipient deleted")
-    void softDelete_marksMessageAsRecipientDeleted() {
-        ObjectId messageId = new ObjectId();
-        PrivateMessage message = PrivateMessage.builder()
-                .id(messageId)
-                .toUuid("target-uuid")
-                .recipientDeleted(false)
-                .build();
+    void messageLookupRejectsForeignAndDeletedMessages() {
+        ObjectId id = new ObjectId();
+        var foreign = PrivateMessage.builder().toUuid("other").build();
+        var deleted = PrivateMessage.builder().toUuid("target").recipientDeleted(true).build();
+        when(privateMessageRepository.findByIdAsync(id)).thenReturn(completedFuture(foreign), completedFuture(deleted));
+        assertThat(privateMessageService.getMessage(id, "target").toCompletableFuture().join()).isNull();
+        assertThat(privateMessageService.getMessage(id, "target").toCompletableFuture().join()).isNull();
+    }
 
-        when(privateMessageRepository.findById(messageId)).thenReturn(message);
+    @Test
+    void lostReadRaceRechecksWhetherMessageStillExists() {
+        var message = PrivateMessage.builder().id(new ObjectId()).toUuid("viewer").build();
+        when(privateMessageRepository.markReadAsync(eq(message.id), eq("viewer"), anyLong()))
+                .thenReturn(completedFuture(false));
+        when(privateMessageRepository.findByIdAsync(message.id)).thenReturn(completedFuture(null));
+        assertThat(privateMessageService.markRead(message, "viewer").toCompletableFuture().join()).isNull();
+    }
 
-        boolean result = privateMessageService.softDelete(messageId, "target-uuid");
-
-        assertThat(result).isTrue();
-        assertThat(message.recipientDeleted).isTrue();
-        verify(privateMessageRepository).save(message);
+    @Test
+    void inboxClampsPageBeforeQueryingMessages() {
+        int limit = scope.get(TomlSecretsConfig.class).pagination.privateMessagesPerPage;
+        when(privateMessageRepository.countInboxAsync("target")).thenReturn(completedFuture(limit + 1L));
+        when(privateMessageRepository.findInboxAsync("target", limit, limit)).thenReturn(completedFuture(List.of()));
+        when(privateMessageRepository.countUnreadAsync("target")).thenReturn(completedFuture(3L));
+        var page = privateMessageService.inbox("target", 99).toCompletableFuture().join();
+        assertThat(page).isEqualTo(new PrivateMessageService.InboxPage(2, 2, 3, List.of()));
     }
 
     @Test
     @DisplayName("listBlocked resolves uuids through SessionService")
     void listBlocked_resolvesUuidsThroughSessionService() {
         Session sender = mockSession("sender-uuid", 10, "Sender");
+        when(sessionService.get(sender.data.uuid)).thenReturn(sender);
         sender.data.blockedPrivateUuids.add("uuid-b");
         sender.data.blockedPrivateUuids.add("uuid-a");
 
-        when(sessionService.getOrLoadFromDb("uuid-a")).thenReturn(PlayerData.builder().uuid("uuid-a").pid(1).nickname("A").build());
-        when(sessionService.getOrLoadFromDb("uuid-b")).thenReturn(PlayerData.builder().uuid("uuid-b").pid(2).nickname("B").build());
+        when(sessionService.getOrLoadFromDbAsync("uuid-a")).thenReturn(completedFuture(PlayerData.builder().uuid("uuid-a").pid(1).nickname("A").build()));
+        when(sessionService.getOrLoadFromDbAsync("uuid-b")).thenReturn(completedFuture(PlayerData.builder().uuid("uuid-b").pid(2).nickname("B").build()));
 
-        List<PlayerData> blocked = privateMessageService.listBlocked(sender);
+        List<PlayerData> blocked = privateMessageService.listBlocked(sender).toCompletableFuture().join();
 
         assertThat(blocked).extracting(data -> data.pid).containsExactly(1, 2);
     }
@@ -299,10 +332,13 @@ class PrivateMessageServiceTest {
                 builder.register(new PrivateMessageService(
                         builder.get(PrivateMessageRepository.class),
                         builder.get(SessionService.class),
+                        builder.get(FindService.class),
+                        builder.get(PlayerDataRepository.class),
                         builder.get(SecurityService.class),
                         builder.get(NetworkService.class),
                         builder.get(TomlXcoreConfig.class),
-                        builder.get(TomlSecretsConfig.class)
+                        builder.get(TomlSecretsConfig.class),
+                        new Async(InlineStorageExecutor.create(), Runnable::run)
                 ));
             }
         }

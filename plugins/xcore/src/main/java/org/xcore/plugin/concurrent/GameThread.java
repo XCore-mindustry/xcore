@@ -8,31 +8,18 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.LongAdder;
 
 /**
- * Single place to ask "am I on the game thread?", plus assertions for the code paths that
- * must be.
+ * Tells whether the caller is on the game thread, which owns Mindustry's {@code Player},
+ * {@code Groups}, {@code Vars}, {@code Administration} and {@code Call}. Touching them elsewhere
+ * corrupts state later instead of failing at once.
  *
- * <p>Mindustry's {@code Player}, {@code Groups}, {@code Vars}, {@code Administration} and
- * {@code Call} are all owned by the tick loop. Touching them from a Redis subscriber, a
- * storage executor, an Arc HTTP worker or a UDP reader is a data race, and the failures
- * show up later as corrupted state rather than as an exception, so they are worth
- * detecting at the point of the mistake rather than debugging afterwards.
- *
- * <p>Two policies are available:
  * <ul>
  *   <li>{@link #require} throws. Use it where there is no correct off-thread behaviour.</li>
- *   <li>{@link #report} counts every violation and logs the first one per site, so a
- *       production server keeps serving instead of dying on a thread assertion. Run with
- *       {@code -Dxcore.strictThreads=true} to make it throw as well; the test suite does
- *       this so a regression fails the build rather than a deployment.</li>
+ *   <li>{@link #report} counts every violation and logs the first one per site, so a production
+ *       server keeps serving. {@code -Dxcore.strictThreads=true}, which the tests use, makes it throw.</li>
  * </ul>
  *
- * <h2>What the test suite does and does not prove</h2>
- * With no Arc booted there is no game thread to compare against, so {@link #isGameThread}
- * answers {@code true} and the check is a no-op. That is deliberate - most storage and
- * configuration tests never boot Arc, and a detector that fails them for having no engine
- * would be noise - but it means a green strict run only proves the invariant for tests that
- * actually designate a game thread. Tests that care should call
- * {@link #setGameThreadOverride} rather than rely on the default.
+ * <p>Without Arc there is no game thread and {@link #isGameThread} answers {@code true}: a green test
+ * proves a thread rule only if it called {@link #setGameThreadOverride}.
  */
 public final class GameThread {
 

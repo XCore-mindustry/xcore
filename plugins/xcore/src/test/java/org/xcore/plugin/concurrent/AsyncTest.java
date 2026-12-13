@@ -27,7 +27,7 @@ class AsyncTest {
 
     @Test
     void thenMainUsesTheConfiguredDispatcher() throws Exception {
-        executor = new StorageExecutor(1);
+        executor = RealStorageExecutor.create();
         CountDownLatch dispatched = new CountDownLatch(1);
         AtomicBoolean callbackCalled = new AtomicBoolean();
         AtomicReference<String> value = new AtomicReference<>();
@@ -51,7 +51,7 @@ class AsyncTest {
 
     @Test
     void thenMainBiResultReceivesStorageFailure() throws Exception {
-        executor = new StorageExecutor(1);
+        executor = RealStorageExecutor.create();
         AtomicReference<Throwable> failure = new AtomicReference<>();
         Async async = new Async(executor, Runnable::run);
 
@@ -68,7 +68,7 @@ class AsyncTest {
 
     @Test
     void observeExecutesDirectlyWithoutMainThread() {
-        executor = new StorageExecutor(1);
+        executor = RealStorageExecutor.create();
         Async async = new Async(executor, task -> {
             throw new AssertionError("Should not be dispatched to main thread");
         });
@@ -82,7 +82,7 @@ class AsyncTest {
 
     @Test
     void onMainDispatchesToMainThread() throws Exception {
-        executor = new StorageExecutor(1);
+        executor = RealStorageExecutor.create();
         CountDownLatch dispatched = new CountDownLatch(1);
         Async async = new Async(executor, task -> {
             dispatched.countDown();
@@ -99,7 +99,7 @@ class AsyncTest {
 
     @Test
     void onMainForPlayerDispatchesWhenPlayerOnline() throws Exception {
-        executor = new StorageExecutor(1);
+        executor = RealStorageExecutor.create();
         CountDownLatch dispatched = new CountDownLatch(1);
         Async async = new Async(executor, task -> {
             dispatched.countDown();
@@ -118,7 +118,7 @@ class AsyncTest {
     void onMainForPlayerSkipsContinuationWhenPlayerDisconnected() throws Exception {
         // Chaos guard: if the player disconnects while a slow storage/Mongo query
         // is in flight, the main-thread continuation must be dropped.
-        executor = new StorageExecutor(1);
+        executor = RealStorageExecutor.create();
         CountDownLatch dispatched = new CountDownLatch(1);
         Async async = new Async(executor, task -> {
             dispatched.countDown();
@@ -140,7 +140,7 @@ class AsyncTest {
 
     @Test
     void onMainForPlayerSkipsContinuationWhenStageFails() throws Exception {
-        executor = new StorageExecutor(1);
+        executor = RealStorageExecutor.create();
         CountDownLatch dispatched = new CountDownLatch(1);
         Async async = new Async(executor, task -> {
             dispatched.countDown();
@@ -159,7 +159,7 @@ class AsyncTest {
 
     @Test
     void forPlayerSkipsContinuationWhenPlayerDisconnected() throws Exception {
-        executor = new StorageExecutor(1);
+        executor = RealStorageExecutor.create();
         CountDownLatch dispatched = new CountDownLatch(1);
         Async async = new Async(executor, task -> {
             dispatched.countDown();

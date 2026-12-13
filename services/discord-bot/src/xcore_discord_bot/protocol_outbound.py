@@ -73,16 +73,10 @@ def build_sentinel_subnet_rules_command(
     return SentinelSubnetRulesCommandV1(
         request=request or str(uuid4()),
         idempotency=idempotency or str(uuid4()),
-        actor=ActorRefV1(
-            actorName=actor_name or discord_username or str(discord_id),
-            actorDiscordId=str(discord_id),
-            actorType=ActorRefV1ActorType.DISCORD,
+        actor=_discord_actor(
+            discord_id, actor_name or discord_username or str(discord_id)
         ),
-        operation=(
-            operation
-            if isinstance(operation, SentinelSubnetRulesCommandV1Operation)
-            else SentinelSubnetRulesCommandV1Operation(operation)
-        ),
+        operation=SentinelSubnetRulesCommandV1Operation(operation),
         targetServer=target_server,
         rules=tuple(rules),
         source=source,
@@ -222,49 +216,32 @@ def build_chat_discord_ingress_command(
     )
 
 
+def _map_source(item: dict[str, object]) -> MapFileSourceV1:
+    payload = {
+        "url": item["url"],
+        "fileName": item.get("fileName", item.get("filename", "")),
+    }
+    if "discordUpload" in item:
+        payload["discordUpload"] = item["discordUpload"]
+    for key in ("expectedContentHash", "expectAbsent"):
+        if item.get(key) is not None:
+            payload[key] = item[key]
+    return MapFileSourceV1.from_payload(payload)
+
+
 def build_maps_load_command(
-    server: str,
-    files: list[dict[str, object]],
+    server: str, files: list[dict[str, object]]
 ) -> MapsLoadCommandV1:
-    return MapsLoadCommandV1(
-        server=server,
-        files=tuple(
-            MapFileSourceV1.from_payload(
-                {
-                    "url": item["url"],
-                    "fileName": item.get("fileName", item.get("filename", "")),
-                    **(
-                        {"discordUpload": item["discordUpload"]}
-                        if "discordUpload" in item
-                        else {}
-                    ),
-                    # Conditions the server checks before writing (protocol 0.19.0).
-                    **{
-                        key: item[key]
-                        for key in ("expectedContentHash", "expectAbsent")
-                        if item.get(key) is not None
-                    },
-                }
-            )
-            for item in files
-        ),
-    )
+    return MapsLoadCommandV1(server=server, files=tuple(map(_map_source, files)))
 
 
 def build_maps_upload_request(
     server: str, files: list[dict[str, object]]
 ) -> MapsUploadRequestV1:
-    return MapsUploadRequestV1(
-        server=server, files=build_maps_load_command(server, files).files
-    )
+    return MapsUploadRequestV1(server=server, files=tuple(map(_map_source, files)))
 
 
-def build_maps_list_request(
-    server: str,
-) -> MapsListRequestV1:
-    return MapsListRequestV1(
-        server=server,
-    )
+build_maps_list_request = MapsListRequestV1
 
 
 def build_maps_remove_request(
@@ -295,11 +272,7 @@ def build_season_reschedule_request(
         server=server,
         ladder=ladder,
         operation=operation,
-        actor=ActorRefV1(
-            actorName=actor_name,
-            actorDiscordId=str(discord_id),
-            actorType=ActorRefV1ActorType.DISCORD,
-        ),
+        actor=_discord_actor(discord_id, actor_name),
         extendSeconds=extend_seconds,
         endsAt=ends_at,
         reason=reason or None,
