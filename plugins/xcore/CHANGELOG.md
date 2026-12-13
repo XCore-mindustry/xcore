@@ -4,6 +4,24 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [5.13.0] - 2026-12-13
+
+### Changed
+- **Less MongoDB on the game thread.** Moderation and console commands, votekick, the ban menu, admin requests, device token revokes, private messages, the username check in settings, the audit record view and map and event votes now read and write off the game thread. Map ratings used by the rotation are read at round start, so votes from the current round count from the next one.
+- **Mutes are checked against an in-memory cache.** While a player's mute is still unknown (a cold cache or MongoDB down), their chat is refused with "error processing request". `reply` and messaging by name check the mute before looking up the target.
+- Profile settings (language, `/lb`, `/badge`, `/tr`, PM blocks) are saved in the background. An empty language becomes `auto` and an empty translator language `off`, for offline targets too.
+- Private message menus close and reopen while their data loads.
+- A second vote on the same map is refused while the first one is still being saved.
+- VoteKick only targets online players.
+- On the event server the rotation is kept in memory. The event map counts as not allowed until the rotation has loaded; a scheduled event starts only if its map is found, otherwise the next due event is tried; an active event whose map is missing no longer falls through to the next scheduled one.
+- `channel_id = 0123` (a leading zero, invalid TOML) now fails at startup.
+- The old map and audit menus that the new UI replaced are removed, with their localization keys.
+
+### Fixed
+- The console `tempbans` search filters the list; it printed every ban.
+- The console badge commands report an error and change nothing when the change cannot be saved.
+- The server browser no longer shows fake servers when the server name is `server` or contains `dev`.
+
 ## [5.12.1] - 2026-12-12
 
 ### Fixed
