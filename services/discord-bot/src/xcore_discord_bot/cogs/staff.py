@@ -66,8 +66,21 @@ class StaffCog(commands.Cog):
                 denial(self.bot, interaction, Permission.STAFF_MANAGE), ephemeral=True
             )
             return
-        await interaction.response.send_message(
-            embed=access_embed(access, subject),
+        pages = access_pages(access, subject)
+        if len(pages) == 1:
+            await interaction.response.send_message(
+                embed=pages[0],
+                ephemeral=True,
+                allowed_mentions=discord.AllowedMentions.none(),
+            )
+            return
+
+        async def fetch_page(page: int) -> tuple[discord.Embed, bool]:
+            return pages[page], page + 1 < len(pages)
+
+        await send_paginated(
+            interaction,
+            fetch_page,
             ephemeral=True,
             allowed_mentions=discord.AllowedMentions.none(),
         )
@@ -120,45 +133,55 @@ class StaffCog(commands.Cog):
         )
 
 
-def access_embed(access, member: discord.abc.User) -> discord.Embed:
-    """One line per bot permission: granted or not, and the rule that decided it."""
+def access_pages(access, member: discord.abc.User) -> list[discord.Embed]:
+    """One line per bot permission, granted or not and the rule that decided it, then
+    the member's staff roles; more roles than fit in one field go on further pages."""
+    # Discord allows 4096 characters of text and 1024 a field. Long role names from
+    # permissions.toml are shortened; the Discord role and the rule are always shown.
+    lines = [
+        f"{'✅' if (d := access.decide(member, p)).granted else '❌'} `{p.value}`"
+        f" — {DESCRIPTIONS[p]}\n-# {d.reason(name_limit=40)}"
+        for p in Permission
+    ]
     staff_roles = [
         f"<@&{role_id}> → {_cut(access.bindings[role_id], 40)}"
         f" (weight {access.role_weight(role_id)})"
         for role in getattr(member, "roles", ())
         if (role_id := role.id) in access.bindings
     ]
-    # Within Discord's limits (4096 for the text, 1024 a field) however long the role
-    # names in permissions.toml are, and however many roles the member holds.
-    lines = [
-        f"{'✅' if (d := access.decide(member, p)).granted else '❌'} `{p.value}`"
-        f" — {DESCRIPTIONS[p]}\n-# {_cut(d.reason, 100)}"
-        for p in Permission
+    chunks = _chunks(staff_roles, 1024) or [
+        "None of the roles bound in permissions.toml"
     ]
-    embed = discord.Embed(
-        title=f"{member.display_name}: access in the bot",
-        description="\n".join(lines),
-        color=discord.Color.blurple(),
-    )
-    embed.add_field(
-        name="Staff roles",
-        value=_first_lines(staff_roles, 1024)
-        or "None of the roles bound in permissions.toml",
-        inline=False,
-    )
-    embed.set_footer(text="Roles and rules come from permissions.toml.")
-    return embed
+    pages = []
+    for number, chunk in enumerate(chunks, start=1):
+        embed = discord.Embed(
+            title=f"{member.display_name}: access in the bot",
+            description="\n".join(lines) if number == 1 else None,
+            color=discord.Color.blurple(),
+        )
+        embed.add_field(
+            name="Staff roles" if number == 1 else "Staff roles (continued)",
+            value=chunk,
+            inline=False,
+        )
+        footer = "Roles and rules come from permissions.toml."
+        if len(chunks) > 1:
+            footer += f" Page {number}/{len(chunks)}"
+        embed.set_footer(text=footer)
+        pages.append(embed)
+    return pages
 
 
 def _cut(text: str, limit: int) -> str:
     return text if len(text) <= limit else text[: limit - 1] + "…"
 
 
-def _first_lines(lines: list[str], limit: int) -> str:
-    """As many lines as fit in ``limit``, and how many were left out."""
-    for shown in range(len(lines), 0, -1):
-        rest = len(lines) - shown
-        text = "\n".join(lines[:shown]) + (f"\n… and {rest} more" if rest else "")
-        if len(text) <= limit:
-            return text
-    return f"{len(lines)} roles" if lines else ""
+def _chunks(lines: list[str], limit: int) -> list[str]:
+    """The lines joined into as few texts of at most ``limit`` characters as they fit."""
+    chunks: list[str] = []
+    for line in lines:
+        if chunks and len(chunks[-1]) + 1 + len(line) <= limit:
+            chunks[-1] += "\n" + line
+        else:
+            chunks.append(line)
+    return chunks

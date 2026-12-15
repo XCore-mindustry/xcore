@@ -14,7 +14,7 @@ from discord import app_commands
 
 from xcore_discord_bot.access import AccessConfigError, Permission, Rule, load, parse
 from xcore_discord_bot.cogs.checks import require
-from xcore_discord_bot.cogs.staff import access_embed
+from xcore_discord_bot.cogs.staff import access_pages
 from xcore_discord_bot.i18n import LocalePref
 
 P = Permission
@@ -72,7 +72,7 @@ def test_the_most_specific_rule_wins_and_a_tie_goes_to_the_denial():
     access = model(HEXED, ("40", "hexed-admin"), ("10", "moderator"))
     decision = access.decide(member(40), P.MODERATION_UNBAN)
     assert not decision.granted
-    assert decision.reason == "role hexed-admin via <@&40>: -discord.moderation.unban"
+    assert decision.reason() == "role hexed-admin via <@&40>: -discord.moderation.unban"
     tie = model(
         '[roles.a]\nweight = 1\npermissions = ["discord.maps.review"]\n'
         '[roles.b]\nweight = 1\npermissions = ["-discord.maps.review"]\n',
@@ -88,7 +88,7 @@ def test_star_covers_the_bot_and_administrators_pass_everything():
     assert all(access.allows(member(administrator=True), p) for p in Permission)
     owner = member()
     owner.guild.owner_id = owner.id
-    assert access.decide(owner, P.DEBUG).reason == "Discord Administrator"
+    assert access.decide(owner, P.DEBUG).reason() == "Discord Administrator"
     assert not access.allows(member(), P.DEBUG)
 
 
@@ -189,7 +189,7 @@ async def test_a_refusal_follows_the_users_language():
 
 def test_access_shows_every_permission_and_why():
     settings = make_settings()
-    embed = access_embed(settings.access, member(5))
+    [embed] = access_pages(settings.access, member(5))
     assert embed.description is not None
     lines = embed.description.splitlines()
     assert len(lines) == 2 * len(Permission)
@@ -208,13 +208,21 @@ def test_an_ancestor_reached_twice_is_walked_once():
     assert access.allows(member(1), P.DEBUG)
 
 
-def test_access_stays_within_discord_limits():
+def test_access_stays_within_discord_limits_and_keeps_every_role():
     name = "a" * 300
     roles = f'[roles.{name}]\nweight = 1\npermissions = ["discord.*"]\n'
     bindings = [(str(10**18 + i), name) for i in range(40)]
     access = model(roles, *bindings)
-    embed = access_embed(access, member(*(int(b[0]) for b in bindings)))
-    assert embed.description is not None and len(embed.description) <= 4096
-    value = embed.fields[0].value
-    assert value is not None and len(value) <= 1024
-    assert value.endswith("more")
+    pages = access_pages(access, member(*(int(b[0]) for b in bindings)))
+    assert len(pages) > 1
+    first = pages[0].description
+    assert first is not None and len(first) <= 4096
+    # The role name is shortened, the Discord role and the rule are not.
+    assert f"role {'a' * 39}… via <@&{bindings[0][0]}>: discord.*" in first
+    shown = ""
+    for page in pages:
+        assert len(page) <= 6000
+        value = page.fields[0].value
+        assert value is not None and len(value) <= 1024
+        shown += value + "\n"
+    assert all(f"<@&{role_id}>" in shown for role_id, _ in bindings)

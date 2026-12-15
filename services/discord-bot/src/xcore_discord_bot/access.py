@@ -136,8 +136,26 @@ class Role:
 @dataclass(frozen=True)
 class Decision:
     granted: bool
-    # What decided it, for the person who asks why: "role admin via <@&20>: discord.*".
-    reason: str
+    # The rule that decided it and the bound role it came through; None when no role has
+    # a rule for the permission or the member is a Discord Administrator.
+    rule: Rule | None = None
+    role: str = ""
+    role_id: int = 0
+    administrator: bool = False
+
+    def reason(self, name_limit: int | None = None) -> str:
+        """Why, for the person who asks: "role admin via <@&20>: discord.*".
+
+        ``name_limit`` shortens a long role name; the Discord role and the rule stay whole.
+        """
+        if self.administrator:
+            return "Discord Administrator"
+        if self.rule is None:
+            return "no role gives it"
+        name = self.role
+        if name_limit is not None and len(name) > name_limit:
+            name = name[: name_limit - 1] + "…"
+        return f"role {name} via <@&{self.role_id}>: {self.rule}"
 
 
 @dataclass(frozen=True)
@@ -154,18 +172,19 @@ class AccessModel:
 
     def decide(self, member: object, permission: Permission) -> Decision:
         if is_discord_administrator(member):
-            return Decision(True, "Discord Administrator")
-        best: tuple[Rule, str] | None = None
+            return Decision(True, administrator=True)
+        best: tuple[Rule, str, int] | None = None
         for role_id in member_role_ids(member):
             name = self.bindings.get(role_id)
             if name is None:
                 continue
             for rule in self.roles[name].rules:
                 if rule.matches(permission) and (best is None or _beats(rule, best[0])):
-                    best = (rule, f"role {name} via <@&{role_id}>: {rule}")
+                    best = (rule, name, role_id)
         if best is None:
-            return Decision(False, "no role gives it")
-        return Decision(best[0].allow, best[1])
+            return Decision(False)
+        rule, name, role_id = best
+        return Decision(rule.allow, rule, name, role_id)
 
     def allows(self, member: object, *permissions: Permission) -> bool:
         """Whether the member holds at least one of ``permissions``."""
