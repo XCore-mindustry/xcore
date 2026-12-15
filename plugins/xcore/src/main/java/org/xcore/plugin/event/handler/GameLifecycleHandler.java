@@ -43,6 +43,8 @@ public class GameLifecycleHandler {
     private final GameDataService gameDataService;
     private final MapStatsService mapStatsService;
     private final ScheduledTasks tasks = new ScheduledTasks(GameLifecycleHandler.class);
+    // Nobody to warn on an empty server, and a longer countdown would let a joining player in only to drop them.
+    private static final int EMPTY_COUNTDOWN = 1;
     private boolean restarting;
 
     @Inject
@@ -120,7 +122,7 @@ public class GameLifecycleHandler {
             );
         }
 
-        if (pluginState.restartOnGameOver) restart();
+        if (pluginState.restartOnGameOver) restart(10);
     }
 
     public void onWorldReload(String event) {
@@ -134,7 +136,7 @@ public class GameLifecycleHandler {
         }
 
         if ((event.equals("rvsb_world-reload") || event.equals("rvsb-world-reload")) && pluginState.restartOnGameOver) {
-            restart();
+            restart(10);
         }
     }
 
@@ -170,18 +172,18 @@ public class GameLifecycleHandler {
      */
     public void armRestart(boolean on) {
         pluginState.restartOnGameOver = on;
-        if (on && Groups.player.isEmpty()) restart();
+        if (on && Groups.player.isEmpty()) restart(EMPTY_COUNTDOWN);
     }
 
     public void onPlayerLeave(PlayerLeave event) {
         // The leaving player is still in Groups.player while PlayerLeave fires.
-        if (pluginState.restartOnGameOver && Groups.player.count(p -> p != event.player) == 0) restart();
+        if (pluginState.restartOnGameOver && Groups.player.count(p -> p != event.player) == 0) restart(EMPTY_COUNTDOWN);
     }
 
-    private void restart() {
+    private void restart(int seconds) {
         if (restarting) return;
         restarting = true;
-        AtomicInteger secondsLeft = new AtomicInteger(10);
+        AtomicInteger secondsLeft = new AtomicInteger(seconds);
         Messenger messenger = Messenger.of(bundle);
         tasks.every(0, 1, () -> {
             // Each player in their selected language, also those whose session is not loaded yet.

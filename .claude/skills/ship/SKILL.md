@@ -90,7 +90,9 @@ Then restart every server with `gcmd gg-restart` typed into one server console
 (tmux session `XCore`; find a pane by its path, window numbers change). Since
 XCore 5.13.2 (the release after 5.13.1) `gg-restart` restarts an empty server at once and a busy one after
 its round or when its last player leaves, so nobody is dropped mid-game. Do
-not restart a server any other way while players are on it.
+not restart a server any other way while players are on it. A server still on
+5.13.1 or older ignores `gg-restart` while empty: type `exit` in its console
+instead (its start loop brings it back on the new jar).
 
 After the restarts, the `sha256sum` of `~/servers/<name>/config/mods/<jar>`
 matches the one printed above.
