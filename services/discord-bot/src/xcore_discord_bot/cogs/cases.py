@@ -67,7 +67,9 @@ class CasesCog(commands.Cog):
                 pass  # a broken applications config must not lock staff out of /cases
         if not gate.admits(settings.access, interaction.user):
             await interaction.followup.send(
-                t(locale, "error-not-allowed"), ephemeral=True
+                gate.refusal(settings.access, locale),
+                ephemeral=True,
+                allowed_mentions=discord.AllowedMentions.none(),
             )
             return None
         return locale

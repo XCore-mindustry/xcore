@@ -202,7 +202,6 @@ maps-remove-public-no-backup = No copy of the file was kept.
 # Restore
 
 maps-restore-button = Restore
-maps-restore-denied = Only map reviewers can restore maps.
 maps-restore-gone = The copy of this map is no longer available.
 maps-restore-done-already = This map has already been restored.
 maps-restore-busy = This map is being restored right now.

@@ -12,7 +12,7 @@ import pytest
 from bot_fakes import make_settings
 from discord import app_commands
 
-from xcore_discord_bot.access import AccessConfigError, Permission, load, parse
+from xcore_discord_bot.access import AccessConfigError, Permission, Rule, load, parse
 from xcore_discord_bot.cogs.checks import require
 from xcore_discord_bot.cogs.staff import access_embed
 from xcore_discord_bot.i18n import LocalePref
@@ -196,3 +196,25 @@ def test_access_shows_every_permission_and_why():
     assert any(line.startswith("✅ `discord.moderation.ban`") for line in lines)
     assert any(line.startswith("❌ `discord.seasons.manage`") for line in lines)
     assert embed.fields[0].value == "<@&5> → admin (weight 50)"
+
+
+def test_an_ancestor_reached_twice_is_walked_once():
+    # Each role lists its parent twice: walking every path would build 2**30 rules.
+    roles = '[roles.r0]\nweight = 0\npermissions = ["discord.debug"]\n'
+    for i in range(1, 31):
+        roles += f'[roles.r{i}]\nweight = {i}\nparents = ["r{i - 1}", "r{i - 1}"]\n'
+    access = model(roles, ("1", "r30"))
+    assert access.roles["r30"].rules == (Rule.parse("discord.debug"),)
+    assert access.allows(member(1), P.DEBUG)
+
+
+def test_access_stays_within_discord_limits():
+    name = "a" * 300
+    roles = f'[roles.{name}]\nweight = 1\npermissions = ["discord.*"]\n'
+    bindings = [(str(10**18 + i), name) for i in range(40)]
+    access = model(roles, *bindings)
+    embed = access_embed(access, member(*(int(b[0]) for b in bindings)))
+    assert embed.description is not None and len(embed.description) <= 4096
+    value = embed.fields[0].value
+    assert value is not None and len(value) <= 1024
+    assert value.endswith("more")

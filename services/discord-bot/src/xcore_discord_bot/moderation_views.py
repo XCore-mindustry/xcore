@@ -6,7 +6,7 @@ from datetime import timedelta
 import discord
 from discord import Interaction
 
-from .access import Permission
+from .access import Permission, refusal
 from .dto import (
     MERGE_KEEP_PID_SOURCE,
     MERGE_KEEP_PID_TARGET,
@@ -262,17 +262,19 @@ class _StatsButton(discord.ui.Button["StatsActionsView"]):
         *,
         settings: Settings,
         permission: Permission,
+        locale: str,
     ):
         super().__init__(label=label, style=style)
         self._action = action
         self._settings = settings
         self._permission = permission
+        self._locale = locale
 
     async def callback(self, interaction: Interaction) -> None:
-        if not self._settings.access.allows(interaction.user, self._permission):
+        access = self._settings.access
+        if not access.allows(interaction.user, self._permission):
             await interaction.response.send_message(
-                f"Access denied: this needs the {self._permission.value} permission.",
-                ephemeral=True,
+                refusal(access, self._locale, self._permission), ephemeral=True
             )
             return
         await self._action(interaction)
@@ -345,5 +347,6 @@ class StatsActionsView(_TimedView):
                     callback,
                     settings=settings,
                     permission=permission,
+                    locale=locale,
                 )
             )

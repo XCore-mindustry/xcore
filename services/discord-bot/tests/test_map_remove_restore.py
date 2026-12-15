@@ -318,7 +318,9 @@ async def test_only_map_reviewers_restore() -> None:
     public, removal_id = await _removed(bot)
     press = _Interaction(user=_User(id=8, roles=[]), message=public)
     await restore_map(bot, press, removal_id)
-    assert press.sent[-1].content == "Only map reviewers can restore maps."
+    assert press.sent[-1].content == (
+        "Missing permission discord.maps.review. Roles that have it: <@&6>, <@&7>"
+    )
     assert game.upload_calls == []
 
 

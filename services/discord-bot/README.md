@@ -196,14 +196,14 @@ permissions = ["discord.maps.review"]   # Discord only: no game rights, no /logi
 | `discord.moderation.audit` | `/bans`, `/audit`, the history buttons under `/stats` |
 | `discord.moderation.ban` | `/ban` and the ban buttons |
 | `discord.moderation.unban` | `/unban`, `/unban-ip`, `/pardon` |
-| `discord.moderation.mute` / `unmute` | `/mute` / `/unmute` |
+| `discord.moderation.mute`, `discord.moderation.unmute` | `/mute`, `/unmute` |
 | `discord.cases.review` | taking reports and appeals |
 | `discord.cases.senior` | complaints, `/cases reopen`, `/cases subject`, `/cases panel publish`, releasing someone else's case |
 | `discord.badges.manage` | `/badge`, badge requests |
 | `discord.maps.review` | the changing `/maps` commands, map reviews, **Restore**, renders without the wait |
 | `discord.subnets.manage` | `/subnet` |
 | `discord.seasons.manage` | `/season extend`, `end-at`, `end-now`, `prize` |
-| `discord.staff.manage` | `/admin add|remove|sync`, `/reset-password`, `/staff access` for someone else |
+| `discord.staff.manage` | `/admin add`, `remove`, `sync`, `/reset-password`, `/staff access` for someone else |
 | `discord.staff.activity` | `/staff activity` |
 | `discord.debug` | `/test-error` |
 
@@ -242,6 +242,11 @@ nodes) and give it what it had:
 | `DISCORD_ADMIN_ROLE_ID` | `discord.players.*`, `discord.moderation.*`, `discord.cases.review`, `discord.staff.manage`, `discord.badges.manage`, `discord.subnets.manage`, `discord.debug` |
 | `DISCORD_GENERAL_ADMIN_ROLE_ID` | `discord.staff.manage`, `discord.badges.manage`, `discord.subnets.manage`, `discord.seasons.manage`, `discord.staff.activity`, `discord.cases.senior` |
 | `DISCORD_MAP_REVIEWER_ROLE_ID` | `discord.maps.review` |
+
+Apply each row to the role the setting stood for, unset ones included: an unset
+`DISCORD_GENERAL_ADMIN_ROLE_ID` or `DISCORD_MAP_REVIEWER_ROLE_ID` meant the admin role. With only
+`DISCORD_ADMIN_ROLE_ID` set, that one role gets all three rows. Where two settings held the same
+id, that role gets both rows; distinct ids stay distinct roles.
 
 Then remove the variables, deploy the file to the game servers too (`perm reload`) and restart
 the bot. The cases start-up check now expects the staff forum to be visible to the roles with

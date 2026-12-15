@@ -151,6 +151,22 @@ def _break(db: Database, collection: str, method: str) -> None:
 
 
 @pytest.mark.asyncio
+async def test_cmd_stats_shows_the_actions_without_private_info() -> None:
+    """The audit buttons follow their own permission, not the private profile fields."""
+    bot, _ = await _stats_bot()
+    interaction = _Interaction(
+        id=1,
+        user=_User(id=9, display_name="auditor", roles=[_Role(8)]),
+        client=bot,
+    )
+    await cmd_stats(bot, cast(Any, interaction), 123)
+
+    [sent] = interaction.response.sent
+    assert isinstance(sent["view"], StatsActionsView)
+    assert "Staff" not in [field.name for field in sent["embed"].fields]
+
+
+@pytest.mark.asyncio
 async def test_cmd_stats_attaches_actions_view() -> None:
     bot, db = await _stats_bot()
     _break(db, SEASONS, "distinct")
@@ -404,8 +420,10 @@ async def test_stats_actions_view_blocks_non_admin() -> None:
         await cast(Any, button).callback(cast(Any, interaction))
         assert interaction.response.sent == [
             {
-                "content": "Access denied: this needs the "
-                f"discord.moderation.{permission} permission.",
+                "content": f"Missing permission discord.moderation.{permission}. "
+                "Roles that have it: <@&20>, <@&5>, <@&6>"
+                # tests/permissions.toml: 8 may read the audit, nothing more.
+                + (", <@&8>" if permission == "audit" else ""),
                 "embed": None,
                 "ephemeral": True,
                 "view": None,

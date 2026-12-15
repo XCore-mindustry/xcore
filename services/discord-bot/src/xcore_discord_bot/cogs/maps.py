@@ -7,7 +7,7 @@ from discord import Interaction, app_commands
 from discord.ext import commands
 
 from .. import handlers_maps, map_admin
-from ..access import Permission
+from ..access import Permission, refusal
 from ..cases.flows.maps import intake
 from ..cases.modals import error_text
 from ..cases.model import AccessDenied, ActionFailed, CaseKind
@@ -79,10 +79,9 @@ class MapsCog(commands.Cog):
         locale = await service.store.remember_interaction(interaction)
         try:
             service.registry.require(CaseKind.MAP)
-            if not service.settings.access.allows(
-                interaction.user, Permission.MAPS_REVIEW
-            ):
-                raise AccessDenied()
+            access = service.settings.access
+            if not access.allows(interaction.user, Permission.MAPS_REVIEW):
+                raise ActionFailed(refusal(access, locale, Permission.MAPS_REVIEW))
             # A post in the maps forum; anything else is refused just below.
             thread: Any = interaction.channel
             if (

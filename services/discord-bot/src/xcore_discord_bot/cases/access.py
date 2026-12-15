@@ -8,7 +8,9 @@ from ..access import (
     Permission,
     is_discord_administrator,
     member_role_ids,
+    refusal,
 )
+from ..i18n import t
 from ..settings import Settings
 from .model import AccessDenied, Case, CaseKind, OpeningBlocked
 from .positions import positions
@@ -46,6 +48,12 @@ class Gate:
         """The Discord roles that pass, for checking who can see a forum."""
         granted = {r for p in self.permissions for r in access.granting_role_ids(p)}
         return granted | set(self.role_ids)
+
+    def refusal(self, access: AccessModel, locale: str) -> str:
+        """What is missing and who has it; a gate of position roles only says no more."""
+        if not self.permissions:
+            return t(locale, "error-not-allowed")
+        return refusal(access, locale, *self.permissions, role_ids=self.role_ids)
 
     def __or__(self, other: Gate) -> Gate:
         return Gate(

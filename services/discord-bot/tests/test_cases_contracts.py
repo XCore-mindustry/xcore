@@ -114,8 +114,10 @@ async def test_cog_commands_defer_check_roles_and_keep_complaints_private():
     cog = CasesCog(bot)
     denied = Interaction(bot, user=member(7, ()))
     await CasesCog.find.callback(cog, denied, str(case.number))
-    assert denied.events[0][0] == "defer" and denied.events[-1][1] == t(
-        "en", "error-not-allowed"
+    assert denied.events[0][0] == "defer" and denied.events[-1][1] == (
+        "Missing permission: this needs one of discord.cases.review, "
+        "discord.cases.senior, discord.badges.manage, discord.maps.review. "
+        "Roles that have one: <@&10>, <@&20>, <@&30>"
     )
     reviewer = Interaction(bot, user=member(7, (30,)))
     await CasesCog.find.callback(cog, reviewer, str(case.number))

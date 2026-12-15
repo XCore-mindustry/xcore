@@ -18,7 +18,7 @@ from typing import TYPE_CHECKING, Any, cast
 import discord
 from bson import ObjectId
 
-from .access import Permission
+from .access import Permission, refusal
 from .bus.transport import RpcError
 from .command_helpers import reply_locale
 from .dto import Actor
@@ -335,7 +335,8 @@ async def restore_map(
     locale = reply_locale(bot, interaction)
     if not bot.settings.access.allows(interaction.user, Permission.MAPS_REVIEW):
         await interaction.response.send_message(
-            t(locale, "maps-restore-denied"), ephemeral=True
+            refusal(bot.settings.access, locale, Permission.MAPS_REVIEW),
+            ephemeral=True,
         )
         return
     await interaction.response.defer(ephemeral=True, thinking=True)

@@ -107,8 +107,14 @@ async def cmd_stats(
     user: discord.abc.User | None = None,
 ) -> None:
     locale = reply_locale(bot, interaction)
-    is_admin_viewer = bot.settings.access.allows(
-        interaction.user, Permission.PLAYERS_PRIVATE_INFO
+    access = bot.settings.access
+    is_admin_viewer = access.allows(interaction.user, Permission.PLAYERS_PRIVATE_INFO)
+    # The staff buttons each check their own permission; show the row to anyone with one.
+    shows_actions = access.allows(
+        interaction.user,
+        Permission.MODERATION_BAN,
+        Permission.MODERATION_MUTE,
+        Permission.MODERATION_AUDIT,
     )
 
     member: discord.abc.User | None = None
@@ -150,7 +156,7 @@ async def cmd_stats(
         )
     )
 
-    if not is_admin_viewer:
+    if not shows_actions:
         await interaction.response.send_message(embed=embed, ephemeral=show_discord)
         return
 

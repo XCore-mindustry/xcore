@@ -26,6 +26,8 @@ from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
 
+from .i18n import t
+
 
 class Permission(StrEnum):
     """Every permission the bot checks. Grant them in ``permissions.toml``."""
@@ -224,6 +226,31 @@ def member_role_ids(member: object) -> set[int]:
     }
 
 
+def refusal(
+    access: AccessModel,
+    locale: str,
+    *permissions: Permission,
+    role_ids: Iterable[int] = (),
+) -> str:
+    """The reply to someone who holds none of ``permissions``: what is missing and which
+    roles have it, so they know whom to ask. ``role_ids`` are roles that pass without a
+    permission, such as an application position's own."""
+    holders = dict.fromkeys(
+        [r for p in permissions for r in access.granting_role_ids(p)] + list(role_ids)
+    )
+    key = (
+        "command-missing-permission"
+        if len(permissions) == 1
+        else "command-missing-any-permission"
+    )
+    return t(
+        locale,
+        key if holders else key + "-nobody",
+        permission=", ".join(p.value for p in permissions),
+        roles=", ".join(f"<@&{role_id}>" for role_id in holders),
+    )
+
+
 def is_discord_administrator(member: object) -> bool:
     """A guild member with the Administrator permission, or the guild's owner."""
     permissions = getattr(member, "guild_permissions", None)
@@ -311,7 +338,9 @@ def _read_roles(table: Mapping[str, object]) -> dict[str, Role]:
             if parent not in raw:
                 raise AccessConfigError(f"role '{name}': unknown parent '{parent}'")
     return {
-        name: Role(name, weight, tuple(dict.fromkeys(_expand(name, raw, (name,)))))
+        name: Role(
+            name, weight, tuple(dict.fromkeys(_expand(name, raw, (name,), set())))
+        )
         for name, (weight, _, _) in raw.items()
     }
 
@@ -325,8 +354,10 @@ def _expand(
     name: str,
     raw: Mapping[str, tuple[int, list[str], list[Rule]]],
     path: tuple[str, ...],
+    done: set[str],
 ) -> list[Rule]:
-    """The role's own rules, then those of its ancestors."""
+    """The role's own rules, then those of its ancestors, each ancestor once: a role
+    reached twice, through a diamond or a repeated parent, is not walked again."""
     _, parents, rules = raw[name]
     result = list(rules)
     for parent in parents:
@@ -335,7 +366,10 @@ def _expand(
             raise AccessConfigError(
                 f"roles inherit from each other in a cycle: {cycle}"
             )
-        result += _expand(parent, raw, (*path, parent))
+        if parent in done:
+            continue
+        done.add(parent)
+        result += _expand(parent, raw, (*path, parent), done)
     return result
 
 

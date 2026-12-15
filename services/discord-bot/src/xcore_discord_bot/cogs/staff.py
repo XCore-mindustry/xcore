@@ -123,13 +123,16 @@ class StaffCog(commands.Cog):
 def access_embed(access, member: discord.abc.User) -> discord.Embed:
     """One line per bot permission: granted or not, and the rule that decided it."""
     staff_roles = [
-        f"<@&{role_id}> → {access.bindings[role_id]} (weight {access.role_weight(role_id)})"
+        f"<@&{role_id}> → {_cut(access.bindings[role_id], 40)}"
+        f" (weight {access.role_weight(role_id)})"
         for role in getattr(member, "roles", ())
         if (role_id := role.id) in access.bindings
     ]
+    # Within Discord's limits (4096 for the text, 1024 a field) however long the role
+    # names in permissions.toml are, and however many roles the member holds.
     lines = [
         f"{'✅' if (d := access.decide(member, p)).granted else '❌'} `{p.value}`"
-        f" — {DESCRIPTIONS[p]}\n-# {d.reason}"
+        f" — {DESCRIPTIONS[p]}\n-# {_cut(d.reason, 100)}"
         for p in Permission
     ]
     embed = discord.Embed(
@@ -139,8 +142,23 @@ def access_embed(access, member: discord.abc.User) -> discord.Embed:
     )
     embed.add_field(
         name="Staff roles",
-        value="\n".join(staff_roles) or "None of the roles bound in permissions.toml",
+        value=_first_lines(staff_roles, 1024)
+        or "None of the roles bound in permissions.toml",
         inline=False,
     )
     embed.set_footer(text="Roles and rules come from permissions.toml.")
     return embed
+
+
+def _cut(text: str, limit: int) -> str:
+    return text if len(text) <= limit else text[: limit - 1] + "…"
+
+
+def _first_lines(lines: list[str], limit: int) -> str:
+    """As many lines as fit in ``limit``, and how many were left out."""
+    for shown in range(len(lines), 0, -1):
+        rest = len(lines) - shown
+        text = "\n".join(lines[:shown]) + (f"\n… and {rest} more" if rest else "")
+        if len(text) <= limit:
+            return text
+    return f"{len(lines)} roles" if lines else ""
