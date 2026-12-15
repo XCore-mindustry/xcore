@@ -8,7 +8,7 @@ from unittest.mock import AsyncMock
 import discord
 import pytest
 from cases_complaints_fakes import act, complaint_core, form, opened, submit
-from cases_fakes import Interaction, Role, member
+from cases_fakes import CASES_PERMISSIONS, Interaction, Role, member
 
 from xcore_discord_bot.cases.flows import complaints
 from xcore_discord_bot.cases.model import CaseKind, CaseStatus, Party
@@ -33,17 +33,22 @@ from xcore_discord_bot.cases.views import run_case_action
         "other_bot_forum",
         "missing_senior",
         "senior_parent_hidden",
-        "senior_admin_fallback",
-        "senior_equals_admin",
+        "no_senior_permission",
     ],
 )
-async def test_startup_refuses_unsafe_layout_and_logs_configuration(problem, caplog):
+async def test_startup_refuses_unsafe_layout_and_logs_configuration(
+    problem, caplog, tmp_path
+):
+    # No role with discord.cases.senior: nobody could handle a complaint.
+    no_senior = tmp_path / "permissions.toml"
+    no_senior.write_text(
+        CASES_PERMISSIONS.read_text().replace('"discord.cases.senior", ', "")
+    )
     settings = {
         "senior_forum_zero": {"cases_senior_forum_id": 0},
         "panel_zero": {"cases_panel_channel_id": 0},
         "parent_missing": {"cases_complaint_thread_channel_id": 888},
-        "senior_admin_fallback": {"discord_general_admin_role_id": None},
-        "senior_equals_admin": {"discord_general_admin_role_id": 10},
+        "no_senior_permission": {"permissions_config_path": str(no_senior)},
     }.get(problem, {})
     service, _, bot = await complaint_core(**settings)
     forum, parent = bot.channels[300], bot.channels[500]

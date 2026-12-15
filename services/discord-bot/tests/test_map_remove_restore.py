@@ -32,7 +32,7 @@ REMOVE = MapsRemoveRequestV1.MESSAGE_TYPE
 FILE = MapsFileRequestV1.MESSAGE_TYPE
 RESTORE = MapsRestoreRequestV1.MESSAGE_TYPE
 TRASH = MapsTrashListRequestV1.MESSAGE_TYPE
-REVIEWER = 200
+REVIEWER = 7  # the map reviewer of tests/permissions.toml
 
 STAR_WARS = msav(meta={"name": "Star Wars", "author": "someone"})
 
@@ -117,11 +117,7 @@ class _Interaction:
 
 async def _bot(maps: list[dict[str, Any]], files: dict[str, bytes]):
     """A bot whose ``mini-pvp`` lists ``maps``, sends ``files`` and removes what it is asked."""
-    bot, db = await real_bot(
-        settings=make_settings(
-            rpc_timeout_ms=200, discord_map_reviewer_role_id=REVIEWER
-        )
-    )
+    bot, db = await real_bot(settings=make_settings(rpc_timeout_ms=200))
     game = GameServer(bot)
     installed = list(maps)
     blobs = {}
@@ -322,7 +318,9 @@ async def test_only_map_reviewers_restore() -> None:
     public, removal_id = await _removed(bot)
     press = _Interaction(user=_User(id=8, roles=[]), message=public)
     await restore_map(bot, press, removal_id)
-    assert press.sent[-1].content == "Only map reviewers can restore maps."
+    assert press.sent[-1].content == (
+        "Missing permission discord.maps.review. Roles that have it: <@&6>, <@&7>"
+    )
     assert game.upload_calls == []
 
 

@@ -18,13 +18,13 @@ from typing import TYPE_CHECKING, Any, cast
 import discord
 from bson import ObjectId
 
+from .access import Permission, refusal
 from .bus.transport import RpcError
 from .command_helpers import reply_locale
 from .dto import Actor
 from .i18n import t
 from .map_card import find_map
 from .map_list import map_text
-from .permissions import has_any_role, map_reviewer_role_ids
 from .retry import TRANSIENT_EXCEPTIONS
 from .staff_actions import (
     MapUploadFile,
@@ -333,9 +333,10 @@ async def restore_map(
 ) -> None:
     """**Restore**: the server's own copy first, else the copy posted in Discord."""
     locale = reply_locale(bot, interaction)
-    if not has_any_role(interaction.user, map_reviewer_role_ids(bot.settings)):
+    if not bot.settings.access.allows(interaction.user, Permission.MAPS_REVIEW):
         await interaction.response.send_message(
-            t(locale, "maps-restore-denied"), ephemeral=True
+            refusal(bot.settings.access, locale, Permission.MAPS_REVIEW),
+            ephemeral=True,
         )
         return
     await interaction.response.defer(ephemeral=True, thinking=True)

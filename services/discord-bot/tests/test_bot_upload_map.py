@@ -96,7 +96,7 @@ def _installed(*, server: str, files: list[dict[str, object]], timeout_ms: int):
 
 async def _bot(**answer: Any):
     """A real bot whose game server answers the upload RPC with ``answer``."""
-    bot, _ = await real_bot(settings=make_settings(discord_map_reviewer_role_id=200))
+    bot, _ = await real_bot(settings=make_settings())
     maps_bus = bot.container.maps_bus
     maps_bus.rpc_upload_maps = create_autospec(
         maps_bus.rpc_upload_maps, **(answer or {"side_effect": _installed})
@@ -138,7 +138,7 @@ async def test_upload_map_publishes_msav_files() -> None:
 
     interaction = _Interaction(
         id=20,
-        user=_Member(roles=[_Role(200)]),
+        user=_Member(roles=[_Role(7)]),
     )
 
     attachments = [
@@ -166,7 +166,7 @@ async def test_upload_map_publishes_msav_files() -> None:
 
 async def test_upload_map_records_selected_creator_for_all_files() -> None:
     bot = await _bot()
-    interaction = _Interaction(id=30, user=_Member(roles=[_Role(200)]))
+    interaction = _Interaction(id=30, user=_Member(roles=[_Role(7)]))
     creator = _Member(roles=[], display_name="Mapper", id=234567890123456789)
     await cmd_upload_map(
         bot,
@@ -189,7 +189,7 @@ async def test_upload_map_records_selected_creator_for_all_files() -> None:
 
 async def test_upload_creator_overrides_follow_original_attachment_positions() -> None:
     bot = await _bot()
-    interaction = _Interaction(id=40, user=_Member(roles=[_Role(200)]))
+    interaction = _Interaction(id=40, user=_Member(roles=[_Role(7)]))
     default = _Member([], "Default", 111)
     override = _Member([], "Override", 222)
     await cmd_upload_map(
@@ -215,7 +215,7 @@ async def test_upload_timeout_reports_uncertainty_without_claiming_failure_or_re
     None
 ):
     bot = await _bot(side_effect=TimeoutError)
-    interaction = _Interaction(id=50, user=_Member(roles=[_Role(200)]))
+    interaction = _Interaction(id=50, user=_Member(roles=[_Role(7)]))
     await cmd_upload_map(
         bot,
         interaction,
@@ -241,7 +241,7 @@ async def test_upload_formats_partial_result_and_disables_mentions() -> None:
         ),
     )
     await remember_maps(bot)
-    interaction = _Interaction(id=60, user=_Member(roles=[_Role(200)]))
+    interaction = _Interaction(id=60, user=_Member(roles=[_Role(7)]))
     interaction.edit_original_response = AsyncMock()
     await cmd_upload_map(
         bot,
@@ -263,7 +263,7 @@ async def test_malformed_response_invalidates_cached_map_list_and_finishes_messa
 ):
     bot = await _bot(side_effect=TypeError("results must be a list"))
     await remember_maps(bot)
-    interaction = _Interaction(id=70, user=_Member(roles=[_Role(200)]))
+    interaction = _Interaction(id=70, user=_Member(roles=[_Role(7)]))
     await cmd_upload_map(
         bot,
         interaction,
@@ -276,7 +276,7 @@ async def test_malformed_response_invalidates_cached_map_list_and_finishes_messa
 
 async def test_invalid_upload_is_rejected_before_rpc_or_uploading_message() -> None:
     bot = await _bot()
-    interaction = _Interaction(id=80, user=_Member(roles=[_Role(200)]))
+    interaction = _Interaction(id=80, user=_Member(roles=[_Role(7)]))
     await cmd_upload_map(
         bot,
         interaction,
@@ -310,9 +310,9 @@ async def test_repeated_upload_interaction_sends_the_maps_once() -> None:
     bot = await _bot()
     attachments: list[Any] = [_Attachment("arena.msav", "https://example/arena")]
 
-    first = _Interaction(id=90, user=_Member(roles=[_Role(200)]))
+    first = _Interaction(id=90, user=_Member(roles=[_Role(7)]))
     await cmd_upload_map(bot, first, "mini-pvp", attachments)
-    repeat = _Interaction(id=90, user=_Member(roles=[_Role(200)]))
+    repeat = _Interaction(id=90, user=_Member(roles=[_Role(7)]))
     await cmd_upload_map(bot, repeat, "mini-pvp", attachments)
 
     assert len(_uploads(bot)) == 1
@@ -382,7 +382,7 @@ async def test_a_new_version_under_the_installed_name_is_uploaded_as_an_update()
 ):
     bot = await _bot()
     _list(bot, _installed_map("asteroid.msav", ASTEROID, "asteroid C-843", "andrpearl"))
-    interaction = _Interaction(id=100, user=_Member(roles=[_Role(200)]))
+    interaction = _Interaction(id=100, user=_Member(roles=[_Role(7)]))
     await cmd_upload_map(
         bot,
         interaction,
@@ -397,7 +397,7 @@ async def test_a_renamed_new_version_waits_and_replaces_the_installed_map() -> N
     # Discord renamed the author's new file; installing it as is would add a second map.
     bot = await _bot()
     _list(bot, _installed_map("asteroid.msav", ASTEROID, "asteroid C-843", "andrpearl"))
-    reviewer = _Member(roles=[_Role(200)])
+    reviewer = _Member(roles=[_Role(7)])
     interaction = _Interaction(id=110, user=reviewer)
     await cmd_upload_map(
         bot,
@@ -420,14 +420,14 @@ async def test_a_renamed_new_version_waits_and_replaces_the_installed_map() -> N
 async def test_another_reviewer_cannot_answer_the_plan() -> None:
     bot = await _bot()
     _list(bot, _installed_map("asteroid.msav", ASTEROID, "asteroid C-843", "andrpearl"))
-    interaction = _Interaction(id=120, user=_Member(roles=[_Role(200)]))
+    interaction = _Interaction(id=120, user=_Member(roles=[_Role(7)]))
     await cmd_upload_map(
         bot,
         interaction,
         "mini-pvp",
         [_Attachment("asteroid_1.msav", "https://example/a1", ASTEROID_V2)],
     )
-    other = _Member(roles=[_Role(200)], id=999)
+    other = _Member(roles=[_Role(7)], id=999)
     pressed = await _press(interaction.views[-1], "Upload as is", other)
     assert pressed.edits == ["You do not have permission to do this."]
     assert _uploads(bot) == []
@@ -436,7 +436,7 @@ async def test_another_reviewer_cannot_answer_the_plan() -> None:
 async def test_overwriting_a_different_map_waits_and_cancel_sends_nothing() -> None:
     bot = await _bot()
     _list(bot, _installed_map("starwars.msav", b"other bytes", "Star Wars", "someone"))
-    reviewer = _Member(roles=[_Role(200)])
+    reviewer = _Member(roles=[_Role(7)])
     interaction = _Interaction(id=130, user=reviewer)
     await cmd_upload_map(
         bot,
@@ -453,7 +453,7 @@ async def test_overwriting_a_different_map_waits_and_cancel_sends_nothing() -> N
 async def test_replace_installs_the_file_under_the_replaced_name() -> None:
     bot = await _bot()
     _list(bot, _installed_map("asteroid.msav", ASTEROID, "asteroid C-843", "andrpearl"))
-    interaction = _Interaction(id=140, user=_Member(roles=[_Role(200)]))
+    interaction = _Interaction(id=140, user=_Member(roles=[_Role(7)]))
     await cmd_upload_map(
         bot,
         interaction,
@@ -470,7 +470,7 @@ async def test_replace_installs_the_file_under_the_replaced_name() -> None:
 
 async def test_replace_of_a_map_that_is_not_installed_sends_nothing() -> None:
     bot = await _bot()
-    interaction = _Interaction(id=150, user=_Member(roles=[_Role(200)]))
+    interaction = _Interaction(id=150, user=_Member(roles=[_Role(7)]))
     await cmd_upload_map(
         bot,
         interaction,
@@ -484,7 +484,7 @@ async def test_replace_of_a_map_that_is_not_installed_sends_nothing() -> None:
 
 async def test_replace_needs_exactly_one_file() -> None:
     bot = await _bot()
-    interaction = _Interaction(id=160, user=_Member(roles=[_Role(200)]))
+    interaction = _Interaction(id=160, user=_Member(roles=[_Role(7)]))
     await cmd_upload_map(
         bot,
         interaction,
@@ -504,7 +504,7 @@ async def test_replace_needs_exactly_one_file() -> None:
 async def test_a_server_that_does_not_list_its_maps_still_gets_the_upload() -> None:
     bot = await _bot()
     bot.container.maps_bus.rpc_maps_list.side_effect = TimeoutError
-    interaction = _Interaction(id=170, user=_Member(roles=[_Role(200)]))
+    interaction = _Interaction(id=170, user=_Member(roles=[_Role(7)]))
     await cmd_upload_map(
         bot,
         interaction,
@@ -517,7 +517,7 @@ async def test_a_server_that_does_not_list_its_maps_still_gets_the_upload() -> N
 
 async def test_upload_replies_in_the_users_language() -> None:
     bot = await _bot()
-    interaction = _Interaction(id=180, user=_Member(roles=[_Role(200)]))
+    interaction = _Interaction(id=180, user=_Member(roles=[_Role(7)]))
     interaction.locale = discord.Locale.russian  # type: ignore[attr-defined]
     await cmd_upload_map(
         bot,
@@ -531,7 +531,7 @@ async def test_upload_replies_in_the_users_language() -> None:
 async def test_replace_uses_the_installed_spelling_of_the_name() -> None:
     bot = await _bot()
     _list(bot, _installed_map("Asteroid.msav", ASTEROID, "asteroid C-843", "andrpearl"))
-    interaction = _Interaction(id=190, user=_Member(roles=[_Role(200)]))
+    interaction = _Interaction(id=190, user=_Member(roles=[_Role(7)]))
     await cmd_upload_map(
         bot,
         interaction,
@@ -549,7 +549,7 @@ async def test_replace_uses_the_installed_spelling_of_the_name() -> None:
 async def test_an_update_tells_the_server_which_file_it_replaces() -> None:
     bot = await _bot()
     _list(bot, _installed_map("asteroid.msav", ASTEROID, "asteroid C-843", "andrpearl"))
-    interaction = _Interaction(id=120, user=_Member(roles=[_Role(200)]))
+    interaction = _Interaction(id=120, user=_Member(roles=[_Role(7)]))
     await cmd_upload_map(
         bot,
         interaction,
@@ -563,7 +563,7 @@ async def test_an_update_tells_the_server_which_file_it_replaces() -> None:
 
 async def test_a_new_map_must_still_be_absent_when_it_is_written() -> None:
     bot = await _bot()
-    interaction = _Interaction(id=121, user=_Member(roles=[_Role(200)]))
+    interaction = _Interaction(id=121, user=_Member(roles=[_Role(7)]))
     await cmd_upload_map(
         bot,
         interaction,
@@ -578,7 +578,7 @@ async def test_a_new_map_must_still_be_absent_when_it_is_written() -> None:
 async def test_a_server_that_does_not_list_its_maps_gets_no_expectation() -> None:
     bot = await _bot()
     bot.container.maps_bus.rpc_maps_list.side_effect = TimeoutError
-    interaction = _Interaction(id=122, user=_Member(roles=[_Role(200)]))
+    interaction = _Interaction(id=122, user=_Member(roles=[_Role(7)]))
     await cmd_upload_map(
         bot,
         interaction,
@@ -611,7 +611,7 @@ async def test_a_file_changed_on_the_server_meanwhile_is_reported_as_a_conflict(
 ):
     bot = await _bot(side_effect=_answer("conflict"))
     _list(bot, _installed_map("asteroid.msav", ASTEROID, "asteroid C-843", "andrpearl"))
-    interaction = _Interaction(id=123, user=_Member(roles=[_Role(200)]))
+    interaction = _Interaction(id=123, user=_Member(roles=[_Role(7)]))
     await cmd_upload_map(
         bot,
         interaction,
@@ -627,7 +627,7 @@ async def test_a_replaced_file_kept_by_the_server_is_mentioned() -> None:
     kept = {"trashId": "1791800000000-aaaaaaaa-asteroid.msav"}
     bot = await _bot(side_effect=_answer("installed", **kept))
     _list(bot, _installed_map("asteroid.msav", ASTEROID, "asteroid C-843", "andrpearl"))
-    interaction = _Interaction(id=124, user=_Member(roles=[_Role(200)]))
+    interaction = _Interaction(id=124, user=_Member(roles=[_Role(7)]))
     await cmd_upload_map(
         bot,
         interaction,
@@ -644,7 +644,7 @@ async def test_an_upload_to_a_frozen_server_waits_for_the_reviewer() -> None:
     from xcore_discord_bot.map_freezes import MapFreezes
 
     bot = await _bot()
-    reviewer = _Member(roles=[_Role(200)])
+    reviewer = _Member(roles=[_Role(7)])
     await MapFreezes(bot).freeze("mini-pvp", "event tonight", reviewer)
     interaction = _Interaction(id=122, user=reviewer)
     await cmd_upload_map(

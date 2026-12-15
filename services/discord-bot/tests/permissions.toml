@@ -1,10 +1,60 @@
-# The shared role configuration the tests start the bot with.
+# The shared role configuration the tests start the bot with. The roles mirror the old
+# DISCORD_*_ROLE_ID tiers: 5 admin, 6 head admin, 7 map reviewer; 8 only reads the audit.
 schemaVersion = 1
+
+[roles.moderator]
+weight = 10
+permissions = ["xcore.moderation.mute"]
+
+[roles.admin]
+weight = 50
+parents = ["moderator"]
+permissions = [
+    "discord.players.*",
+    "discord.moderation.*",
+    "discord.cases.review",
+    "discord.staff.manage",
+    "discord.badges.manage",
+    "discord.subnets.manage",
+    "discord.debug",
+]
+
+[roles.head-admin]
+weight = 90
+parents = ["admin"]
+permissions = ["discord.*"]
+
+[roles.map-reviewer]
+weight = 5
+permissions = ["discord.maps.review"]
+
+[roles.auditor]
+weight = 1
+permissions = ["discord.moderation.audit"]
+
 [discord]
 guildId = "123"
+
 [[discord.bindings]]
 roleId = "10"
 role = "moderator"
+
 [[discord.bindings]]
 roleId = "20"
 role = "admin"
+
+[[discord.bindings]]
+roleId = "5"
+role = "admin"
+
+[[discord.bindings]]
+roleId = "6"
+role = "head-admin"
+
+[[discord.bindings]]
+roleId = "7"
+role = "map-reviewer"
+
+[[discord.bindings]]
+roleId = "8"
+role = "auditor"

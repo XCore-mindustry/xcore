@@ -202,7 +202,6 @@ maps-remove-public-no-backup = Копия файла не сохранена.
 # Restore
 
 maps-restore-button = Вернуть
-maps-restore-denied = Возвращать карты могут только проверяющие карт.
 maps-restore-gone = Копия этой карты больше недоступна.
 maps-restore-done-already = Эта карта уже возвращена.
 maps-restore-busy = Эту карту возвращают прямо сейчас.

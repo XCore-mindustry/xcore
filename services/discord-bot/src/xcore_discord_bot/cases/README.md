@@ -168,9 +168,10 @@ Action(
 
 - `verb` — a lower-case letter, then letters, digits or `_` (32 at most); it is part of the
   button id
-  `xc:1:case:<verb>:<number>`. Which role may press it comes from `access.roles_for(settings,
-  kind, verb)`: complaint verbs are senior-only, badge verbs need a general admin, map verbs a
-  map reviewer, everything else an admin. Conflicts of interest apply to every verb;
+  `xc:1:case:<verb>:<number>`. Who may press it comes from `access.gate_for(settings, kind,
+  verb)`: complaint verbs need `discord.cases.senior`, badge verbs `discord.badges.manage`, map
+  verbs `discord.maps.review`, everything else `discord.cases.review`; an application follows
+  the roles of its position. Conflicts of interest apply to every verb;
   issuing a ban does not prevent an administrator from reviewing its appeal.
 - `fields` — the form the button opens first: a tuple of up to five `FormField`, or
   `(case, locale) -> fields` when the form depends on the case. The builder runs before the

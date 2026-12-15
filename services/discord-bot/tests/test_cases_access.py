@@ -9,7 +9,7 @@ from xcore_discord_bot.cases.access import (
     check_access,
     check_opening,
     conflicted,
-    roles_for,
+    gate_for,
 )
 from xcore_discord_bot.cases.model import (
     AccessDenied,
@@ -65,7 +65,7 @@ def test_role_per_kind_and_verb(kind, verbs, allowed):
         expected = (
             tuple(dict.fromkeys(allowed + (20,))) if verb == "release" else allowed
         )
-        assert roles_for(cfg, kind, verb) == expected
+        assert gate_for(cfg, kind, verb).discord_role_ids(cfg.access) == set(expected)
         for role in (10, 20, 30, 40):
             if role in expected:
                 check_access(cfg, member(101, (role,)), case(kind), verb)
@@ -77,7 +77,8 @@ def test_role_per_kind_and_verb(kind, verbs, allowed):
 @pytest.mark.parametrize("kind", list(CaseKind))
 @pytest.mark.parametrize("verb", ["reopen", "subject", "publish"])
 def test_senior_verbs(kind, verb):
-    assert roles_for(settings(), kind, verb) == (20,)
+    cfg = settings()
+    assert gate_for(cfg, kind, verb).discord_role_ids(cfg.access) == {20}
 
 
 def test_blacklist_only_blocks_opening():

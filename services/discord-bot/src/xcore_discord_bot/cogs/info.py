@@ -7,10 +7,11 @@ from discord import Interaction, app_commands
 from discord.ext import commands
 
 from .. import handlers_stats
+from ..access import Permission
 from ..command_helpers import get_player_or_reply, reply_locale
 from ..server_views import ServersView
 from .autocomplete import autocomplete_player_id, autocomplete_stats_player
-from .checks import admin_check
+from .checks import require
 
 if TYPE_CHECKING:
     from ..bot import XCoreDiscordBot
@@ -55,7 +56,7 @@ class InfoCog(commands.Cog):
     @audit_group.command(name="target", description="Show audit history for a player")
     @app_commands.describe(player_id="Numeric player ID")
     @app_commands.autocomplete(player_id=autocomplete_player_id)
-    @admin_check()
+    @require(Permission.MODERATION_AUDIT)
     async def cmd_audit_target(self, interaction: Interaction, player_id: int) -> None:
         player = await get_player_or_reply(self.bot, interaction, player_id)
         if player is None:
@@ -71,7 +72,7 @@ class InfoCog(commands.Cog):
     @audit_group.command(name="actor", description="Show actions performed by a player")
     @app_commands.describe(player_id="Numeric player ID")
     @app_commands.autocomplete(player_id=autocomplete_player_id)
-    @admin_check()
+    @require(Permission.MODERATION_AUDIT)
     async def cmd_audit_actor(self, interaction: Interaction, player_id: int) -> None:
         player = await get_player_or_reply(self.bot, interaction, player_id)
         if player is None:

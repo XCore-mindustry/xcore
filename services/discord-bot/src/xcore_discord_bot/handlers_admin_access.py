@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING
 import discord
 from discord import Interaction
 
+from .access import is_discord_administrator
 from .bus.transport import RpcFailed
 from .command_helpers import (
     claim_mutation,
@@ -60,12 +61,14 @@ async def _set_role_and_sync(
     interaction: Interaction,
     discord_id: str,
     *,
+    role: discord.Role,
     should_have_role: bool,
 ) -> None:
     await interaction.response.defer(thinking=True)
     try:
-        await bot.set_discord_admin_role(
+        await bot.set_staff_role(
             discord_id=discord_id,
+            role_id=role.id,
             should_have_role=should_have_role,
             reason=(
                 f"/admin {'add' if should_have_role else 'remove'}"
@@ -81,14 +84,38 @@ async def _set_role_and_sync(
     await interaction.followup.send(_staff_sync_message(result))
 
 
+def _role_refusal(
+    bot: XCoreDiscordBot, actor: object, role: discord.Role
+) -> str | None:
+    """Staff hand out only the roles of ``permissions.toml`` that rank below their own, as
+    in the game, so nobody can give a role that outranks them."""
+    access = bot.settings.access
+    weight = access.role_weight(role.id)
+    if weight is None:
+        return f"{role.mention} is not a staff role: no binding in permissions.toml gives it."
+    if not is_discord_administrator(actor) and access.weight(actor) <= weight:
+        return (
+            f"{role.mention} has weight {weight}, and your highest staff role has "
+            f"{access.weight(actor)}. You can only give and take roles below your own."
+        )
+    return None
+
+
 async def _change_admin_role(
     bot: XCoreDiscordBot,
     interaction: Interaction,
     player_id: int,
+    role: discord.Role,
     *,
     operation: str,
     should_have_role: bool,
 ) -> None:
+    refusal = _role_refusal(bot, interaction.user, role)
+    if refusal is not None:
+        await interaction.response.send_message(
+            refusal, ephemeral=True, allowed_mentions=discord.AllowedMentions.none()
+        )
+        return
     player = await get_player_or_reply(bot, interaction, player_id)
     if player is None:
         return
@@ -97,7 +124,7 @@ async def _change_admin_role(
         bot,
         interaction,
         operation=operation,
-        scope=str(player_id),
+        scope=f"{player_id}:{role.id}",
     ):
         return
 
@@ -116,7 +143,11 @@ async def _change_admin_role(
         )
         return
     await _set_role_and_sync(
-        bot, interaction, player.discord_id, should_have_role=should_have_role
+        bot,
+        interaction,
+        player.discord_id,
+        role=role,
+        should_have_role=should_have_role,
     )
 
 
@@ -124,11 +155,13 @@ async def cmd_remove_admin(
     bot: XCoreDiscordBot,
     interaction: Interaction,
     player_id: int,
+    role: discord.Role,
 ) -> None:
     await _change_admin_role(
         bot,
         interaction,
         player_id,
+        role,
         operation="remove-admin",
         should_have_role=False,
     )
@@ -138,11 +171,13 @@ async def cmd_add_admin(
     bot: XCoreDiscordBot,
     interaction: Interaction,
     player_id: int,
+    role: discord.Role,
 ) -> None:
     await _change_admin_role(
         bot,
         interaction,
         player_id,
+        role,
         operation="add-admin",
         should_have_role=True,
     )

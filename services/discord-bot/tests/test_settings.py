@@ -41,7 +41,6 @@ def clean_settings_env(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def _set_required_env(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("DISCORD_BOT_TOKEN", "token")
-    monkeypatch.setenv("DISCORD_ADMIN_ROLE_ID", "10")
     monkeypatch.setenv("DISCORD_PRIVATE_CHANNEL_ID", "20")
     for name, value in PERMISSIONS_SETTINGS.items():
         monkeypatch.setenv(name.upper(), str(value))
@@ -65,7 +64,6 @@ def test_settings_from_env_requires_the_role_configuration(
 def test_settings_from_env_required_token_error(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setenv("DISCORD_ADMIN_ROLE_ID", "10")
     monkeypatch.setenv("DISCORD_PRIVATE_CHANNEL_ID", "20")
 
     with pytest.raises(
@@ -75,14 +73,26 @@ def test_settings_from_env_required_token_error(
         Settings.from_env()
 
 
-def test_settings_from_env_role_fallbacks(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize(
+    "name",
+    [
+        "DISCORD_ADMIN_ROLE_ID",
+        "DISCORD_GENERAL_ADMIN_ROLE_ID",
+        "DISCORD_MAP_REVIEWER_ROLE_ID",
+    ],
+)
+def test_a_retired_role_variable_stops_the_bot(
+    monkeypatch: pytest.MonkeyPatch, name: str
+) -> None:
+    """They used to decide who may use the bot; permissions.toml does now."""
     _set_required_env(monkeypatch)
+    monkeypatch.setenv(name, "10")
 
-    settings = Settings.from_env()
+    with pytest.raises(RuntimeError, match=f"^{name} no longer decide"):
+        Settings.from_env()
 
-    assert settings.discord_admin_role_id == 10
-    assert settings.discord_general_admin_role_id == 10
-    assert settings.discord_map_reviewer_role_id == 10
+    monkeypatch.setenv(name, " ")
+    Settings.from_env()
 
 
 def test_settings_from_env_blank_optional_strings_use_defaults(
@@ -133,13 +143,13 @@ def test_settings_from_env_hides_values_of_other_variables(
 ) -> None:
     _set_required_env(monkeypatch)
     monkeypatch.setenv("DISCORD_BOT_TOKEN", "secret-token")
-    monkeypatch.delenv("DISCORD_ADMIN_ROLE_ID")
+    monkeypatch.delenv("DISCORD_PRIVATE_CHANNEL_ID")
 
     with pytest.raises(RuntimeError) as raised:
         Settings.from_env()
 
     assert str(raised.value) == (
-        "Missing required environment variable: DISCORD_ADMIN_ROLE_ID"
+        "Missing required environment variable: DISCORD_PRIVATE_CHANNEL_ID"
     )
     # An uncaught error prints the whole chain; pydantic would echo the input there.
     printed = "".join(traceback.format_exception(raised.value))
@@ -150,12 +160,10 @@ def test_settings_from_env_hides_values_of_other_variables(
 def test_settings_blank_ids_use_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
     _set_required_env(monkeypatch)
     monkeypatch.setenv("CASES_PANEL_CHANNEL_ID", " ")
-    monkeypatch.setenv("DISCORD_GENERAL_ADMIN_ROLE_ID", "")
 
     settings = Settings.from_env()
 
     assert settings.cases_panel_channel_id == 0
-    assert settings.discord_general_admin_role_id == 10
 
 
 def test_settings_blank_list_means_none(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -168,7 +176,6 @@ def test_settings_blank_list_means_none(monkeypatch: pytest.MonkeyPatch) -> None
 def test_settings_is_frozen_model() -> None:
     settings = Settings(
         discord_bot_token="token",
-        discord_admin_role_id=10,
         discord_private_channel_id=20,
         **PERMISSIONS_SETTINGS,
     )

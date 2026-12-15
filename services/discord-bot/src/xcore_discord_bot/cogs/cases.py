@@ -7,14 +7,13 @@ import discord
 from discord import Interaction, app_commands
 from discord.ext import commands
 
-from ..cases.access import staff_roles
+from ..cases.access import SENIOR, STAFF, Gate
 from ..cases.ids import parse_case_number
 from ..cases.modals import error_text
 from ..cases.model import CaseKind, Party
 from ..cases.positions import all_roles, positions, publish
 from ..cases.views import LanguageView
 from ..i18n import t
-from ..permissions import has_any_role, head_admin_role_ids
 
 logger = logging.getLogger(__name__)
 
@@ -59,16 +58,18 @@ class CasesCog(commands.Cog):
         await interaction.response.defer(ephemeral=True, thinking=True)
         locale = await self.service.store.remember_interaction(interaction)
         settings = self.service.settings
-        roles = head_admin_role_ids(settings) if senior else staff_roles(settings)
+        gate = SENIOR if senior else STAFF
         if not senior:
             try:
                 # Application roles pass the gate; the service checks each case kind.
-                roles += all_roles(settings)
+                gate |= Gate(role_ids=all_roles(settings))
             except (OSError, ValueError):
                 pass  # a broken applications config must not lock staff out of /cases
-        if not has_any_role(interaction.user, roles):
+        if not gate.admits(settings.access, interaction.user):
             await interaction.followup.send(
-                t(locale, "error-not-allowed"), ephemeral=True
+                gate.refusal(settings.access, locale),
+                ephemeral=True,
+                allowed_mentions=discord.AllowedMentions.none(),
             )
             return None
         return locale
@@ -230,7 +231,9 @@ class CasesCog(commands.Cog):
             text = t(locale, "applications-flow-off")
         elif (spec := positions(self.service.settings).get(key)) is None:
             text = t(locale, "applications-unknown-position")
-        elif not has_any_role(interaction.user, spec.deciders):
+        elif not Gate(role_ids=spec.deciders).admits(
+            self.service.settings.access, interaction.user
+        ):
             text = t(locale, "error-not-allowed")
         elif not self.service.storage_available:
             text = t(locale, "error-try-again-later")

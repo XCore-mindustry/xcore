@@ -14,7 +14,7 @@ from pymongo.errors import OperationFailure
 from xcore_protocol.generated.cases import CasesApplicationSubmittedV1
 
 from xcore_discord_bot.bus.cases import parse_application_payload
-from xcore_discord_bot.cases.access import roles_for
+from xcore_discord_bot.cases.access import gate_for
 from xcore_discord_bot.cases.flows.applications import APPLICATION_FLOW, submitted
 from xcore_discord_bot.cases.model import (
     AccessDenied,
@@ -289,12 +289,16 @@ def test_application_roles_follow_the_position(tmp_path):
 
     cfg = settings(applications_config_path=str(path))
     kind = CaseKind.APPLICATION
-    assert roles_for(cfg, kind, "approve", "game_moderator") == (40,)
-    assert roles_for(cfg, kind, "reopen", "game_moderator") == (40,)
-    assert roles_for(cfg, kind, "vote_no", "game_moderator") == (40, 20)
-    assert roles_for(cfg, kind, "find", "game_moderator") == (40, 20)
+
+    def roles_for(*args):
+        return gate_for(cfg, *args).discord_role_ids(cfg.access)
+
+    assert roles_for(kind, "approve", "game_moderator") == {40}
+    assert roles_for(kind, "reopen", "game_moderator") == {40}
+    assert roles_for(kind, "vote_no", "game_moderator") == {40, 20}
+    assert roles_for(kind, "find", "game_moderator") == {40, 20}
     # A position removed from the config stays with the head admins.
-    assert roles_for(cfg, kind, "approve", "gone") == (20,)
+    assert roles_for(kind, "approve", "gone") == {20}
 
 
 async def test_startup_enables_applications_without_a_panel_and_syncs_settings(
@@ -333,7 +337,9 @@ def test_application_roles_do_not_widen_find_on_other_kinds(tmp_path):
     path = tmp_path / "applications.toml"
     path.write_text(CONFIG)
     cfg = settings(applications_config_path=str(path))
-    assert DECIDER not in roles_for(cfg, CaseKind.REPORT, "find")
+    assert DECIDER not in gate_for(cfg, CaseKind.REPORT, "find").discord_role_ids(
+        cfg.access
+    )
 
 
 @pytest.mark.parametrize(

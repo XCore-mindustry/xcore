@@ -12,7 +12,7 @@ from cases_fakes import Interaction, core, member
 from test_cases_service import OPENER, SUBJECT, opened
 
 from xcore_discord_bot.bot import XCoreDiscordBot
-from xcore_discord_bot.cases.access import roles_for
+from xcore_discord_bot.cases.access import gate_for
 from xcore_discord_bot.cases.cards import safe_text
 from xcore_discord_bot.cases.model import (
     AccessDenied,
@@ -114,8 +114,10 @@ async def test_cog_commands_defer_check_roles_and_keep_complaints_private():
     cog = CasesCog(bot)
     denied = Interaction(bot, user=member(7, ()))
     await CasesCog.find.callback(cog, denied, str(case.number))
-    assert denied.events[0][0] == "defer" and denied.events[-1][1] == t(
-        "en", "error-not-allowed"
+    assert denied.events[0][0] == "defer" and denied.events[-1][1] == (
+        "Missing permission: this needs one of discord.cases.review, "
+        "discord.cases.senior, discord.badges.manage, discord.maps.review. "
+        "Roles that have one: <@&10>, <@&20>, <@&30>"
     )
     reviewer = Interaction(bot, user=member(7, (30,)))
     await CasesCog.find.callback(cog, reviewer, str(case.number))
@@ -180,7 +182,11 @@ def test_card_privacy_includes_ipv6_and_all_known_uuid_forms():
 def test_release_allows_senior_role_without_plain_admin_role():
     from cases_fakes import settings
 
-    assert roles_for(settings(), CaseKind.REPORT, "release") == (10, 20)
+    cfg = settings()
+    assert gate_for(cfg, CaseKind.REPORT, "release").discord_role_ids(cfg.access) == {
+        10,
+        20,
+    }
 
 
 def as_real_bot(bot, service):

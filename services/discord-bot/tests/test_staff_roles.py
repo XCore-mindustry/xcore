@@ -64,12 +64,20 @@ async def staff_server(
     return bot.container.rpc, game
 
 
+MODERATOR = SimpleNamespace(id=10, mention="<@&10>")
+
+
 @pytest.fixture
 def settings(tmp_path):
     path = tmp_path / "permissions.toml"
     path.write_text("""schemaVersion = 1
 [discord]
 guildId = "123"
+[roles.moderator]
+weight = 10
+[roles.admin]
+weight = 50
+permissions = ["discord.staff.manage"]
 [[discord.bindings]]
 roleId = "10"
 role = "moderator"
@@ -79,7 +87,6 @@ role = "admin"
 """)
     return Settings(
         discord_bot_token="token",
-        discord_admin_role_id=99,
         discord_private_channel_id=1,
         discord_guild_id=123,
         permissions_config_path=str(path),
@@ -556,7 +563,9 @@ async def test_expected_rpc_errors_summarized_and_legacy_stops_pass(
         (TimeoutError(), "timed out"),
     ],
 )
-async def test_roles_deferred_command_reports_rpc_failure(command, error, expected):
+async def test_roles_deferred_command_reports_rpc_failure(
+    settings, command, error, expected
+):
     from xcore_discord_bot.handlers_admin_access import (
         cmd_add_admin,
         cmd_remove_admin,
@@ -569,7 +578,8 @@ async def test_roles_deferred_command_reports_rpc_failure(command, error, expect
     bot.store.find_player_by_pid = AsyncMock(return_value=player)
     bot.bus.claim_idempotency = AsyncMock(return_value=True)
     bot.store.find_players_by_discord_id = AsyncMock(return_value=[player])
-    bot.set_discord_admin_role = AsyncMock(return_value=True)
+    bot.set_staff_role = AsyncMock(return_value=True)
+    bot.settings = settings
     bot.container.players.reset_password = AsyncMock(side_effect=error)
     daemon = SimpleNamespace(
         sync_member=AsyncMock(side_effect=error), reconcile=AsyncMock(side_effect=error)
@@ -577,7 +587,9 @@ async def test_roles_deferred_command_reports_rpc_failure(command, error, expect
     bot.container.staff_sync_daemon = daemon
     interaction = SimpleNamespace(
         id=99,
-        user=SimpleNamespace(id=1, display_name="admin"),
+        user=SimpleNamespace(
+            id=1, display_name="admin", roles=[SimpleNamespace(id=20)]
+        ),
         response=SimpleNamespace(defer=AsyncMock(), send_message=AsyncMock()),
         followup=SimpleNamespace(send=AsyncMock()),
     )
@@ -587,7 +599,7 @@ async def test_roles_deferred_command_reports_rpc_failure(command, error, expect
         "reset": cmd_reset_password,
         "sync": cmd_sync_admins,
     }
-    args = () if command == "sync" else (1,)
+    args = () if command == "sync" else (1,) if command == "reset" else (1, MODERATOR)
     await functions[command](bot, interaction, *args)
     interaction.response.defer.assert_awaited_once()
     interaction.followup.send.assert_awaited_once()
@@ -598,7 +610,9 @@ async def test_roles_deferred_command_reports_rpc_failure(command, error, expect
 @pytest.mark.parametrize(
     "synced,skipped,errors", [(1, 0, []), (0, 1, []), (0, 1, ["UNAVAILABLE"])]
 )
-async def test_roles_commands_report_sync_outcome(command, synced, skipped, errors):
+async def test_roles_commands_report_sync_outcome(
+    settings, command, synced, skipped, errors
+):
     from xcore_discord_bot.handlers_admin_access import (
         cmd_add_admin,
         cmd_remove_admin,
@@ -610,7 +624,8 @@ async def test_roles_commands_report_sync_outcome(command, synced, skipped, erro
     bot.store.find_player_by_pid = AsyncMock(return_value=player)
     bot.bus.claim_idempotency = AsyncMock(return_value=True)
     bot.store.find_players_by_discord_id = AsyncMock(return_value=[player])
-    bot.set_discord_admin_role = AsyncMock(return_value=True)
+    bot.set_staff_role = AsyncMock(return_value=True)
+    bot.settings = settings
     result = StaffSyncResult(synced, skipped, tuple(errors))
     daemon = SimpleNamespace(
         sync_member=AsyncMock(return_value=result),
@@ -619,7 +634,9 @@ async def test_roles_commands_report_sync_outcome(command, synced, skipped, erro
     bot.container.staff_sync_daemon = daemon
     interaction = SimpleNamespace(
         id=99,
-        user=SimpleNamespace(id=1, display_name="admin"),
+        user=SimpleNamespace(
+            id=1, display_name="admin", roles=[SimpleNamespace(id=20)]
+        ),
         response=SimpleNamespace(defer=AsyncMock(), send_message=AsyncMock()),
         followup=SimpleNamespace(send=AsyncMock()),
     )
@@ -628,7 +645,9 @@ async def test_roles_commands_report_sync_outcome(command, synced, skipped, erro
         "remove": cmd_remove_admin,
         "sync": cmd_sync_admins,
     }
-    await functions[command](bot, interaction, *((1,) if command != "sync" else ()))
+    await functions[command](
+        bot, interaction, *((1, MODERATOR) if command != "sync" else ())
+    )
     message = interaction.followup.send.await_args.args[0]
     assert f"{synced} synced, {skipped} skipped or failed" in message
     if errors:

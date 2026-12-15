@@ -111,7 +111,7 @@ OCCURRED = datetime(2026, 4, 11, 15, 30, tzinfo=UTC)
 async def _stats_bot() -> tuple[XCoreDiscordBot, Database]:
     """A bot whose store holds Vortex (#123, @br), the accounts linked to user 77, a ban
     an admin gave Vortex and a mute Vortex gave someone else."""
-    bot, db = await real_bot(settings=make_settings(discord_admin_role_id=5))
+    bot, db = await real_bot(settings=make_settings())
     await db["players"].insert_one(dict(VORTEX))
     for player in LINKED:
         await db["players"].insert_one({**player, "discord_id": "77"})
@@ -148,6 +148,22 @@ def _break(db: Database, collection: str, method: str) -> None:
         raise PyMongoError(f"{collection} is unreachable")
 
     setattr(db[collection], method, broken)
+
+
+@pytest.mark.asyncio
+async def test_cmd_stats_shows_the_actions_without_private_info() -> None:
+    """The audit buttons follow their own permission, not the private profile fields."""
+    bot, _ = await _stats_bot()
+    interaction = _Interaction(
+        id=1,
+        user=_User(id=9, display_name="auditor", roles=[_Role(8)]),
+        client=bot,
+    )
+    await cmd_stats(bot, cast(Any, interaction), 123)
+
+    [sent] = interaction.response.sent
+    assert isinstance(sent["view"], StatsActionsView)
+    assert "Staff" not in [field.name for field in sent["embed"].fields]
 
 
 @pytest.mark.asyncio
@@ -361,7 +377,7 @@ async def test_stats_unknown_username_replies_without_an_embed() -> None:
 
 @pytest.mark.asyncio
 async def test_stats_actions_view_blocks_non_admin() -> None:
-    bot = make_bot(settings=make_settings(discord_admin_role_id=5))
+    bot = make_bot(settings=make_settings())
 
     async def _no_op_ban(
         _interaction: Any, _player_id: int, _period: str, _reason: str
@@ -395,17 +411,24 @@ async def test_stats_actions_view_blocks_non_admin() -> None:
         id=2,
         user=_User(id=8, display_name="guest", roles=[_Role(3)]),
     )
-    allowed = await view.interaction_check(cast(Any, interaction))
-
-    assert allowed is False
-    assert interaction.response.sent == [
-        {
-            "content": "Access denied. Required admin role.",
-            "embed": None,
-            "ephemeral": True,
-            "view": None,
-        }
-    ]
+    for button, permission in zip(
+        view.children,
+        ("ban", "mute", "audit", "audit"),
+        strict=True,
+    ):
+        interaction.response.sent.clear()
+        await cast(Any, button).callback(cast(Any, interaction))
+        assert interaction.response.sent == [
+            {
+                "content": f"Missing permission discord.moderation.{permission}. "
+                "Roles that have it: <@&20>, <@&5>, <@&6>"
+                # tests/permissions.toml: 8 may read the audit, nothing more.
+                + (", <@&8>" if permission == "audit" else ""),
+                "embed": None,
+                "ephemeral": True,
+                "view": None,
+            }
+        ]
 
 
 @pytest.mark.asyncio
@@ -413,7 +436,7 @@ async def test_stats_actions_view_blocks_non_admin() -> None:
     ("index", "modal_type"), [(0, StatsBanModal), (1, StatsMuteModal)]
 )
 async def test_stats_actions_view_buttons_open_modal(index, modal_type) -> None:
-    bot = make_bot(settings=make_settings(discord_admin_role_id=5))
+    bot = make_bot(settings=make_settings())
 
     async def _no_op_ban(
         _interaction: Any, _player_id: int, _period: str, _reason: str

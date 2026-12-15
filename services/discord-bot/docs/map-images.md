@@ -14,7 +14,7 @@ gives the wait back (a timed-out one keeps it: the renderer may still be drawing
 |---|---|---|
 | `/maps list <server> [creator]` | the server's maps, 15 per page, sortable | phase 2: a thumbnail per map, on request |
 | `/map <server> <map>` | one map: author, size, mode, rating, activity, Discord attribution, review post, file | a thumbnail right away; the **Detailed render** button swaps it for a render with block sprites, without the game's darkness over static walls; then a **Render layers** menu turns buildings, wall darkness, ores, the coordinate grid and spawns with drop zones on and off |
-| `/maps upload`, `/maps remove`, `/maps review` | map management (map reviewers) | — |
+| `/maps upload`, `/maps remove`, `/maps review` | map management (`discord.maps.review`) | — |
 
 `/map` used to be the management group. Discord does not let one name be a group and
 a command at once, so management moved to `/maps`.

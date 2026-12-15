@@ -27,7 +27,6 @@ def make_settings(**overrides) -> Settings:
     return Settings(
         **{
             "discord_bot_token": "test-token",
-            "discord_admin_role_id": 5,
             "discord_private_channel_id": 0,
             **PERMISSIONS_SETTINGS,
             **overrides,

@@ -93,6 +93,24 @@ class PermissionModelLoaderTest {
                 .containsExactly("xcore.moderation.mute", "xcore.moderation.kick");
     }
 
+    @Test
+    @DisplayName("discord.* rules belong to the bot: the game skips them, typos included")
+    void botRules() {
+        PermissionModel model = PermissionModelLoader.parse("""
+                schemaVersion = 1
+                [roles.map-reviewer]
+                weight = 5
+                permissions = ["discord.maps.review"]
+                [roles.admin]
+                weight = 50
+                permissions = ["xcore.*", "discord.*", "-discord.seasons.manage", "discord.no-such"]
+                """);
+
+        assertThat(model.role("map-reviewer").orElseThrow().rules()).isEmpty();
+        assertThat(model.role("map-reviewer").orElseThrow().grantsStaffAccess()).isFalse();
+        assertThat(model.role("admin").orElseThrow().rules()).containsExactly(Rule.parse("xcore.*"));
+    }
+
     private static void rejects(String toml, String... messageParts) {
         assertThatThrownBy(() -> PermissionModelLoader.parse(toml))
                 .isInstanceOf(PermissionConfigException.class)

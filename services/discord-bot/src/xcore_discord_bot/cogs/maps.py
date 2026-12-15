@@ -7,6 +7,7 @@ from discord import Interaction, app_commands
 from discord.ext import commands
 
 from .. import handlers_maps, map_admin
+from ..access import Permission, refusal
 from ..cases.flows.maps import intake
 from ..cases.modals import error_text
 from ..cases.model import AccessDenied, ActionFailed, CaseKind
@@ -14,9 +15,8 @@ from ..i18n import t
 from ..map_admin import list_maps_or_none
 from ..map_card import find_map
 from ..map_list import map_text
-from ..permissions import has_any_role, map_reviewer_role_ids
 from .autocomplete import autocomplete_map_file
-from .checks import map_reviewer_check
+from .checks import require
 
 if TYPE_CHECKING:
     from ..bot import XCoreDiscordBot
@@ -79,10 +79,9 @@ class MapsCog(commands.Cog):
         locale = await service.store.remember_interaction(interaction)
         try:
             service.registry.require(CaseKind.MAP)
-            if not has_any_role(
-                interaction.user, map_reviewer_role_ids(service.settings)
-            ):
-                raise AccessDenied()
+            access = service.settings.access
+            if not access.allows(interaction.user, Permission.MAPS_REVIEW):
+                raise ActionFailed(refusal(access, locale, Permission.MAPS_REVIEW))
             # A post in the maps forum; anything else is refused just below.
             thread: Any = interaction.channel
             if (
@@ -155,7 +154,7 @@ class MapsCog(commands.Cog):
     )
     @app_commands.autocomplete(server=_autocomplete_server_for_command)
     @app_commands.autocomplete(file_name=autocomplete_map_file)
-    @map_reviewer_check()
+    @require(Permission.MAPS_REVIEW)
     async def cmd_remove_map(
         self,
         interaction: Interaction,
@@ -170,7 +169,7 @@ class MapsCog(commands.Cog):
     )
     @app_commands.describe(server="Server name")
     @app_commands.autocomplete(server=_autocomplete_server_for_command)
-    @map_reviewer_check()
+    @require(Permission.MAPS_REVIEW)
     async def cmd_duplicates(self, interaction: Interaction, server: str) -> None:
         await map_admin.cmd_duplicates(self.bot, interaction, server)
 
@@ -180,7 +179,7 @@ class MapsCog(commands.Cog):
     )
     @app_commands.describe(server="Server name")
     @app_commands.autocomplete(server=_autocomplete_server_for_command)
-    @map_reviewer_check()
+    @require(Permission.MAPS_REVIEW)
     async def cmd_trash(self, interaction: Interaction, server: str) -> None:
         await map_admin.cmd_trash(self.bot, interaction, server)
 
@@ -188,7 +187,7 @@ class MapsCog(commands.Cog):
         name="rollback",
         description="Put an earlier accepted revision of this post's map back (map reviewer)",
     )
-    @map_reviewer_check()
+    @require(Permission.MAPS_REVIEW)
     async def cmd_rollback(self, interaction: Interaction) -> None:
         await map_admin.cmd_rollback(self.bot, interaction)
 
@@ -202,7 +201,7 @@ class MapsCog(commands.Cog):
     )
     @app_commands.autocomplete(server=_autocomplete_server_for_command)
     @app_commands.autocomplete(replace=autocomplete_map_file)
-    @map_reviewer_check()
+    @require(Permission.MAPS_REVIEW)
     async def cmd_install(
         self, interaction: Interaction, server: str, replace: str | None = None
     ) -> None:
@@ -214,7 +213,7 @@ class MapsCog(commands.Cog):
     )
     @app_commands.describe(server="Server name", reason="Why it is frozen")
     @app_commands.autocomplete(server=_autocomplete_server_for_command)
-    @map_reviewer_check()
+    @require(Permission.MAPS_REVIEW)
     async def cmd_freeze(
         self,
         interaction: Interaction,
@@ -229,7 +228,7 @@ class MapsCog(commands.Cog):
     )
     @app_commands.describe(server="Server name")
     @app_commands.autocomplete(server=_autocomplete_server_for_command)
-    @map_reviewer_check()
+    @require(Permission.MAPS_REVIEW)
     async def cmd_unfreeze(self, interaction: Interaction, server: str) -> None:
         await map_admin.cmd_unfreeze(self.bot, interaction, server)
 
@@ -250,7 +249,7 @@ class MapsCog(commands.Cog):
     )
     @app_commands.autocomplete(server=_autocomplete_server_for_command)
     @app_commands.autocomplete(replace=autocomplete_map_file)
-    @map_reviewer_check()
+    @require(Permission.MAPS_REVIEW)
     async def cmd_upload_map(
         self,
         interaction: Interaction,

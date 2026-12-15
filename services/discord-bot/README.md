@@ -27,23 +27,23 @@ Standalone Discord bot for XCore transport migration.
     and other installed files with the same map. Before removing, the bot asks the server for the
     file (`maps.file`) and posts it in the channel; it removes only the file the reviewer saw
     (`expectedContentHash`), and a server at protocol 0.19.0 also sets the file aside in its
-    trash. The **Restore** button (map reviewers) asks the server to put its own copy back with
+    trash. The **Restore** button (`discord.maps.review`) asks the server to put its own copy back with
     its attribution (`maps.restore`), else uploads the posted copy under the same name, unless
     another file took the name since
-  - `/maps trash <server>` (map reviewer) → `maps.trash.list`: files the server set aside when
+  - `/maps trash <server>` (`discord.maps.review`) → `maps.trash.list`: files the server set aside when
     they were removed or replaced by an upload; picking one puts it back (`maps.restore`)
   - `/maps review [server] [replaces]` → starts the review of a post in the maps forum, or of
     its newest file when the last review is closed. `server` and `replaces` name the installed
     map the post updates, for maps put on a server before their post was reviewed
-  - `/maps rollback` (in a map post, map reviewer) → puts an earlier accepted revision of the
+  - `/maps rollback` (in a map post, `discord.maps.review`) → puts an earlier accepted revision of the
     post's map back under the installed name
-  - `/maps install <server> [replace]` (in a map post, map reviewer) → installs the post's
+  - `/maps install <server> [replace]` (in a map post, `discord.maps.review`) → installs the post's
     newest accepted revision on one more server, or updates that server's file from the post.
     The file from the post (`thread_id` in its attribution) is updated in place; a server
     without it gets the accepted file name, unless it has a map like it, then `replace` names
     the map it replaces. Accepting an update offers to update every other server with the post's
     map too, each written and reported separately
-  - `/maps freeze [server] [reason]`, `/maps unfreeze <server>` (map reviewer) → a frozen
+  - `/maps freeze [server] [reason]`, `/maps unfreeze <server>` (`discord.maps.review`) → a frozen
     server still takes changes, but accepting a review, `/maps upload`, `install`, `rollback`
     and `remove` show the freeze and its reason first and wait for a confirmation; other servers
     updated after an accepted update skip it. Without a server, `freeze` lists the frozen ones
@@ -60,16 +60,16 @@ Standalone Discord bot for XCore transport migration.
     carries what the server must still hold under that name (the hash the reviewer saw, or
     nothing); a file that changed meanwhile is reported as not written (`conflict`)
   - `/maps duplicates <server>` → installed files that hold the same bytes, or the same map name
-    and author (map reviewer)
+    and author (`discord.maps.review`)
   - Inside a map post, `/maps upload` of the file that post has under review uploads nothing
     and points at the review's card instead
-  - `/subnet list|check|allow|deny|remove|reload|import|sweep <server>` (general admin; protocol 0.6.0)
+  - `/subnet list|check|allow|deny|remove|reload|import|sweep <server>` (`discord.subnets.manage`; protocol 0.6.0)
 - Rating seasons (Mini-PvP and HexedCore ladders; protocol 0.9.0):
   - consumes `xcore:evt:rating:season-started|season-ending-soon|season-ended|season-rescheduled`
     and posts each announcement once to `DISCORD_SEASONS_CHANNEL_ID` (podium winners are mentioned)
   - `/season info [ladder]`, `/season top <ladder> [season]`
-  - `/season extend|end-at|end-now <ladder>` (head admins, i.e. `DISCORD_GENERAL_ADMIN_ROLE_ID`) → `rating.season.reschedule.request`
-  - `/season prize set|clear|list|delivered` (head admins): a `badge` prize is unlocked by the game server when
+  - `/season extend|end-at|end-now <ladder>` (`discord.seasons.manage`) → `rating.season.reschedule.request`
+  - `/season prize set|clear|list|delivered` (`discord.seasons.manage`): a `badge` prize is unlocked by the game server when
     the season ends; a `custom` prize (e.g. Nitro) waits for an admin to hand it over and record it with `delivered`.
     `set`/`clear`/`delivered` go over `rating.season.prizes.set.request` and `rating.prize.grant.update.request`;
     `list` reads `rating_seasons` and `rating_prize_grants`; `delivered` takes an optional `player` (PID) to settle one winner. Prizes are listed in the ending-soon and results posts; the ending-soon post also shows the current top 5, without mentions
@@ -95,7 +95,6 @@ Required:
 
 - `DISCORD_BOT_TOKEN`
 - `DISCORD_GUILD_ID` (must match `discord.guildId` in `permissions.toml`; slash commands sync to this guild)
-- `DISCORD_ADMIN_ROLE_ID`
 - `DISCORD_PRIVATE_CHANNEL_ID`
 - `PERMISSIONS_CONFIG_PATH` (path to the shared `permissions.toml`)
 - `PERMISSIONS_RPC_SERVER` (exact name of the server answering security RPCs; it also unlinks
@@ -104,8 +103,6 @@ Required:
 Optional:
 
 - `DISCORD_CLEAR_STALE_COMMANDS` (default: `false`; one-shot cleanup of stale global/guild slash commands before sync)
-- `DISCORD_GENERAL_ADMIN_ROLE_ID` (default: `DISCORD_ADMIN_ROLE_ID`)
-- `DISCORD_MAP_REVIEWER_ROLE_ID` (default: `DISCORD_ADMIN_ROLE_ID`)
 - `DISCORD_SEASONS_CHANNEL_ID` (default: `0`; season announcements are disabled while it is `0`)
 - `REDIS_URL` (default: `redis://127.0.0.1:6379`)
 - `REDIS_GROUP_PREFIX` (default: `xcore:cg`)
@@ -156,12 +153,105 @@ and departure events arrive.
 
 `/reset-password` uses `security.staff.reset-password.request`. The plugin clears staff credentials
 and remembered devices. The bot does not write `is_admin`, `admin_source`, `password_hash`, or
-`permission_grants`, including during account merges. `/admin add|remove` updates the configured
-Discord admin role and then syncs the member's game roles; include that Discord role in the shared
-bindings if it should grant game access. `/admin sync` fetches all linked accounts.
+`permission_grants`, including during account merges. `/admin add|remove <player> <role>` gives
+or takes a Discord role bound in `discord.bindings` and then syncs the member's game roles.
+`/admin sync` fetches all linked accounts.
 
-Slash-command access remains controlled by the existing `DISCORD_*_ROLE_ID` settings. Game roles
-never grant bot command access or log a player into the game.
+## Bot permissions
+
+Who may use which command comes from the same `permissions.toml`: a role lists the bot's
+`discord.*` permissions next to its game nodes, and the Discord roles bound to it get both. One
+place to give a staff position its rights, in the game and in Discord. The game skips the
+`discord.*` rules and the bot reads nothing else, so `xcore.*` gives nothing in the bot and
+`discord.*` nothing in the game. Only `*` covers both.
+
+```toml
+[roles.moderator]
+weight = 10
+permissions = [
+  "xcore.moderation.mute", "xcore.moderation.unmute", "xcore.moderation.kick",
+  "discord.moderation.mute", "discord.moderation.unmute", "discord.cases.review",
+]
+
+[roles.admin]
+weight = 50
+parents = ["moderator"]
+permissions = ["xcore.*", "-xcore.permissions.manage", "mindustry.admin",
+               "discord.players.*", "discord.moderation.*", "discord.badges.manage"]
+
+[roles.head-admin]
+weight = 90
+parents = ["admin"]
+permissions = ["discord.*"]
+
+[roles.map-reviewer]
+weight = 5
+permissions = ["discord.maps.review"]   # Discord only: no game rights, no /login
+```
+
+| Permission | Gives |
+|---|---|
+| `discord.players.private-info` | `/search`, other people's `/stats` and the private fields of a profile |
+| `discord.players.merge` | `/merge_player` |
+| `discord.moderation.audit` | `/bans`, `/audit`, the history buttons under `/stats` |
+| `discord.moderation.ban` | `/ban` and the ban buttons |
+| `discord.moderation.unban` | `/unban`, `/unban-ip`, `/pardon` |
+| `discord.moderation.mute`, `discord.moderation.unmute` | `/mute`, `/unmute` |
+| `discord.cases.review` | taking reports and appeals |
+| `discord.cases.senior` | complaints, `/cases reopen`, `/cases subject`, `/cases panel publish`, releasing someone else's case |
+| `discord.badges.manage` | `/badge`, badge requests |
+| `discord.maps.review` | the changing `/maps` commands, map reviews, **Restore**, renders without the wait |
+| `discord.subnets.manage` | `/subnet` |
+| `discord.seasons.manage` | `/season extend`, `end-at`, `end-now`, `prize` |
+| `discord.staff.manage` | `/admin add`, `remove`, `sync`, `/reset-password`, `/staff access` for someone else |
+| `discord.staff.activity` | `/staff activity` |
+| `discord.debug` | `/test-error` |
+
+The rules work as in the game: the most specific rule wins (`discord.moderation.ban` over
+`discord.moderation.*` over `*`), and of two equally specific rules from the member's roles the
+denial. Two things differ, because the bot is not a game server:
+
+- the `server` of a binding is not looked at. It limits where the role works in the game; its
+  `discord.*` rules always work in Discord;
+- a member with Discord's **Administrator** permission, and the guild owner, may use every
+  command. They can change the guild's roles and channels anyway, so refusing them protects
+  nothing. Conflicts of interest in cases still apply to them.
+
+Staff hand out roles with `/admin add|remove` only below their own: the role's `weight` must be
+lower than the highest weight among the roles they hold (Discord administrators excepted), as in
+the game's hierarchy. Application positions keep their own `deciders` and `veto_roles`
+(`APPLICATIONS_CONFIG_PATH`).
+
+A refused command names the missing permission and the roles that have it. `/staff access
+[member]` lists every permission, whether the member has it and which role and rule decided.
+The bot reads the file at start: restart it after a change. A rule naming an unknown `discord.*`
+permission, an unknown parent or a cycle stops it, as such a file stops the game.
+
+Game roles held through `perm user ... role add` (grants in the database) do not count in the
+bot; only Discord roles do. Neither gives a login to the game.
+
+### Moving from `DISCORD_*_ROLE_ID`
+
+`DISCORD_ADMIN_ROLE_ID`, `DISCORD_GENERAL_ADMIN_ROLE_ID` and `DISCORD_MAP_REVIEWER_ROLE_ID` are
+gone, and the bot does not start while one is set. Before upgrading, bind each of those Discord
+roles in `permissions.toml` (a binding per role; a role may be bound to a role with no game
+nodes) and give it what it had:
+
+| Old setting | Permissions it had |
+|---|---|
+| `DISCORD_ADMIN_ROLE_ID` | `discord.players.*`, `discord.moderation.*`, `discord.cases.review`, `discord.staff.manage`, `discord.badges.manage`, `discord.subnets.manage`, `discord.debug` |
+| `DISCORD_GENERAL_ADMIN_ROLE_ID` | `discord.staff.manage`, `discord.badges.manage`, `discord.subnets.manage`, `discord.seasons.manage`, `discord.staff.activity`, `discord.cases.senior` |
+| `DISCORD_MAP_REVIEWER_ROLE_ID` | `discord.maps.review` |
+
+Apply each row to the role the setting stood for, unset ones included: an unset
+`DISCORD_GENERAL_ADMIN_ROLE_ID` or `DISCORD_MAP_REVIEWER_ROLE_ID` meant the admin role. With only
+`DISCORD_ADMIN_ROLE_ID` set, that one role gets all three rows. Where two settings held the same
+id, that role gets both rows; distinct ids stay distinct roles.
+
+Then remove the variables, deploy the file to the game servers too (`perm reload`) and restart
+the bot. The cases start-up check now expects the staff forum to be visible to the roles with
+`discord.cases.review`, `discord.cases.senior` or `discord.badges.manage`, and the complaint forum
+to the roles with `discord.cases.senior` only.
 
 ## Local setup
 
@@ -279,8 +369,8 @@ Environment variables:
   review, removal and restore, in `CASES_STAFF_LOCALE`. Removals keep their copy of the file in
   the channel the command was used in either way.
 
-A channel or role id of `0` or blank means "not configured". Staff roles are the existing
-admin, general-admin (head-admin) and map-reviewer settings.
+A channel or role id of `0` or blank means "not configured". Staff roles are the roles that
+have the case permissions in `permissions.toml` (see [Bot permissions](#bot-permissions)).
 
 At start-up each switched-on flow is checked: channel types and guild, that the staff forum is
 hidden from `@everyone` and visible to the staff roles, that the complaint forum is visible to
@@ -293,9 +383,10 @@ every role named in the positions config.
 
 Commands (registered only while at least one switch is on):
 
-- `/cases panel publish` (head admin) publishes the panel, or edits the published message in
+- `/cases panel publish` (`discord.cases.senior`) publishes the panel, or edits the published message in
   place. After that the bot keeps it up to date by itself when switches change.
-- `/cases find` (any staff role), `/cases reopen` and `/cases subject` (head admin). On an
+- `/cases find` (any case permission), `/cases reopen` and `/cases subject`
+  (`discord.cases.senior`). On an
   application these follow the roles of its position instead.
 - `/applications open|close <position>` (the position's deciders) override `open` from the
   config. The bot writes the positions to `case_settings`, where the website reads them.

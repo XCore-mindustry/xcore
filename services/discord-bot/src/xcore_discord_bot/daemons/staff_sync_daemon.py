@@ -14,7 +14,6 @@ from xcore_protocol.generated.discord import (
 )
 
 from ..bus.transport import RpcFailed
-from ..permissions_config import load_discord_permissions
 from ..retry import TRANSIENT_EXCEPTIONS
 from ..runtime_consumers import run_consumer_forever
 
@@ -53,9 +52,7 @@ class StaffSyncDaemon:
         self._store = store
         self._rpc = rpc
         self._settings = settings
-        self._role_ids = load_discord_permissions(
-            settings.permissions_config_path, settings.discord_guild_id
-        )
+        self._role_ids = settings.access.bound_role_ids
         self._tasks: list[asyncio.Task[None]] = []
         self._lock = asyncio.Lock()
         self._next_request_at = 0.0

@@ -9,7 +9,6 @@ src/xcore_discord_bot/i18n/loader.py:0: error: Argument 1 to "_Rendered" has inc
 src/xcore_discord_bot/settings.py:0: error: Missing named argument "permissions_config_path" for "Settings"  [call-arg]
 src/xcore_discord_bot/settings.py:0: error: Missing named argument "permissions_rpc_server" for "Settings"  [call-arg]
 src/xcore_discord_bot/settings.py:0: error: Missing named argument "discord_bot_token" for "Settings"  [call-arg]
-src/xcore_discord_bot/settings.py:0: error: Missing named argument "discord_admin_role_id" for "Settings"  [call-arg]
 src/xcore_discord_bot/settings.py:0: error: Missing named argument "discord_private_channel_id" for "Settings"  [call-arg]
 src/xcore_discord_bot/settings.py:0: error: Missing named argument "discord_guild_id" for "Settings"  [call-arg]
 src/xcore_discord_bot/moderation_modals.py:0: error: Need type annotation for "period"  [var-annotated]

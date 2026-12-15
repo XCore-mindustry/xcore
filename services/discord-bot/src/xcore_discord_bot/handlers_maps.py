@@ -10,11 +10,11 @@ from typing import TYPE_CHECKING, Any
 import discord
 from discord import Interaction
 
+from .access import Permission
 from .command_helpers import reply_locale
 from .i18n import t
 from .map_card import find_map, map_card
 from .map_list import map_list_page_items, map_list_row, map_text
-from .permissions import general_admin_role_ids, has_any_role, map_reviewer_role_ids
 from .server_views import MapDetailsView, MapOption, MapsListView
 from .services.map_images import (
     PLAIN,
@@ -270,8 +270,7 @@ async def send_map_card(
     }
     cooldown = bot.container.render_cooldown
 
-    settings = bot.settings
-    unlimited = (*map_reviewer_role_ids(settings), *general_admin_role_ids(settings))
+    access = bot.settings.access
 
     async def render(
         presser: discord.User | discord.Member, style: RenderStyle
@@ -284,8 +283,8 @@ async def send_map_card(
         ):
             drawn = await picture(kind, style)
             return t(locale, drawn) if isinstance(drawn, str) else drawn
-        # Map reviewers and admins render without the wait.
-        if has_any_role(presser, unlimited):
+        # Map reviewers render without the wait.
+        if access.allows(presser, Permission.MAPS_REVIEW):
             drawn = await picture(kind, style)
             return t(locale, drawn) if isinstance(drawn, str) else drawn
         wait = cooldown.remaining(presser.id)

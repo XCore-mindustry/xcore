@@ -36,6 +36,9 @@ role = "admin"
 - `mindustry.admin` makes the player a Mindustry admin (`Player.admin`). Nothing else does.
 - `weight` is the hierarchy: staff cannot act on a player whose weight is equal or higher.
 - `perm nodes` lists every node, `perm roles` shows the file as the server read it.
+- Rules starting with `discord.` are for the Discord bot, which reads the same file: they
+  decide who may use which bot command. The game skips them. See the bot's README,
+  [Bot permissions](../../../../services/discord-bot/README.md#bot-permissions).
 
 A missing file or a file with an error stops the server at start. `perm reload` on a running
 server refuses such a file and keeps the roles in use.
