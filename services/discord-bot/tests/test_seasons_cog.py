@@ -6,17 +6,19 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from bot_fakes import make_settings
 from discord import app_commands
 from xcore_protocol.generated.rating import RatingSeasonRescheduleResponseV1
 from xcore_protocol.generated.shared import SeasonRefV1
 
+from xcore_discord_bot.access import Permission
 from xcore_discord_bot.bus.transport import RpcFailed, RpcRejected
-from xcore_discord_bot.cogs.checks import head_admin_check
+from xcore_discord_bot.cogs.checks import require
 from xcore_discord_bot.cogs.seasons import SeasonsCog, parse_end_at
-from xcore_discord_bot.permissions import head_admin_role_ids
 from xcore_discord_bot.rpc.mindustry_rpc import NoLiveServerError
 
-ADMIN, HEAD = 10, 20
+# Roles of tests/permissions.toml.
+ADMIN, HEAD = 5, 6
 
 
 @dataclass
@@ -54,29 +56,20 @@ class _Interaction:
         self.followup = _Followup()
 
 
-def _settings(general: int | None = HEAD) -> SimpleNamespace:
-    return SimpleNamespace(
-        discord_admin_role_id=ADMIN, discord_general_admin_role_id=general
-    )
-
-
-def test_head_admin_role_is_the_general_role_and_falls_back_to_admin() -> None:
-    assert head_admin_role_ids(_settings(HEAD)) == (HEAD,)
-    assert head_admin_role_ids(_settings(None)) == (ADMIN,)
-
-
 @pytest.mark.asyncio
-async def test_head_admin_check_rejects_plain_admins() -> None:
+async def test_season_commands_need_seasons_manage() -> None:
+    """The plain admin role of the test config lacks the permission; the head admin's
+    ``discord.*`` has it."""
     no_prefs = SimpleNamespace(cached_locale_pref=lambda _id: None)
     client = SimpleNamespace(
-        settings=_settings(),
+        settings=make_settings(),
         container=SimpleNamespace(cases=SimpleNamespace(store=no_prefs)),
     )
-    check = head_admin_check()
+    check = require(Permission.SEASONS_MANAGE)
     predicate = check.__closure__[0].cell_contents
 
     assert await predicate(_Interaction([HEAD], client)) is True
-    with pytest.raises(app_commands.CheckFailure):
+    with pytest.raises(app_commands.CheckFailure, match="discord.seasons.manage"):
         await predicate(_Interaction([ADMIN], client))
 
 

@@ -1,13 +1,21 @@
 from __future__ import annotations
 
+import os
 from typing import Literal
 
-from pydantic import Field, ValidationError, model_validator
+from pydantic import Field, PrivateAttr, ValidationError, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-from .permissions_config import load_discord_permissions
+from .access import AccessModel
+from .access import load as load_access
 
-ROLE_FALLBACK_FIELDS = ("discord_general_admin_role_id", "discord_map_reviewer_role_id")
+# Read before bot permissions came from permissions.toml. Set, they would leave staff without
+# the rights they expect, so the bot refuses to start until they are moved and removed.
+RETIRED_VARIABLES = (
+    "DISCORD_ADMIN_ROLE_ID",
+    "DISCORD_GENERAL_ADMIN_ROLE_ID",
+    "DISCORD_MAP_REVIEWER_ROLE_ID",
+)
 # Comma-separated lists, where an empty value means "none" rather than "the default".
 EMPTY_LIST_FIELDS = frozenset(
     {"cases_badges_requestable", "maps_ignored_tags", "maps_tag_profiles"}
@@ -20,16 +28,13 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         extra="ignore", frozen=True, hide_input_in_errors=True
     )
+    _access: AccessModel = PrivateAttr()
 
     # The shared permissions.toml and the server that answers the security RPCs.
     permissions_config_path: str
     permissions_rpc_server: str
 
     discord_bot_token: str
-    discord_admin_role_id: int
-    # Both fall back to the admin role when unset.
-    discord_general_admin_role_id: int | None = None
-    discord_map_reviewer_role_id: int | None = None
     discord_private_channel_id: int
     redis_url: str = "redis://127.0.0.1:6379"
     redis_group_prefix: str = "xcore:cg"
@@ -98,15 +103,17 @@ class Settings(BaseSettings):
             if key in EMPTY_LIST_FIELDS
             or not (isinstance(value, str) and not value.strip())
         }
-        if "discord_admin_role_id" in values:
-            for name in ROLE_FALLBACK_FIELDS:
-                values.setdefault(name, values["discord_admin_role_id"])
         return values
 
     @model_validator(mode="after")
-    def _validate_permissions(self) -> Settings:
-        load_discord_permissions(self.permissions_config_path, self.discord_guild_id)
+    def _load_access(self) -> Settings:
+        self._access = load_access(self.permissions_config_path, self.discord_guild_id)
         return self
+
+    @property
+    def access(self) -> AccessModel:
+        """Who may use which command: the roles of ``permissions.toml``, read at start."""
+        return self._access
 
     @property
     def cases_enabled(self) -> bool:
@@ -125,6 +132,15 @@ class Settings(BaseSettings):
     def from_env(cls) -> Settings:
         """Like ``Settings()``, but the error names the variables and leaves out their
         values: a missing field would otherwise print every setting, secrets included."""
+        retired = [
+            name for name in RETIRED_VARIABLES if os.environ.get(name, "").strip()
+        ]
+        if retired:
+            raise RuntimeError(
+                f"{', '.join(retired)} no longer decide who may use the bot: give the roles "
+                "discord.* permissions in permissions.toml (see the bot's README, "
+                "'Bot permissions'), then remove these variables"
+            )
         try:
             return cls()
         except ValidationError as error:

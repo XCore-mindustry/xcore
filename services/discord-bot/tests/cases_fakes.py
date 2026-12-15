@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
+from pathlib import Path
 from types import SimpleNamespace
 
 import discord
@@ -357,14 +358,16 @@ class Interaction:
         self.events.append(("edit_original", changes))
 
 
+# 10 reviews cases, 20 is senior staff, 30 reviews maps.
+CASES_PERMISSIONS = Path(__file__).with_name("cases_permissions.toml")
+
+
 def settings(**kwargs):
     defaults = {
         "discord_bot_token": "fake-token",
-        "discord_admin_role_id": 10,
-        "discord_general_admin_role_id": 20,
-        "discord_map_reviewer_role_id": 30,
         "discord_private_channel_id": 50,
         **PERMISSIONS_SETTINGS,
+        "permissions_config_path": str(CASES_PERMISSIONS),
         "cases_panel_channel_id": 100,
         "cases_staff_forum_id": 200,
         "cases_senior_forum_id": 300,

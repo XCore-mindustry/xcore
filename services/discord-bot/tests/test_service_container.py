@@ -14,7 +14,6 @@ from xcore_discord_bot.settings import Settings
 def test_service_container_creation() -> None:
     settings = Settings(
         discord_bot_token="fake-token",
-        discord_admin_role_id=10,
         discord_private_channel_id=20,
         **PERMISSIONS_SETTINGS,
         redis_url="redis://localhost:6379",

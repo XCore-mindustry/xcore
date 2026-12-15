@@ -30,6 +30,11 @@ public final class PermissionModelLoader {
     private static final Set<String> ROLE_KEYS = Set.of("weight", "parents", "permissions");
     private static final Set<String> DISCORD_KEYS = Set.of("guildId", "bindings");
     private static final Set<String> BINDING_KEYS = Set.of("roleId", "role", "server");
+    /**
+     * Rules for the Discord bot, which reads the same file. They name nothing the game knows,
+     * so the game leaves them to the bot, and the bot checks them.
+     */
+    private static final String BOT_PREFIX = "discord.";
 
     private PermissionModelLoader() {
     }
@@ -90,6 +95,9 @@ public final class PermissionModelLoader {
 
             List<Rule> rules = new ArrayList<>();
             for (String text : strings(body.get("permissions"), where + ": permissions")) {
+                if (isForTheBot(text)) {
+                    continue;
+                }
                 try {
                     rules.add(Rule.parse(text));
                 } catch (IllegalArgumentException e) {
@@ -106,6 +114,11 @@ public final class PermissionModelLoader {
             }
         }
         return roles;
+    }
+
+    private static boolean isForTheBot(String text) {
+        String pattern = text.toLowerCase(java.util.Locale.ROOT);
+        return (pattern.startsWith("-") ? pattern.substring(1) : pattern).startsWith(BOT_PREFIX);
     }
 
     /** The role's own rules, then those of every ancestor, each ancestor once. */

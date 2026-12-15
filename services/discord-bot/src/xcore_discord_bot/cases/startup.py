@@ -4,13 +4,9 @@ import logging
 
 import discord
 
-from ..permissions import (
-    admin_role_ids,
-    general_admin_role_ids,
-    head_admin_role_ids,
-    member_role_ids,
-)
+from ..access import Permission, member_role_ids
 from ._privacy import log_failure
+from .access import SENIOR, Gate
 from .model import CaseKind
 from .positions import all_roles, positions, publish
 from .registry import FLAG_FIELDS
@@ -125,7 +121,8 @@ async def validate_flow(service, kind: CaseKind) -> list[str]:  # noqa: C901
         if not getattr(bot_permissions, name):
             reasons.append(f"{forum_key}: bot needs {name}")
     if kind != CaseKind.MAP:
-        senior_ids = set(head_admin_role_ids(settings))
+        access = settings.access
+        senior_ids = SENIOR.discord_role_ids(access)
         bot_role_ids = {
             role.id
             for role in guild.roles
@@ -142,18 +139,24 @@ async def validate_flow(service, kind: CaseKind) -> list[str]:  # noqa: C901
                 ", ".join(str(i) for i in sorted(admin_override_ids)),
             )
         exempt_ids = bot_role_ids | admin_override_ids
-        if kind == CaseKind.COMPLAINT and senior_ids & set(admin_role_ids(settings)):
+        if kind == CaseKind.COMPLAINT and not senior_ids:
             reasons.append(
-                "Complaints require a senior role distinct from the ordinary admin role"
+                "Complaints need a role with discord.cases.senior in permissions.toml"
             )
         if forum.permissions_for(guild.default_role).view_channel:
             reasons.append(f"{forum_key} is visible to @everyone")
         expected = (
             senior_ids
             if kind == CaseKind.COMPLAINT
-            else set(all_roles(settings))
+            else Gate(role_ids=all_roles(settings)).discord_role_ids(access)
             if kind == CaseKind.APPLICATION
-            else set(admin_role_ids(settings) + general_admin_role_ids(settings))
+            else Gate(
+                (
+                    Permission.CASES_REVIEW,
+                    Permission.CASES_SENIOR,
+                    Permission.BADGES_MANAGE,
+                )
+            ).discord_role_ids(access)
         )
         for role_id in expected:
             role = guild.get_role(role_id)

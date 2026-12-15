@@ -9,6 +9,7 @@ from discord import Interaction, app_commands
 from discord.ext import commands
 from xcore_protocol.generated.shared import SeasonPrizeV1Kind
 
+from ..access import Permission
 from ..badges import badge_choice_label, grantable_badges
 from ..bus.transport import RpcFailed, RpcRejected
 from ..command_helpers import reply_locale
@@ -25,7 +26,7 @@ from ..season_embeds import (
 )
 from ..ui_helpers import ensure_requester_action_allowed
 from ..utils import parse_duration
-from .checks import head_admin_check
+from .checks import require
 
 if TYPE_CHECKING:
     from ..bot import XCoreDiscordBot
@@ -280,7 +281,7 @@ class SeasonsCog(commands.Cog):
         reason="Why (shown in the announcement)",
     )
     @app_commands.autocomplete(ladder=_autocomplete_ladder)
-    @head_admin_check()
+    @require(Permission.SEASONS_MANAGE)
     async def cmd_extend(
         self,
         interaction: Interaction,
@@ -314,7 +315,7 @@ class SeasonsCog(commands.Cog):
         reason="Why (shown in the announcement)",
     )
     @app_commands.autocomplete(ladder=_autocomplete_ladder)
-    @head_admin_check()
+    @require(Permission.SEASONS_MANAGE)
     async def cmd_end_at(
         self,
         interaction: Interaction,
@@ -344,7 +345,7 @@ class SeasonsCog(commands.Cog):
     )
     @app_commands.describe(ladder="Ladder", reason="Why (shown in the announcement)")
     @app_commands.autocomplete(ladder=_autocomplete_ladder)
-    @head_admin_check()
+    @require(Permission.SEASONS_MANAGE)
     async def cmd_end_now(
         self, interaction: Interaction, ladder: str, reason: str | None = None
     ) -> None:
@@ -373,7 +374,7 @@ class SeasonsCog(commands.Cog):
         description="Text shown to players instead of the value",
     )
     @app_commands.autocomplete(ladder=_autocomplete_ladder, value=_autocomplete_badge)
-    @head_admin_check()
+    @require(Permission.SEASONS_MANAGE)
     async def cmd_prize_set(
         self,
         interaction: Interaction,
@@ -411,7 +412,7 @@ class SeasonsCog(commands.Cog):
     )
     @app_commands.describe(ladder="Ladder", places="A place or a range, e.g. 1 or 1-3")
     @app_commands.autocomplete(ladder=_autocomplete_ladder)
-    @head_admin_check()
+    @require(Permission.SEASONS_MANAGE)
     async def cmd_prize_clear(
         self, interaction: Interaction, ladder: str, places: str
     ) -> None:
@@ -442,7 +443,7 @@ class SeasonsCog(commands.Cog):
         ladder="Ladder", season="Season number (the current one when omitted)"
     )
     @app_commands.autocomplete(ladder=_autocomplete_ladder)
-    @head_admin_check()
+    @require(Permission.SEASONS_MANAGE)
     async def cmd_prize_list(
         self,
         interaction: Interaction,
@@ -478,7 +479,7 @@ class SeasonsCog(commands.Cog):
         player="PID of the winner, to settle only their prize (default: the whole place)",
     )
     @app_commands.autocomplete(ladder=_autocomplete_ladder)
-    @head_admin_check()
+    @require(Permission.SEASONS_MANAGE)
     async def cmd_prize_delivered(
         self,
         interaction: Interaction,

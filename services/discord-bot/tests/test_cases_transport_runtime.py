@@ -234,7 +234,6 @@ async def test_bot_installs_adapter_after_container_creation_and_wires_notifier(
         _env_file=None,
         **PERMISSIONS_SETTINGS,
         discord_bot_token="fake",
-        discord_admin_role_id=10,
         discord_private_channel_id=20,
         cases_reports_enabled=enabled,
     )

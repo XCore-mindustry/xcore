@@ -8,13 +8,13 @@ from typing import TYPE_CHECKING, TypeVar
 import discord
 from discord import Interaction
 
+from .access import Permission
 from .command_helpers import get_player_or_reply, reply_locale, send_paginated
 from .dto import PlayerRecord
 from .game_stats import GameStats
 from .i18n import t
 from .modal_factories import create_stats_ban_modal, create_stats_mute_modal
 from .moderation_views import StatsActionsView
-from .permissions import admin_role_ids, has_any_role, settings_from_interaction
 from .presentation import format_epoch_millis, format_minutes
 from .rating_store import Placing
 from .stats_embed import StaffNotes, StatsView, build_stats_embed, player_name
@@ -107,10 +107,8 @@ async def cmd_stats(
     user: discord.abc.User | None = None,
 ) -> None:
     locale = reply_locale(bot, interaction)
-    settings = settings_from_interaction(interaction)
-    is_admin_viewer = settings is not None and has_any_role(
-        interaction.user,
-        admin_role_ids(settings),
+    is_admin_viewer = bot.settings.access.allows(
+        interaction.user, Permission.PLAYERS_PRIVATE_INFO
     )
 
     member: discord.abc.User | None = None

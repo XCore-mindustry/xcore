@@ -6,6 +6,7 @@ from datetime import timedelta
 import discord
 from discord import Interaction
 
+from .access import Permission
 from .dto import (
     MERGE_KEEP_PID_SOURCE,
     MERGE_KEEP_PID_TARGET,
@@ -13,7 +14,6 @@ from .dto import (
     PlayerRecord,
 )
 from .i18n import DEFAULT, t
-from .permissions import admin_role_ids, ensure_any_role
 from .presentation import build_merge_preview_embed, build_merge_result_embed
 from .settings import Settings
 from .ui_helpers import (
@@ -252,11 +252,29 @@ class MuteUndoView(discord.ui.View):
 
 
 class _StatsButton(discord.ui.Button["StatsActionsView"]):
-    def __init__(self, label: str, style: discord.ButtonStyle, action: ButtonAction):
+    """A button of the staff row under /stats; pressing it needs ``permission``."""
+
+    def __init__(
+        self,
+        label: str,
+        style: discord.ButtonStyle,
+        action: ButtonAction,
+        *,
+        settings: Settings,
+        permission: Permission,
+    ):
         super().__init__(label=label, style=style)
         self._action = action
+        self._settings = settings
+        self._permission = permission
 
     async def callback(self, interaction: Interaction) -> None:
+        if not self._settings.access.allows(interaction.user, self._permission):
+            await interaction.response.send_message(
+                f"Access denied: this needs the {self._permission.value} permission.",
+                ephemeral=True,
+            )
+            return
         await self._action(interaction)
 
 
@@ -274,7 +292,6 @@ class StatsActionsView(_TimedView):
         locale: str = DEFAULT,
     ) -> None:
         super().__init__(timeout=180)
-        self._settings = settings
 
         def modal(create: CreateModalFn) -> ButtonAction:
             async def show(interaction: Interaction) -> None:
@@ -290,29 +307,43 @@ class StatsActionsView(_TimedView):
 
             return show
 
-        for key, style, callback in (
-            ("stats-button-ban", discord.ButtonStyle.danger, modal(create_ban_modal)),
+        danger, secondary, primary = (
+            discord.ButtonStyle.danger,
+            discord.ButtonStyle.secondary,
+            discord.ButtonStyle.primary,
+        )
+        for key, style, callback, permission in (
+            (
+                "stats-button-ban",
+                danger,
+                modal(create_ban_modal),
+                Permission.MODERATION_BAN,
+            ),
             (
                 "stats-button-mute",
-                discord.ButtonStyle.secondary,
+                secondary,
                 modal(create_mute_modal),
+                Permission.MODERATION_MUTE,
             ),
             (
                 "stats-button-history",
-                discord.ButtonStyle.primary,
+                primary,
                 audit(open_target_audit),
+                Permission.MODERATION_AUDIT,
             ),
             (
                 "stats-button-actions",
-                discord.ButtonStyle.primary,
+                primary,
                 audit(open_actor_audit),
+                Permission.MODERATION_AUDIT,
             ),
         ):
-            self.add_item(_StatsButton(t(locale, key), style, callback))
-
-    async def interaction_check(self, interaction: Interaction) -> bool:
-        return await ensure_any_role(
-            interaction,
-            role_ids=admin_role_ids(self._settings),
-            denied_message="Access denied. Required admin role.",
-        )
+            self.add_item(
+                _StatsButton(
+                    t(locale, key),
+                    style,
+                    callback,
+                    settings=settings,
+                    permission=permission,
+                )
+            )

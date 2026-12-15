@@ -20,9 +20,6 @@ def settings():
     return Settings(
         **PERMISSIONS_SETTINGS,
         discord_bot_token="fake",
-        discord_admin_role_id=1,
-        discord_general_admin_role_id=1,
-        discord_map_reviewer_role_id=1,
         discord_private_channel_id=2,
         redis_url="redis://127.0.0.1",
         redis_group_prefix="xcore:cg",

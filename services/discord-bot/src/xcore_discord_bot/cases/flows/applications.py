@@ -19,8 +19,8 @@ import discord
 from pymongo.errors import DuplicateKeyError
 from xcore_protocol.generated.cases import CasesApplicationSubmittedV1
 
+from ...access import member_role_ids
 from ...i18n import resolve_dm_locale, t
-from ...permissions import has_any_role, member_role_ids
 from ..cards import (
     add_sanctions,
     base_card,
@@ -593,7 +593,7 @@ async def vote(context: ActionContext) -> str:
         # Shown on the card; Approve counts the veto again from the roles held then.
         "veto": choice == "no"
         and position is not None
-        and has_any_role(context.member, position.veto_roles),
+        and bool(member_role_ids(context.member) & set(position.veto_roles)),
     }
     service = context.service
     for _ in range(5):

@@ -6,7 +6,8 @@ from discord import Interaction, app_commands
 from discord.ext import commands
 
 from .. import handlers_subnets
-from .checks import general_admin_check
+from ..access import Permission
+from .checks import require
 
 if TYPE_CHECKING:
     from ..bot import XCoreDiscordBot
@@ -31,7 +32,7 @@ class SubnetCog(commands.Cog):
         self.bot = bot
 
     @subnet_group.command(name="list", description="List subnet rules")
-    @general_admin_check()
+    @require(Permission.SUBNETS_MANAGE)
     async def cmd_list(self, interaction: Interaction) -> None:
         await handlers_subnets.safe_handler(
             handlers_subnets.cmd_subnet_list, self.bot, interaction
@@ -40,7 +41,7 @@ class SubnetCog(commands.Cog):
     @subnet_group.command(name="check", description="Check an IP against subnet rules")
     @app_commands.describe(server="Target server", ip="IP address")
     @app_commands.autocomplete(server=_autocomplete_server)
-    @general_admin_check()
+    @require(Permission.SUBNETS_MANAGE)
     async def cmd_check(self, interaction: Interaction, server: str, ip: str) -> None:
         await handlers_subnets.safe_handler(
             handlers_subnets.cmd_subnet_check, self.bot, interaction, server, ip
@@ -52,7 +53,7 @@ class SubnetCog(commands.Cog):
         reason="Optional reason",
         expires="Optional duration (30m, 2h, 7d, never)",
     )
-    @general_admin_check()
+    @require(Permission.SUBNETS_MANAGE)
     async def cmd_allow(
         self,
         interaction: Interaction,
@@ -75,7 +76,7 @@ class SubnetCog(commands.Cog):
         reason="Optional reason",
         expires="Optional duration (30m, 2h, 7d, never)",
     )
-    @general_admin_check()
+    @require(Permission.SUBNETS_MANAGE)
     async def cmd_deny(
         self,
         interaction: Interaction,
@@ -94,7 +95,7 @@ class SubnetCog(commands.Cog):
 
     @subnet_group.command(name="remove", description="Remove a CIDR network")
     @app_commands.describe(cidr="CIDR network")
-    @general_admin_check()
+    @require(Permission.SUBNETS_MANAGE)
     async def cmd_remove(self, interaction: Interaction, cidr: str) -> None:
         await handlers_subnets.safe_handler(
             handlers_subnets.cmd_subnet_remove, self.bot, interaction, cidr
@@ -103,7 +104,7 @@ class SubnetCog(commands.Cog):
     @subnet_group.command(name="reload", description="Reload subnet rules")
     @app_commands.describe(server="Target server")
     @app_commands.autocomplete(server=_autocomplete_server)
-    @general_admin_check()
+    @require(Permission.SUBNETS_MANAGE)
     async def cmd_reload(self, interaction: Interaction, server: str) -> None:
         await handlers_subnets.safe_handler(
             handlers_subnets.cmd_subnet_reload, self.bot, interaction, server
@@ -114,7 +115,7 @@ class SubnetCog(commands.Cog):
         text="CIDR networks separated by commas or lines",
         expires="Optional duration (30m, 2h, 7d, never)",
     )
-    @general_admin_check()
+    @require(Permission.SUBNETS_MANAGE)
     async def cmd_import(
         self, interaction: Interaction, text: str, expires: str | None = None
     ) -> None:
@@ -125,7 +126,7 @@ class SubnetCog(commands.Cog):
     @subnet_group.command(name="sweep", description="Sweep subnet rules")
     @app_commands.describe(server="Target server", cluster="Sweep the cluster")
     @app_commands.autocomplete(server=_autocomplete_server)
-    @general_admin_check()
+    @require(Permission.SUBNETS_MANAGE)
     async def cmd_sweep(
         self, interaction: Interaction, server: str, cluster: bool = False
     ) -> None:

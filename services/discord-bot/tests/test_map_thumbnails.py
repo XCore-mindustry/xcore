@@ -337,13 +337,12 @@ async def test_render_button_waits_between_new_renders_but_not_for_cached_ones()
     )
 
 
-@pytest.mark.parametrize("role", [6, 5], ids=["map-reviewer", "admin"])
+# tests/permissions.toml: 7 reviews maps, 6 is the head admin with discord.*.
+@pytest.mark.parametrize("role", [7, 6], ids=["map-reviewer", "head-admin"])
 async def test_reviewers_and_admins_render_without_the_wait(role: int) -> None:
     bot, renderer = await _render_bot(
         {"status": "ok", "image": _image(), "scale": 8, "renderMs": 420}
     )
-    # The admin role is 5.
-    bot.settings = bot.settings.model_copy(update={"discord_map_reviewer_role_id": 6})
     card = _Interaction()
     await cmd_map_details(bot, card, "mini-pvp", "arena.msav")
     view = card.followup.messages[0]["view"]

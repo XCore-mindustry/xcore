@@ -76,10 +76,11 @@ class XCoreDiscordBot(commands.Bot):
                 str(payload.user.id), removed=True
             )
 
-    async def set_discord_admin_role(
+    async def set_staff_role(
         self,
         *,
         discord_id: str,
+        role_id: int,
         should_have_role: bool,
         reason: str,
     ) -> bool:
@@ -98,9 +99,9 @@ class XCoreDiscordBot(commands.Bot):
         if member is None:
             member = await guild.fetch_member(member_id)
 
-        role = guild.get_role(self.settings.discord_admin_role_id)
+        role = guild.get_role(role_id)
         if role is None:
-            raise RuntimeError("Configured admin role was not found in the guild")
+            raise RuntimeError(f"Role {role_id} was not found in the guild")
 
         has_role = any(
             getattr(existing_role, "id", None) == role.id

@@ -1,0 +1,30 @@
+# The roles the case tests use: 10 reviews cases, 20 is senior staff, 30 reviews maps,
+# 40 holds nothing.
+schemaVersion = 1
+
+[roles.admin]
+weight = 50
+permissions = ["discord.cases.review", "discord.badges.manage", "discord.moderation.*"]
+
+[roles.head-admin]
+weight = 90
+permissions = ["discord.cases.senior", "discord.badges.manage"]
+
+[roles.map-reviewer]
+weight = 5
+permissions = ["discord.maps.review"]
+
+[discord]
+guildId = "123"
+
+[[discord.bindings]]
+roleId = "10"
+role = "admin"
+
+[[discord.bindings]]
+roleId = "20"
+role = "head-admin"
+
+[[discord.bindings]]
+roleId = "30"
+role = "map-reviewer"
