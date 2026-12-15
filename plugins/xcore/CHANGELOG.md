@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [5.13.1] - 2026-12-15
+
 ### Changed
 - `permissions.toml` can also say who may use which Discord bot command: a role lists `discord.*` rules next to its game nodes. The game skips those rules and the bot checks them, so `perm roles` does not show them and a typo in one stops the bot, not the server.
 
