@@ -16,8 +16,5 @@
   "admin_source": "NONE",
   "legacy_pvp_rating": 1830,
   "created_at": 1600000000000,
-  "updated_at": 1650000000000,
-  "deleted_at": 1600000000000,
-  "is_visible": true,
-  "version": 1
+  "updated_at": 1650000000000
 }

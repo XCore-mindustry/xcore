@@ -53,10 +53,6 @@ One ban per document. A ban matches a player by uuid or by ip; unbanning deletes
 | `expire_date` | date \| null | **plugin** `Punishment.java`<br>**bot** `punishment_store.py` | **plugin** `Punishment.java`<br>**bot** `store_mappers.py`, `punishment_store.py`, `appeals.py`<br>**web** `applications.ts` | **plugin** permanent when missing or null; **bot** permanent when missing or null; list_bans re-reads the page with expire_date as a long when a date is out of Python's range |
 | `created_at` | int64 | **plugin** `ModelData.java` | **plugin** `ModelData.java` |  |
 | `updated_at` | int64 | **plugin** `ModelData.java` | **plugin** `ModelData.java` |  |
-| `deleted_at` | int64 | **plugin** `ModelData.java` | **plugin** `ModelData.java` |  |
-| `is_visible` | boolean | **plugin** `ModelData.java` | **plugin** `ModelData.java` |  |
-| `visible` | boolean | **plugin** `ModelData.java` |  |  |
-| `version` | integer | **plugin** `ModelData.java` | **plugin** `ModelData.java` |  |
 
 Disagreements and constraints:
 
@@ -104,10 +100,6 @@ At most one mute per player uuid; both writers replace the document by uuid and 
 | `expire_date` | date | **plugin** `Punishment.java`<br>**bot** `punishment_store.py` | **plugin** `Punishment.java`<br>**bot** `store_mappers.py`, `mongo_store.py`, `punishment_store.py`<br>**web** `applications.ts` |  |
 | `created_at` | int64 | **plugin** `ModelData.java` | **plugin** `ModelData.java` |  |
 | `updated_at` | int64 | **plugin** `ModelData.java` | **plugin** `ModelData.java` |  |
-| `deleted_at` | int64 | **plugin** `ModelData.java` | **plugin** `ModelData.java` |  |
-| `is_visible` | boolean | **plugin** `ModelData.java` | **plugin** `ModelData.java` |  |
-| `visible` | boolean | **plugin** `ModelData.java` |  |  |
-| `version` | integer | **plugin** `ModelData.java` | **plugin** `ModelData.java` |  |
 
 Disagreements and constraints:
 
@@ -179,10 +171,6 @@ One document per Mindustry UUID. The plugin saves a player with {$set: <every fi
 | `created_at` | int64 | **plugin** `ModelData.java` | **plugin** `ModelData.java`<br>**bot** `store_mappers.py`<br>**web** `stats.ts`, `applications.ts` | **web** created_model_time, then null |
 | `created_model_time` | never stored |  | **web** `stats.ts` |  |
 | `updated_at` | int64 | **plugin** `ModelData.java`, `PlayerDataRepository.java` | **plugin** `ModelData.java`<br>**bot** `store_mappers.py` |  |
-| `deleted_at` | int64 | **plugin** `ModelData.java` | **plugin** `ModelData.java` |  |
-| `is_visible` | boolean | **plugin** `ModelData.java` | **plugin** `ModelData.java` |  |
-| `visible` | boolean | **plugin** `ModelData.java` |  |  |
-| `version` | integer | **plugin** `ModelData.java` | **plugin** `ModelData.java` |  |
 | `admin_confirmed` | boolean | **plugin** `V1__InitModernDatabase.java` |  |  |
 
 Disagreements and constraints:

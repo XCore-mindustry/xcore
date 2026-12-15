@@ -3,7 +3,5 @@
   "uuid": "uuid-v7-player",
   "pid": 501,
   "nickname": "Banned Before V7",
-  "created_at": 1600000000000,
-  "is_visible": true,
-  "version": 1
+  "created_at": 1600000000000
 }

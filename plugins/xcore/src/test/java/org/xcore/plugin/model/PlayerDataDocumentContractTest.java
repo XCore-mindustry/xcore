@@ -81,9 +81,6 @@ class PlayerDataDocumentContractTest {
         player.onlineServer = "survival";
         player.createdModelTime = 1700000000003L;
         player.editModelTime = 1700000000004L;
-        player.deleteModelTime = 1700000000005L;
-        player.isVisible = false;
-        player.versionModel = 2;
         return player;
     }
 }

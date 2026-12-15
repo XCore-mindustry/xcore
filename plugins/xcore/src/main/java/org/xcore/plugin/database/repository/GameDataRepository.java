@@ -109,7 +109,6 @@ public class GameDataRepository extends DataRepository<GameData> {
         payload.remove("_id");
         payload.remove("created_at");
         payload.remove("updated_at");
-        payload.remove("deleted_at");
         // A stored match, decoded and sent again, carries its owner and outcome; only who played and how is hashed.
         for (var row : payload.getList("player_stats", Document.class, List.of())) {
             String participant = row.getString("participant_uuid");

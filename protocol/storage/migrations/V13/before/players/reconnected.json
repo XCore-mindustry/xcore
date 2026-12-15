@@ -37,8 +37,5 @@
   "online_since": {"$numberLong": "0"},
   "online_server": "",
   "created_at": 1700000000000,
-  "updated_at": 1700000000000,
-    "is_visible": true,
-  "visible": true,
-  "version": {"$numberLong": "1"}
+  "updated_at": 1700000000000
 }

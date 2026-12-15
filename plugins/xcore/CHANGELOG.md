@@ -7,6 +7,9 @@ All notable changes to this project will be documented in this file.
 ### Changed
 - `gg-restart` restarts an empty server at once, and a busy one after its round or as soon as its last player leaves. Before, an empty server with autoPause never reached game over and kept running the old jar, so `gcmd gg-restart` now covers every server in a rollout.
 
+### Removed
+- Plugin documents no longer carry `deleted_at` (it held the creation time, so every record looked deleted), `is_visible`, `visible` or `version` (always true and 1). Nothing read them. Migration v14 removes them and their two indexes from the nine collections the plugin models write.
+
 ## [5.13.1] - 2026-12-15
 
 ### Changed

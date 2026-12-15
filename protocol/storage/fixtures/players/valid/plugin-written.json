@@ -7,7 +7,6 @@
   "can_change_username": true,
   "created_at": 1700000000003,
   "custom_nickname": "Custom",
-  "deleted_at": 1700000000005,
   "description": "About me",
   "device_token_hashes": ["token-hash"],
   "device_tokens": {"token-hash": 1800000000000},
@@ -19,7 +18,6 @@
   "hexed_rank": 3,
   "identity_display_mode": "USERNAME",
   "is_admin": true,
-  "is_visible": false,
   "last_ip": "203.0.113.7",
   "leaderboard": false,
   "legacy_pvp_rating": 1500,
@@ -39,7 +37,5 @@
   "updated_at": 1700000000004,
   "username": "contract_user",
   "uuid": "uuid-contract",
-  "version": 2,
-  "visible": false,
   "discord_link_generation": 1700000000001
 }

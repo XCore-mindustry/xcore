@@ -38,9 +38,6 @@ public abstract class DataRepository<T extends ModelData> {
         this.collection = database.getCollection(collectionName, clazz);
         this.reactiveCollection = reactiveMongoStore.collection(collectionName, clazz);
         this.secretsConfig = secretsConfig;
-
-        collection.createIndex(new Document("version", -1));
-        collection.createIndex(new Document("is_visible", -1));
     }
 
     public boolean save(T data) {
