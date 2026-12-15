@@ -19,6 +19,7 @@ import org.xcore.plugin.concurrent.Async;
 import org.xcore.plugin.config.ServerLocalConfigTomlStore;
 import org.xcore.plugin.config.TomlXcoreConfig;
 import org.xcore.plugin.database.repository.PlayerDataRepository;
+import org.xcore.plugin.event.handler.GameLifecycleHandler;
 import org.xcore.plugin.model.enums.Feature;
 import org.xcore.protocol.generated.messages.server.ServerMessages.PlayerDataCacheReloadCommandV1;
 import org.xcore.protocol.generated.messages.server.ServerMessages.ServerCommandExecuteCommandV1;
@@ -52,6 +53,7 @@ public class MaintainController implements CloudServerController {
     private final MapIdentityAuditService mapIdentityAuditService;
     private final TopMenuCacheService topMenuCacheService;
     private final Async async;
+    private final GameLifecycleHandler gameLifecycle;
 
     @Inject
     public MaintainController(NetworkService network,
@@ -62,7 +64,8 @@ public class MaintainController implements CloudServerController {
                               TopMenuCacheService topMenuCacheService,
                               TomlXcoreConfig serverLocalConfig,
                               ServerLocalConfigTomlStore tomlStore,
-                              Async async) {
+                              Async async,
+                              GameLifecycleHandler gameLifecycle) {
         this.network = network;
         this.playerDataRepository = playerDataRepository;
         this.pluginState = pluginState;
@@ -71,6 +74,7 @@ public class MaintainController implements CloudServerController {
         this.mapIdentityAuditService = mapIdentityAuditService;
         this.topMenuCacheService = topMenuCacheService;
         this.async = async;
+        this.gameLifecycle = gameLifecycle;
         this.toggleConfigService = new RuntimeToggleConfigService(serverLocalConfig, tomlStore);
     }
 
@@ -138,11 +142,11 @@ public class MaintainController implements CloudServerController {
     }
 
     @Command("gg-restart [state]")
-    @CommandDescription("Toggles automatic server restart on Game Over.")
+    @CommandDescription("Restarts the server now if it is empty, otherwise after Game Over or when the last player leaves.")
     public void ggRestart(XCoreSender sender,
                           @Argument(value = "state", description = "New state") @Default("true") boolean state) {
-        pluginState.restartOnGameOver = state;
-        PLog.info("GameOver restart turned @", pluginState.restartOnGameOver ? "on" : "off");
+        PLog.info("GameOver restart turned @", state ? "on" : "off");
+        gameLifecycle.armRestart(state);
     }
 
     @Command("db-delete-bots")
