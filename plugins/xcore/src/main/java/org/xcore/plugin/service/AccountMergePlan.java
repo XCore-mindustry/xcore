@@ -151,9 +151,6 @@ record AccountMergePlan(PlayerData sourceBefore, PlayerData targetBefore,
         // The merge saves the copy over the stored document, so these must not fall back to "now".
         copy.createdModelTime = original.createdModelTime;
         copy.editModelTime = original.editModelTime;
-        copy.deleteModelTime = original.deleteModelTime;
-        copy.isVisible = original.isVisible;
-        copy.versionModel = original.versionModel;
         copy.identityDisplayMode = original.identityDisplayMode;
         copy.ip = original.ip;
         copy.nickname = original.nickname;

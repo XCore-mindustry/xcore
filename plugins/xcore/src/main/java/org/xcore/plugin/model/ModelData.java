@@ -21,13 +21,4 @@ public abstract class ModelData {
 
     @BsonProperty("updated_at")
     @Builder.Default public long editModelTime = System.currentTimeMillis();
-
-    @BsonProperty("deleted_at")
-    @Builder.Default public long deleteModelTime = System.currentTimeMillis();
-
-    @BsonProperty("is_visible")
-    @Builder.Default public boolean isVisible =  true;
-
-    @BsonProperty("version")
-    @Builder.Default public long versionModel = 1;
 }
