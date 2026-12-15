@@ -10,6 +10,7 @@ import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import mindustry.game.EventType.GameOverEvent;
 import mindustry.game.EventType.PlayEvent;
+import mindustry.game.EventType.PlayerLeave;
 import mindustry.game.Rules;
 import mindustry.game.Team;
 import mindustry.gen.Groups;
@@ -42,6 +43,7 @@ public class GameLifecycleHandler {
     private final GameDataService gameDataService;
     private final MapStatsService mapStatsService;
     private final ScheduledTasks tasks = new ScheduledTasks(GameLifecycleHandler.class);
+    private boolean restarting;
 
     @Inject
     public GameLifecycleHandler(MatchStartService matchStarts,
@@ -162,7 +164,23 @@ public class GameLifecycleHandler {
         tasks.close();
     }
 
+    /**
+     * gg-restart. An empty server restarts now: a paused empty game never reaches game over.
+     * A busy one restarts after its round, or as soon as its last player leaves.
+     */
+    public void armRestart(boolean on) {
+        pluginState.restartOnGameOver = on;
+        if (on && Groups.player.isEmpty()) restart();
+    }
+
+    public void onPlayerLeave(PlayerLeave event) {
+        // The leaving player is still in Groups.player while PlayerLeave fires.
+        if (pluginState.restartOnGameOver && Groups.player.count(p -> p != event.player) == 0) restart();
+    }
+
     private void restart() {
+        if (restarting) return;
+        restarting = true;
         AtomicInteger secondsLeft = new AtomicInteger(10);
         Messenger messenger = Messenger.of(bundle);
         tasks.every(0, 1, () -> {

@@ -4,6 +4,9 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Changed
+- `gg-restart` restarts an empty server at once, and a busy one after its round or as soon as its last player leaves. Before, an empty server with autoPause never reached game over and kept running the old jar, so `gcmd gg-restart` now covers every server in a rollout.
+
 ## [5.13.1] - 2026-12-15
 
 ### Changed

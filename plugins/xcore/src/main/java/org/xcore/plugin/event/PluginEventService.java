@@ -58,6 +58,7 @@ public class PluginEventService {
         subscriptions.on(PlayerLeave.class, event -> {
             connectionHandler.onPlayerLeave(event);
             gameDataHandler.onPlayerLeave(event);
+            gameLifecycleHandler.onPlayerLeave(event);
         });
 
         subscriptions.on(PlayEvent.class, gameLifecycleHandler::onPlayEvent);

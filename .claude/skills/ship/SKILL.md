@@ -23,10 +23,11 @@ breaking change says which side has to be upgraded first.
 Each component has its own version. Find where it lives in the Releasing table
 of the root `README.md`.
 
-1. Bump the version in a pull request. For XCore, move the `[Unreleased]`
-   entries of `plugins/xcore/CHANGELOG.md` under the new version with today's
-   date. For the protocol, add a `## X.Y.Z` section to `protocol/CHANGELOG.md`.
-2. After the pull request is merged, tag the merge commit and push the tag:
+1. Bump the version in a plain commit on `main`, no pull request. For XCore,
+   move the `[Unreleased]` entries of `plugins/xcore/CHANGELOG.md` under the new
+   version with today's date. For the protocol, add a `## X.Y.Z` section to
+   `protocol/CHANGELOG.md`.
+2. Push it, tag that commit and push the tag:
    `git tag xcore/v5.4.0 <sha> && git push origin xcore/v5.4.0`. Tags are
    `xcore`, `tilelogger`, `flubundle`, `cloud-mindustry`, `xcore-ui`,
    `testkit` or `protocol`, then `/vX.Y.Z`.
@@ -85,7 +86,11 @@ echo "rollback: install -m 644 $backup/$(basename "$target") $target"
 EOF
 ```
 
-Do not restart game servers yourself: a restart drops the players on them. Tell
-the owner the rollout is in place and which servers run the plugin; they
-restart them when it suits. After a restart, the `sha256sum` of
-`~/servers/<name>/config/mods/<jar>` matches the one printed above.
+Then restart every server with `gcmd gg-restart` typed into one server console
+(tmux session `XCore`; find a pane by its path, window numbers change). Since
+XCore 5.13.2 (the release after 5.13.1) `gg-restart` restarts an empty server at once and a busy one after
+its round or when its last player leaves, so nobody is dropped mid-game. Do
+not restart a server any other way while players are on it.
+
+After the restarts, the `sha256sum` of `~/servers/<name>/config/mods/<jar>`
+matches the one printed above.

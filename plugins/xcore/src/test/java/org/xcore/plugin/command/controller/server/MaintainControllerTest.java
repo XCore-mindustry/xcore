@@ -9,6 +9,7 @@ import org.xcore.plugin.concurrent.Async;
 import org.xcore.plugin.config.ServerLocalConfigTomlStore;
 import org.xcore.plugin.config.TomlXcoreConfig;
 import org.xcore.plugin.database.repository.PlayerDataRepository;
+import org.xcore.plugin.event.handler.GameLifecycleHandler;
 import org.xcore.protocol.generated.messages.server.ServerMessages.PlayerDataCacheReloadCommandV1;
 import org.xcore.protocol.generated.messages.server.ServerMessages.ServerCommandExecuteCommandV1;
 import org.xcore.plugin.service.FindService;
@@ -167,7 +168,8 @@ class MaintainControllerTest {
                 topMenuCacheService,
                 serverLocalConfig,
                 tomlStore,
-                async
+                async,
+                mock(GameLifecycleHandler.class)
         );
 
         controller.deleteBots(sender);
@@ -189,7 +191,8 @@ class MaintainControllerTest {
                 mock(TopMenuCacheService.class),
                 serverLocalConfig,
                 new ServerLocalConfigTomlStore(configFile),
-                mock(Async.class)
+                mock(Async.class),
+                mock(GameLifecycleHandler.class)
         );
     }
 }
