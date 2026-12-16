@@ -13,7 +13,8 @@ Each game has a category: `PVP`, `SURVIVAL`, `HEXED`, `TOWER_DEFENSE`, `RVSB`, `
 `OTHER`. The event server and event games are `EVENT`. The servers named `tower-defence` and
 `rvsb` run their own game logic on survival rules, so the server name, not the rules, makes their
 games `TOWER_DEFENSE` and `RVSB`; the profile shows best and average wave for tower defence and
-wins for Red vs Blue. Migration V10 moves games of both servers filed under survival into their own categories.
+wins for Red vs Blue. Migration V10 moves every game of both servers into their own categories, except `HEXED` and
+`EVENT` games, so games filed as survival or `OTHER` move.
 
 ## Rollout
 

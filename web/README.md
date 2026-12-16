@@ -26,7 +26,7 @@ PORT=3000 node .next/standalone/web/server.js
 
 - `/{lang}/me`: sign in with Discord, choose linked profiles, and sign out.
 - `/{lang}/link`: enter a game code and explicitly confirm the nickname/PID; also handles guarded unlink.
-- `/{lang}/players`: search by nickname or PID; `/{lang}/players/{pid}` shows statistics mode by mode (PvP, survival, Hexed, tower defence with its best and average wave, Red vs Blue, events and other) and individual history.
+- `/{lang}/players`: search by nickname or PID; `/{lang}/players/{pid}` shows statistics mode by mode (PvP, survival, Hexed, tower defence with its best and average wave, Red vs Blue, and one row for events and everything else) and individual history.
 - `/{lang}/top`: playtime, Hexed points, Mini-PvP and HexedCore Elo; seasonal ladders support season selection.
 - `/{lang}/matches`: all recorded games, mode and player filters; `/{lang}/matches/{matchId}` shows the complete match.
 - `/{lang}/apply`: staff applications. Without sign-in it shows the open positions and their requirements; signed in, the form, a review screen with the automatic check, and the status of the applicant's latest application. The draft stays in the browser's localStorage until it is sent.

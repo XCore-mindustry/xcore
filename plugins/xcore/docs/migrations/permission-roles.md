@@ -34,7 +34,8 @@ role = "admin"
 
 - A rule starting with `-` denies; a denial always wins over an allowance.
 - `mindustry.admin` makes the player a Mindustry admin (`Player.admin`). Nothing else does.
-- `weight` is the hierarchy: staff cannot act on a player whose weight is equal or higher.
+- `weight` is the hierarchy for moderation, teleports, the ban and player menus and the admin mod:
+  there, staff cannot act on a player whose weight is equal or higher. `/set-team` does not check it.
 - `perm nodes` lists every node, `perm roles` shows the file as the server read it.
 - Rules starting with `discord.` are for the Discord bot, which reads the same file: they
   decide who may use which bot command. The game skips them. See the bot's README,
@@ -59,9 +60,10 @@ needed.
 
 ## 3. How staff work
 
-- staff rights work only after `/login`;
-- the first password needs a one-time code: the console runs `perm user <player> enroll` for an
-  online player it has identified, and the player sets the password with
+- staff rights work only after `/login` or a successful `/staff-setup`, except for the
+  `trust_native_admins` case below;
+- the first password needs a one-time code: the console of the server the player is
+  connected to runs `perm user <player> enroll` (it refuses a player who is not online there), and the player sets the password with
   `/staff-setup <code> <password>`. The code works only on their current connection, for
   10 minutes and once. `perm user <player> reset-password` (or the bot's `/reset-password`)
   forgets the password, and the player needs a new code;
@@ -101,7 +103,7 @@ expiry, whether or not the store answers.
 ## Password reset
 
 `perm user <player> reset-password` (or the bot) forgets the password and the remembered devices;
-the player then needs a new code from `perm user <player> enroll` and sets the password with
-`/staff-setup`. The reset is stored with the player's grants, so a
+the player then needs a new code from `perm user <player> enroll`, run on the server they are
+connected to, and sets the password with `/staff-setup`. The reset is stored with the player's grants, so a
 connection that was logged in with the old password is logged out on the server that made the
 reset at once and on every other server by the next reread at the latest, even if Redis is down.

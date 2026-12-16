@@ -101,7 +101,7 @@ The libraries it uses (`cloud-mindustry`, `FluBundle`, `xcore-ui`, `msav`, `xcor
    ./gradlew :plugins:xcore:shadowJar
    ```
    Or take a released jar from [Releases](https://github.com/XCore-mindustry/xcore/releases).
-3. Copy `build/libs/XCore-plugin-*.jar` to your Mindustry server's `config/mods` folder.
+3. Copy `plugins/xcore/build/libs/XCore-plugin-*.jar` to your Mindustry server's `config/mods` folder.
 4. Configure your MongoDB and Redis connections in `<server>/config/xcore.toml` (server-local) and `secrets.toml` (global/shared, in your home directory by default). Default templates are automatically generated on first startup.
 5. Put `permissions.toml` next to `secrets.toml` and describe the staff roles; see [Permissions](#permissions-permissionstoml).
 
@@ -235,17 +235,17 @@ Each command needs the permission node shown; staff get nodes from their roles a
 | `season prize delivered-to <ladder> <season> <place> <player> [note]` | Record that one player of that place got their prizes. |
 
 #### Permission commands (console)
-`<player>` is a `#ID`, UUID, `@username` or nickname. Changes take `--reason "<text>"`; role and deny grants also take `--for <period>` and `--server <name>`.
+`<player>` is a `#ID`, UUID, `@username` or nickname. Changes take `--reason "<text>"`. `role add` also takes `--for <period>` and `--server <name>`; `deny` takes `--for <period>` and applies on every server.
 
 | Command | Description |
 |---------|-------------|
 | `perm user <player> info` | Show a player's roles and denials, where they come from and when they end. |
 | `perm user <player> role add <role>` | Give a role from `permissions.toml`. |
 | `perm user <player> role remove <role>` | Take away a role given by hand, by name or grant id. |
-| `perm user <player> deny <node>` | Take a node (or a wildcard such as `xcore.moderation.*`) away whatever the roles say. |
+| `perm user <player> deny <node>` | Take a node (or a wildcard such as `xcore.moderation.*`) away on every server, whatever the roles say. |
 | `perm user <player> undeny <grant>` | Lift a denial by its grant id. |
 | `perm user <player> reset-password` | Forget a staff password and every remembered device; enroll the player again to set a new one. |
-| `perm user <player> enroll` | Send an online staff member without a password a one-time code for `/staff-setup`. |
+| `perm user <player> enroll` | Send a staff member without a password, connected to this server, a one-time code for `/staff-setup`. |
 | `perm check <player> <node>` | Say whether a logged-in player would be allowed a node, and which rule decides. |
 | `perm nodes [filter]` | List the permission nodes. |
 | `perm roles` | List the roles of `permissions.toml` with their weight and game rules. |
@@ -440,7 +440,8 @@ role = "moderator"
 ```
 
 - A rule starting with `-` denies, and a denial always wins. `mindustry.admin` makes the player a Mindustry admin.
-- `weight` is the hierarchy: staff cannot act on a player whose weight is equal or higher.
+- `weight` is the hierarchy for moderation, teleports, the ban and player menus and the admin mod:
+  there, staff cannot act on a player whose weight is equal or higher. `/set-team` does not check it.
 - Rules starting with `discord.` say who may use which Discord bot command. The game skips them, so `perm roles` does not show them; the bot reads the same file and checks them. See the bot's [Bot permissions](../../services/discord-bot/README.md#bot-permissions).
 - A missing file or a file with an error stops the server at start; `perm reload` refuses such a file and keeps the roles in use.
 
@@ -448,7 +449,7 @@ Setting up roles and moving existing admins: [docs/migrations/permission-roles.m
 
 ## Database migrations
 
-Migrations `V1` to `V14` live in `src/main/java/org/xcore/plugin/database/migration`. With `database.migration_enabled = true`, the server that starts first runs the pending ones under a lock (Redis, or MongoDB when Redis is down). A server whose code is older than the database refuses to start. The plugin's migrations are part of the storage contract and are tested against the before/after fixtures in `protocol/storage/migrations`.
+Migrations `V1` to `V14` live in `src/main/java/org/xcore/plugin/database/migration`. With `database.migration_enabled = true`, the server that starts first runs the pending ones under a lock: in Redis, or in MongoDB when Redis is not reachable at startup. A server that finds the lock taken waits for the migrations; if they do not finish in time, it runs read-only until restarted. A server whose code is older than the database refuses to start. The plugin's migrations are part of the storage contract and are tested against the before/after fixtures in `protocol/storage/migrations`.
 
 ## Localization
 Bundles are stored in `src/main/resources/bundles/` and distributed via FluBundle: English, Belarusian, Czech, German, Spanish, French, Italian, Polish, Brazilian Portuguese, Russian and Ukrainian. Translations are done on [Weblate](https://weblate.x-core.org/). Locale resolution follows player preference with automatic fallback.
