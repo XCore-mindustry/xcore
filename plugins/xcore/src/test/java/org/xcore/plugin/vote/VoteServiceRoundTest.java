@@ -80,6 +80,20 @@ class VoteServiceRoundTest {
     }
 
     @Test
+    void sessionWhoseStartWasRefusedDoesNotEndTheCurrentVote() {
+        var current = new TestVoteSession(voteService, false);
+        voteService.startVote(current);
+        var refused = new TestVoteSession(voteService, false);
+        assertThat(voteService.startVote(refused)).isFalse();
+
+        refused.stop();
+
+        assertThat(current.isStopped()).isFalse();
+        assertThat(voteService.getCurrentSession()).isSameAs(current);
+        current.stop();
+    }
+
+    @Test
     void successAlreadyPostedToTheMainLoopDoesNotRunAfterReset() {
         var queued = new ArrayList<Runnable>();
         doAnswer(invocation -> {

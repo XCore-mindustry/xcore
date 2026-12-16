@@ -103,7 +103,8 @@ public class MapVoteHandler {
 
     /** Looks the current map's record up off the game thread, then shows the menu if the round is still over. */
     private void showGameOverMenu(Map current, Map next, CompletableFuture<MapData> nextRecord, Team winner, String mode) {
-        String name = current.plainName(), file = current.file.name(), author = current.author();
+        // A map built in memory has no file; failing here would also skip loading the next map.
+        String name = current.plainName(), file = current.file == null ? null : current.file.name(), author = current.author();
         var currentRecord = async.supply(() -> mapDataRepository.findOrCreate(name, file, author, mode)).future();
         async.onMain(currentRecord.thenCombine(nextRecord, (a, b) -> new MapData[]{a, b}), (records, error) -> {
             if (error != null) {
