@@ -31,7 +31,8 @@ restarts the service and waits for it to be healthy: the bot has to log
 the website `/en`.
 If the check fails, it prints the log and the previously deployed commit.
 
-The bot and the gateway are installed from the server checkout with uv. The
+The bot and the gateway are installed from the server checkout with uv and
+rebuilt on every deploy, so the deployed commit is the one that runs. The
 website is built locally (it needs [Bun](https://bun.sh); the server has
 neither Bun nor the memory for a Next.js build) and copied with rsync. So is the
 map renderer: its build needs JDK 25 and downloads the Mindustry client for its

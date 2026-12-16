@@ -21,7 +21,7 @@ The plugins, libraries, services and website behind the XCore Mindustry servers.
 
 | Plugin | |
 |---|---|
-| [**XCore**](plugins/xcore) | The main plugin: player profiles and ratings, cross-server chat, moderation, map voting, badges, Discord linking and the in-game menus. |
+| [**XCore**](plugins/xcore) | The main plugin: player profiles, statistics and rating seasons, cross-server chat, moderation and player reports, map voting, badges, staff roles, Discord linking and the in-game menus. |
 | [**TileLogger**](plugins/tilelogger) | Tile history, player activity evidence and rollback, backed by a native store. Runs alongside XCore. |
 
 ### Libraries
@@ -50,13 +50,14 @@ dependencies {
 
 | Service | |
 |---|---|
-| [Discord bot](services/discord-bot) | Links the game servers with the community Discord: chat bridge, moderation, account linking |
+| [Discord bot](services/discord-bot) | Links the game servers with the community Discord: chat bridge, moderation, account linking, map reviews and uploads, rating seasons, and cases (reports, appeals, badge requests, complaints, staff applications). Who may use which command comes from the same `permissions.toml` as the game's staff roles |
 | [Metrics gateway](services/metrics-gateway) | Collects server telemetry for Prometheus and Grafana |
-| [Website](web) | [x-core.org](https://x-core.org): player profiles, leaderboards, match history and Discord sign-in, in English, Ukrainian and Russian |
+| [Map renderer](services/map-renderer) | Draws detailed map pictures for the bot's `/map` |
+| [Website](web) | [x-core.org](https://x-core.org): player profiles, leaderboards, match history, Discord sign-in and account linking, and staff applications at `/apply`, in English, Ukrainian and Russian |
 
 ## Running a server
 
-Take the jars from [Releases](https://github.com/XCore-mindustry/xcore/releases) and put them into the server's `config/mods`. The server must run Mindustry v160 on Java 25. XCore also needs MongoDB 6.0+ running as a replica set (it uses transactions) and Redis. TileLogger ships one jar per platform: Linux x64, Linux ARM64 and Windows x64.
+Take the jars from [Releases](https://github.com/XCore-mindustry/xcore/releases) and put them into the server's `config/mods`. The server must run Mindustry v160 on Java 25. XCore also needs MongoDB 6.0+ running as a replica set (it uses transactions), Redis, and a `permissions.toml` describing the staff roles next to its `secrets.toml`. TileLogger ships one jar per platform: Linux x64, Linux ARM64 and Windows x64.
 
 Configuration is covered in each plugin's README: [XCore](plugins/xcore/README.md), [TileLogger](plugins/tilelogger/README.md).
 
@@ -102,9 +103,10 @@ libs/
   xcore-ui/           menus
   mindustry-testkit/  test helpers and menu renderer
 protocol/             message spec and generated bindings
+  storage/            the MongoDB collections the plugin, bot and website share: schemas, fixtures, merges
 services/
   discord-bot/
-  map-renderer/       detailed map pictures for /map (prototype)
+  map-renderer/       detailed map pictures for /map
   metrics-gateway/
 web/                  x-core.org
 devtools/             the ./dev command, Compose stack and seed data
@@ -128,11 +130,13 @@ Every component has its own version. To release one, bump the version, merge, an
 | mindustry-testkit | `libs/mindustry-testkit/build.gradle.kts` | `testkit/vX.Y.Z` |
 | protocol | `protocol/pyproject.toml` (Java and Python share it) | `protocol/vX.Y.Z` |
 
-The release workflow checks that the tag matches the version, publishes to Maven (and PyPI for the protocol), and creates the GitHub release with the jars. The bot, the gateway and the website are not released; they are deployed from `main` with [`ops/deploy`](ops/README.md).
+The release workflow checks that the tag matches the version, publishes to Maven (and PyPI for the protocol), and creates the GitHub release with the jars. The bot, the gateway, the map renderer and the website are not released; they are deployed from `main` with [`ops/deploy`](ops/README.md). The whole path from a merged change to the game servers (release, deploy, rollout with `gcmd gg-restart`) is written down in [`.claude/skills/ship/SKILL.md`](.claude/skills/ship/SKILL.md).
 
 ## Contributing
 
 Issues and pull requests go to this repository. A pull request may touch several components at once. CI runs only the checks for what changed, and `ci-ok` sums them up.
+
+The code rules for people and agents are in [CLAUDE.md](CLAUDE.md); `ArchitectureRulesTest` enforces some of them. A change to a MongoDB collection more than one component uses goes through the storage contract in [`protocol/storage`](protocol/storage/README.md): the plugin, the bot and the website each test against its schemas and fixtures.
 
 Translations are done on [Weblate](https://weblate.x-core.org/).
 

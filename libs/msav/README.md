@@ -2,8 +2,11 @@
 
 Reads Mindustry v160 map files (`.msav`, save versions 1–13) without the engine: no content
 mapper, no `SaveIO`, no deserializers, no `Vars`. It decodes the metadata, the content header and
-the tiles: floors, overlays, blocks, teams, and every placed building with its team and rotation.
-Building, entity and marker payloads are framed and skipped, never interpreted.
+the tiles: floors, overlays with their tile data (the letter of a character or rune overlay),
+blocks, teams, and every placed building with its team and rotation. Building, entity and marker
+payloads are framed and skipped, never interpreted. Embedded assets, such as gameplay patches or
+content the map defines itself (a custom unit or weather), are skipped and counted; an embedded
+content asset of an unknown content type makes the file invalid.
 
 It is what the XCore plugin inspects uploaded maps and draws vote-menu previews with, and what
 [`services/map-renderer`](../../services/map-renderer) draws detailed renders with.

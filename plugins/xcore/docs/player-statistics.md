@@ -1,12 +1,20 @@
 # Materialized player statistics
 
 `games_v2` is authoritative. `player_totals` is a rebuildable projection owned by the plugin.
-`ParticipantOutcomes` implements policy v1; `PlayerTotals` is the shared live/replay fold.
+`ParticipantOutcomes` implements the outcome policy (`RULES_VERSION` 2); `PlayerTotals` is the
+shared live/replay fold.
 Reconnects are unioned, each owner gets at most one game, and `games = wins + losses + left`.
 Participation requires max(60 seconds, 10% of match duration). A player still present at the
 end also needs 25%. Valid Hexed placement bypasses time thresholds, but not match exclusion.
 Survival win rate uses completed results; PvP, Hexed, Event and overall rates use all counted
 participation. Stored outcomes are historical policy snapshots; rebuild recomputes from raw data.
+
+Each game has a category: `PVP`, `SURVIVAL`, `HEXED`, `TOWER_DEFENSE`, `RVSB`, `EVENT` or
+`OTHER`. The event server and event games are `EVENT`. The servers named `tower-defence` and
+`rvsb` run their own game logic on survival rules, so the server name, not the rules, makes their
+games `TOWER_DEFENSE` and `RVSB`; the profile shows best and average wave for tower defence and
+wins for Red vs Blue. Migration V10 moves every game of both servers into their own categories, except `HEXED` and
+`EVENT` games, so games filed as survival or `OTHER` move.
 
 ## Rollout
 
@@ -99,7 +107,7 @@ restore unrecorded history. StorageExecutor drains accepted work on graceful shu
 is not a durable disk outbox. Synchronous legacy persistence APIs remain for binary integration
 compatibility; internal gameplay uses the async path. Storage errors/rejection are logged.
 
-V1 outcomes use the final team, and do not prevent switching to a winning team. Team changes
+Outcomes use the final team, and do not prevent switching to a winning team. Team changes
 are sampled every 5 seconds, so a switch and back inside that window is not recorded; games
 stored before this change have no team timeline. Simultaneous opposing identities merged into one owner are
 excluded rather than guessing a result. Historical invalid dates and missing placement stay

@@ -104,6 +104,11 @@ Optional:
 
 - `DISCORD_CLEAR_STALE_COMMANDS` (default: `false`; one-shot cleanup of stale global/guild slash commands before sync)
 - `DISCORD_SEASONS_CHANNEL_ID` (default: `0`; season announcements are disabled while it is `0`)
+- `DISCORD_BANS_CHANNEL_ID`, `DISCORD_MUTES_CHANNEL_ID`, `DISCORD_VOTEKICKS_CHANNEL_ID` (default: `0`;
+  the matching log is disabled while it is `0`)
+- `DISCORD_ERROR_LOG_CHANNEL_ID` (unset by default; failed slash commands are reported there with their error id)
+- `STATS_MATERIALIZED` (default: `false`; read profiles from `player_totals`, see the plugin's
+  [player statistics rollout](../../plugins/xcore/docs/player-statistics.md))
 - `REDIS_URL` (default: `redis://127.0.0.1:6379`)
 - `REDIS_GROUP_PREFIX` (default: `xcore:cg`)
 - `REDIS_CONSUMER_NAME` (default: `discord-bot`)
@@ -152,7 +157,9 @@ Enable the **Server Members Intent** for the bot in the Discord Developer Portal
 and departure events arrive.
 
 `/reset-password` uses `security.staff.reset-password.request`. The plugin clears staff credentials
-and remembered devices. The bot does not write `is_admin`, `admin_source`, `password_hash`, or
+and remembered devices, and the reply tells staff how the member gets a setup code: a game console
+runs `perm user <player> enroll` while the member is online, and they set a new password with
+`/staff-setup`. The bot does not write `is_admin`, `admin_source`, `password_hash`, or
 `permission_grants`, including during account merges. `/admin add|remove <player> <role>` gives
 or takes a Discord role bound in `discord.bindings` and then syncs the member's game roles.
 `/admin sync` fetches all linked accounts.
