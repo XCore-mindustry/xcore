@@ -145,11 +145,11 @@ permissions = ["xcore.moderation.ban", "xcore.moderation.unban"]
 [discord]
 guildId = "900000000000000001"
 
-[[discord.roleBindings]]
+[[discord.bindings]]
 roleId = "900000000000000002"
 role = "moderator"
 
-[[discord.roleBindings]]
+[[discord.bindings]]
 roleId = "900000000000000003"
 role = "admin"
 ```

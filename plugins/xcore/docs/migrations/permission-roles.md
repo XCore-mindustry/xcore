@@ -59,7 +59,12 @@ needed.
 
 ## 3. How staff work
 
-- staff rights work only after `/login`; the first login sets the password;
+- staff rights work only after `/login`;
+- the first password needs a one-time code: the console runs `perm user <player> enroll` for an
+  online player it has identified, and the player sets the password with
+  `/staff-setup <code> <password>`. The code works only on their current connection, for
+  10 minutes and once. `perm user <player> reset-password` (or the bot's `/reset-password`)
+  forgets the password, and the player needs a new code;
 - `Player.admin` is computed from the roles, `PlayerData.admin` is no longer written or read
   for rights;
 - `[permissions] trust_native_admins = true` lets an entry of the native admin list stand in for
@@ -74,6 +79,7 @@ perm user <player> role remove <role|grant id> --reason "<text>"
 perm user <player> deny <node> [--for <period>] --reason "<text>"
 perm user <player> undeny <grant id> --reason "<text>"
 perm user <player> reset-password --reason "<text>"
+perm user <player> enroll
 perm check <player> <node> [--server <name>]
 perm nodes [filter] | perm roles | perm reload | perm prune
 ```
@@ -95,6 +101,7 @@ expiry, whether or not the store answers.
 ## Password reset
 
 `perm user <player> reset-password` (or the bot) forgets the password and the remembered devices;
-the next `/login` sets a new password. The reset is stored with the player's grants, so a
+the player then needs a new code from `perm user <player> enroll` and sets the password with
+`/staff-setup`. The reset is stored with the player's grants, so a
 connection that was logged in with the old password is logged out on the server that made the
 reset at once and on every other server by the next reread at the latest, even if Redis is down.

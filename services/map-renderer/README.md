@@ -55,7 +55,8 @@ renders at a time) it answered in 30 s, 0.49 s median render, with a peak RSS of
   [`libs/msav`](../../libs/msav) and draws it in bands of 16 tile rows, top first. Each band goes
   straight to a streaming PNG encoder (RGB, Sub filter). Layers, in the engine's order:
   - floor variant, then the edges of higher floors around it (`Floor.drawEdges`: blend id order,
-    same cache layer), then the ore;
+    same cache layer), then the ore. Character and rune overlays draw the glyph their tile data
+    holds, a character with its rotation (`CharacterOverlay` and `RuneOverlay.drawBase`);
   - block shadows (`BlockRenderer.drawShadows`: every `hasShadow` tile, 0.71 black, linear
     filtered);
   - natural walls, with a quarter of the 2x2 `-large` sprite where four equal walls allow it
