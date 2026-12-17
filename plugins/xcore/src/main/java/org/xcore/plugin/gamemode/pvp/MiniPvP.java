@@ -75,7 +75,7 @@ public class MiniPvP {
 
         subscriptions.on(EventType.PlayEvent.class, e -> {
             matchTracker.startMatch();
-            balance.planRound();
+            balance.startRound();
             ratingSettler.onNewRound();
         });
 
@@ -94,7 +94,7 @@ public class MiniPvP {
             Vars.netServer.assigner = (player, players) -> {
                 Team team = matchTracker.teamOf(player.uuid());
                 if (team != null && team.data().hasCore()) return team;
-                Team balanced = balance.teamFor(player);
+                Team balanced = balance.teamFor(player, players);
                 return balanced != null ? balanced : vanillaAssigner.assign(player, players);
             };
         }

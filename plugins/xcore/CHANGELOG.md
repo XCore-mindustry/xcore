@@ -10,9 +10,6 @@ All notable changes to this project will be documented in this file.
 - `minipvp-calibration [matches]` checks the win chances against the match history: chance bands, Brier score against even chances, how often the favourite won, and how the bigger team fared.
 - The `/pvp` guide explains how teams are made.
 
-### Fixed
-- MiniPvP rated players for the team they ended the previous round on. The game fires PlayEvent before it hands out the teams of the new map, so the match recorded the old teams, kept previous winners together on maps that had their team, and rated a player whose old team was missing as a losing phantom team. Players are now recorded with the team the new map gives them.
-
 ## [5.13.2] - 2026-12-15
 
 ### Changed

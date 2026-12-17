@@ -85,14 +85,21 @@ class MiniPvPBalanceTest {
         return player;
     }
 
+    /**
+     * A map change as the game runs it: the players are set aside and the player group emptied,
+     * PlayEvent fires, and then each set-aside player is placed with the whole roster passed along.
+     */
     private Map<String, Team> reload(List<Player> players) {
-        balance.planRound();
+        Groups.player.clear();
+        balance.startRound();
         Map<String, Team> teams = new HashMap<>();
         for (Player player : players) {
-            Team team = balance.teamFor(player);
+            Team team = balance.teamFor(player, players);
             teams.put(player.uuid(), team);
             if (team != null) player.team(team);
         }
+        // Each player is back in the group once their client confirms the new world.
+        players.forEach(Groups.player::add);
         balance.endReload();
         return teams;
     }
@@ -143,7 +150,7 @@ class MiniPvPBalanceTest {
         config.pvp.balance.enabled = false;
         assertThat(reload(players).values()).containsOnlyNulls();
         tracker.startMatch();
-        assertThat(balance.teamFor(join("late", 1500, Team.derelict))).isNull();
+        assertThat(balance.teamFor(join("late", 1500, Team.derelict), Groups.player)).isNull();
     }
 
     @Test
@@ -168,9 +175,9 @@ class MiniPvPBalanceTest {
         tracker.startMatch();
         balance.endReload();
 
-        assertThat(balance.teamFor(join("strong", 1500, Team.derelict))).isEqualTo(Team.crux);
+        assertThat(balance.teamFor(join("strong", 1500, Team.derelict), Groups.player)).isEqualTo(Team.crux);
         join("e", 900, Team.crux);
-        assertThat(balance.teamFor(join("next", 1000, Team.derelict))).isEqualTo(Team.sharded);
+        assertThat(balance.teamFor(join("next", 1000, Team.derelict), Groups.player)).isEqualTo(Team.sharded);
     }
 
     @Test
@@ -180,7 +187,7 @@ class MiniPvPBalanceTest {
         join("c", 1000, Team.crux);
         balance.endReload();
 
-        assertThat(balance.teamFor(join("late", 1500, Team.derelict))).isNull();
+        assertThat(balance.teamFor(join("late", 1500, Team.derelict), Groups.player)).isNull();
     }
 
     @Test

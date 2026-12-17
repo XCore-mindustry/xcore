@@ -30,10 +30,11 @@ import java.util.TreeMap;
 import static org.xcore.plugin.common.PLog.info;
 
 /**
- * Rating-balanced teams for Mini-PvP. When a map starts, the game fires PlayEvent and then hands
- * out every player's team in one go; {@link #planRound()} works the line-ups out in between, and
- * {@link #teamFor(Player)} gives them out as the game asks. A player joining a running round
- * goes to one of the smallest teams, the one that evens the chances most.
+ * Rating-balanced teams for Mini-PvP. When a map starts, the game sets its players aside and
+ * empties the player group, loads the map, fires PlayEvent and then hands out every player's team
+ * in one go. {@link #startRound()} marks that reload; the first {@link #teamFor} of it works the
+ * line-ups out from the roster the game passes along, and every call gives them out. A player
+ * joining a running round goes to one of the smallest teams, the one that evens the chances most.
  *
  * <p>Ratings are read from the ladder's cache only: the game thread never waits on storage. A
  * player the cache does not know yet counts as provisional, at the starting rating.</p>
@@ -53,27 +54,36 @@ public class MiniPvPBalance {
     private final Map<String, Team> plan = new HashMap<>();
     /** Between PlayEvent and the next tick: the game is handing out the teams of a new map. */
     private boolean reloading;
+    /** Whether the running reload has worked its line-ups out. */
+    private boolean planned;
 
     /** A team that won although its chance was low. */
     public record Upset(Team team, int percent) {
     }
 
-    /** On PlayEvent, before the game hands out the teams of the new map. */
-    public void planRound() {
+    /**
+     * On PlayEvent, before the game hands out the teams of the new map. The player group is empty
+     * at this point, so the line-ups wait for the roster the game hands to the team assigner.
+     */
+    public void startRound() {
         plan.clear();
         reloading = true;
+        planned = false;
+    }
+
+    private void plan(Iterable<Player> roster) {
         BalanceConfig settings = settings();
         if (!settings.enabled || excludedMap()) return;
         List<Team> teams = eligibleTeams();
         if (teams.size() < 2) return;
 
         List<Candidate> players = new ArrayList<>();
-        Groups.player.each(player -> {
+        for (Player player : roster) {
             // A spectator by choice stays one; a player knocked out last round plays again.
             if (player.con != null && !observerService.isObserving(sessionService.get(player))) {
                 players.add(candidate(player.uuid()));
             }
-        });
+        }
         if (players.size() < 2) return;
 
         List<List<Candidate>> game = TeamBalancer.inJoinOrder(players, teams.size());
@@ -105,9 +115,16 @@ public class MiniPvPBalance {
     /**
      * The team for a player the game is placing, or null to let the game pick. A reconnect is
      * the caller's to handle first: it returns the player to the team the match rates them for.
+     *
+     * @param players the players the game places together, as its team assigner receives them:
+     *                during a map change, everyone it set aside
      */
-    public @Nullable Team teamFor(Player player) {
+    public @Nullable Team teamFor(Player player, Iterable<Player> players) {
         if (reloading) {
+            if (!planned) {
+                planned = true;
+                plan(players);
+            }
             Team planned = plan.remove(player.uuid());
             return planned != null && planned.data().hasCore() ? planned : null;
         }

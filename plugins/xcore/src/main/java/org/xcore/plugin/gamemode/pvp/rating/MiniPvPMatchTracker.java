@@ -59,8 +59,8 @@ public class MiniPvPMatchTracker {
 
     /**
      * Starts a new match on PlayEvent. The game fires it before it hands out the teams of the new
-     * map, so players are not read here: each is recorded with the team the map gave them, on the
-     * first tick after the reload or when they confirm the world.
+     * map, while its player group is empty, so players are not read here: each is recorded with
+     * the team the map gave them when they confirm the world.
      */
     public void startMatch() {
         this.matchId = UUID.randomUUID().toString();
