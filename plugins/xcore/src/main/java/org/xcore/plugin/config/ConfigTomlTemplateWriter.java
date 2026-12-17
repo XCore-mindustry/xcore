@@ -176,6 +176,24 @@ public final class ConfigTomlTemplateWriter {
             "announcement-help",
             "announcement-report",
         ]
+
+        [pvp.balance]
+        # Mini-PvP only: place players by rating when a map starts, and send a late joiner to the
+        # smallest team that evens the chances. A player who reconnects returns to their team.
+        enabled = true
+        # Work the line-ups out and log them, but leave the teams as the game makes them.
+        shadow = false
+        # Line-ups whose win chances are at most this many points apart stay as the game makes
+        # them: 10 keeps a 45% against 55% round as it is.
+        max_spread_percent = 10
+        # Fewer rated matches than this in the season: spread by count, the rating says little yet.
+        provisional_matches = 5
+        # Show each team's chance to win in the HUD.
+        show_odds = true
+        # Announce a win by a team whose chance was below this many percent; 0 turns it off.
+        upset_percent = 35
+        # Map names whose teams stay as the game makes them (case and colours ignored).
+        excluded_maps = []
         """;
     }
 

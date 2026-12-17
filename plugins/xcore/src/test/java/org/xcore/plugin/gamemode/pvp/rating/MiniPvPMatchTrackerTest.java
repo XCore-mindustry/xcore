@@ -5,7 +5,6 @@ import mindustry.gen.Player;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.xcore.plugin.rating.RatingPolicy;
-import org.xcore.plugin.session.ObserverService;
 
 import java.util.List;
 
@@ -19,7 +18,7 @@ class MiniPvPMatchTrackerTest {
     @DisplayName("tracks player joins, leaves, and calculates participation accurately")
     void trackingLifecycle() {
         MiniPvPMatchTracker tracker = new MiniPvPMatchTracker();
-        tracker.startMatch(mock(ObserverService.class));
+        tracker.startMatch();
 
         Player p1 = mock(Player.class);
         when(p1.uuid()).thenReturn("uuid-1");
@@ -50,7 +49,7 @@ class MiniPvPMatchTrackerTest {
     @DisplayName("buildRatedTeams exempts late joiners (< 30s) and punishes losing rage-quitters")
     void buildRatedTeams_participationAndExemptions() {
         MiniPvPMatchTracker tracker = new MiniPvPMatchTracker();
-        tracker.startMatch(mock(ObserverService.class));
+        tracker.startMatch();
 
         long started = tracker.startedAt();
         long endedAt = started + 120_000L; // 2 minute match
@@ -97,7 +96,7 @@ class MiniPvPMatchTrackerTest {
     @DisplayName("disconnecting while core is being destroyed receives full loss penalty")
     void disconnectDuringCoreDestruction_receivesFullLoss() {
         MiniPvPMatchTracker tracker = new MiniPvPMatchTracker();
-        tracker.startMatch(mock(ObserverService.class));
+        tracker.startMatch();
 
         long started = tracker.startedAt();
         long endedAt = started + 35_000L; // 35 second match
@@ -127,7 +126,7 @@ class MiniPvPMatchTrackerTest {
     @DisplayName("losers who left at once or joined for the last quarter are exempt; spectating counts as away")
     void quickLeaversLateJoinersAndSpectators() {
         MiniPvPMatchTracker tracker = new MiniPvPMatchTracker();
-        tracker.startMatch(mock(ObserverService.class));
+        tracker.startMatch();
         long started = tracker.startedAt();
         long endedAt = started + 600_000L;
 
@@ -168,5 +167,30 @@ class MiniPvPMatchTrackerTest {
                 .containsEntry("late", MiniPvPMatchSnapshot.REASON_LATE_JOIN)
                 .containsEntry("dodger", MiniPvPMatchSnapshot.REASON_DEFEATED)
                 .containsEntry("spectator", MiniPvPMatchSnapshot.REASON_LEFT_AT_ONCE);
+    }
+
+    @Test
+    @DisplayName("a new round rates players for the team the new map gives them, not the one they ended the last round on")
+    void newRoundRecordsTheTeamOfTheNewMap() {
+        MiniPvPMatchTracker tracker = new MiniPvPMatchTracker();
+        Player player = mock(Player.class);
+        when(player.uuid()).thenReturn("uuid-1");
+        when(player.plainName()).thenReturn("Player 1");
+        // PlayEvent comes before the game hands out the teams: the player still wears last round's.
+        when(player.team()).thenReturn(Team.crux);
+
+        tracker.startMatch();
+
+        assertThat(tracker.participants()).isEmpty();
+        assertThat(tracker.teamOf("uuid-1")).as("nothing should pin the player to last round's team").isNull();
+
+        // The reload puts the player on a team of the new map; the next tick records it.
+        when(player.team()).thenReturn(Team.sharded);
+        tracker.onObserving(player, false);
+        // Confirming the world afterwards keeps that team.
+        tracker.onPlayerJoin(player);
+
+        assertThat(tracker.teamOf("uuid-1")).isEqualTo(Team.sharded);
+        assertThat(tracker.participants().get("uuid-1").teamId()).isEqualTo(Team.sharded.id);
     }
 }

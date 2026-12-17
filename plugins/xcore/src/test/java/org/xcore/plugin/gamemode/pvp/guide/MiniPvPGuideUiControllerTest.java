@@ -36,13 +36,13 @@ class MiniPvPGuideUiControllerTest {
                         new ContentRef("block-spectre-ui"), new ContentRef("block-meltdown-ui"),
                         new ContentRef("block-thorium-reactor-ui"), new ContentRef("block-impact-reactor-ui")),
                 List.of(new ContentRef("unit-quad-ui"), new ContentRef("unit-oct-ui")),
-                true, true, false, RATING);
+                true, true, false, true, RATING);
     }
 
     /** Between rounds, on a map with vanilla rules. */
     private static MiniPvPModeFacts vanillaFacts() {
         return new MiniPvPModeFacts(null, 0, List.of(), 0, true, 0, false, List.of(), List.of(), List.of(),
-                false, false, true, RATING);
+                false, false, true, false, RATING);
     }
 
     private static MiniPvPGuideUiController controller(String language) {

@@ -244,6 +244,11 @@ public final class Ladder {
         return matches.count(id(), uuid);
     }
 
+    /** Blocking. The latest matches of this ladder, newest first, each with every participant. */
+    public List<MatchRecord> recentMatches(int limit) {
+        return matches.recent(id(), limit);
+    }
+
     /** Blocking. A whole match of this ladder, with every participant. */
     public Optional<MatchRecord> match(String matchId) {
         return matches.find(id(), matchId);

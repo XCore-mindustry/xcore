@@ -11,6 +11,7 @@ import org.xcore.plugin.concurrent.ScheduledTasks;
 import org.xcore.plugin.config.TomlXcoreConfig;
 import org.xcore.plugin.event.EventSubscriptions;
 import org.xcore.plugin.gamemode.pvp.MiniPvP;
+import org.xcore.plugin.gamemode.pvp.balance.MiniPvPBalance;
 import org.xcore.plugin.gamemode.pvp.guide.MiniPvPGuideUiController.GuideModel;
 import org.xcore.plugin.gamemode.pvp.guide.MiniPvPGuideUiController.Tab;
 import org.xcore.plugin.gamemode.pvp.guide.MiniPvPModeFacts.TeamCount;
@@ -49,16 +50,18 @@ public class MiniPvPGuideService {
     private final SessionService sessions;
     private final MiniPvP miniPvP;
     private final MiniPvPLadder ladder;
+    private final MiniPvPBalance balance;
     private final Async async;
 
     @Inject
     public MiniPvPGuideService(TomlXcoreConfig config, MenuService menuService, SessionService sessions,
-                               MiniPvP miniPvP, MiniPvPLadder ladder, Async async) {
+                               MiniPvP miniPvP, MiniPvPLadder ladder, MiniPvPBalance balance, Async async) {
         this.config = config;
         this.menuService = menuService;
         this.sessions = sessions;
         this.miniPvP = miniPvP;
         this.ladder = ladder;
+        this.balance = balance;
         this.async = async;
     }
 
@@ -93,7 +96,7 @@ public class MiniPvPGuideService {
         List<TeamCount> teams = miniPvP.aliveTeams().entrySet().stream()
                 .map(entry -> new TeamCount(entry.getKey().id, entry.getValue()))
                 .toList();
-        return MiniPvPModeFacts.current(teams, miniPvP.roundSeconds(), ladder.policy());
+        return MiniPvPModeFacts.current(teams, miniPvP.roundSeconds(), ladder.policy(), balance.balancesTeams());
     }
 
     private void onJoin(Player player) {

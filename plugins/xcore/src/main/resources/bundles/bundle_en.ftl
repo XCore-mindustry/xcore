@@ -733,6 +733,7 @@ prize-status-failed = an admin will sort it out
 season-menu-empty = There are no rating seasons yet.
 pvp-hud-status = [accent]MiniPvP[] | [stat]Alive:[] { $teams } | [gray]{ $time }[]
 pvp-you-spectator = [scarlet]You have been eliminated. Please wait for the next game.
+pvp-upset = [accent]Upset![] { $team } won with only a [accent]{ $chance }%[] chance by rating.
 
 # MiniPvP guide (/pvp info)
 pvp-guide-title = How to play here
@@ -765,6 +766,8 @@ pvp-guide-out-title = Out: watch until the end
 pvp-guide-out-text =
     Your team lost its last core: you watch until the next round.
     Left mid-round and came back: you return to the same team.
+pvp-guide-teams-title = Fair teams
+pvp-guide-teams-text = When a map starts, players are split by rating so every team has about the same chance to win. A late joiner goes to the smaller team, or to the one the newcomer evens out.
 pvp-guide-commands-title = Commands
 pvp-guide-cmd-info = this window
 pvp-guide-cmd-top = leaderboard

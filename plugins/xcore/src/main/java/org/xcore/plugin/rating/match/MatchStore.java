@@ -4,6 +4,7 @@ import com.mongodb.client.ClientSession;
 import org.jspecify.annotations.Nullable;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -13,6 +14,8 @@ import java.util.Optional;
  */
 public interface MatchStore {
     int MAX_PAGE_SIZE = 50;
+    /** The most matches {@link #recent} reads at once. */
+    int MAX_RECENT = 5000;
 
     /** Stores {@code match}, replacing an earlier record of the same match. */
     void record(MatchRecord match);
@@ -22,6 +25,9 @@ public interface MatchStore {
 
     /** Number of the player's matches on a ladder. */
     long count(String ladderId, String uuid);
+
+    /** The ladder's latest matches, newest first, each with every participant. */
+    List<MatchRecord> recent(String ladderId, int limit);
 
     /** A whole match, with every participant. */
     Optional<MatchRecord> find(String ladderId, String matchId);

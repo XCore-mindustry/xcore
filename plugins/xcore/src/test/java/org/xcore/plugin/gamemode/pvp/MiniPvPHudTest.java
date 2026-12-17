@@ -22,8 +22,8 @@ class MiniPvPHudTest {
         alive.put(Team.sharded, 3);
         alive.put(Team.crux, 2);
 
-        String english = MiniPvP.teamsLine(alive, Locale.ENGLISH);
-        String russian = MiniPvP.teamsLine(alive, Locale.of("ru"));
+        String english = MiniPvP.teamsLine(alive, Map.of(), Locale.ENGLISH);
+        String russian = MiniPvP.teamsLine(alive, Map.of(), Locale.of("ru"));
 
         assertThat(english).isEqualTo("[#" + Team.sharded.color + "]Sharded (3)[] [gray]vs[] [#" + Team.crux.color + "]Crux (2)[]");
         assertThat(russian).contains("Расколотые (3)").doesNotContain("sharded");
@@ -32,5 +32,18 @@ class MiniPvPHudTest {
         bundle.addSource(new Fi("src/main/resources/bundles"));
         assertThat(bundle.format(Locale.of("ru"), "pvp-hud-status", Args.of("teams", russian, "time", "01:05")))
                 .contains("Живые:").contains("Расколотые (3)").contains("01:05");
+    }
+
+    @Test
+    @DisplayName("HUD puts each team's chance to win after its player count")
+    void hudShowsChances() {
+        Map<Team, Integer> alive = new LinkedHashMap<>();
+        alive.put(Team.sharded, 3);
+        alive.put(Team.crux, 3);
+
+        String line = MiniPvP.teamsLine(alive, Map.of(Team.sharded, 55, Team.crux, 45), Locale.ENGLISH);
+
+        assertThat(line).isEqualTo("[#" + Team.sharded.color + "]Sharded (3) 55%[] [gray]vs[] [#"
+                + Team.crux.color + "]Crux (3) 45%[]");
     }
 }

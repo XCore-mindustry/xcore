@@ -184,6 +184,9 @@ public class MiniPvPGuideUiController
         }
         cards.add(card(ctx, width, Tab.ROUND, "pvp-guide-win", Map.of()));
         cards.add(card(ctx, width, Tab.ROUND, "pvp-guide-out", Map.of()));
+        if (facts.balancedTeams()) {
+            cards.add(card(ctx, width, Tab.ROUND, "pvp-guide-teams", Map.of()));
+        }
         StringJoiner commands = new StringJoiner("\n");
         for (String[] command : COMMANDS) {
             commands.add("[accent]" + command[0] + "[]  [lightgray]" + ctx.t(command[1]) + "[]");
