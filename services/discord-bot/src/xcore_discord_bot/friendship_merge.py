@@ -65,7 +65,9 @@ async def merge_friendships(
         if other == target_uuid or _expired(doc, now):
             continue
         low, high, new_id = pair_id(target_uuid, other)
-        moved = {key: value for key, value in doc.items() if key not in ("_id", "a", "b")}
+        moved = {
+            key: value for key, value in doc.items() if key not in ("_id", "a", "b")
+        }
         moved.update({"_id": new_id, "a": low, "b": high})
         if moved.get("requested_by") == source_uuid:
             moved["requested_by"] = target_uuid
