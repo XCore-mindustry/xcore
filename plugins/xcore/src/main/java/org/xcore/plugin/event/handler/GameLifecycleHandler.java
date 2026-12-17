@@ -93,17 +93,17 @@ public class GameLifecycleHandler {
 
     public void onGameOver(GameOverEvent event) {
         String message = "Game over!";
+        // Null-safe like the statistics below: a game over is not guaranteed a loaded map or a winner.
+        String mapName = state.map == null ? "<unknown>" : Strings.capitalize(Strings.stripColors(state.map.name()));
 
         if (state.rules.waves) {
             message = Strings.format(
                     "Game over! Reached wave @ with @ players online on map @.",
-                    state.wave, Groups.player.size(),
-                    Strings.capitalize(Strings.stripColors(state.map.name())));
-        } else if (state.rules.pvp) {
+                    state.wave, Groups.player.size(), mapName);
+        } else if (state.rules.pvp && event.winner != null) {
             message = Strings.format(
                     "Game over! Team @ is victorious with @ players online on map @.",
-                    event.winner.name, Groups.player.size(),
-                    Strings.capitalize(Strings.stripColors(state.map.name())));
+                    event.winner.name, Groups.player.size(), mapName);
         }
 
         network.post(new ServerActionV1(message, config.server.name));

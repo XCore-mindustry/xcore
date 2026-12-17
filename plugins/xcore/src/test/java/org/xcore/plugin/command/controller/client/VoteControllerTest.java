@@ -22,6 +22,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.CALLS_REAL_METHODS;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -94,6 +95,18 @@ class VoteControllerTest {
 
         verify(voteService).startVote(kick);
         verify(session.player, never()).kick(anyString(), anyLong());
+    }
+
+    @Test
+    @DisplayName("A votekick is refused while another kind of vote is on")
+    void votekick_refusedDuringAnotherVote() {
+        Player target = session("target", session.permissions).player;
+        when(voteService.isVoting()).thenReturn(true);
+
+        controller.votekick(sender, target, "griefing");
+
+        verify(session.localization).send(eq("error-vote-in-progress"), anyMap());
+        verify(voteKickFactory, never()).create(any(), any(), any());
     }
 
     @Test

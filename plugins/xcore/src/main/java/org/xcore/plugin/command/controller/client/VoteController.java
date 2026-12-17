@@ -47,7 +47,8 @@ public class VoteController implements CloudClientController {
         if (session == null || session.data == null) return;
         Localization local = session.locale();
 
-        if (voteService.getCurrentVoteKick() != null) {
+        // One vote at a time: a votekick started under an rtv would never be the current vote.
+        if (voteService.isVoting()) {
             local.send("error-vote-in-progress", args());
             return;
         }

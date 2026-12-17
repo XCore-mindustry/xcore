@@ -58,7 +58,7 @@ class VoteNewWaveTest {
 
         vote.success();
 
-        verify(voteService).endVote();
+        verify(voteService).release(vote);
         verify(Vars.logic).skipWave();
         verify(sessionService).broadcast(eq("vnw-success"), anyMap());
     }
@@ -74,7 +74,7 @@ class VoteNewWaveTest {
 
         vote.success();
 
-        verify(voteService).endVote();
+        verify(voteService).release(vote);
         verify(Vars.logic, never()).skipWave();
         verify(sessionService).broadcast(eq("vnw-obsolete"), anyMap());
     }

@@ -24,10 +24,6 @@ public abstract class VoteSession {
         this.end = tasks.after(secretsConfig.moderation.votekick.voteDurationSeconds, this::fail);
     }
 
-    public VoteSession(TomlSecretsConfig secretsConfig) {
-        this(secretsConfig, null);
-    }
-
     public boolean isStopped() {
         return stopped.get();
     }
@@ -63,9 +59,7 @@ public abstract class VoteSession {
             return;
         }
         tasks.close();
-        if (voteService != null) {
-            voteService.endVote();
-        }
+        voteService.release(this);
     }
 
     public int votes() {

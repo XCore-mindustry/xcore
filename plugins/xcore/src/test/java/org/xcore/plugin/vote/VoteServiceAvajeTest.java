@@ -41,7 +41,7 @@ class VoteServiceAvajeTest {
     @Test
     @DisplayName("startVote returns true when no active session exists")
     void startVoteReturnsTrueWhenNoSession() {
-        var session = new TestVoteSession();
+        var session = new TestVoteSession(voteService);
 
         var started = voteService.startVote(session);
 
@@ -52,8 +52,8 @@ class VoteServiceAvajeTest {
     @Test
     @DisplayName("startVote returns false when an active session already exists")
     void startVoteReturnsFalseWhenSessionAlreadyActive() {
-        var first = new TestVoteSession();
-        var second = new TestVoteSession();
+        var first = new TestVoteSession(voteService);
+        var second = new TestVoteSession(voteService);
         voteService.startVote(first);
 
         var started = voteService.startVote(second);
@@ -65,7 +65,7 @@ class VoteServiceAvajeTest {
     @Test
     @DisplayName("endVote resets currentSession to null")
     void endVoteResetsCurrentSession() {
-        voteService.startVote(new TestVoteSession());
+        voteService.startVote(new TestVoteSession(voteService));
 
         voteService.endVote();
 
@@ -77,7 +77,7 @@ class VoteServiceAvajeTest {
     void isVotingReflectsState() {
         assertThat(voteService.isVoting()).isFalse();
 
-        voteService.startVote(new TestVoteSession());
+        voteService.startVote(new TestVoteSession(voteService));
         assertThat(voteService.isVoting()).isTrue();
 
         voteService.endVote();
@@ -93,7 +93,7 @@ class VoteServiceAvajeTest {
     @Test
     @DisplayName("shouldBlockVoteStart returns true when forced is false and session exists")
     void shouldBlockVoteStartReturnsTrueWhenForcedFalseAndSessionExists() {
-        voteService.startVote(new TestVoteSession());
+        voteService.startVote(new TestVoteSession(voteService));
 
         assertThat(voteService.shouldBlockVoteStart(TestVoteSession.class, false)).isTrue();
     }
@@ -101,7 +101,7 @@ class VoteServiceAvajeTest {
     @Test
     @DisplayName("shouldBlockVoteStart returns false when forced true and allowed type matches")
     void shouldBlockVoteStartReturnsFalseWhenForcedAndAllowedTypeMatches() {
-        voteService.startVote(new TestVoteSession());
+        voteService.startVote(new TestVoteSession(voteService));
 
         assertThat(voteService.shouldBlockVoteStart(TestVoteSession.class, true)).isFalse();
     }
@@ -109,7 +109,7 @@ class VoteServiceAvajeTest {
     @Test
     @DisplayName("shouldBlockVoteStart returns true when forced true and allowed type mismatches")
     void shouldBlockVoteStartReturnsTrueWhenForcedAndAllowedTypeMismatches() {
-        voteService.startVote(new TestVoteSession());
+        voteService.startVote(new TestVoteSession(voteService));
 
         assertThat(voteService.shouldBlockVoteStart(VoteKick.class, true)).isTrue();
     }
@@ -117,7 +117,7 @@ class VoteServiceAvajeTest {
     @Test
     @DisplayName("getCurrentVoteKick returns vote kick only for VoteKick session")
     void getCurrentVoteKickReturnsOnlyForVoteKickSession() {
-        voteService.startVote(new TestVoteSession());
+        voteService.startVote(new TestVoteSession(voteService));
         assertThat(voteService.getCurrentVoteKick()).isNull();
 
         voteService.endVote();
@@ -131,7 +131,7 @@ class VoteServiceAvajeTest {
     @DisplayName("handleLeave delegates to current session left(player)")
     void handleLeaveDelegatesToCurrentSession() {
         var player = mock(Player.class);
-        var session = new TestVoteSession();
+        var session = new TestVoteSession(voteService);
         voteService.startVote(session);
 
         voteService.handleLeave(player);
@@ -184,8 +184,8 @@ class VoteServiceAvajeTest {
         private int leftCalls;
         private Player lastLeftPlayer;
 
-        private TestVoteSession() {
-            super(testConfig());
+        private TestVoteSession(VoteService voteService) {
+            super(testConfig(), voteService);
             // Prevent background timer activity in tests.
             end.cancel();
         }
@@ -216,12 +216,10 @@ class VoteServiceAvajeTest {
     }
 
     private static final class ReentrantTestVoteSession extends VoteSession {
-        private final VoteService voteService;
         private int stopCalls;
 
         private ReentrantTestVoteSession(VoteService voteService) {
-            super(testConfig());
-            this.voteService = voteService;
+            super(testConfig(), voteService);
             end.cancel();
         }
 

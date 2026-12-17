@@ -62,6 +62,7 @@ class RatingTransportHandlerTest {
     private final SeasonLifecycleService lifecycle = mock(SeasonLifecycleService.class);
     private final LadderService ladders = mock(LadderService.class);
     private final PrizeService prizes = mock(PrizeService.class);
+    private final InMemoryIdempotencyLedger ledger = new InMemoryIdempotencyLedger();
     private RatingTransportHandler handler;
 
     @BeforeEach
@@ -69,7 +70,7 @@ class RatingTransportHandlerTest {
         TomlXcoreConfig config = new TomlXcoreConfig();
         config.server.name = "mini-pvp";
         PluginIdempotencyLedgerFactory ledgers = mock(PluginIdempotencyLedgerFactory.class);
-        when(ledgers.create("rating")).thenReturn(new InMemoryIdempotencyLedger());
+        when(ledgers.create("rating")).thenReturn(ledger);
         handler = new RatingTransportHandler(network, config, lifecycle, ladders, prizes, ledgers);
     }
 
@@ -247,6 +248,24 @@ class RatingTransportHandlerTest {
         verify(network).respond(eq(first), any(RatingSeasonRescheduleResponseV1.class));
         verify(network).respondError(eq(repeat), eq("REJECTED"), anyString());
         verify(network).respond(eq(another), any(RatingSeasonRescheduleResponseV1.class));
+    }
+
+    @Test
+    @DisplayName("an applied request stays refused after the claim's lease would have run out")
+    void appliedRequestIsRefusedAfterTheLease() {
+        Instant moved = ENDS.plus(Duration.ofDays(1));
+        when(lifecycle.extend(eq("minipvp"), any(), any(), any())).thenReturn(
+                season(moved, List.of(new SeasonReschedule(ENDS, moved, "discord_user:222", STARTS, "")),
+                        SeasonStatus.ACTIVE));
+        var first = request("mini-pvp", RatingSeasonRescheduleRequestV1Operation.EXTEND, 86400, null, "req-1");
+        var late = request("mini-pvp", RatingSeasonRescheduleRequestV1Operation.EXTEND, 86400, null, "req-1");
+
+        handler.reschedule(first);
+        ledger.expireLeases();
+        handler.reschedule(late);
+
+        verify(lifecycle).extend(eq("minipvp"), any(), any(), any());
+        verify(network).respondError(eq(late), eq("REJECTED"), anyString());
     }
 
     @Test

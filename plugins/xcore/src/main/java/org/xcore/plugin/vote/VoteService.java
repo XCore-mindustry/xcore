@@ -26,6 +26,16 @@ public class VoteService {
         return true;
     }
 
+    /**
+     * Forgets {@code session} once it has stopped. A session that never became the current
+     * vote (its start was refused) must not end the vote that is on.
+     */
+    void release(VoteSession session) {
+        if (currentSession == session) {
+            currentSession = null;
+        }
+    }
+
     public void endVote() {
         VoteSession session = this.currentSession;
         if (session == null) {

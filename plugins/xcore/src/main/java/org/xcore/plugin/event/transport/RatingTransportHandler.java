@@ -76,7 +76,7 @@ public class RatingTransportHandler {
     void reschedule(RatingSeasonRescheduleRequestV1 request) {
         if (!request.server().equals(config.server.name)) return;
         try {
-            claimRequest(request.requestId(), request.ladder());
+            String claimed = claimRequest(request.requestId(), request.ladder());
             AuditActor actor = RatingProtocolMapper.toAuditActor(request.actor());
             String ladder = request.ladder();
             boolean ended = false;
@@ -101,6 +101,7 @@ public class RatingTransportHandler {
                 }
                 default -> throw new SeasonException("Unsupported operation " + request.operation());
             }
+            completeRequest(claimed, ladder);
             network.respond(request, RatingProtocolMapper.toRescheduleResponse(
                     request.server(), season, previousEnd(season), ended));
         } catch (SeasonException | DateTimeException | ArithmeticException e) {
@@ -129,7 +130,7 @@ public class RatingTransportHandler {
     void setPrizes(RatingSeasonPrizesSetRequestV1 request) {
         if (!request.server().equals(config.server.name)) return;
         try {
-            claimRequest(request.requestId(), request.ladder());
+            String claimed = claimRequest(request.requestId(), request.ladder());
             AuditActor actor = RatingProtocolMapper.toAuditActor(request.actor());
             Season season = switch (request.operation()) {
                 case ADD -> {
@@ -147,6 +148,7 @@ public class RatingTransportHandler {
                             request.placeTo() == null ? from : request.placeTo(), actor);
                 }
             };
+            completeRequest(claimed, request.ladder());
             network.respond(request, RatingProtocolMapper.toPrizesResponse(request.server(), season));
         } catch (SeasonException | IllegalArgumentException e) {
             network.respondError(request, REJECTED, String.valueOf(e.getMessage()));
@@ -174,17 +176,37 @@ public class RatingTransportHandler {
     /**
      * Takes a request for this server, unless another server got to it first.
      *
+     * @return the ledger entry to {@linkplain #completeRequest complete} once the change is
+     *         applied, or {@code null} for a request without an id
      * @throws SeasonException when the request already belongs to another server, which may
      *                         have applied it
      */
-    private void claimRequest(@Nullable String requestId, String ladder) {
+    private @Nullable String claimRequest(@Nullable String requestId, String ladder) {
         if (requestId == null || requestId.isBlank()) {
-            return; // A sender that does not name its requests gets no protection against repeats.
+            return null; // A sender that does not name its requests gets no protection against repeats.
         }
-        LedgerClaim claim = ledger.claim("season-request:" + requestId, REQUEST_OPERATION, ladder);
+        String operationId = "season-request:" + requestId;
+        LedgerClaim claim = ledger.claim(operationId, REQUEST_OPERATION, ladder);
         if (!claim.acquired()) {
             throw new SeasonException("Another server has already taken this request and may have applied it; "
                     + "check the season before repeating it");
+        }
+        return operationId;
+    }
+
+    /**
+     * Records that a claimed request was applied. A claim left open is taken over once its
+     * lease runs out, so without this a repeat arriving later would be applied a second time.
+     */
+    private void completeRequest(@Nullable String operationId, String ladder) {
+        if (operationId == null) {
+            return;
+        }
+        try {
+            ledger.markCompleted(operationId, ladder);
+        } catch (RuntimeException e) {
+            // The change is applied; the caller must hear that rather than a failure.
+            PLog.err("Season request @ was applied but could not be marked done: @", operationId, e.getMessage());
         }
     }
 
