@@ -2,11 +2,9 @@ package org.xcore.plugin.gamemode.pvp.rating;
 
 import jakarta.inject.Singleton;
 import mindustry.game.Team;
-import mindustry.gen.Groups;
 import mindustry.gen.Player;
 import org.xcore.plugin.rating.RatingPolicy;
 import org.xcore.plugin.rating.math.TeamEloCalculator;
-import org.xcore.plugin.session.ObserverService;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -59,20 +57,17 @@ public class MiniPvPMatchTracker {
     private final Map<String, ParticipantInfo> participants = new ConcurrentHashMap<>();
     private final Map<Integer, Integer> teamPlacements = new ConcurrentHashMap<>();
 
-    public void startMatch(ObserverService observerService) {
+    /**
+     * Starts a new match on PlayEvent. The game fires it before it hands out the teams of the new
+     * map, while its player group is empty, so players are not read here: each is recorded with
+     * the team the map gave them when they confirm the world.
+     */
+    public void startMatch() {
         this.matchId = UUID.randomUUID().toString();
         this.startedAt = System.currentTimeMillis();
         this.inProgress = true;
         this.participants.clear();
         this.teamPlacements.clear();
-
-        if (Groups.player != null) {
-            Groups.player.each(p -> {
-                if (p != null && (observerService == null || !observerService.isObserving(p))) {
-                    onPlayerJoin(p);
-                }
-            });
-        }
     }
 
     public void reset() {

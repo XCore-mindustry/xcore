@@ -50,6 +50,18 @@ public final class InMemoryMatchStore implements MatchStore {
     }
 
     @Override
+    public synchronized List<MatchRecord> recent(String ladderId, int limit) {
+        if (limit < 1 || limit > MAX_RECENT) {
+            throw new IllegalArgumentException("Limit must be 1.." + MAX_RECENT);
+        }
+        return matches.values().stream()
+                .filter(match -> match.ladder().equals(ladderId))
+                .sorted(NEWEST_FIRST)
+                .limit(limit)
+                .toList();
+    }
+
+    @Override
     public synchronized Optional<MatchRecord> find(String ladderId, String matchId) {
         return Optional.ofNullable(matches.get(MatchRecord.id(ladderId, matchId)));
     }

@@ -53,7 +53,7 @@ Multifunctional plugin for XCore Mindustry servers. Provides player profiles, cr
 ### Events & Gamemodes
 - Event system with voting and dedicated event menus. On the event server the rotation is kept in memory, and a scheduled event starts only if its map is found.
 - Hexed mini-game support with rank progression and points. The rank thresholds come from `protocol/storage/hexed-ranks.v1.json`, which the Discord bot reads too.
-- MiniPvP with an in-game guide (`/pvp`).
+- MiniPvP with an in-game guide (`/pvp`). Teams are balanced by rating when a map starts, a late joiner takes the smaller team that evens the chances, and the HUD shows each team's chance to win (`[pvp.balance]`).
 
 ### Cross-Server Transport
 - Redis-based transport backend using the canonical `xcore-protocol` message model.
@@ -196,6 +196,7 @@ Each command needs the permission node shown; staff get nodes from their roles a
 | `gg-restart [state]` | Restart the server now if it is empty, otherwise after its round or as soon as its last player leaves. `gg-restart false` disarms it before the countdown starts. `gcmd gg-restart` covers every server in a rollout. |
 | `db-delete-bots` | Delete players with <2 minutes playtime. |
 | `audit-map-votes` | Audit legacy map identity collisions. |
+| `minipvp-calibration [matches]` | Set the MiniPvP win chances against the latest rated matches (default 1000, up to 5000): chance bands, Brier score, favourite and team-size checks. Read-only. |
 | `gcmd <command>` | Execute a command on remote servers (`gcmd --targets mini-pvp,mini-hexed -- say hello`). |
 | `disable-cmd <command>` | Disable a command at runtime. |
 | `enable-cmd <command>` | Re-enable a disabled command. |
@@ -279,6 +280,13 @@ Configuration is split into two TOML files:
 | `server.auto_start_gamemode` | `survival` | Gamemode for auto-start (`survival`, `attack`, `pvp`, `sandbox`). |
 | `server.ingress_handshake_budget_millis` | `2000` | Most time one connection handshake may hold the game thread while join checks run. |
 | `server.ingress_failure_mode` | `closed` | `closed`: each join check fails the way it declares. `open`: a failed check admits the connection. |
+| `pvp.balance.enabled` | `true` | MiniPvP: place players by rating when a map starts and when someone joins a running round. A reconnecting player returns to their team. |
+| `pvp.balance.shadow` | `false` | Work the line-ups out and log them, but leave the teams as the game makes them. |
+| `pvp.balance.max_spread_percent` | `10` | Line-ups whose win chances are at most this many points apart stay as the game makes them (10 keeps 45% against 55%). |
+| `pvp.balance.provisional_matches` | `5` | Players with fewer rated matches this season are spread by count, not by rating. |
+| `pvp.balance.show_odds` | `true` | Show each team's chance to win in the HUD. |
+| `pvp.balance.upset_percent` | `35` | Announce a win by a team whose chance at the start was below this; `0` turns it off. |
+| `pvp.balance.excluded_maps` | `[]` | Map names whose teams stay as the game makes them (case and colours ignored). |
 | `paths.global_config_directory` | `""` | Override directory for `secrets.toml` and `permissions.toml`. Leave blank to use the user's home directory. |
 | `permissions.trust_native_admins` | `false` | Let an entry of the game's own admin list hold the `admin` role on this server. For local and dev servers only. |
 | `discord.channel_id` | `0` | Discord channel ID for server relay output. Decimal digits only; a leading zero (invalid TOML) fails at startup. |

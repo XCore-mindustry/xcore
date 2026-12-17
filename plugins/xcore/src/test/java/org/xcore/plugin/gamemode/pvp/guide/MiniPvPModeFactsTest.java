@@ -34,7 +34,7 @@ class MiniPvPModeFactsTest {
 
     @Test
     void vanillaRulesAreNotReportedAsFeatures() {
-        MiniPvPModeFacts facts = MiniPvPModeFacts.read(new Rules(), "Glacier", 125, TEAMS, POLICY);
+        MiniPvPModeFacts facts = MiniPvPModeFacts.read(new Rules(), "Glacier", 125, TEAMS, POLICY, true);
 
         assertThat(facts.multipliers()).isEmpty();
         assertThat(facts.bannedBlocks()).isEmpty();
@@ -59,7 +59,7 @@ class MiniPvPModeFactsTest {
         rules.bannedBlocks.addAll(Blocks.ripple, Blocks.foreshadow);
         rules.bannedUnits.add(UnitTypes.quad);
 
-        MiniPvPModeFacts facts = MiniPvPModeFacts.read(rules, "Glacier", 125, TEAMS, POLICY);
+        MiniPvPModeFacts facts = MiniPvPModeFacts.read(rules, "Glacier", 125, TEAMS, POLICY, true);
 
         assertThat(facts.map()).isEqualTo("Glacier");
         assertThat(facts.roundMinutes()).isEqualTo(2);
@@ -83,12 +83,12 @@ class MiniPvPModeFactsTest {
         rules.blockWhitelist = true;
         rules.bannedBlocks.add(Blocks.duo);
 
-        assertThat(MiniPvPModeFacts.read(rules, "Glacier", 0, TEAMS, POLICY).bannedBlocks()).isEmpty();
+        assertThat(MiniPvPModeFacts.read(rules, "Glacier", 0, TEAMS, POLICY, true).bannedBlocks()).isEmpty();
     }
 
     @Test
     void theRatingRulesAreTheOnesTheTrackerApplies() {
-        MiniPvPModeFacts.Rating rating = MiniPvPModeFacts.read(new Rules(), null, 0, List.of(), POLICY).rating();
+        MiniPvPModeFacts.Rating rating = MiniPvPModeFacts.read(new Rules(), null, 0, List.of(), POLICY, true).rating();
 
         assertThat(rating.startingRating()).isEqualTo(POLICY.defaultRating());
         assertThat(rating.minimumPlayers()).isEqualTo(POLICY.minimumPlayers());

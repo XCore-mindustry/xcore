@@ -701,6 +701,7 @@ prize-status-failed = администратор разберётся
 season-menu-empty = Рейтинговых сезонов пока нет.
 pvp-hud-status = [accent]MiniPvP[] | [stat]Живые:[] { $teams } | [gray]{ $time }[]
 pvp-you-spectator = [scarlet]Вы выбыли. Пожалуйста, дождитесь следующей игры.
+pvp-upset = [accent]Сенсация![] { $team } победили, хотя по рейтингу их шанс был всего [accent]{ $chance }%[].
 
 # MiniPvP guide (/pvp info)
 pvp-guide-title = Как здесь играть
@@ -735,6 +736,8 @@ pvp-guide-out-title = Выбыл: смотришь до конца
 pvp-guide-out-text =
     Твоя команда потеряла последнее ядро: ты наблюдаешь до следующего раунда.
     Вышел посреди раунда и вернулся: попадёшь в ту же команду.
+pvp-guide-teams-title = Честные команды
+pvp-guide-teams-text = В начале карты игроки делятся по рейтингу, чтобы у всех команд были примерно равные шансы. Кто зашёл позже, попадает в меньшую команду или в ту, которую он уравняет.
 pvp-guide-commands-title = Команды
 pvp-guide-cmd-info = это окно
 pvp-guide-cmd-top = таблица лидеров

@@ -9,6 +9,7 @@ import mindustry.net.NetConnection;
 import org.xcore.plugin.config.TomlXcoreConfig;
 import org.xcore.plugin.concurrent.Async;
 import org.xcore.plugin.database.repository.PlayerDataRepository;
+import org.xcore.plugin.gamemode.pvp.balance.MiniPvPBalance;
 import org.xcore.plugin.gamemode.pvp.rating.MiniPvPMatchTracker;
 import org.xcore.plugin.gamemode.pvp.rating.MiniPvPRatingSettler;
 import org.xcore.plugin.service.LeaderboardService;
@@ -86,7 +87,8 @@ class MiniPvPRoundStateTest {
                 observerService,
                 mock(Async.class),
                 new MiniPvPMatchTracker(),
-                mock(MiniPvPRatingSettler.class)
+                mock(MiniPvPRatingSettler.class),
+                mock(MiniPvPBalance.class)
         );
     }
 

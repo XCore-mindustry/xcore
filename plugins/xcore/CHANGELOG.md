@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+- **MiniPvP balances teams by rating.** When a map starts, players are split into teams of the usual sizes so that the win chances come as close as possible; line-ups already within 10 points (45% against 55%) stay as the game makes them. Players with fewer than five rated matches this season are spread by count. A late joiner takes one of the smallest teams, the one that evens the chances most; a reconnecting player returns to their team. Configured under `[pvp.balance]`, with a shadow mode that only logs and a list of excluded maps.
+- The MiniPvP HUD shows each team's chance to win, and a win by a team that had less than 35% at the start is announced as an upset.
+- `minipvp-calibration [matches]` checks the win chances against the match history: chance bands, Brier score against even chances, how often the favourite won, and how the bigger team fared.
+- The `/pvp` guide explains how teams are made.
+
 ## [5.13.2] - 2026-12-15
 
 ### Changed

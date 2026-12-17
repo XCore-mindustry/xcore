@@ -73,6 +73,20 @@ abstract class MatchStoreContract {
     }
 
     @Test
+    @DisplayName("the ladder's latest matches come whole, newest first, and only as many as asked")
+    void recent_newestFirstWhole() {
+        store().record(match("duel", "old", T0, "a", "b"));
+        store().record(match("duel", "new", T0.plusSeconds(60), "c", "d", "e"));
+        store().record(match("duel", "middle", T0.plusSeconds(30), "a", "c"));
+        store().record(match("hexed", "elsewhere", T0.plusSeconds(90), "a", "b"));
+
+        assertThat(store().recent("duel", 10)).extracting(MatchRecord::matchId).containsExactly("new", "middle", "old");
+        assertThat(store().recent("duel", 2)).extracting(MatchRecord::matchId).containsExactly("new", "middle");
+        assertThat(store().recent("duel", 1).getFirst().participants()).hasSize(3);
+        assertThat(store().recent("nobody", 5)).isEmpty();
+    }
+
+    @Test
     @DisplayName("pages run through every match exactly once, also where matches ended at the same moment")
     void page_cursorHasNoGapsOrRepeats() {
         List<MatchRecord> recorded = new ArrayList<>();

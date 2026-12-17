@@ -28,6 +28,7 @@ import mindustry.world.blocks.storage.CoreBlock;
 import org.xcore.plugin.config.TomlXcoreConfig;
 import org.xcore.plugin.concurrent.Async;
 import org.xcore.plugin.database.repository.PlayerDataRepository;
+import org.xcore.plugin.gamemode.pvp.balance.MiniPvPBalance;
 import org.xcore.plugin.gamemode.pvp.rating.MiniPvPMatchTracker;
 import org.xcore.plugin.gamemode.pvp.rating.MiniPvPRatingSettler;
 import org.xcore.plugin.service.LeaderboardService;
@@ -59,6 +60,7 @@ public class MiniPvP {
     private final Async async;
     private final MiniPvPMatchTracker matchTracker;
     private final MiniPvPRatingSettler ratingSettler;
+    private final MiniPvPBalance balance;
 
     private long lastHudUpdate = 0L;
     private NetServer.TeamAssigner vanillaAssigner;
@@ -72,7 +74,8 @@ public class MiniPvP {
         subscriptions.on(EventType.ResetEvent.class, e -> clearRoundState());
 
         subscriptions.on(EventType.PlayEvent.class, e -> {
-            matchTracker.startMatch(observerService);
+            matchTracker.startMatch();
+            balance.startRound();
             ratingSettler.onNewRound();
         });
 
@@ -86,14 +89,18 @@ public class MiniPvP {
 
         if (Vars.netServer != null) {
             vanillaAssigner = Vars.netServer.assigner;
-            // A reconnect returns to the team the match rates the player for, not the smallest one.
+            // A reconnect returns to the team the match rates the player for; anyone else is placed
+            // by rating, or by the game when the balance has no say.
             Vars.netServer.assigner = (player, players) -> {
                 Team team = matchTracker.teamOf(player.uuid());
-                return team != null && team.data().hasCore() ? team : vanillaAssigner.assign(player, players);
+                if (team != null && team.data().hasCore()) return team;
+                Team balanced = balance.teamFor(player, players);
+                return balanced != null ? balanced : vanillaAssigner.assign(player, players);
             };
         }
 
         subscriptions.run(EventType.Trigger.update, () -> {
+            balance.endReload();
             if (!roundHadMultipleTeams && Vars.state != null && Vars.state.isPlaying() && Vars.state.rules.pvp) {
                 updateRoundTeamsPresence();
             }
@@ -106,6 +113,8 @@ public class MiniPvP {
         subscriptions.on(EventType.GameOverEvent.class, e -> {
             if (e.winner == Team.derelict) return;
 
+            // Judged before the settlement changes the ratings the chances come from.
+            balance.upset(e.winner).ifPresent(this::announceUpset);
             ratingSettler.settle(e.winner);
             try {
                 Call.hideHudText();
@@ -207,9 +216,10 @@ public class MiniPvP {
             return;
         }
 
+        Map<Team, Integer> percents = balance.showOdds() ? balance.percents(alive.keySet()) : Map.of();
         // Rendered once per locale: team names and the HUD label are localized.
         Text status = Text.of("pvp-hud-status",
-                Args.of("teams", Localized.by(locale -> teamsLine(alive, locale)), "time", timeStr));
+                Args.of("teams", Localized.by(locale -> teamsLine(alive, percents, locale)), "time", timeStr));
         Messenger.of(Bundle.INSTANCE).filter(player -> player.con != null).deliver(status, (player, text) -> {
             try {
                 Call.setHudText(player.con, text);
@@ -240,15 +250,26 @@ public class MiniPvP {
         return (int) Math.max(0L, (System.currentTimeMillis() - matchTracker.startedAt()) / 1000L);
     }
 
-    static String teamsLine(Map<Team, Integer> alive, Locale locale) {
+    /** The teams with their players and, where {@code percents} has one, their chance to win. */
+    static String teamsLine(Map<Team, Integer> alive, Map<Team, Integer> percents, Locale locale) {
         StringBuilder line = new StringBuilder();
         alive.forEach((team, count) -> {
             if (!line.isEmpty()) line.append(" [gray]vs[] ");
             line.append("[#").append(team.color.toString()).append("]")
                     .append(ContentNames.vanilla().name(team, locale))
-                    .append(" (").append(count).append(")[]");
+                    .append(" (").append(count).append(")");
+            Integer percent = percents.get(team);
+            if (percent != null) line.append(' ').append(percent).append('%');
+            line.append("[]");
         });
         return line.toString();
+    }
+
+    private void announceUpset(MiniPvPBalance.Upset upset) {
+        Team team = upset.team();
+        Messenger.of(Bundle.INSTANCE).all().send(Text.of("pvp-upset", Args.of(
+                "team", Localized.by(locale -> "[#" + team.color + "]" + ContentNames.vanilla().name(team, locale) + "[]"),
+                "chance", upset.percent())));
     }
 
     public int countAliveTeamsWithCores() {

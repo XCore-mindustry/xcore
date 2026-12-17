@@ -45,6 +45,7 @@ public class TomlXcoreConfig implements SelfNormalizing {
     public TranslationConfig translation = new TranslationConfig();
     public AnnouncementConfig announcements = new AnnouncementConfig();
     public PermissionsConfig permissions = new PermissionsConfig();
+    public PvpConfig pvp = new PvpConfig();
 
     public void normalize() {
         statistics.normalize();
@@ -55,6 +56,7 @@ public class TomlXcoreConfig implements SelfNormalizing {
         telemetry.normalize();
         translation.normalize();
         announcements.normalize();
+        pvp.normalize();
     }
 
     public static class PermissionsConfig {

@@ -90,6 +90,20 @@ public class MongoMatchStore implements MatchStore {
     }
 
     @Override
+    public List<MatchRecord> recent(String ladderId, int limit) {
+        if (limit < 1 || limit > MAX_RECENT) {
+            throw new IllegalArgumentException("Limit must be 1.." + MAX_RECENT);
+        }
+        List<MatchRecord> matches = new ArrayList<>(Math.min(limit, MAX_PAGE_SIZE));
+        for (Document document : collection.find(eq("ladder", ladderId))
+                .sort(orderBy(descending("ended_at"), descending("_id")))
+                .limit(limit)) {
+            matches.add(match(document));
+        }
+        return matches;
+    }
+
+    @Override
     public Optional<MatchRecord> find(String ladderId, String matchId) {
         return Optional.ofNullable(collection.find(eq("_id", MatchRecord.id(ladderId, matchId))).first())
                 .map(MongoMatchStore::match);

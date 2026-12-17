@@ -35,6 +35,7 @@ import java.util.Locale;
  * @param fog                   whether the map is hidden outside what a team sees
  * @param coreCapture           whether a destroyed core goes to the team that destroyed it
  * @param reactorExplosions     whether reactors explode
+ * @param balancedTeams         whether players are placed on teams by rating
  */
 public record MiniPvPModeFacts(
         String map,
@@ -50,6 +51,7 @@ public record MiniPvPModeFacts(
         boolean fog,
         boolean coreCapture,
         boolean reactorExplosions,
+        boolean balancedTeams,
         Rating rating) {
 
     public MiniPvPModeFacts {
@@ -124,16 +126,18 @@ public record MiniPvPModeFacts(
     /**
      * The facts of the round that is running now; call on the game thread.
      *
-     * @param teams the teams still in the round, as the mode counts them
+     * @param teams         the teams still in the round, as the mode counts them
+     * @param balancedTeams whether the balance places players on this map
      */
-    public static MiniPvPModeFacts current(List<TeamCount> teams, int roundSeconds, RatingPolicy policy) {
+    public static MiniPvPModeFacts current(List<TeamCount> teams, int roundSeconds, RatingPolicy policy,
+                                           boolean balancedTeams) {
         String map = Vars.state != null && Vars.state.map != null && !Vars.state.isMenu()
                 ? Vars.state.map.plainName() : null;
-        return read(Vars.state.rules, map, roundSeconds, teams, policy);
+        return read(Vars.state.rules, map, roundSeconds, teams, policy, balancedTeams);
     }
 
     static MiniPvPModeFacts read(Rules rules, String map, int roundSeconds, List<TeamCount> teams,
-                                 RatingPolicy policy) {
+                                 RatingPolicy policy, boolean balancedTeams) {
         Rules vanilla = new Rules();
 
         List<Multiplier> multipliers = new ArrayList<>();
@@ -176,6 +180,7 @@ public record MiniPvPModeFacts(
                 rules.fog,
                 rules.coreCapture,
                 rules.reactorExplosions,
+                balancedTeams,
                 Rating.of(policy));
     }
 

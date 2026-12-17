@@ -54,7 +54,7 @@ class MiniPvPRatingSettlerTest {
     @BeforeEach
     void setUp() {
         tracker = new MiniPvPMatchTracker();
-        tracker.startMatch(null);
+        tracker.startMatch();
         store = new InMemoryLadderStore();
         matches = new InMemoryMatchStore();
         sessionService = mock(SessionService.class);
