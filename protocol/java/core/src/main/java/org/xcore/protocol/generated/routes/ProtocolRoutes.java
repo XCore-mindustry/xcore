@@ -498,6 +498,57 @@ public final class ProtocolRoutes {
             null
     );
 
+    public static final RouteDescriptor PLAYER_PRESENCE_CHANGED_V1 = new RouteDescriptor(
+            "identity",
+            "playerPresenceChangedV1Route",
+            "player.presence.changed",
+            1,
+            IdentityMessages.PlayerPresenceChangedV1.class,
+            "event",
+            "xcore:evt:player:presence",
+            Map.of(),
+            "broadcast",
+            30000,
+            false,
+            true,
+            "player-session",
+            null
+    );
+
+    public static final RouteDescriptor PLAYER_FRIENDSHIP_CHANGED_V1 = new RouteDescriptor(
+            "identity",
+            "playerFriendshipChangedV1Route",
+            "player.friendship.changed",
+            1,
+            IdentityMessages.PlayerFriendshipChangedV1.class,
+            "event",
+            "xcore:evt:player:friendship",
+            Map.of(),
+            "broadcast",
+            60000,
+            false,
+            true,
+            "player-session",
+            null
+    );
+
+    public static final RouteDescriptor PLAYER_FRIEND_INVITE_V1 = new RouteDescriptor(
+            "identity",
+            "playerFriendInviteV1Route",
+            "player.friend-invite",
+            1,
+            IdentityMessages.PlayerFriendInviteV1.class,
+            "event",
+            "xcore:evt:player:friend-invite",
+            Map.of(),
+            "broadcast",
+            60000,
+            false,
+            true,
+            "player-session",
+            null
+    );
+
     public static final RouteDescriptor SERVER_ACTION_V1 = new RouteDescriptor(
             "server",
             "serverActionV1Route",
@@ -1109,6 +1160,9 @@ public final class ProtocolRoutes {
             entry(key("player.active-badge.changed.command", 1), PLAYER_ACTIVE_BADGE_CHANGED_COMMAND_V1),
             entry(key("player.badge-inventory.changed.command", 1), PLAYER_BADGE_INVENTORY_CHANGED_COMMAND_V1),
             entry(key("player.badge-symbol-color-mode.changed.command", 1), PLAYER_BADGE_SYMBOL_COLOR_MODE_CHANGED_COMMAND_V1),
+            entry(key("player.presence.changed", 1), PLAYER_PRESENCE_CHANGED_V1),
+            entry(key("player.friendship.changed", 1), PLAYER_FRIENDSHIP_CHANGED_V1),
+            entry(key("player.friend-invite", 1), PLAYER_FRIEND_INVITE_V1),
             entry(key("server.action", 1), SERVER_ACTION_V1),
             entry(key("server-command.execute.command", 1), SERVER_COMMAND_EXECUTE_COMMAND_V1),
             entry(key("player-data-cache.reload.command", 1), PLAYER_DATA_CACHE_RELOAD_COMMAND_V1),
@@ -1167,6 +1221,9 @@ public final class ProtocolRoutes {
             entry((Class<? extends ProtocolPayload>) IdentityMessages.PlayerActiveBadgeChangedCommandV1.class, PLAYER_ACTIVE_BADGE_CHANGED_COMMAND_V1),
             entry((Class<? extends ProtocolPayload>) IdentityMessages.PlayerBadgeInventoryChangedCommandV1.class, PLAYER_BADGE_INVENTORY_CHANGED_COMMAND_V1),
             entry((Class<? extends ProtocolPayload>) IdentityMessages.PlayerBadgeSymbolColorModeChangedCommandV1.class, PLAYER_BADGE_SYMBOL_COLOR_MODE_CHANGED_COMMAND_V1),
+            entry((Class<? extends ProtocolPayload>) IdentityMessages.PlayerPresenceChangedV1.class, PLAYER_PRESENCE_CHANGED_V1),
+            entry((Class<? extends ProtocolPayload>) IdentityMessages.PlayerFriendshipChangedV1.class, PLAYER_FRIENDSHIP_CHANGED_V1),
+            entry((Class<? extends ProtocolPayload>) IdentityMessages.PlayerFriendInviteV1.class, PLAYER_FRIEND_INVITE_V1),
             entry((Class<? extends ProtocolPayload>) ServerMessages.ServerActionV1.class, SERVER_ACTION_V1),
             entry((Class<? extends ProtocolPayload>) ServerMessages.ServerCommandExecuteCommandV1.class, SERVER_COMMAND_EXECUTE_COMMAND_V1),
             entry((Class<? extends ProtocolPayload>) ServerMessages.PlayerDataCacheReloadCommandV1.class, PLAYER_DATA_CACHE_RELOAD_COMMAND_V1),

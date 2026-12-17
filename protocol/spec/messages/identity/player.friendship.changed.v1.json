@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:xcore:protocol:messages:identity:player.friendship.changed:v1",
+  "title": "PlayerFriendshipChangedV1",
+  "description": "A friend request was sent, accepted or a friendship ended. The friendships collection is the source of truth; servers use this event to refresh the friend lists of players they host and to tell the other player.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["messageType", "messageVersion", "actorUuid", "actorPid", "actorName", "targetUuid", "change", "server"],
+  "properties": {
+    "messageType": {
+      "const": "player.friendship.changed"
+    },
+    "messageVersion": {
+      "const": 1
+    },
+    "actorUuid": {
+      "description": "The player who acted.",
+      "type": "string",
+      "minLength": 1
+    },
+    "actorPid": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "actorName": {
+      "description": "The actor's display name, with Mindustry colour tags.",
+      "type": "string",
+      "minLength": 1
+    },
+    "targetUuid": {
+      "description": "The other player of the pair.",
+      "type": "string",
+      "minLength": 1
+    },
+    "change": {
+      "type": "string",
+      "enum": ["requested", "accepted", "removed"]
+    },
+    "server": {
+      "description": "The server the actor acted on.",
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}

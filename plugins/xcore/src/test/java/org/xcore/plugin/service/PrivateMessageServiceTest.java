@@ -20,6 +20,7 @@ import org.xcore.plugin.model.PlayerData;
 import org.xcore.plugin.model.PrivateMessage;
 import org.xcore.plugin.session.Session;
 import org.xcore.plugin.session.SessionService;
+import org.xcore.plugin.social.friends.FriendService;
 
 import java.util.HashSet;
 import java.util.List;
@@ -53,6 +54,7 @@ class PrivateMessageServiceTest {
                 .mock(PlayerDataRepository.class)
                 .mock(SecurityService.class)
                 .mock(NetworkService.class)
+                .mock(FriendService.class)
                 .build();
 
         privateMessageService = scope.get(PrivateMessageService.class);
@@ -233,6 +235,7 @@ class PrivateMessageServiceTest {
         var players = scope.get(PlayerDataRepository.class);
         verify(players).addBlockedPrivateUuidAsync("sender-uuid", "target-uuid");
         verify(players).removeBlockedPrivateUuidAsync("sender-uuid", "target-uuid");
+        verify(scope.get(FriendService.class)).forget(eq(sender.data), any(), eq(target));
         verify(sender.locale()).send(eq("private-message-block-success"), anyMap());
         verify(sender.locale()).send(eq("private-message-unblock-success"), anyMap());
     }
@@ -338,7 +341,8 @@ class PrivateMessageServiceTest {
                         builder.get(NetworkService.class),
                         builder.get(TomlXcoreConfig.class),
                         builder.get(TomlSecretsConfig.class),
-                        new Async(InlineStorageExecutor.create(), Runnable::run)
+                        new Async(InlineStorageExecutor.create(), Runnable::run),
+                        builder.get(FriendService.class)
                 ));
             }
         }

@@ -175,6 +175,21 @@
         "web": ["web/src/lib/server/stats.ts"]
       },
       "notes": ["The website only resolves map names by _id."]
+    },
+    "friendships": {
+      "writers": {
+        "plugin": ["plugins/xcore/src/main/java/org/xcore/plugin/social/friends/MongoFriendStore.java"],
+        "bot": ["services/discord-bot/src/xcore_discord_bot/friendship_merge.py"]
+      },
+      "readers": {
+        "plugin": ["plugins/xcore/src/main/java/org/xcore/plugin/social/friends/MongoFriendStore.java"],
+        "bot": ["services/discord-bot/src/xcore_discord_bot/friendship_merge.py"]
+      },
+      "notes": [
+        "One document per pair of players: _id is '<uuid>|<uuid>' with the smaller uuid first, a and b the two uuids in that order, status 'pending' or 'accepted', requested_by the uuid that sent the request, created_at and accepted_at epoch milliseconds.",
+        "A pending request carries expires_at, a date; a TTL index partial on status 'pending' removes it. An accepted friendship has no expires_at.",
+        "Only the plugin creates and changes friendships. The bot's account merge moves the closed account's documents to the surviving one, as merges/README.md defines it."
+      ]
     }
   },
   "single_component": {

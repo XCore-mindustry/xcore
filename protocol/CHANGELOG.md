@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.21.0
+
+- Add three broadcast v1 events for friends, all owned by the player session, not replayable:
+  - `player.presence.changed` on `xcore:evt:player:presence` (30 s TTL): a player came online (`state` `online`) or moved between servers (`moved`, with `previousServer`). `showServer` says whether friends may see and join the server; players who hide from friends publish nothing. Going offline is not announced.
+  - `player.friendship.changed` on `xcore:evt:player:friendship` (60 s TTL): `change` `requested`, `accepted` or `removed`, from `actorUuid` to `targetUuid`, so the server hosting the target can tell them.
+  - `player.friend-invite` on `xcore:evt:player:friend-invite` (60 s TTL): `fromUuid` asks `toUuid` to come to `server`.
+- Storage: add the shared `friendships` collection (one document per pair, `_id` `low|high`, pending requests expire through `expires_at`) and the `players` fields `friend_visibility`, `friend_requests` and `friend_notices`. Account merges move friendships to the target account (`merges/friendships`).
+- `players.online`, `online_since` and `online_server` are now cleared per server: a server only clears the flags it set itself.
+- Upgrade the game servers together; the bot only takes part in account merges, which now move friendships.
+
 ## 0.20.0
 
 - Add the `cases.application.submitted` v1 event on `xcore:evt:cases:application` (broadcast, seven-day TTL, replayable): a staff application sent from the website. Deduplicate on `submissionId`.

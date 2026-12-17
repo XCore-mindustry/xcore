@@ -15,6 +15,7 @@ import org.xcore.plugin.service.PrivateMessageService;
 import org.xcore.plugin.service.map.MapVoteObserverService;
 import org.xcore.plugin.session.ObserverService;
 import org.xcore.plugin.session.SessionService;
+import org.xcore.plugin.social.presence.PresenceService;
 import org.xcore.plugin.vote.VoteService;
 
 import static org.mockito.Mockito.mock;
@@ -39,6 +40,7 @@ public final class ConnectionHandlerFixture {
     public PermissionSessions permissionSessions = permissionSessions(false);
     public CaseNoticeService caseNotices = mock(CaseNoticeService.class);
     public RecentPlayers recentPlayers = mock(RecentPlayers.class);
+    public PresenceService presence = mock(PresenceService.class);
 
     public static PermissionSessions permissionSessions(boolean trustNativeAdmins) {
         return new RolesWorld("mini-pvp", new RolesWorld.MutableClock(), new InMemoryGrantStore(), trustNativeAdmins).sessions;
@@ -46,6 +48,6 @@ public final class ConnectionHandlerFixture {
 
     public ConnectionHandler build() {
         return new ConnectionHandler(sessions, network, config, secrets, votes, privateMessages, display, observers,
-                mapObservers, async, permissionSessions, caseNotices, recentPlayers);
+                mapObservers, async, permissionSessions, caseNotices, recentPlayers, presence);
     }
 }

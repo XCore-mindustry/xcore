@@ -14,6 +14,7 @@ component check it. See [README.md](README.md) for how to change a shared docume
 | `case_settings` | — | bot | bot, web |
 | `cases` | — | bot | bot, web |
 | `counters` | [counters.v1](schemas/counters.v1.json) | plugin, bot | plugin, bot |
+| `friendships` | — | plugin, bot | plugin, bot |
 | `games_v2` | — | plugin, bot | plugin, bot, web |
 | `maps` | — | plugin | plugin, web |
 | `moderation_audit` | — | plugin, bot | plugin, bot, web |
@@ -125,7 +126,7 @@ The staff grants of one player, keyed by uuid. The plugin owns it; an account me
 
 One document per Mindustry UUID. The plugin saves a player with {$set: <every field it models>} rather than replacing the document, so fields written by others or by older versions survive its saves. Those saves leave out every discord_* field: only the link operations and the account merges write them. Any field can be missing on a document an older plugin created.
 
-- **plugin**: [`V12__ClearClosedAccountCredentials.java`](../../plugins/xcore/src/main/java/org/xcore/plugin/database/migration/V12__ClearClosedAccountCredentials.java), [`V1__InitModernDatabase.java`](../../plugins/xcore/src/main/java/org/xcore/plugin/database/migration/V1__InitModernDatabase.java), [`BanDataRepository.java`](../../plugins/xcore/src/main/java/org/xcore/plugin/database/repository/BanDataRepository.java), [`PlayerDataRepository.java`](../../plugins/xcore/src/main/java/org/xcore/plugin/database/repository/PlayerDataRepository.java), [`ModelData.java`](../../plugins/xcore/src/main/java/org/xcore/plugin/model/ModelData.java), [`PlayerData.java`](../../plugins/xcore/src/main/java/org/xcore/plugin/model/PlayerData.java)
+- **plugin**: [`V12__ClearClosedAccountCredentials.java`](../../plugins/xcore/src/main/java/org/xcore/plugin/database/migration/V12__ClearClosedAccountCredentials.java), [`V1__InitModernDatabase.java`](../../plugins/xcore/src/main/java/org/xcore/plugin/database/migration/V1__InitModernDatabase.java), [`BanDataRepository.java`](../../plugins/xcore/src/main/java/org/xcore/plugin/database/repository/BanDataRepository.java), [`PlayerDataRepository.java`](../../plugins/xcore/src/main/java/org/xcore/plugin/database/repository/PlayerDataRepository.java), [`PlayerPresenceRepository.java`](../../plugins/xcore/src/main/java/org/xcore/plugin/database/repository/PlayerPresenceRepository.java), [`ModelData.java`](../../plugins/xcore/src/main/java/org/xcore/plugin/model/ModelData.java), [`PlayerData.java`](../../plugins/xcore/src/main/java/org/xcore/plugin/model/PlayerData.java)
 - **bot**: [`account_merge_store.py`](../../services/discord-bot/src/xcore_discord_bot/account_merge_store.py), [`mongo_store.py`](../../services/discord-bot/src/xcore_discord_bot/mongo_store.py), [`rating_store.py`](../../services/discord-bot/src/xcore_discord_bot/rating_store.py), [`store_mappers.py`](../../services/discord-bot/src/xcore_discord_bot/store_mappers.py)
 - **web**: [`accounts.ts`](../../web/src/lib/server/accounts.ts), [`applications.ts`](../../web/src/lib/server/applications.ts), [`stats.ts`](../../web/src/lib/server/stats.ts)
 
@@ -148,6 +149,9 @@ One document per Mindustry UUID. The plugin saves a player with {$set: <every fi
 | `translator_language` | string | **plugin** `PlayerData.java` | **plugin** `PlayerData.java`<br>**bot** `store_mappers.py` | **plugin** "off"; **bot** None when blank |
 | `show_global_chat` | boolean | **plugin** `PlayerData.java` | **plugin** `PlayerData.java` |  |
 | `show_discord_relay` | boolean | **plugin** `PlayerData.java` | **plugin** `PlayerData.java` |  |
+| `friend_visibility` | "server" \| "online" \| "hidden" | **plugin** `PlayerData.java` | **plugin** `PlayerData.java` | **plugin** server |
+| `friend_requests` | boolean | **plugin** `PlayerData.java` | **plugin** `PlayerData.java` | **plugin** true |
+| `friend_notices` | "all" \| "invites" \| "off" | **plugin** `PlayerData.java` | **plugin** `PlayerData.java` | **plugin** all |
 | `legacy_pvp_rating` | int32 | **plugin** `PlayerData.java`<br>**bot** `account_merge_store.py` | **plugin** `PlayerData.java`<br>**bot** `account_merge_store.py` |  |
 | `hexed_rank` | int32 | **plugin** `PlayerData.java`<br>**bot** `account_merge_store.py` | **plugin** `PlayerData.java`<br>**bot** `store_mappers.py`<br>**web** `stats.ts` | **plugin** the first rank when out of range; **bot** 0; **web** sort key only |
 | `hexed_points` | int32 | **plugin** `PlayerData.java`<br>**bot** `account_merge_store.py` | **plugin** `PlayerData.java`<br>**bot** `store_mappers.py`, `account_merge_store.py`<br>**web** `stats.ts` | **bot** 0; **web** 0 |
@@ -165,9 +169,9 @@ One document per Mindustry UUID. The plugin saves a player with {$set: <every fi
 | `discord_username` | string | **plugin** `PlayerDataRepository.java`, `V12__ClearClosedAccountCredentials.java`<br>**bot** `account_merge_store.py` | **plugin** `PlayerData.java`<br>**bot** `store_mappers.py`, `account_merge_store.py` | **bot** None when blank |
 | `discord_linked_at` | integer | **plugin** `PlayerDataRepository.java`<br>**bot** `account_merge_store.py` | **plugin** `PlayerData.java`, `PlayerDataRepository.java`<br>**bot** `store_mappers.py`, `account_merge_store.py`<br>**web** `accounts.ts` | **plugin** 0; unlink matches 0 or missing; **bot** None when missing; **web** 0 |
 | `discord_link_generation` | int64 | **plugin** `PlayerDataRepository.java`<br>**bot** `account_merge_store.py` | **plugin** `PlayerDataRepository.java` |  |
-| `online` | boolean | **plugin** `PlayerData.java`, `PlayerDataRepository.java` | **plugin** `PlayerData.java`<br>**bot** `store_mappers.py`, `account_merge_store.py`<br>**web** `stats.ts`, `accounts.ts` | **bot** false; **web** false |
-| `online_since` | int64 | **plugin** `PlayerData.java`, `PlayerDataRepository.java` | **plugin** `PlayerData.java`<br>**bot** `store_mappers.py` |  |
-| `online_server` | string | **plugin** `PlayerData.java`, `PlayerDataRepository.java` | **plugin** `PlayerData.java`<br>**bot** `store_mappers.py`<br>**web** `stats.ts`, `accounts.ts` | **bot** None when blank; **web** ignored unless online |
+| `online` | boolean | **plugin** `PlayerData.java`, `PlayerPresenceRepository.java` | **plugin** `PlayerData.java`<br>**bot** `store_mappers.py`, `account_merge_store.py`<br>**web** `stats.ts`, `accounts.ts` | **bot** false; **web** false |
+| `online_since` | int64 | **plugin** `PlayerData.java`, `PlayerPresenceRepository.java` | **plugin** `PlayerData.java`<br>**bot** `store_mappers.py` |  |
+| `online_server` | string | **plugin** `PlayerData.java`, `PlayerPresenceRepository.java` | **plugin** `PlayerData.java`<br>**bot** `store_mappers.py`<br>**web** `stats.ts`, `accounts.ts` | **bot** None when blank; **web** ignored unless online |
 | `created_at` | int64 | **plugin** `ModelData.java` | **plugin** `ModelData.java`<br>**bot** `store_mappers.py`<br>**web** `stats.ts`, `applications.ts` | **web** created_model_time, then null |
 | `created_model_time` | never stored |  | **web** `stats.ts` |  |
 | `updated_at` | int64 | **plugin** `ModelData.java`, `PlayerDataRepository.java` | **plugin** `ModelData.java`<br>**bot** `store_mappers.py` |  |
@@ -307,3 +311,14 @@ No schema yet.
 - **web**: [`stats.ts`](../../web/src/lib/server/stats.ts)
 
 - The website only resolves map names by _id.
+
+## `friendships`
+
+No schema yet.
+
+- **plugin**: [`MongoFriendStore.java`](../../plugins/xcore/src/main/java/org/xcore/plugin/social/friends/MongoFriendStore.java)
+- **bot**: [`friendship_merge.py`](../../services/discord-bot/src/xcore_discord_bot/friendship_merge.py)
+
+- One document per pair of players: _id is '<uuid>|<uuid>' with the smaller uuid first, a and b the two uuids in that order, status 'pending' or 'accepted', requested_by the uuid that sent the request, created_at and accepted_at epoch milliseconds.
+- A pending request carries expires_at, a date; a TTL index partial on status 'pending' removes it. An accepted friendship has no expires_at.
+- Only the plugin creates and changes friendships. The bot's account merge moves the closed account's documents to the surviving one, as merges/README.md defines it.

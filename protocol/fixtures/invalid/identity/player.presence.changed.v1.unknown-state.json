@@ -1,0 +1,10 @@
+{
+  "messageType": "player.presence.changed",
+  "messageVersion": 1,
+  "playerUuid": "player-uuid-123",
+  "playerPid": 42,
+  "playerName": "[gold]Hero[]",
+  "server": "attack",
+  "state": "away",
+  "showServer": true
+}

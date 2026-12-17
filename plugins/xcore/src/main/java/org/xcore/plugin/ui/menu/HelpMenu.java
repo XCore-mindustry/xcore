@@ -43,7 +43,8 @@ public class HelpMenu extends Menu {
     );
     private static final Set<String> SOCIAL_COMMANDS = Set.of(
             "msg", "m", "tell", "whisper", "r", "reply", "profile", "p",
-            "settings", "badge", "badges", "ignore", "unignore", "discord", "t", "team", "g", "global"
+            "settings", "badge", "badges", "ignore", "unignore", "discord", "t", "team", "g", "global",
+            "friends", "f", "friend", "join", "follow", "invite"
     );
     private static final Set<String> GAME_COMMANDS = Set.of(
             "hub", "servers", "play", "maps", "map", "nominate", "sync",

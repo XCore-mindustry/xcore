@@ -1,0 +1,1 @@
+{"_id": "uuid-cat|uuid-target", "a": "uuid-cat", "b": "uuid-target", "status": "pending", "requested_by": "uuid-cat", "created_at": {"$numberLong": "1700000500000"}, "expires_at": {"$date": "2099-01-01T00:00:00Z"}}

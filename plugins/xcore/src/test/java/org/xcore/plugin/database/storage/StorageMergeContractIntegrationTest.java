@@ -29,6 +29,7 @@ import org.xcore.plugin.localization.TranslatorLanguagesProvider;
 import org.xcore.plugin.permission.grant.MongoGrantStore;
 import org.xcore.plugin.service.AccountMergeService;
 import org.xcore.plugin.service.AccountMergeServiceFixture;
+import org.xcore.plugin.social.friends.MongoFriendStore;
 import org.xcore.plugin.service.FindService;
 import org.xcore.plugin.service.stats.PlayerTotalsStore;
 
@@ -152,6 +153,7 @@ class StorageMergeContractIntegrationTest {
         fixture.bans = bans.build();
         fixture.mutes = mutes.build();
         fixture.grants = new MongoGrantStore(database, secrets);
+        fixture.friends = new MongoFriendStore(database, secrets);
         fixture.find = new FindService(fixture.sessions, players, mock(TranslatorLanguagesProvider.class));
         fixture.config = config;
         return fixture.build();

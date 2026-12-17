@@ -58,6 +58,9 @@ class PlayerDataDocumentContractTest {
         player.deviceTokens = Map.of("token-hash", 1800000000000L);
         player.language = "uk";
         player.translatorLanguage = "en";
+        player.friendVisibility = "online";
+        player.friendRequests = false;
+        player.friendNotices = "invites";
         player.globalChatVisible = false;
         player.discordRelayVisible = false;
         player.legacyPvpRating = 1500;

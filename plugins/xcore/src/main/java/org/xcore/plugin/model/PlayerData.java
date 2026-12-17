@@ -75,6 +75,15 @@ public class PlayerData extends ModelData {
     @Builder.Default public Map<String, Boolean> mapVotes = new HashMap<>();
     @BsonProperty("blocked_private_uuids")
     @Builder.Default public Set<String> blockedPrivateUuids = new HashSet<>();
+    /** What friends see of this player: {@code server}, {@code online} or {@code hidden}. */
+    @BsonProperty("friend_visibility")
+    @Builder.Default public String friendVisibility = "server";
+    /** Whether other players may send this player friend requests. */
+    @BsonProperty("friend_requests")
+    @Builder.Default public Boolean friendRequests = true;
+    /** Which friend notices this player gets: {@code all}, {@code invites} or {@code off}. */
+    @BsonProperty("friend_notices")
+    @Builder.Default public String friendNotices = "all";
     @BsonProperty("unlocked_badges")
     @Builder.Default public Set<String> unlockedBadges = new HashSet<>();
     @BsonProperty("active_badge")

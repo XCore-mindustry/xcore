@@ -299,6 +299,135 @@ class PlayerCustomNicknameChangedCommandV1:
         return payload
 
 @dataclass(frozen=True, slots=True)
+class PlayerFriendInviteV1:
+    fromUuid: str
+    fromPid: int
+    fromName: str
+    toUuid: str
+    server: str
+
+    MESSAGE_TYPE: ClassVar[str] = 'player.friend-invite'
+    MESSAGE_VERSION: ClassVar[int] = 1
+    def __post_init__(self) -> None:
+        _expect_str(self.fromUuid, 'fromUuid')
+        if len(self.fromUuid) < 1:
+            raise ValueError("fromUuid is too short")
+        _expect_int(self.fromPid, 'fromPid')
+        if self.fromPid < 1:
+            raise ValueError("fromPid must be >= 1")
+        _expect_str(self.fromName, 'fromName')
+        if len(self.fromName) < 1:
+            raise ValueError("fromName is too short")
+        _expect_str(self.toUuid, 'toUuid')
+        if len(self.toUuid) < 1:
+            raise ValueError("toUuid is too short")
+        _expect_str(self.server, 'server')
+        if len(self.server) < 1:
+            raise ValueError("server is too short")
+
+    @classmethod
+    def from_payload(cls, payload: Mapping[str, Any]) -> "PlayerFriendInviteV1":
+        mapping = _expect_mapping(payload, "PlayerFriendInviteV1")
+        _expect_exact_keys(
+            mapping,
+            required=frozenset(('messageType', 'messageVersion', 'fromUuid', 'fromPid', 'fromName', 'toUuid', 'server')),
+            allowed=frozenset(('messageType', 'messageVersion', 'fromUuid', 'fromPid', 'fromName', 'toUuid', 'server')),
+            model_name="PlayerFriendInviteV1",
+        )
+        if mapping['messageType'] != cls.MESSAGE_TYPE:
+            raise ValueError('messageType' + " must equal " + repr(cls.MESSAGE_TYPE))
+        if mapping['messageVersion'] != cls.MESSAGE_VERSION:
+            raise ValueError('messageVersion' + " must equal " + repr(cls.MESSAGE_VERSION))
+        return cls(
+            fromUuid=_expect_str(mapping['fromUuid'], 'fromUuid'),
+            fromPid=_expect_int(mapping['fromPid'], 'fromPid'),
+            fromName=_expect_str(mapping['fromName'], 'fromName'),
+            toUuid=_expect_str(mapping['toUuid'], 'toUuid'),
+            server=_expect_str(mapping['server'], 'server'),
+        )
+
+    def to_payload(self) -> dict[str, Any]:
+        payload: dict[str, Any] = {
+            'messageType': self.MESSAGE_TYPE,
+            'messageVersion': self.MESSAGE_VERSION,
+        }
+        payload['fromUuid'] = self.fromUuid
+        payload['fromPid'] = self.fromPid
+        payload['fromName'] = self.fromName
+        payload['toUuid'] = self.toUuid
+        payload['server'] = self.server
+        return payload
+
+class PlayerFriendshipChangedV1Change(StrEnum):
+    REQUESTED = 'requested'
+    ACCEPTED = 'accepted'
+    REMOVED = 'removed'
+
+@dataclass(frozen=True, slots=True)
+class PlayerFriendshipChangedV1:
+    actorUuid: str
+    actorPid: int
+    actorName: str
+    targetUuid: str
+    change: PlayerFriendshipChangedV1Change
+    server: str
+
+    MESSAGE_TYPE: ClassVar[str] = 'player.friendship.changed'
+    MESSAGE_VERSION: ClassVar[int] = 1
+    def __post_init__(self) -> None:
+        _expect_str(self.actorUuid, 'actorUuid')
+        if len(self.actorUuid) < 1:
+            raise ValueError("actorUuid is too short")
+        _expect_int(self.actorPid, 'actorPid')
+        if self.actorPid < 1:
+            raise ValueError("actorPid must be >= 1")
+        _expect_str(self.actorName, 'actorName')
+        if len(self.actorName) < 1:
+            raise ValueError("actorName is too short")
+        _expect_str(self.targetUuid, 'targetUuid')
+        if len(self.targetUuid) < 1:
+            raise ValueError("targetUuid is too short")
+        _expect_instance(self.change, 'change', PlayerFriendshipChangedV1Change)
+        _expect_str(self.server, 'server')
+        if len(self.server) < 1:
+            raise ValueError("server is too short")
+
+    @classmethod
+    def from_payload(cls, payload: Mapping[str, Any]) -> "PlayerFriendshipChangedV1":
+        mapping = _expect_mapping(payload, "PlayerFriendshipChangedV1")
+        _expect_exact_keys(
+            mapping,
+            required=frozenset(('messageType', 'messageVersion', 'actorUuid', 'actorPid', 'actorName', 'targetUuid', 'change', 'server')),
+            allowed=frozenset(('messageType', 'messageVersion', 'actorUuid', 'actorPid', 'actorName', 'targetUuid', 'change', 'server')),
+            model_name="PlayerFriendshipChangedV1",
+        )
+        if mapping['messageType'] != cls.MESSAGE_TYPE:
+            raise ValueError('messageType' + " must equal " + repr(cls.MESSAGE_TYPE))
+        if mapping['messageVersion'] != cls.MESSAGE_VERSION:
+            raise ValueError('messageVersion' + " must equal " + repr(cls.MESSAGE_VERSION))
+        return cls(
+            actorUuid=_expect_str(mapping['actorUuid'], 'actorUuid'),
+            actorPid=_expect_int(mapping['actorPid'], 'actorPid'),
+            actorName=_expect_str(mapping['actorName'], 'actorName'),
+            targetUuid=_expect_str(mapping['targetUuid'], 'targetUuid'),
+            change=_expect_enum(mapping['change'], 'change', PlayerFriendshipChangedV1Change),
+            server=_expect_str(mapping['server'], 'server'),
+        )
+
+    def to_payload(self) -> dict[str, Any]:
+        payload: dict[str, Any] = {
+            'messageType': self.MESSAGE_TYPE,
+            'messageVersion': self.MESSAGE_VERSION,
+        }
+        payload['actorUuid'] = self.actorUuid
+        payload['actorPid'] = self.actorPid
+        payload['actorName'] = self.actorName
+        payload['targetUuid'] = self.targetUuid
+        payload['change'] = str(self.change)
+        payload['server'] = self.server
+        return payload
+
+@dataclass(frozen=True, slots=True)
 class PlayerJoinLeaveV1:
     playerName: str
     server: str
@@ -344,10 +473,89 @@ class PlayerJoinLeaveV1:
         payload['joined'] = self.joined
         return payload
 
+class PlayerPresenceChangedV1State(StrEnum):
+    ONLINE = 'online'
+    MOVED = 'moved'
+
+@dataclass(frozen=True, slots=True)
+class PlayerPresenceChangedV1:
+    playerUuid: str
+    playerPid: int
+    playerName: str
+    server: str
+    state: PlayerPresenceChangedV1State
+    showServer: bool
+    previousServer: str | None = None
+
+    MESSAGE_TYPE: ClassVar[str] = 'player.presence.changed'
+    MESSAGE_VERSION: ClassVar[int] = 1
+    def __post_init__(self) -> None:
+        _expect_str(self.playerUuid, 'playerUuid')
+        if len(self.playerUuid) < 1:
+            raise ValueError("playerUuid is too short")
+        _expect_int(self.playerPid, 'playerPid')
+        if self.playerPid < 1:
+            raise ValueError("playerPid must be >= 1")
+        _expect_str(self.playerName, 'playerName')
+        if len(self.playerName) < 1:
+            raise ValueError("playerName is too short")
+        _expect_str(self.server, 'server')
+        if len(self.server) < 1:
+            raise ValueError("server is too short")
+        _expect_instance(self.state, 'state', PlayerPresenceChangedV1State)
+        if self.previousServer is not None:
+            _expect_str(self.previousServer, 'previousServer')
+            if len(self.previousServer) < 1:
+                raise ValueError("previousServer is too short")
+        _expect_bool(self.showServer, 'showServer')
+
+    @classmethod
+    def from_payload(cls, payload: Mapping[str, Any]) -> "PlayerPresenceChangedV1":
+        mapping = _expect_mapping(payload, "PlayerPresenceChangedV1")
+        _expect_exact_keys(
+            mapping,
+            required=frozenset(('messageType', 'messageVersion', 'playerUuid', 'playerPid', 'playerName', 'server', 'state', 'showServer')),
+            allowed=frozenset(('messageType', 'messageVersion', 'playerUuid', 'playerPid', 'playerName', 'server', 'state', 'previousServer', 'showServer')),
+            model_name="PlayerPresenceChangedV1",
+        )
+        if mapping['messageType'] != cls.MESSAGE_TYPE:
+            raise ValueError('messageType' + " must equal " + repr(cls.MESSAGE_TYPE))
+        if mapping['messageVersion'] != cls.MESSAGE_VERSION:
+            raise ValueError('messageVersion' + " must equal " + repr(cls.MESSAGE_VERSION))
+        return cls(
+            playerUuid=_expect_str(mapping['playerUuid'], 'playerUuid'),
+            playerPid=_expect_int(mapping['playerPid'], 'playerPid'),
+            playerName=_expect_str(mapping['playerName'], 'playerName'),
+            server=_expect_str(mapping['server'], 'server'),
+            state=_expect_enum(mapping['state'], 'state', PlayerPresenceChangedV1State),
+            previousServer=(_expect_str(mapping['previousServer'], 'previousServer') if 'previousServer' in mapping else None),
+            showServer=_expect_bool(mapping['showServer'], 'showServer'),
+        )
+
+    def to_payload(self) -> dict[str, Any]:
+        payload: dict[str, Any] = {
+            'messageType': self.MESSAGE_TYPE,
+            'messageVersion': self.MESSAGE_VERSION,
+        }
+        payload['playerUuid'] = self.playerUuid
+        payload['playerPid'] = self.playerPid
+        payload['playerName'] = self.playerName
+        payload['server'] = self.server
+        payload['state'] = str(self.state)
+        if self.previousServer is not None:
+            payload['previousServer'] = self.previousServer
+        payload['showServer'] = self.showServer
+        return payload
+
 __all__ = [
     "PlayerActiveBadgeChangedCommandV1",
     "PlayerBadgeInventoryChangedCommandV1",
     "PlayerBadgeSymbolColorModeChangedCommandV1",
     "PlayerCustomNicknameChangedCommandV1",
+    "PlayerFriendInviteV1",
+    "PlayerFriendshipChangedV1",
     "PlayerJoinLeaveV1",
+    "PlayerPresenceChangedV1",
+    "PlayerFriendshipChangedV1Change",
+    "PlayerPresenceChangedV1State",
 ]

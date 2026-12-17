@@ -99,6 +99,19 @@ grants but no password took the first password typed into `/login`; it now needs
 from `perm user <player> enroll`. Migration V13 emptied the grants that merges before 5.11.0 left
 behind.
 
+### `friendships`
+
+Each document is one pair of players (`_id` is `<uuid>|<uuid>`, the smaller first).
+
+- Every document with the source is deleted.
+- The one between the source and the target is not replaced: the two are one account now.
+- A pending request whose `expires_at` has passed is not replaced either.
+- Each other one is written again for the target: `_id`, `a` and `b` name the target instead of
+  the source, `requested_by` becomes the target's uuid if it was the source's, and every other
+  field is kept.
+- If the target already has a document with the same player, a friendship (`status: "accepted"`)
+  replaces a request, and otherwise the target's own document stays.
+
 ### Not part of the shared result
 
 These are listed in `compare.json`:

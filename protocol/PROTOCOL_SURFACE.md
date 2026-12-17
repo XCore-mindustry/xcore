@@ -4,10 +4,10 @@
 
 ## Overview
 
-- **Protocol Version:** 0.20.0
+- **Protocol Version:** 0.21.0
 - **Message Families:** 11
-- **Total Messages:** 75
-- **Total Routes:** 54
+- **Total Messages:** 78
+- **Total Routes:** 57
 - **Shared Types:** 25
 - **Envelope Schemas:** 6
 
@@ -103,7 +103,10 @@
 | `PlayerBadgeInventoryChangedCommandV1` | `urn:xcore:protocol:messages:chat:player.badge-inventory.changed.command:v1` | required: messageType, messageVersion, playerUuid, activeBadge, unlockedBadges, server |
 | `PlayerBadgeSymbolColorModeChangedCommandV1` | `urn:xcore:protocol:messages:chat:player.badge-symbol-color-mode.changed.command:v1` | required: messageType, messageVersion, playerUuid, badgeSymbolColorMode, server |
 | `PlayerCustomNicknameChangedCommandV1` | `urn:xcore:protocol:messages:chat:player.custom-nickname.changed.command:v1` | required: messageType, messageVersion, playerUuid, customNickname, server |
+| `PlayerFriendInviteV1` | `urn:xcore:protocol:messages:identity:player.friend-invite:v1` | required: messageType, messageVersion, fromUuid, fromPid, fromName, toUuid, server |
+| `PlayerFriendshipChangedV1` | `urn:xcore:protocol:messages:identity:player.friendship.changed:v1` | required: messageType, messageVersion, actorUuid, actorPid, actorName, targetUuid, change, server |
 | `PlayerJoinLeaveV1` | `urn:xcore:protocol:messages:chat:player.join-leave:v1` | required: messageType, messageVersion, playerName, server, joined |
+| `PlayerPresenceChangedV1` | `urn:xcore:protocol:messages:identity:player.presence.changed:v1` | required: messageType, messageVersion, playerUuid, playerPid, playerName, server, state, showServer; optional: previousServer |
 
 ## Server Messages
 
@@ -209,6 +212,9 @@
 | `PlayerActiveBadgeChangedCommandV1` | command | xcore:cmd:player-active-badge:{server} | 120000ms | False | `—` |
 | `PlayerBadgeInventoryChangedCommandV1` | command | xcore:cmd:player-badge-inventory:{server} | 120000ms | False | `—` |
 | `PlayerBadgeSymbolColorModeChangedCommandV1` | command | xcore:cmd:player-badge-symbol-color-mode:{server} | 120000ms | False | `—` |
+| `PlayerPresenceChangedV1` | event | xcore:evt:player:presence | 30000ms | False | `—` |
+| `PlayerFriendshipChangedV1` | event | xcore:evt:player:friendship | 60000ms | False | `—` |
+| `PlayerFriendInviteV1` | event | xcore:evt:player:friend-invite | 60000ms | False | `—` |
 | `ServerActionV1` | event | xcore:evt:server:action | 60000ms | True | `—` |
 | `ServerCommandExecuteCommandV1` | command | xcore:cmd:execute-command:broadcast | 120000ms | False | `—` |
 | `PlayerDataCacheReloadCommandV1` | command | xcore:cmd:reload-cache:{server} | 120000ms | False | `—` |

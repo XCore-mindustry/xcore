@@ -12,6 +12,8 @@ import org.xcore.plugin.permission.grant.InMemoryGrantStore;
 import org.xcore.plugin.rating.ladder.LadderService;
 import org.xcore.plugin.service.moderation.AuditService;
 import org.xcore.plugin.session.SessionService;
+import org.xcore.plugin.social.friends.FriendStore;
+import org.xcore.plugin.social.friends.InMemoryFriendStore;
 
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -28,6 +30,7 @@ public final class AccountMergeServiceFixture {
     public BanDataRepository bans = mock(BanDataRepository.class);
     public MuteDataRepository mutes = mock(MuteDataRepository.class);
     public GrantStore grants = new InMemoryGrantStore();
+    public FriendStore friends = new InMemoryFriendStore();
     public AuditService audit = mock(AuditService.class);
     public SessionService sessions = mock(SessionService.class);
     public PlayerDisplayService display = mock(PlayerDisplayService.class);
@@ -38,7 +41,7 @@ public final class AccountMergeServiceFixture {
     public TomlXcoreConfig config = new TomlXcoreConfig();
 
     public AccountMergeService build() {
-        var transaction = new AccountMergeTransaction(mongo, players, games, bans, mutes, grants, audit, ladder, config);
+        var transaction = new AccountMergeTransaction(mongo, players, games, bans, mutes, grants, friends, audit, ladder, config);
         var refresh = new AccountMergeRefresh(sessions, display, network, topMenuCache, ladder, config);
         return new AccountMergeService(players, find, transaction, refresh);
     }

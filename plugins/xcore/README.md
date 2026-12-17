@@ -28,6 +28,7 @@ Multifunctional plugin for XCore Mindustry servers. Provides player profiles, cr
 - Discord linking with one-time codes (`/discord link`, `/discord status`, `/discord unlink`).
 - Private messaging with inbox, reply, and block/unblock flows (`/msg`, `/reply`, `/inbox`).
 - Server network browser (`/servers`, `/hub`).
+- Friends across the network: requests, who is online and where, joining a friend's server and inviting friends to yours, with per-player privacy (`/friends`, `/friend`, `/join`, `/invite`).
 
 ### Maps & Voting
 - Map reputation system (`/like`, `/dislike`).
@@ -155,6 +156,10 @@ For local development, `./dev up xcore` at the repository root builds the plugin
 | `/inbox blocked` | Show blocked players. |
 | `/inbox block <id>` | Block a player. |
 | `/inbox unblock <id>` | Unblock a player. |
+| `/friends` `/f` | Open your friends: who is online and where, requests, and what friends see of you. |
+| `/friend add\|remove\|accept\|deny\|cancel <player>` | Send, answer or take back a friend request, or remove a friend. `<player>` is a name, `#id` or `@username`. |
+| `/join <player>` `/follow` | Move to the server a friend is playing on, if they show it. |
+| `/invite <player>` | Ask a friend on another server to come to yours (once a minute per friend). |
 | `/perm me` | Show the roles you hold on this server. |
 | `/login <password>` | Log in as staff. Without a password set, it answers with how to get a setup code. |
 | `/staff-setup <code> <password>` | Set your first staff password with the code the console sent you. |

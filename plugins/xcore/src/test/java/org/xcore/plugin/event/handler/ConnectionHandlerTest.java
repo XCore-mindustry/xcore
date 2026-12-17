@@ -106,7 +106,7 @@ class ConnectionHandlerTest {
         verify(sessionService).registerLogin(eq(player), same(data));
         verify(observerService).restore(player);
         verify(playerDisplayService).refresh(session);
-        verify(sessionService).markOnline(data, "mini-pvp");
+        verify(fixture.presence).joined(session);
         verify(networkService).post(any(PlayerJoinLeaveV1.class));
     }
 
@@ -146,7 +146,7 @@ class ConnectionHandlerTest {
         // A session registered here would never be removed: onPlayerLeave already ran and
         // registerLogout found nothing to log out.
         verify(sessionService, never()).registerLogin(any(), any());
-        verify(sessionService, never()).markOnline(any(), any());
+        verify(fixture.presence, never()).joined(any());
         verifyNoInteractions(observerService, playerDisplayService);
         verify(networkService, never()).post(any());
     }
@@ -237,7 +237,7 @@ class ConnectionHandlerTest {
 
         assertThat(player.admin).isFalse();
         verify(observerService).restore(player);
-        verify(sessionService).markOnline(data, "mini-pvp");
+        verify(fixture.presence).joined(session);
         verify(sessionService).updateConnectionData(data, "2.2.2.2", "[#00000000][red]Renamed[]");
         verify(localization).send(eq("error-ip-changed"), anyMap());
         verify(playerDisplayService).refresh(session);
@@ -341,7 +341,7 @@ class ConnectionHandlerTest {
 
         handler.onPlayerLeave(new EventType.PlayerLeave(player));
 
-        verify(sessionService).markOffline(data);
+        verify(fixture.presence).left(data);
         verify(networkService).post(any(PlayerJoinLeaveV1.class));
     }
 

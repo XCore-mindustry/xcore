@@ -1,0 +1,10 @@
+{
+  "messageType": "player.friendship.changed",
+  "messageVersion": 1,
+  "actorUuid": "player-uuid-123",
+  "actorPid": 42,
+  "actorName": "[gold]Hero[]",
+  "targetUuid": "player-uuid-456",
+  "change": "requested",
+  "server": "mini-pvp"
+}

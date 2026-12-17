@@ -1,13 +1,11 @@
 package org.xcore.plugin.ui.menu;
 
-import arc.util.Log;
-import com.ospx.flubundle.Bundle;
-import mindustry.gen.Call;
 import mindustry.gen.Iconc;
 import mindustry.ui.builder.MenuResult;
 import org.xcore.plugin.service.ServerRegistryService;
 import org.xcore.plugin.service.ServerRegistryService.Category;
 import org.xcore.plugin.service.ServerRegistryService.ServerStatus;
+import org.xcore.plugin.service.ServerTransferService;
 import org.xcore.plugin.session.Session;
 import org.xcore.plugin.ui.kit.Accent;
 import org.xcore.plugin.ui.kit.Kit;
@@ -23,8 +21,6 @@ import org.xcore.ui.runtime.UpdateResult;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
-import java.util.Optional;
 
 import static com.ospx.flubundle.Bundle.args;
 import static org.xcore.plugin.ui.kit.Kit.GAP;
@@ -40,10 +36,12 @@ public class ServerSelectorUiController implements UiController<ServerSelectorUi
     private static final float REFRESH_WIDTH = 200f;
 
     private final ServerRegistryService registryService;
+    private final ServerTransferService transfers;
     private final Session session;
 
-    public ServerSelectorUiController(ServerRegistryService registryService, Session session) {
+    public ServerSelectorUiController(ServerRegistryService registryService, ServerTransferService transfers, Session session) {
         this.registryService = registryService;
+        this.transfers = transfers;
         this.session = session;
     }
 
@@ -286,42 +284,17 @@ public class ServerSelectorUiController implements UiController<ServerSelectorUi
 
     private record ConnectionAttempt(boolean transferred, String feedback) {}
 
-    private ConnectionAttempt rejected(String key, Map<String, Object> arguments) {
-        session.locale().send(key, arguments);
-        return new ConnectionAttempt(false, t(session, key, arguments));
-    }
-
     private ConnectionAttempt handleConnect(String serverId) {
         if (session == null || session.player == null) {
             return new ConnectionAttempt(false, "");
         }
 
-        Optional<ServerStatus> opt = registryService.findServer(serverId);
-        if (opt.isEmpty()) {
-            return rejected("player-servers-not-found", Bundle.args("server", serverId));
+        ServerTransferService.Check check = transfers.transfer(session, serverId);
+        if (check.allowed()) {
+            return new ConnectionAttempt(session.player.con != null, "");
         }
-
-        ServerStatus target = opt.get();
-        if (target.isCurrent()) {
-            return rejected("player-servers-already-connected", Map.of());
-        }
-
-        if (!target.online()) {
-            return rejected("player-servers-offline", Bundle.args("server", target.template().name()));
-        }
-
-        boolean isAdmin = session.player.admin;
-        if (target.isFull() && !isAdmin) {
-            return rejected("player-servers-full", Bundle.args("server", target.template().name()));
-        }
-
-        if (session.player.con != null) {
-            session.locale().send("player-servers-transferring", Bundle.args("server", target.template().name()));
-            Log.info("Transferring player @ to @ (@:@)", session.player.plainName(), target.template().name(), target.host(), target.template().port());
-            Call.connect(session.player.con, target.host(), target.template().port());
-            return new ConnectionAttempt(true, "");
-        }
-        return new ConnectionAttempt(false, "");
+        session.locale().send(check.refusalKey(), check.refusalArgs());
+        return new ConnectionAttempt(false, t(session, check.refusalKey(), check.refusalArgs()));
     }
 
     private static final ActionRouter<ServerSelectorEvent> ACTIONS = ActionRouter.<ServerSelectorEvent>create()

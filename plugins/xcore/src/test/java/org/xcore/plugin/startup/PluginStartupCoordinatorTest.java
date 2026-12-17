@@ -7,7 +7,7 @@ import org.xcore.plugin.metrics.MainThreadMetricSampler;
 import org.xcore.plugin.metrics.MetricsService;
 import org.xcore.plugin.metrics.MetricsSnapshotPublisher;
 import org.xcore.plugin.service.AutoHostService;
-import org.xcore.plugin.session.SessionService;
+import org.xcore.plugin.social.presence.PresenceService;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.inOrder;
@@ -29,7 +29,7 @@ class PluginStartupCoordinatorTest {
         MainThreadMetricSampler mainThreadMetricSampler = mock(MainThreadMetricSampler.class);
         MetricsSnapshotPublisher metricsSnapshotPublisher = mock(MetricsSnapshotPublisher.class);
         AutoHostService autoHostService = mock(AutoHostService.class);
-        SessionService sessionService = mock(SessionService.class);
+        PresenceService presenceService = mock(PresenceService.class);
         when(migrationService.run()).thenReturn(true);
 
         PluginStartupCoordinator coordinator = new PluginStartupCoordinator(
@@ -40,7 +40,7 @@ class PluginStartupCoordinatorTest {
                 mainThreadMetricSampler,
                 metricsSnapshotPublisher,
                 autoHostService,
-                sessionService,
+                presenceService,
                 mock(MetricsService.class),
                 mock(org.xcore.plugin.service.map.MapEntities.class)
         );
@@ -48,9 +48,9 @@ class PluginStartupCoordinatorTest {
         boolean started = coordinator.start();
 
         assertThat(started).isTrue();
-        var startupOrder = inOrder(migrationService, mapDecayScheduler, mapSelectorInstaller, runtimeHookRegistrar, sessionService, autoHostService);
+        var startupOrder = inOrder(migrationService, mapDecayScheduler, mapSelectorInstaller, runtimeHookRegistrar, presenceService, autoHostService);
         startupOrder.verify(migrationService).run();
-        startupOrder.verify(sessionService).clearStalePresenceFlags();
+        startupOrder.verify(presenceService).clearStale();
         startupOrder.verify(mapDecayScheduler).initialize();
         startupOrder.verify(mapSelectorInstaller).install();
         startupOrder.verify(runtimeHookRegistrar).register();
@@ -67,7 +67,7 @@ class PluginStartupCoordinatorTest {
         MainThreadMetricSampler mainThreadMetricSampler = mock(MainThreadMetricSampler.class);
         MetricsSnapshotPublisher metricsSnapshotPublisher = mock(MetricsSnapshotPublisher.class);
         AutoHostService autoHostService = mock(AutoHostService.class);
-        SessionService sessionService = mock(SessionService.class);
+        PresenceService presenceService = mock(PresenceService.class);
         when(migrationService.run()).thenReturn(false);
 
         PluginStartupCoordinator coordinator = new PluginStartupCoordinator(
@@ -78,7 +78,7 @@ class PluginStartupCoordinatorTest {
                 mainThreadMetricSampler,
                 metricsSnapshotPublisher,
                 autoHostService,
-                sessionService,
+                presenceService,
                 mock(MetricsService.class),
                 mock(org.xcore.plugin.service.map.MapEntities.class)
         );
@@ -86,7 +86,7 @@ class PluginStartupCoordinatorTest {
         boolean started = coordinator.start();
 
         assertThat(started).isFalse();
-        verifyNoInteractions(mapDecayScheduler, mapSelectorInstaller, runtimeHookRegistrar, autoHostService, sessionService);
+        verifyNoInteractions(mapDecayScheduler, mapSelectorInstaller, runtimeHookRegistrar, autoHostService, presenceService);
     }
 
     @Test
@@ -99,7 +99,7 @@ class PluginStartupCoordinatorTest {
         MainThreadMetricSampler mainThreadMetricSampler = mock(MainThreadMetricSampler.class);
         MetricsSnapshotPublisher metricsSnapshotPublisher = mock(MetricsSnapshotPublisher.class);
         AutoHostService autoHostService = mock(AutoHostService.class);
-        SessionService sessionService = mock(SessionService.class);
+        PresenceService presenceService = mock(PresenceService.class);
         when(migrationService.run()).thenReturn(true);
 
         PluginStartupCoordinator coordinator = new PluginStartupCoordinator(
@@ -110,7 +110,7 @@ class PluginStartupCoordinatorTest {
                 mainThreadMetricSampler,
                 metricsSnapshotPublisher,
                 autoHostService,
-                sessionService,
+                presenceService,
                 mock(MetricsService.class),
                 mock(org.xcore.plugin.service.map.MapEntities.class)
         );
@@ -119,7 +119,7 @@ class PluginStartupCoordinatorTest {
 
         assertThat(started).isTrue();
         verify(migrationService, times(1)).run();
-        verify(sessionService, times(1)).clearStalePresenceFlags();
+        verify(presenceService, times(1)).clearStale();
         verify(mapDecayScheduler, times(1)).initialize();
         verify(mapSelectorInstaller, times(1)).install();
         verify(runtimeHookRegistrar, times(1)).register();

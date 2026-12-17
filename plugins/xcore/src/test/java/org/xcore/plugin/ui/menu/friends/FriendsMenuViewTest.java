@@ -1,0 +1,191 @@
+package org.xcore.plugin.ui.menu.friends;
+
+import com.ospx.flubundle.Bundle;
+import mindustry.gen.Player;
+import mindustry.net.NetConnection;
+import mindustry.ui.builder.MenuResult;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.xcore.plugin.concurrent.Async;
+import org.xcore.plugin.concurrent.InlineStorageExecutor;
+import org.xcore.plugin.model.PlayerData;
+import org.xcore.plugin.service.ServerRegistryService.Category;
+import org.xcore.plugin.service.ServerRegistryService.ServerStatus;
+import org.xcore.plugin.service.ServerRegistryService.ServerTemplate;
+import org.xcore.plugin.service.ServerTransferService.Check;
+import org.xcore.plugin.session.Session;
+import org.xcore.plugin.session.SessionFixture;
+import org.xcore.plugin.social.friends.FriendActions;
+import org.xcore.plugin.social.friends.FriendActions.Outcome;
+import org.xcore.plugin.social.friends.Notices;
+import org.xcore.plugin.social.presence.Presence;
+import org.xcore.plugin.social.presence.Visibility;
+import org.xcore.plugin.ui.kit.LayoutAssert;
+import org.xcore.plugin.ui.kit.Screen;
+import org.xcore.plugin.ui.menu.friends.FriendsModel.Request;
+import org.xcore.plugin.ui.menu.friends.FriendsModel.Settings;
+import org.xcore.plugin.ui.menu.friends.FriendsModel.Tab;
+import org.xcore.plugin.ui.menu.friends.FriendsUiController.FriendsEvent;
+import org.xcore.ui.VNode;
+import org.xcore.ui.runtime.ControllerContext;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
+class FriendsMenuViewTest {
+
+    private static final long NOW = 1_800_000_000_000L;
+    private static final Clock CLOCK = Clock.fixed(Instant.ofEpochMilli(NOW), ZoneOffset.UTC);
+
+    private final ServerStatus pvp = status("pvp", "PvP Arena", 10, 12);
+    private final ServerStatus full = status("hexed", "Hexed", 16, 16);
+    private final FriendActions actions = mock(FriendActions.class);
+    private Session session;
+    private FriendsView view;
+    private FriendsUiController controller;
+
+    @BeforeEach
+    void setUp() {
+        Player player = Player.create();
+        player.con = mock(NetConnection.class);
+        PlayerData data = new PlayerData("uuid-viewer", true);
+        data.nickname = "Viewer";
+        session = SessionFixture.withBundle(mock(Bundle.class), player, data, null);
+        session.localization = LayoutAssert.localization("en");
+        view = new FriendsView(CLOCK);
+        controller = new FriendsUiController(mock(FriendsMenu.class), actions, view,
+                new Async(InlineStorageExecutor.create(), Runnable::run), session);
+    }
+
+    @Test
+    void aRowShowsOnlyWhatTheFriendLetsBeSeen() {
+        PlayerData ann = player("uuid-ann", 1, "Ann");
+        ann.editModelTime = NOW - 3_600_000L;
+
+        FriendRow offline = FriendRow.of(ann, null, "hub", name -> Optional.empty(), name -> null);
+        assertThat(offline.where()).isEqualTo(FriendRow.Where.OFFLINE);
+        assertThat(offline.seenAt()).isEqualTo(NOW - 3_600_000L);
+
+        ann.friendVisibility = "hidden";
+        assertThat(FriendRow.of(ann, null, "hub", name -> Optional.empty(), name -> null).seenAt()).isZero();
+
+        FriendRow online = FriendRow.of(ann, new Presence(ann.uuid, 1, "pvp", 1L, Visibility.ONLINE), "hub",
+                name -> Optional.of(pvp), name -> new Check.Allowed(pvp));
+        assertThat(online.where()).isEqualTo(FriendRow.Where.ONLINE);
+        assertThat(online.serverName()).isEmpty();
+        assertThat(online.join()).isNull();
+
+        FriendRow elsewhere = FriendRow.of(ann, new Presence(ann.uuid, 1, "pvp", 1L, Visibility.SERVER), "hub",
+                name -> Optional.of(pvp), name -> new Check.Allowed(pvp));
+        assertThat(elsewhere.where()).isEqualTo(FriendRow.Where.ELSEWHERE);
+        assertThat(elsewhere.serverName()).isEqualTo("PvP Arena");
+        assertThat(elsewhere.detail()).contains("10/12");
+
+        FriendRow here = FriendRow.of(ann, new Presence(ann.uuid, 1, "HUB", 1L, Visibility.SERVER), "hub",
+                name -> Optional.empty(), name -> null);
+        assertThat(here.where()).isEqualTo(FriendRow.Where.HERE);
+
+        assertThat(List.of(offline, elsewhere, online, here).stream().sorted(FriendRow.ORDER).map(FriendRow::where))
+                .containsExactly(FriendRow.Where.HERE, FriendRow.Where.ELSEWHERE, FriendRow.Where.ONLINE, FriendRow.Where.OFFLINE);
+    }
+
+    @Test
+    void everyTabIsLaidOutOnEveryScreenInEveryLanguage() {
+        FriendsModel model = model();
+        for (String language : LayoutAssert.LANGUAGES) {
+            session.localization = LayoutAssert.localization(language);
+            for (Tab tab : Tab.values()) {
+                FriendsModel shown = model.withTab(tab).withSelected("uuid-ann");
+                for (Screen screen : List.of(Screen.NARROW, Screen.SMALL)) {
+                    VNode window = view.window(shown, screen, session);
+                    LayoutAssert.assertLaidOut(window, screen);
+                    assertThat(LayoutAssert.allText(window)).doesNotContain("friends-menu-", "friends-time-");
+                }
+                LayoutAssert.assertFitsPacket(controller.render(shown), language + " " + tab);
+            }
+        }
+    }
+
+    @Test
+    void theSelectedFriendOffersWhatCanBeDone() {
+        FriendsModel model = model().withSelected("uuid-ann");
+        List<String> friends = LayoutAssert.actions(view.window(model, Screen.NARROW, session));
+        assertThat(friends).contains("action:join:uuid-ann", "action:invite:uuid-ann", "action:remove:uuid-ann",
+                "action:select:uuid-bob", "action:refresh");
+        assertThat(friends).doesNotContain("action:join:uuid-bob");
+
+        List<String> requests = LayoutAssert.actions(view.window(model.withTab(Tab.REQUESTS), Screen.NARROW, session));
+        assertThat(requests).contains("action:accept:uuid-cat", "action:decline:uuid-cat", "action:cancel:uuid-dan");
+
+        String offline = LayoutAssert.allText(view.window(model, Screen.NARROW, session));
+        assertThat(offline).contains("Seen 2 h ago").contains("PvP Arena");
+    }
+
+    @Test
+    void removingAFriendAsksFirst() {
+        FriendsModel model = model().withSelected("uuid-ann");
+        var context = mock(ControllerContext.class);
+
+        FriendsModel asked = controller.update(model, new FriendsEvent.Remove("uuid-ann"), context).model();
+        assertThat(asked.confirmRemove()).isEqualTo("uuid-ann");
+        assertThat(LayoutAssert.allText(view.window(asked, Screen.NARROW, session))).contains("Press again");
+        verifyNoInteractions(actions);
+
+        var removed = controller.update(asked, new FriendsEvent.Remove("uuid-ann"), context);
+        assertThat(removed.effects()).isNotEmpty();
+    }
+
+    @Test
+    void settingsAreSavedAtOnce() {
+        when(actions.setVisibility(session, Visibility.HIDDEN)).thenAnswer(i -> {
+            session.data.friendVisibility = "hidden";
+            return new Outcome(true, "friend-settings-saved", Map.of());
+        });
+        FriendsModel saved = controller.update(model(), new FriendsEvent.SetVisibility(Visibility.HIDDEN),
+                mock(ControllerContext.class)).model();
+        verify(actions).setVisibility(session, Visibility.HIDDEN);
+        assertThat(saved.settings().visibility()).isEqualTo(Visibility.HIDDEN);
+        assertThat(saved.feedback()).isEqualTo("[lime]Saved.");
+    }
+
+    @Test
+    void actionsAreParsedFromTheirIds() {
+        assertThat(controller.parseEvent(new MenuResult("action:tab:REQUESTS"))).isEqualTo(new FriendsEvent.SelectTab(Tab.REQUESTS));
+        assertThat(controller.parseEvent(new MenuResult("action:notices:off"))).isEqualTo(new FriendsEvent.SetNotices(Notices.OFF));
+        assertThat(controller.parseEvent(new MenuResult("action:requests:off"))).isEqualTo(new FriendsEvent.SetRequests(false));
+        assertThat(controller.parseEvent(new MenuResult("action:tab:NOPE"))).isNull();
+    }
+
+    private FriendsModel model() {
+        PlayerData ann = player("uuid-ann", 1, "Ann");
+        PlayerData bob = player("uuid-bob", 2, "Bob");
+        bob.editModelTime = NOW - 2 * 3_600_000L;
+        PlayerData eve = player("uuid-eve", 5, "Eve with a rather long nickname that will not fit");
+        FriendRow annRow = new FriendRow(ann, FriendRow.Where.ELSEWHERE, "PvP Arena", "pvp · Islands · 10/12", 0L, new Check.Allowed(pvp));
+        FriendRow eveRow = new FriendRow(eve, FriendRow.Where.ELSEWHERE, "Hexed", "hexed · 16/16", 0L, new Check.Full(full));
+        FriendRow bobRow = new FriendRow(bob, FriendRow.Where.OFFLINE, "", "", bob.editModelTime, null);
+        return new FriendsModel(Tab.FRIENDS, List.of(annRow, eveRow, bobRow),
+                List.of(new Request(player("uuid-cat", 3, "Cat"), NOW - 60_000L)),
+                List.of(new Request(player("uuid-dan", 4, "Dan"), NOW - 86_400_000L * 3)),
+                new Settings(Visibility.SERVER, true, Notices.ALL), null, null, null, false);
+    }
+
+    private static PlayerData player(String uuid, int pid, String name) {
+        return PlayerData.builder().uuid(uuid).pid(pid).nickname(name).build();
+    }
+
+    private static ServerStatus status(String id, String name, int online, int max) {
+        return new ServerStatus(new ServerTemplate(id, name, Category.PVP, "", "ffffff", "", 7000, max),
+                online, max, true, false, "", "Islands", null, id, 60, 10, "play.example", NOW);
+    }
+}

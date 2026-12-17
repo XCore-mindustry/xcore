@@ -10,6 +10,7 @@ import org.xcore.plugin.config.TomlXcoreConfig;
 import org.xcore.plugin.model.PlayerData;
 import org.xcore.plugin.service.NetworkService;
 import org.xcore.plugin.service.ServerRegistryService;
+import org.xcore.plugin.service.ServerTransferService;
 import org.xcore.plugin.service.ServerRegistryService.Category;
 import org.xcore.plugin.session.Session;
 import org.xcore.plugin.session.SessionFixture;
@@ -39,7 +40,7 @@ class ServerSelectorUiControllerTest {
         var registry = crowdedRegistry();
         MockPlayer player = world.addPlayer("Traveller", mindustry.game.Team.sharded);
         Session session = createTestSession("uuid-1", player.player());
-        var controller = new ServerSelectorUiController(registry, session);
+        var controller = new ServerSelectorUiController(registry, new ServerTransferService(registry), session);
         for (boolean admin : new boolean[]{false, true}) {
             session.player.admin = admin;
             session.data.admin = !admin;
@@ -121,7 +122,7 @@ class ServerSelectorUiControllerTest {
     void window_isLaidOutForEveryScreen() {
         ServerRegistryService registry = crowdedRegistry();
         Session session = createTestSession("uuid-1");
-        ServerSelectorUiController controller = new ServerSelectorUiController(registry, session);
+        ServerSelectorUiController controller = new ServerSelectorUiController(registry, new ServerTransferService(registry), session);
 
         for (String language : LayoutAssert.LANGUAGES) {
             session.localization = LayoutAssert.localization(language);
@@ -146,7 +147,7 @@ class ServerSelectorUiControllerTest {
         ServerRegistryService registry = crowdedRegistry();
         Session session = createTestSession("uuid-1");
         session.localization = LayoutAssert.localization("ru");
-        ServerSelectorUiController controller = new ServerSelectorUiController(registry, session);
+        ServerSelectorUiController controller = new ServerSelectorUiController(registry, new ServerTransferService(registry), session);
         var model = ServerSelectorUiController.createModel(registry, Category.ALL);
 
         for (Screen screen : Screen.ALL) {
@@ -170,7 +171,7 @@ class ServerSelectorUiControllerTest {
     void render_sendsOneWindowPerScreen() {
         ServerRegistryService registry = createRegistry();
         Session session = createTestSession("uuid-1");
-        ServerSelectorUiController controller = new ServerSelectorUiController(registry, session);
+        ServerSelectorUiController controller = new ServerSelectorUiController(registry, new ServerTransferService(registry), session);
         var model = ServerSelectorUiController.createModel(registry, Category.ALL);
 
         String dsl = LayoutAssert.dsl(controller.render(model));
@@ -183,7 +184,7 @@ class ServerSelectorUiControllerTest {
     void window_showsEmptyCategory() {
         ServerRegistryService registry = createRegistry();
         Session session = createTestSession("uuid-1");
-        ServerSelectorUiController controller = new ServerSelectorUiController(registry, session);
+        ServerSelectorUiController controller = new ServerSelectorUiController(registry, new ServerTransferService(registry), session);
         var model = new ServerSelectorUiController.ServerSelectorModel("none", Category.ALL, List.of(), 0, 0, 0);
 
         for (Screen screen : Screen.ALL) {
@@ -198,7 +199,7 @@ class ServerSelectorUiControllerTest {
     void selectCategory_rerenders() {
         ServerRegistryService registry = createRegistry();
         Session session = createTestSession("uuid-1");
-        ServerSelectorUiController controller = new ServerSelectorUiController(registry, session);
+        ServerSelectorUiController controller = new ServerSelectorUiController(registry, new ServerTransferService(registry), session);
         ServerSelectorUiController.ServerSelectorModel model = ServerSelectorUiController.createModel(registry, Category.ALL);
 
         ControllerContext ctx = mock(ControllerContext.class);
@@ -216,7 +217,7 @@ class ServerSelectorUiControllerTest {
     void refresh_rerenders() {
         ServerRegistryService registry = createRegistry();
         Session session = createTestSession("uuid-1");
-        ServerSelectorUiController controller = new ServerSelectorUiController(registry, session);
+        ServerSelectorUiController controller = new ServerSelectorUiController(registry, new ServerTransferService(registry), session);
         ServerSelectorUiController.ServerSelectorModel model = ServerSelectorUiController.createModel(registry, Category.ALL);
 
         ControllerContext ctx = mock(ControllerContext.class);
@@ -232,7 +233,7 @@ class ServerSelectorUiControllerTest {
     void close_closesThroughResult() {
         ServerRegistryService registry = createRegistry();
         Session session = createTestSession("uuid-1");
-        ServerSelectorUiController controller = new ServerSelectorUiController(registry, session);
+        ServerSelectorUiController controller = new ServerSelectorUiController(registry, new ServerTransferService(registry), session);
         ServerSelectorUiController.ServerSelectorModel model = ServerSelectorUiController.createModel(registry, Category.ALL);
 
         AtomicBoolean closed = new AtomicBoolean(false);
@@ -253,7 +254,7 @@ class ServerSelectorUiControllerTest {
     @DisplayName("parseEvent correctly routes actions and cancellations")
     void parseEvent_routesActions() {
         ServerRegistryService registry = createRegistry();
-        ServerSelectorUiController controller = new ServerSelectorUiController(registry, null);
+        ServerSelectorUiController controller = new ServerSelectorUiController(registry, new ServerTransferService(registry), null);
 
         var closeRes = new MenuResult("action:close");
         assertThat(controller.parseEvent(closeRes)).isInstanceOf(ServerSelectorUiController.ServerSelectorEvent.Close.class);
@@ -280,7 +281,7 @@ class ServerSelectorUiControllerTest {
         Player player = mock(Player.class);
         Session session = createTestSession("uuid-1", player);
 
-        ServerSelectorUiController controller = new ServerSelectorUiController(registry, session);
+        ServerSelectorUiController controller = new ServerSelectorUiController(registry, new ServerTransferService(registry), session);
         ServerSelectorUiController.ServerSelectorModel model = ServerSelectorUiController.createModel(registry, Category.ALL);
         ControllerContext ctx = mock(ControllerContext.class);
 
@@ -299,7 +300,7 @@ class ServerSelectorUiControllerTest {
         Player player = mock(Player.class);
         Session session = createTestSession("uuid-1", player);
 
-        ServerSelectorUiController controller = new ServerSelectorUiController(registry, session);
+        ServerSelectorUiController controller = new ServerSelectorUiController(registry, new ServerTransferService(registry), session);
         ServerSelectorUiController.ServerSelectorModel model = ServerSelectorUiController.createModel(registry, Category.ALL);
         ControllerContext ctx = mock(ControllerContext.class);
 
@@ -320,7 +321,7 @@ class ServerSelectorUiControllerTest {
         doReturn(java.util.Optional.of(offline)).when(registry).findServer("siege");
         Player player = mock(Player.class);
         Session session = createTestSession("uuid-1", player);
-        var controller = new ServerSelectorUiController(registry, session);
+        var controller = new ServerSelectorUiController(registry, new ServerTransferService(registry), session);
         var oldModel = ServerSelectorUiController.createModel(registry, Category.PVP);
         for (String target : List.of("hexedcore", "siege")) {
             ControllerContext ctx = mock(ControllerContext.class);
@@ -341,7 +342,7 @@ class ServerSelectorUiControllerTest {
         var registry = createRegistry();
         MockPlayer player = world.addPlayer("Traveller", mindustry.game.Team.sharded);
         Session session = createTestSession("uuid-1", player.player());
-        var controller = new ServerSelectorUiController(registry, session);
+        var controller = new ServerSelectorUiController(registry, new ServerTransferService(registry), session);
         ControllerContext ctx = mock(ControllerContext.class);
 
         var result = controller.update(ServerSelectorUiController.createModel(registry, Category.ALL),

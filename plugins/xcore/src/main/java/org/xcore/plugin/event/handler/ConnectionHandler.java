@@ -21,6 +21,7 @@ import org.xcore.plugin.service.map.MapVoteObserverService;
 import org.xcore.plugin.session.ObserverService;
 import org.xcore.plugin.session.Session;
 import org.xcore.plugin.session.SessionService;
+import org.xcore.plugin.social.presence.PresenceService;
 import org.xcore.plugin.vote.VoteService;
 
 import java.util.Objects;
@@ -37,6 +38,7 @@ public class ConnectionHandler {
     private final Async async;
     private final PermissionSessions permissionSessions;
     private final RecentPlayers recentPlayers;
+    private final PresenceService presence;
 
     private final ConnectionAnnouncements announcements;
     private final JoinNotifications notifications;
@@ -53,7 +55,8 @@ public class ConnectionHandler {
                              Async async,
                              PermissionSessions permissionSessions,
                              CaseNoticeService caseNotices,
-                             RecentPlayers recentPlayers) {
+                             RecentPlayers recentPlayers,
+                             PresenceService presence) {
         this.sessionService = sessionService;
         this.config = config;
         this.voteService = voteService;
@@ -63,6 +66,7 @@ public class ConnectionHandler {
         this.async = async;
         this.permissionSessions = permissionSessions;
         this.recentPlayers = recentPlayers;
+        this.presence = presence;
         announcements = new ConnectionAnnouncements(sessionService, network, config);
         notifications = new JoinNotifications(privateMessageService, caseNotices, secretsConfig);
     }
@@ -144,7 +148,7 @@ public class ConnectionHandler {
         notifications.welcome(player, locale, revokeAdmin);
 
         playerDisplayService.refresh(session);
-        sessionService.markOnline(data, config.server.name);
+        presence.joined(session);
 
         notifications.deliver(player, session, locale, join.firstJoin(), prepared.notifications());
         announcements.publish(player, data, true);
@@ -177,7 +181,7 @@ public class ConnectionHandler {
         voteService.handleLeave(player);
 
         if (data != null) {
-            sessionService.markOffline(data);
+            presence.left(data);
             announcements.publish(player, data, false);
         }
     }
