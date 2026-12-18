@@ -1,0 +1,9 @@
+{
+  "messageType": "moderation.alts.request",
+  "messageVersion": 1,
+  "server": "mini-pvp",
+  "requestId": "req-1",
+  "actor": {
+    "actorName": "moderator"
+  }
+}

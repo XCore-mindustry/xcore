@@ -206,6 +206,10 @@
     "map_entities": "plugin",
     "map_uploads": "plugin",
     "map_upload_history": "plugin",
-    "private_messages": "plugin"
+    "private_messages": "plugin",
+    "player_connections": "plugin",
+    "alt_marks": "plugin",
+    "evasion_flags": "plugin",
+    "alt_lookups": "plugin"
   }
 }

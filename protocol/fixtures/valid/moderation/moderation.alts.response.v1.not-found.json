@@ -1,0 +1,8 @@
+{
+  "messageType": "moderation.alts.response",
+  "messageVersion": 1,
+  "server": "mini-pvp",
+  "requestId": "req-1",
+  "status": "not_found",
+  "links": []
+}

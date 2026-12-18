@@ -4,11 +4,11 @@
 
 ## Overview
 
-- **Protocol Version:** 0.21.0
+- **Protocol Version:** 0.22.0
 - **Message Families:** 11
-- **Total Messages:** 78
-- **Total Routes:** 57
-- **Shared Types:** 25
+- **Total Messages:** 80
+- **Total Routes:** 58
+- **Shared Types:** 27
 - **Envelope Schemas:** 6
 
 ## Shared Types
@@ -16,6 +16,8 @@
 | Type | Fields |
 |------|--------|
 | `ActorRefV1` | required: actorName; optional: actorDiscordId, actorType |
+| `AltsAccountV1` | required: playerName, servers, firstSeenAt, lastSeenAt; optional: playerPid, mergedIntoPid, playTimeMinutes |
+| `AltsLinkV1` | required: account, strength, kinds; optional: deviceServers, sharedIps, banId, banExpiresAt, flagged |
 | `CaseBlockAreaV1` | required: x1, y1, x2, y2 |
 | `CaseBlockEntryV1` | required: block, built, destroyed |
 | `CaseBlockSummaryV1` | required: windowSeconds, built, destroyed, configured, truncated, topBlocks; optional: area, lastActionSecondsAgo |
@@ -142,6 +144,8 @@
 
 | Message | Schema File | Fields |
 |---------|-------------|--------|
+| `ModerationAltsRequestV1` | `urn:xcore:protocol:messages:moderation:moderation.alts.request:v1` | required: messageType, messageVersion, server, requestId, target, actor; optional: caseNumber, includeWeak |
+| `ModerationAltsResponseV1` | `urn:xcore:protocol:messages:moderation:moderation.alts.response:v1` | required: messageType, messageVersion, server, requestId, status, links; optional: subject, sharedIpsSkipped, truncated |
 | `ModerationAuditAppendedV1` | `urn:xcore:protocol:messages:moderation:moderation.audit.appended:v1` | required: messageType, messageVersion, entryType, target, actor, reason; optional: server, occurredAt, details |
 | `ModerationBanCreatedV1` | `urn:xcore:protocol:messages:moderation:moderation.ban.created:v1` | required: messageType, messageVersion, target, actor, reason; optional: expiration, server, occurredAt, banId |
 | `ModerationKickBannedCommandV1` | `urn:xcore:protocol:messages:moderation:moderation.kick-banned.command:v1` | required: messageType, messageVersion, target, server; optional: requestedAt |
@@ -233,6 +237,7 @@
 | `ModerationKickBannedCommandV1` | command | xcore:cmd:kick-banned:{server} | 120000ms | False | `—` |
 | `ModerationPardonCommandV1` | command | xcore:cmd:pardon-player:{server} | 120000ms | False | `—` |
 | `ModerationAuditAppendedV1` | event | xcore:evt:moderation:audit | 120000ms | True | `—` |
+| `ModerationAltsRequestV1` | rpc-request | xcore:rpc:req:{server} | 10000ms | False | `ModerationAltsResponseV1` |
 | `SentinelSubnetRulesInvalidatedV1` | event | xcore:evt:sentinel:subnet:invalidated | 60000ms | True | `—` |
 | `SentinelSubnetSweepCommandV1` | command | xcore:cmd:sentinel:subnet:sweep:broadcast | 60000ms | False | `—` |
 | `SentinelSubnetRulesCommandV1` | rpc-request | xcore:rpc:req:{targetServer} | 10000ms | False | `SentinelSubnetRulesResponseV1` |

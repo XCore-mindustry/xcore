@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:xcore:protocol:messages:moderation:moderation.alts.request:v1",
+  "title": "ModerationAltsRequestV1",
+  "description": "Asks a server for the accounts linked to one player in the connection ledger. Any server can answer: the ledger is shared. The server logs the lookup with the actor.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "messageType",
+    "messageVersion",
+    "server",
+    "requestId",
+    "target",
+    "actor"
+  ],
+  "properties": {
+    "messageType": {
+      "const": "moderation.alts.request"
+    },
+    "messageVersion": {
+      "const": 1
+    },
+    "server": {
+      "type": "string",
+      "minLength": 1
+    },
+    "requestId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "target": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The player as staff name them: #PID, UUID, @username or nickname."
+    },
+    "actor": {
+      "$ref": "urn:xcore:protocol:shared:types:actor-ref:v1",
+      "description": "Who asked; recorded in the lookup log."
+    },
+    "caseNumber": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "The case the lookup was made for, recorded in the lookup log."
+    },
+    "includeWeak": {
+      "type": "boolean",
+      "description": "Also return weak (same subnet) links."
+    }
+  }
+}

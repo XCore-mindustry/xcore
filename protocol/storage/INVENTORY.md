@@ -29,7 +29,7 @@ component check it. See [README.md](README.md) for how to change a shared docume
 | `settings` | — | plugin | plugin, bot, web |
 | `staff_activity` | — | plugin | bot |
 
-Used by one component only: `account_operation_receipts` (plugin), `admins` (plugin (legacy, read by V1)), `case_panels` (bot), `case_report_limits` (bot), `discord_season_posts` (bot), `discord_user_prefs` (bot), `events` (plugin), `map_entities` (plugin), `map_upload_history` (plugin), `map_uploads` (plugin), `private_messages` (plugin), `rating_merge_pending` (bot), `web_account_intents` (web (its own database)), `web_applications` (web (its own database)).
+Used by one component only: `account_operation_receipts` (plugin), `admins` (plugin (legacy, read by V1)), `alt_lookups` (plugin), `alt_marks` (plugin), `case_panels` (bot), `case_report_limits` (bot), `discord_season_posts` (bot), `discord_user_prefs` (bot), `evasion_flags` (plugin), `events` (plugin), `map_entities` (plugin), `map_upload_history` (plugin), `map_uploads` (plugin), `player_connections` (plugin), `private_messages` (plugin), `rating_merge_pending` (bot), `web_account_intents` (web (its own database)), `web_applications` (web (its own database)).
 
 ## `bans`
 

@@ -156,6 +156,153 @@ class ActorRefV1:
         return payload
 
 @dataclass(frozen=True, slots=True)
+class AltsAccountV1:
+    playerName: str
+    servers: tuple[str, ...]
+    firstSeenAt: int
+    lastSeenAt: int
+    playerPid: int | None = None
+    mergedIntoPid: int | None = None
+    playTimeMinutes: int | None = None
+
+    def __post_init__(self) -> None:
+        if self.playerPid is not None:
+            _expect_int(self.playerPid, 'playerPid')
+        _expect_str(self.playerName, 'playerName')
+        if self.mergedIntoPid is not None:
+            _expect_int(self.mergedIntoPid, 'mergedIntoPid')
+        if self.playTimeMinutes is not None:
+            _expect_int(self.playTimeMinutes, 'playTimeMinutes')
+            if self.playTimeMinutes < 0:
+                raise ValueError("playTimeMinutes must be >= 0")
+        if not isinstance(self.servers, tuple):
+            raise TypeError("servers must be a tuple")
+        for item in self.servers:
+            _expect_str(item, 'servers[]')
+        _expect_int(self.firstSeenAt, 'firstSeenAt')
+        if self.firstSeenAt < 0:
+            raise ValueError("firstSeenAt must be >= 0")
+        _expect_int(self.lastSeenAt, 'lastSeenAt')
+        if self.lastSeenAt < 0:
+            raise ValueError("lastSeenAt must be >= 0")
+
+    @classmethod
+    def from_payload(cls, payload: Mapping[str, Any]) -> "AltsAccountV1":
+        mapping = _expect_mapping(payload, "AltsAccountV1")
+        _expect_exact_keys(
+            mapping,
+            required=frozenset(('playerName', 'servers', 'firstSeenAt', 'lastSeenAt')),
+            allowed=frozenset(('playerPid', 'playerName', 'mergedIntoPid', 'playTimeMinutes', 'servers', 'firstSeenAt', 'lastSeenAt')),
+            model_name="AltsAccountV1",
+        )
+        return cls(
+            playerPid=(_expect_int(mapping['playerPid'], 'playerPid') if 'playerPid' in mapping else None),
+            playerName=_expect_str(mapping['playerName'], 'playerName'),
+            mergedIntoPid=(_expect_int(mapping['mergedIntoPid'], 'mergedIntoPid') if 'mergedIntoPid' in mapping else None),
+            playTimeMinutes=(_expect_int(mapping['playTimeMinutes'], 'playTimeMinutes') if 'playTimeMinutes' in mapping else None),
+            servers=tuple(_expect_str(item, 'servers[]') for item in _expect_list(mapping['servers'], 'servers')),
+            firstSeenAt=_expect_int(mapping['firstSeenAt'], 'firstSeenAt'),
+            lastSeenAt=_expect_int(mapping['lastSeenAt'], 'lastSeenAt'),
+        )
+
+    def to_payload(self) -> dict[str, Any]:
+        payload: dict[str, Any] = {}
+        if self.playerPid is not None:
+            payload['playerPid'] = self.playerPid
+        payload['playerName'] = self.playerName
+        if self.mergedIntoPid is not None:
+            payload['mergedIntoPid'] = self.mergedIntoPid
+        if self.playTimeMinutes is not None:
+            payload['playTimeMinutes'] = self.playTimeMinutes
+        payload['servers'] = [item for item in self.servers]
+        payload['firstSeenAt'] = self.firstSeenAt
+        payload['lastSeenAt'] = self.lastSeenAt
+        return payload
+
+class AltsLinkV1Strength(StrEnum):
+    DEFINITIVE = 'definitive'
+    STRONG = 'strong'
+    MEDIUM = 'medium'
+    WEAK = 'weak'
+    HOUSEHOLD = 'household'
+    CONFIRMED = 'confirmed'
+
+@dataclass(frozen=True, slots=True)
+class AltsLinkV1:
+    account: AltsAccountV1
+    strength: AltsLinkV1Strength
+    kinds: tuple[str, ...]
+    deviceServers: tuple[str, ...] | None = None
+    sharedIps: int | None = None
+    banId: int | None = None
+    banExpiresAt: int | None = None
+    flagged: bool | None = None
+
+    def __post_init__(self) -> None:
+        _expect_instance(self.account, 'account', AltsAccountV1)
+        _expect_instance(self.strength, 'strength', AltsLinkV1Strength)
+        if not isinstance(self.kinds, tuple):
+            raise TypeError("kinds must be a tuple")
+        for item in self.kinds:
+            _expect_str(item, 'kinds[]')
+        if self.deviceServers is not None:
+            if not isinstance(self.deviceServers, tuple):
+                raise TypeError("deviceServers must be a tuple")
+            for item in self.deviceServers:
+                _expect_str(item, 'deviceServers[]')
+        if self.sharedIps is not None:
+            _expect_int(self.sharedIps, 'sharedIps')
+            if self.sharedIps < 0:
+                raise ValueError("sharedIps must be >= 0")
+        if self.banId is not None:
+            _expect_int(self.banId, 'banId')
+            if self.banId < 1:
+                raise ValueError("banId must be >= 1")
+        if self.banExpiresAt is not None:
+            _expect_int(self.banExpiresAt, 'banExpiresAt')
+            if self.banExpiresAt < 0:
+                raise ValueError("banExpiresAt must be >= 0")
+        if self.flagged is not None:
+            _expect_bool(self.flagged, 'flagged')
+
+    @classmethod
+    def from_payload(cls, payload: Mapping[str, Any]) -> "AltsLinkV1":
+        mapping = _expect_mapping(payload, "AltsLinkV1")
+        _expect_exact_keys(
+            mapping,
+            required=frozenset(('account', 'strength', 'kinds')),
+            allowed=frozenset(('account', 'strength', 'kinds', 'deviceServers', 'sharedIps', 'banId', 'banExpiresAt', 'flagged')),
+            model_name="AltsLinkV1",
+        )
+        return cls(
+            account=AltsAccountV1.from_payload(_expect_mapping(mapping['account'], 'account')),
+            strength=_expect_enum(mapping['strength'], 'strength', AltsLinkV1Strength),
+            kinds=tuple(_expect_str(item, 'kinds[]') for item in _expect_list(mapping['kinds'], 'kinds')),
+            deviceServers=(tuple(_expect_str(item, 'deviceServers[]') for item in _expect_list(mapping['deviceServers'], 'deviceServers')) if 'deviceServers' in mapping else None),
+            sharedIps=(_expect_int(mapping['sharedIps'], 'sharedIps') if 'sharedIps' in mapping else None),
+            banId=(_expect_int(mapping['banId'], 'banId') if 'banId' in mapping else None),
+            banExpiresAt=(_expect_int(mapping['banExpiresAt'], 'banExpiresAt') if 'banExpiresAt' in mapping else None),
+            flagged=(_expect_bool(mapping['flagged'], 'flagged') if 'flagged' in mapping else None),
+        )
+
+    def to_payload(self) -> dict[str, Any]:
+        payload: dict[str, Any] = {}
+        payload['account'] = self.account.to_payload()
+        payload['strength'] = str(self.strength)
+        payload['kinds'] = [item for item in self.kinds]
+        if self.deviceServers is not None:
+            payload['deviceServers'] = [item for item in self.deviceServers]
+        if self.sharedIps is not None:
+            payload['sharedIps'] = self.sharedIps
+        if self.banId is not None:
+            payload['banId'] = self.banId
+        if self.banExpiresAt is not None:
+            payload['banExpiresAt'] = self.banExpiresAt
+        if self.flagged is not None:
+            payload['flagged'] = self.flagged
+        return payload
+
+@dataclass(frozen=True, slots=True)
 class CaseBlockAreaV1:
     x1: int
     y1: int
@@ -1584,6 +1731,8 @@ class VoteKickParticipantV1:
 
 __all__ = [
     "ActorRefV1",
+    "AltsAccountV1",
+    "AltsLinkV1",
     "CaseBlockAreaV1",
     "CaseBlockEntryV1",
     "CaseBlockSummaryV1",
@@ -1608,6 +1757,7 @@ __all__ = [
     "SeasonSummaryV1",
     "VoteKickParticipantV1",
     "ActorRefV1ActorType",
+    "AltsLinkV1Strength",
     "CaseChatLineV1Role",
     "MapBlobRefV1ContentType",
     "MapInspectFindingV1Severity",

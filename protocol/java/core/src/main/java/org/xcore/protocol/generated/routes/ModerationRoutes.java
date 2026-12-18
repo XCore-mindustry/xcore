@@ -139,13 +139,37 @@ public final class ModerationRoutes {
             null
     );
 
+    public static final RouteDescriptor MODERATION_ALTS_REQUEST_V1 = new RouteDescriptor(
+            "moderation",
+            "moderationAltsRequestV1Route",
+            "moderation.alts.request",
+            1,
+            ModerationMessages.ModerationAltsRequestV1.class,
+            "rpc-request",
+            "xcore:rpc:req:{server}",
+            Map.of("server", "payload.server"),
+            "server",
+            10000,
+            false,
+            true,
+            "moderation",
+            new RouteResponseDescriptor(
+                    "moderation.alts.response",
+                    1,
+                    ModerationMessages.ModerationAltsResponseV1.class,
+                    "xcore:rpc:resp:{requester}",
+                    Map.of("requester", "rpc.requester")
+            )
+    );
+
     public static final Map<MessageKey, RouteDescriptor> ROUTES_BY_MESSAGE = Map.ofEntries(
             entry(key("moderation.ban.created", 1), MODERATION_BAN_CREATED_V1),
             entry(key("moderation.mute.created", 1), MODERATION_MUTE_CREATED_V1),
             entry(key("moderation.vote-kick.created", 1), MODERATION_VOTE_KICK_CREATED_V1),
             entry(key("moderation.kick-banned.command", 1), MODERATION_KICK_BANNED_COMMAND_V1),
             entry(key("moderation.pardon.command", 1), MODERATION_PARDON_COMMAND_V1),
-            entry(key("moderation.audit.appended", 1), MODERATION_AUDIT_APPENDED_V1)
+            entry(key("moderation.audit.appended", 1), MODERATION_AUDIT_APPENDED_V1),
+            entry(key("moderation.alts.request", 1), MODERATION_ALTS_REQUEST_V1)
     );
 
     private static MessageKey key(String messageType, int messageVersion) {

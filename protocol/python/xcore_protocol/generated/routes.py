@@ -84,6 +84,8 @@ from .moderation import (
     ModerationKickBannedCommandV1,
     ModerationPardonCommandV1,
     ModerationAuditAppendedV1,
+    ModerationAltsRequestV1,
+    ModerationAltsResponseV1,
 )
 
 from .sentinel import (
@@ -964,6 +966,29 @@ MODERATION_AUDIT_APPENDED_V1 = RouteDescriptor(
     response=None,
 )
 
+MODERATION_ALTS_REQUEST_V1 = RouteDescriptor(
+    family='moderation',
+    methodName='moderationAltsRequestV1Route',
+    messageType='moderation.alts.request',
+    messageVersion=1,
+    payloadType=ModerationAltsRequestV1,
+    kind='rpc-request',
+    stream='xcore:rpc:req:{server}',
+    bindings={'server': 'payload.server'},
+    targetScope='server',
+    ttlMs=10000,
+    replayable=False,
+    idempotentConsumerRecommended=True,
+    owner='moderation',
+    response=RouteResponseDescriptor(
+        messageType='moderation.alts.response',
+        messageVersion=1,
+        payloadType=ModerationAltsResponseV1,
+        stream='xcore:rpc:resp:{requester}',
+        bindings={'requester': 'rpc.requester'},
+    ),
+)
+
 SENTINEL_SUBNET_RULES_INVALIDATED_V1 = RouteDescriptor(
     family='sentinel',
     methodName='sentinelSubnetRulesInvalidatedV1Route',
@@ -1272,6 +1297,7 @@ ROUTES_BY_MESSAGE: dict[tuple[str, int], RouteDescriptor] = {
     ('moderation.kick-banned.command', 1): MODERATION_KICK_BANNED_COMMAND_V1,
     ('moderation.pardon.command', 1): MODERATION_PARDON_COMMAND_V1,
     ('moderation.audit.appended', 1): MODERATION_AUDIT_APPENDED_V1,
+    ('moderation.alts.request', 1): MODERATION_ALTS_REQUEST_V1,
     ('sentinel.subnet-rules.invalidated', 1): SENTINEL_SUBNET_RULES_INVALIDATED_V1,
     ('sentinel.subnet-sweep.command', 1): SENTINEL_SUBNET_SWEEP_COMMAND_V1,
     ('sentinel.subnet-rules.command', 1): SENTINEL_SUBNET_RULES_COMMAND_V1,
@@ -1336,6 +1362,7 @@ __all__ = [
     "MODERATION_KICK_BANNED_COMMAND_V1",
     "MODERATION_PARDON_COMMAND_V1",
     "MODERATION_AUDIT_APPENDED_V1",
+    "MODERATION_ALTS_REQUEST_V1",
     "SENTINEL_SUBNET_RULES_INVALIDATED_V1",
     "SENTINEL_SUBNET_SWEEP_COMMAND_V1",
     "SENTINEL_SUBNET_RULES_COMMAND_V1",

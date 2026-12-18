@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:xcore:protocol:messages:moderation:moderation.alts.response:v1",
+  "title": "ModerationAltsResponseV1",
+  "description": "The accounts linked to the requested player, strongest first.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "messageType",
+    "messageVersion",
+    "server",
+    "requestId",
+    "status",
+    "links"
+  ],
+  "properties": {
+    "messageType": {
+      "const": "moderation.alts.response"
+    },
+    "messageVersion": {
+      "const": 1
+    },
+    "server": {
+      "type": "string",
+      "minLength": 1
+    },
+    "requestId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "found",
+        "not_found",
+        "disabled"
+      ],
+      "description": "found: the player exists (links may be empty); not_found: no such player; disabled: the ledger is turned off on the network."
+    },
+    "subject": {
+      "$ref": "urn:xcore:protocol:shared:types:alts-account:v1"
+    },
+    "links": {
+      "type": "array",
+      "items": {
+        "$ref": "urn:xcore:protocol:shared:types:alts-link:v1"
+      }
+    },
+    "sharedIpsSkipped": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "IPs left out because too many accounts use them (mobile carriers, cafés, schools)."
+    },
+    "truncated": {
+      "type": "boolean",
+      "description": "The ledger had more candidates than one lookup reads."
+    }
+  }
+}

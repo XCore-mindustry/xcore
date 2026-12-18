@@ -193,6 +193,8 @@ def test_generation_plan_supports_moderation_family_with_shared_refs() -> None:
 
     assert [schema.title for schema in plan.shared_schemas] == [
         "ActorRefV1",
+        "AltsAccountV1",
+        "AltsLinkV1",
         "ExpirationInfoV1",
         "ModerationTargetRefV1",
         "PlayerCommandTargetV1",
@@ -200,6 +202,8 @@ def test_generation_plan_supports_moderation_family_with_shared_refs() -> None:
         "VoteKickParticipantV1",
     ]
     assert [schema.title for schema in plan.message_schemas_for("moderation")] == [
+        "ModerationAltsRequestV1",
+        "ModerationAltsResponseV1",
         "ModerationAuditAppendedV1",
         "ModerationBanCreatedV1",
         "ModerationKickBannedCommandV1",
@@ -214,6 +218,7 @@ def test_generation_plan_supports_moderation_family_with_shared_refs() -> None:
         "moderation.kick-banned.command",
         "moderation.pardon.command",
         "moderation.audit.appended",
+        "moderation.alts.request",
     ]
     assert [route.constant_name for route in plan.route_descriptors_for("moderation")] == [
         "MODERATION_BAN_CREATED_V1",
@@ -222,6 +227,7 @@ def test_generation_plan_supports_moderation_family_with_shared_refs() -> None:
         "MODERATION_KICK_BANNED_COMMAND_V1",
         "MODERATION_PARDON_COMMAND_V1",
         "MODERATION_AUDIT_APPENDED_V1",
+        "MODERATION_ALTS_REQUEST_V1",
     ]
 
 

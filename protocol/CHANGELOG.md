@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.22.0
+
+- Add the `moderation.alts.request` / `moderation.alts.response` v1 RPC on `xcore:rpc:req:{server}`: the accounts linked to one player in the plugin's connection ledger, strongest first. Any server can answer, as the ledger is shared; the server records each lookup with its `actor` (`ActorRefV1`) and optional `caseNumber`.
+- `target` is the player as staff name them (`#PID`, UUID, `@username` or nickname). `status` is `found`, `not_found` or `disabled` (the ledger is off on the network).
+- Add the shared types `AltsAccountV1` (PID, name, merge target, play time, servers, first and last seen in epoch milliseconds) and `AltsLinkV1` (`strength` `definitive`/`strong`/`medium`/`weak`/`household`/`confirmed`, the signal `kinds`, the servers with a shared device, how many IPs are shared, the linked account's active ban and whether the subject was flagged at join as evading it). Neither carries a UUID, an IP or a USID.
+- Upgrade the game servers before the bot starts sending the request.
+
 ## 0.21.0
 
 - Add three broadcast v1 events for friends, all owned by the player session, not replayable:
