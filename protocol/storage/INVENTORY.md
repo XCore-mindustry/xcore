@@ -128,18 +128,18 @@ One document per Mindustry UUID. The plugin saves a player with {$set: <every fi
 
 - **plugin**: [`V12__ClearClosedAccountCredentials.java`](../../plugins/xcore/src/main/java/org/xcore/plugin/database/migration/V12__ClearClosedAccountCredentials.java), [`V1__InitModernDatabase.java`](../../plugins/xcore/src/main/java/org/xcore/plugin/database/migration/V1__InitModernDatabase.java), [`BanDataRepository.java`](../../plugins/xcore/src/main/java/org/xcore/plugin/database/repository/BanDataRepository.java), [`PlayerDataRepository.java`](../../plugins/xcore/src/main/java/org/xcore/plugin/database/repository/PlayerDataRepository.java), [`PlayerPresenceRepository.java`](../../plugins/xcore/src/main/java/org/xcore/plugin/database/repository/PlayerPresenceRepository.java), [`ModelData.java`](../../plugins/xcore/src/main/java/org/xcore/plugin/model/ModelData.java), [`PlayerData.java`](../../plugins/xcore/src/main/java/org/xcore/plugin/model/PlayerData.java)
 - **bot**: [`account_merge_store.py`](../../services/discord-bot/src/xcore_discord_bot/account_merge_store.py), [`mongo_store.py`](../../services/discord-bot/src/xcore_discord_bot/mongo_store.py), [`rating_store.py`](../../services/discord-bot/src/xcore_discord_bot/rating_store.py), [`store_mappers.py`](../../services/discord-bot/src/xcore_discord_bot/store_mappers.py)
-- **web**: [`accounts.ts`](../../web/src/lib/server/accounts.ts), [`applications.ts`](../../web/src/lib/server/applications.ts), [`stats.ts`](../../web/src/lib/server/stats.ts)
+- **web**: [`accounts.ts`](../../web/src/lib/server/accounts.ts), [`applications.ts`](../../web/src/lib/server/applications.ts), [`ratings.ts`](../../web/src/lib/server/ratings.ts), [`stats.ts`](../../web/src/lib/server/stats.ts)
 
 | Field | Type | Written by | Read by | Fallback when missing |
 |---|---|---|---|---|
 | `_id` | objectId | **plugin** `PlayerDataRepository.java` | **plugin** `PlayerDataRepository.java`<br>**bot** `account_merge_store.py` |  |
-| `uuid` | string | **plugin** `PlayerData.java`<br>**bot** `account_merge_store.py` | **plugin** `PlayerData.java`, `BanDataRepository.java`, `V12__ClearClosedAccountCredentials.java`<br>**bot** `store_mappers.py`, `account_merge_store.py`, `mongo_store.py`, `rating_store.py`<br>**web** `stats.ts`, `accounts.ts`, `applications.ts` | **bot** None when blank; **web** "" |
-| `pid` | int32 | **plugin** `PlayerData.java`, `PlayerDataRepository.java`<br>**bot** `account_merge_store.py` | **plugin** `PlayerData.java`, `BanDataRepository.java`, `V12__ClearClosedAccountCredentials.java`<br>**bot** `store_mappers.py`, `account_merge_store.py`, `mongo_store.py`, `rating_store.py`<br>**web** `stats.ts`, `accounts.ts` | **bot** -2147483648 when missing; **web** 0 when missing (safeInt); search and leaderboards skip the sentinel |
+| `uuid` | string | **plugin** `PlayerData.java`<br>**bot** `account_merge_store.py` | **plugin** `PlayerData.java`, `BanDataRepository.java`, `V12__ClearClosedAccountCredentials.java`<br>**bot** `store_mappers.py`, `account_merge_store.py`, `mongo_store.py`, `rating_store.py`<br>**web** `stats.ts`, `ratings.ts`, `accounts.ts`, `applications.ts` | **bot** None when blank; **web** "" |
+| `pid` | int32 | **plugin** `PlayerData.java`, `PlayerDataRepository.java`<br>**bot** `account_merge_store.py` | **plugin** `PlayerData.java`, `BanDataRepository.java`, `V12__ClearClosedAccountCredentials.java`<br>**bot** `store_mappers.py`, `account_merge_store.py`, `mongo_store.py`, `rating_store.py`<br>**web** `stats.ts`, `ratings.ts`, `accounts.ts` | **bot** -2147483648 when missing; **web** 0 when missing (safeInt); search and leaderboards skip the sentinel |
 | `username` | string | **plugin** `PlayerData.java`, `V12__ClearClosedAccountCredentials.java`<br>**bot** `account_merge_store.py` | **plugin** `PlayerData.java`<br>**bot** `store_mappers.py`, `mongo_store.py`, `account_merge_store.py`<br>**web** `stats.ts` | **bot** None when blank; **web** null when empty |
 | `can_change_username` | boolean | **plugin** `PlayerData.java`, `V12__ClearClosedAccountCredentials.java`<br>**bot** `account_merge_store.py` | **plugin** `PlayerData.java`<br>**bot** `account_merge_store.py` |  |
 | `identity_display_mode` | "PID" \| "USERNAME" \| "BOTH" \| "NONE" | **plugin** `PlayerData.java` | **plugin** `PlayerData.java` | **plugin** BOTH |
 | `last_ip` | string | **plugin** `PlayerData.java`, `PlayerDataRepository.java` | **plugin** `PlayerData.java`<br>**bot** `store_mappers.py`, `account_merge_store.py` | **bot** None when blank |
-| `nickname` | string | **plugin** `PlayerData.java`, `PlayerDataRepository.java` | **plugin** `PlayerData.java`<br>**bot** `store_mappers.py`, `account_merge_store.py`, `mongo_store.py`, `rating_store.py`<br>**web** `stats.ts`, `accounts.ts` | **plugin** "Unknown"; **bot** "Unknown" when missing or blank; **web** "Unknown" when missing |
+| `nickname` | string | **plugin** `PlayerData.java`, `PlayerDataRepository.java` | **plugin** `PlayerData.java`<br>**bot** `store_mappers.py`, `account_merge_store.py`, `mongo_store.py`, `rating_store.py`<br>**web** `stats.ts`, `ratings.ts`, `accounts.ts` | **plugin** "Unknown"; **bot** "Unknown" when missing or blank; **web** "Unknown" when missing |
 | `custom_nickname` | string | **plugin** `PlayerData.java`<br>**bot** `account_merge_store.py` | **plugin** `PlayerData.java`<br>**bot** `store_mappers.py`, `account_merge_store.py`, `mongo_store.py` | **bot** None when blank |
 | `description` | string | **plugin** `PlayerData.java`<br>**bot** `account_merge_store.py` | **plugin** `PlayerData.java`, `V12__ClearClosedAccountCredentials.java`<br>**bot** `store_mappers.py`, `account_merge_store.py`<br>**web** `stats.ts` | **bot** None when blank; **web** null when empty |
 | `password_hash` | string | **plugin** `PlayerData.java`, `PlayerDataRepository.java`, `V12__ClearClosedAccountCredentials.java`<br>**bot** `account_merge_store.py` | **plugin** `PlayerData.java` |  |
@@ -261,7 +261,7 @@ No schema yet.
 
 - **plugin**: [`MongoSeasonStore.java`](../../plugins/xcore/src/main/java/org/xcore/plugin/rating/season/MongoSeasonStore.java)
 - **bot**: [`rating_store.py`](../../services/discord-bot/src/xcore_discord_bot/rating_store.py)
-- **web**: [`stats.ts`](../../web/src/lib/server/stats.ts)
+- **web**: [`ratings.ts`](../../web/src/lib/server/ratings.ts), [`stats.ts`](../../web/src/lib/server/stats.ts)
 
 ## `rating_standings`
 
@@ -269,14 +269,14 @@ No schema yet.
 
 - **plugin**: [`V5__CreateRatingStandings.java`](../../plugins/xcore/src/main/java/org/xcore/plugin/database/migration/V5__CreateRatingStandings.java), [`MongoLadderStore.java`](../../plugins/xcore/src/main/java/org/xcore/plugin/rating/ladder/MongoLadderStore.java)
 - **bot**: [`rating_store.py`](../../services/discord-bot/src/xcore_discord_bot/rating_store.py)
-- **web**: [`stats.ts`](../../web/src/lib/server/stats.ts)
+- **web**: [`ratings.ts`](../../web/src/lib/server/ratings.ts), [`stats.ts`](../../web/src/lib/server/stats.ts)
 
 ## `rating_matches`
 
 No schema yet.
 
 - **plugin**: [`MongoMatchStore.java`](../../plugins/xcore/src/main/java/org/xcore/plugin/rating/match/MongoMatchStore.java)
-- **web**: [`stats.ts`](../../web/src/lib/server/stats.ts)
+- **web**: [`ratings.ts`](../../web/src/lib/server/ratings.ts), [`stats.ts`](../../web/src/lib/server/stats.ts)
 
 - The website reads both snake_case and camelCase names (match_id/matchId, rating_after/ratingAfter, team_sizes/teamSizes).
 

@@ -109,3 +109,12 @@ export function parseGameText(source: string): TextRun[] {
   return runs;
 }
 
+
+/** The text a name reads as, without colour tags or icon glyphs: for SVG labels and tooltips. */
+export function plainGameText(source: string): string {
+  return parseGameText(source)
+    .map((run) => run.text)
+    .join("")
+    .replace(/[\ue000-\uf8ff]/g, "")
+    .trim();
+}

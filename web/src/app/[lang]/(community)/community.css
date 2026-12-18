@@ -1111,8 +1111,9 @@
   }
 }
 
-@media (max-width: 759px) {
-  /* Brand and languages share the first row; the four sections take the second as equal tabs. */
+/* Six sections, the brand and the languages fit one row from about 1080px. */
+@media (max-width: 1079px) {
+  /* Brand and languages share the first row; the six sections take the second as equal tabs. */
   .cx-bar {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
@@ -1132,7 +1133,7 @@
   .cx-nav {
     grid-column: 1 / -1;
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(6, minmax(0, 1fr));
     margin-inline: calc(-1 * var(--gutter));
     padding: 0 var(--gutter) 8px;
   }
@@ -1488,10 +1489,16 @@
   color: #ff8f8f;
 }
 
-/* Five tabs on the narrowest phones: "Matches" and "Аккаунт" need the room. */
-@media (max-width: 359px) {
+/* Six tabs on phones: "Серверы" and "Аккаунт" need the room. */
+@media (max-width: 479px) {
   .cx-nav a {
     font-size: 0.75rem;
+  }
+}
+
+@media (max-width: 359px) {
+  .cx-nav a {
+    font-size: 0.6875rem;
   }
 }
 

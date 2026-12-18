@@ -17,6 +17,7 @@ import {
 } from "@/components/community";
 import { accent, Band, BadgeMark, Cmd, Glyph } from "@/components/kit";
 import { MatchList } from "@/components/match-list";
+import { RatingHistory } from "@/components/rating-history";
 import { badges, glyph } from "@/content";
 import { getPlayerProfile, listMatches } from "@/lib/server/stats";
 import type {
@@ -249,6 +250,15 @@ async function Player({ lang, pid }: { lang: Locale; pid: number }) {
                       </div>
                     </dl>
                   </div>
+                  <Suspense fallback={<div className="cx-history cx-history-wait" aria-hidden />}>
+                    <RatingHistory
+                      lang={lang}
+                      pid={profile.pid}
+                      nickname={profile.nickname}
+                      ladder={standing.ladder}
+                      season={standing.seasonNumber}
+                    />
+                  </Suspense>
                 </section>
               );
             })

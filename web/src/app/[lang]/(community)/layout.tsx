@@ -7,6 +7,7 @@ import { CommunityNav, CommunityNavLinks } from "@/components/community-nav";
 import { Glyph, Sprite } from "@/components/kit";
 import { glyph, links } from "@/content";
 import "./community.css";
+import "./live.css";
 
 export default async function CommunityLayout({
   children,

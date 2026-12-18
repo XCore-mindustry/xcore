@@ -38,7 +38,7 @@
           "services/discord-bot/src/xcore_discord_bot/mongo_store.py",
           "services/discord-bot/src/xcore_discord_bot/rating_store.py"
         ],
-        "web": ["web/src/lib/server/stats.ts", "web/src/lib/server/accounts.ts", "web/src/lib/server/applications.ts"]
+        "web": ["web/src/lib/server/stats.ts", "web/src/lib/server/ratings.ts", "web/src/lib/server/accounts.ts", "web/src/lib/server/applications.ts"]
       },
       "x-fallback": {"bot": "None when blank", "web": "\"\""},
       "minLength": 1
@@ -65,7 +65,7 @@
           "services/discord-bot/src/xcore_discord_bot/mongo_store.py",
           "services/discord-bot/src/xcore_discord_bot/rating_store.py"
         ],
-        "web": ["web/src/lib/server/stats.ts", "web/src/lib/server/accounts.ts"]
+        "web": ["web/src/lib/server/stats.ts", "web/src/lib/server/ratings.ts", "web/src/lib/server/accounts.ts"]
       },
       "x-fallback": {"bot": "-2147483648 when missing", "web": "0 when missing (safeInt); search and leaderboards skip the sentinel"}
     },
@@ -141,7 +141,7 @@
           "services/discord-bot/src/xcore_discord_bot/mongo_store.py",
           "services/discord-bot/src/xcore_discord_bot/rating_store.py"
         ],
-        "web": ["web/src/lib/server/stats.ts", "web/src/lib/server/accounts.ts"]
+        "web": ["web/src/lib/server/stats.ts", "web/src/lib/server/ratings.ts", "web/src/lib/server/accounts.ts"]
       },
       "x-fallback": {"plugin": "\"Unknown\"", "bot": "\"Unknown\" when missing or blank", "web": "\"Unknown\" when missing"}
     },

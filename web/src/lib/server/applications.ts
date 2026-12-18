@@ -7,7 +7,7 @@ import {
 } from "../../../../protocol/typescript/cases-applications";
 import type { Locale } from "@/i18n/config";
 import { getGameDb } from "./db";
-import { redisClient } from "./accounts";
+import { redisClient } from "./redis";
 import { rateLimit, sessionDb, type WebSession } from "./session";
 import { RequestError } from "./security";
 

@@ -28,6 +28,8 @@ PORT=3000 node .next/standalone/web/server.js
 - `/{lang}/link`: enter a game code and explicitly confirm the nickname/PID; also handles guarded unlink.
 - `/{lang}/players`: search by nickname or PID; `/{lang}/players/{pid}` shows statistics mode by mode (PvP, survival, Hexed, tower defence with its best and average wave, Red vs Blue, and one row for events and everything else) and individual history.
 - `/{lang}/top`: playtime, Hexed points, Mini-PvP and HexedCore Elo; seasonal ladders support season selection.
+- `/{lang}/season?ladder=minipvp|hexed&season=N`: the season race. The top 10 of a season as rating lines over time, the time left, and a ranked legend that lights the line it names. Each standing card on a player page draws that player's line for the season.
+- `/{lang}/servers`: the live server list (players, map, mode, wave, TPS), refreshed every 15 seconds while the tab is visible.
 - `/{lang}/matches`: all recorded games, mode and player filters; `/{lang}/matches/{matchId}` shows the complete match.
 - `/{lang}/apply`: staff applications. Without sign-in it shows the open positions and their requirements; signed in, the form, a review screen with the automatic check, and the status of the applicant's latest application. The draft stays in the browser's localStorage until it is sent.
 
@@ -42,6 +44,10 @@ Link/unlink additionally require `REDIS_URL`. Use an ACL-restricted web credenti
 Set the plugin's `[discord] website_link_url` to `${WEB_ORIGIN}/discord/link`. The unlocalized URL redirects to the player's browser language; the manual Discord `/link` flow remains available. Run the plugin with the new account operation RPC contract before enabling this URL. Requests use a random business operation ID distinct from the transport correlation ID. Success requires a typed persisted result; timeout is unknown, and no mutation is automatically retried. The result page lets the user explicitly check the same operation again, including after its execution deadline; a fresh transport envelope retrieves the stored receipt without extending the mutation deadline. A missing receipt leaves the old outcome unknown. A consumed code can require reissuing after a storage failure.
 
 Sessions last `WEB_SESSION_DAYS` days (default 30). Set `XCORE_STATS_MATERIALIZED=true` once the plugin's materialized statistics are backfilled, so player pages read `player_totals` instead of summing games; see the plugin's [player statistics rollout](../plugins/xcore/docs/player-statistics.md).
+
+Rating lines need no new data: every counted participant row in `rating_matches` already stores its rating before and after the match (`src/lib/server/ratings.ts`). A line is the rating before the player's first match of the season, then the rating after each counted, rated match, and it ends at the standing's current rating, which also covers changes made outside matches. A line reads the newest 1,000 matches and draws at most 160 points, always keeping the first, the last and the peak.
+
+The live server list reads the same `xcore:evt:server:heartbeat` stream as unlinking and needs no extra Redis permission (`src/lib/server/servers.ts`). A server is live while its latest heartbeat is under 90 seconds old. The heartbeat's host, port and Discord channel never leave the server: the page shows no addresses. Without `REDIS_URL` the page says the data is unavailable; the rest of the site is unaffected.
 
 Login, stored sessions and statistics use Mongo and remain independent of Redis, the bot and game-server uptime. Changing a binding requires Redis and a writable game executor. Discord roles synchronize asynchronously through the bot and its reconciliation loop.
 

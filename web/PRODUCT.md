@@ -67,7 +67,7 @@ Mini-PvP and HexedCore have separate rating ladders with the same leagues; seaso
 
 **Open decisions:**
 - Where the visualizer gets its data (file upload, live from a server, or something else). Not decided; do not design around one source.
-- Exactly which game modes and servers are publicly online right now. Not confirmed; do not state live counts or uptime.
+- Exactly which game modes and servers are publicly online right now. Not confirmed; do not state live counts or uptime on the landing or in copy. The one exception is the community `/servers` page, which shows only what the servers' own heartbeats report at that moment and says when each was last heard.
 - The production domain for the site. `x-core.org` is in use for Maven; the site's own address is not confirmed.
 
 ## Brand Commitments
@@ -80,7 +80,7 @@ Mini-PvP and HexedCore have separate rating ladders with the same leagues; seaso
 - Links (from `XCore-plugin` config defaults): Discord `https://discord.gg/RUMCCa9QAC`, Red vs Blue Discord `https://discord.gg/UdnuFetcNt`, GitHub `https://github.com/XCore-mindustry/`, donations `https://donatello.to/xcore`, Weblate `https://xcore.eradication.fun/`.
 - Feature list: `XCore-plugin/README.md`. Ecosystem list: the workspace `README.md` (submodule inventory).
 - xcore-ui README with its feature list and install snippets.
-- Absent, and not to be invented: player counts, server uptime, testimonials, screenshots of live servers, press, statistics, pricing. No logo file has been found in the repositories.
+- Absent, and not to be invented: player counts (beyond what live heartbeats report on `/servers`), server uptime, testimonials, screenshots of live servers, press, statistics, pricing. No logo file has been found in the repositories.
 
 ## Product Principles
 
