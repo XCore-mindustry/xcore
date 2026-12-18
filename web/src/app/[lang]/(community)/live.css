@@ -1,0 +1,469 @@
+/* Rating charts, the season race and the live server list. Same kit: square, flat, one accent per card. */
+
+/* ------------------------------------------------------------ chart */
+
+.cx-chart {
+  position: relative;
+}
+
+.cx-chart svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  touch-action: pan-y;
+}
+
+.cx-chart svg:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+.cx-chart text {
+  font-family: var(--display);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  fill: var(--muted);
+}
+
+/* Recessive: hairline grid one step off the card, solid. */
+.cx-chart-grid line {
+  stroke: var(--edge);
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+}
+
+.cx-chart-line {
+  fill: none;
+  stroke: var(--ac);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+/* Context lines in the emphasis form recede to Ghost Line. */
+.cx-chart-line[data-context] {
+  stroke: var(--ghost);
+  stroke-width: 1.5;
+}
+
+.cx-chart-wash {
+  fill: var(--ac);
+  fill-opacity: 0.1;
+}
+
+/* The end marker carries a 2px ring in the card colour so it stays legible where lines cross. */
+.cx-chart-end circle {
+  fill: var(--ac);
+  stroke: var(--card);
+  stroke-width: 2;
+}
+
+.cx-chart-end text {
+  font-weight: 700;
+  font-size: 13px;
+  fill: var(--text);
+}
+
+.cx-chart-now line {
+  stroke: var(--muted);
+  stroke-width: 1.5;
+  stroke-dasharray: 6 4;
+}
+
+.cx-chart-now text {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.cx-chart-cross {
+  stroke: var(--muted);
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+  pointer-events: none;
+}
+
+.cx-chart-tip {
+  position: absolute;
+  top: 8px;
+  z-index: 2;
+  min-width: 9rem;
+  max-width: 16rem;
+  padding: 8px 10px;
+  background: var(--inset);
+  border: 1px solid var(--edge);
+  pointer-events: none;
+}
+
+.cx-chart-tip-when {
+  margin-bottom: 4px;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.cx-chart-tip ul {
+  display: grid;
+  gap: 2px;
+}
+
+.cx-chart-tip li {
+  display: grid;
+  grid-template-columns: 14px auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+
+.cx-chart-tip li strong {
+  font-family: var(--display);
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+
+.cx-chart-tip li span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cx-chart-tip li[data-lit] span:last-child {
+  color: var(--text);
+}
+
+/* Line keys, not boxes: a short stroke in the line's colour. */
+.cx-chart-key {
+  display: block;
+  width: 14px;
+  height: 2px;
+  background: var(--ghost);
+}
+
+[data-lit] > .cx-chart-key {
+  height: 3px;
+  background: var(--ac);
+}
+
+.cx-chart-table summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.cx-chart-table summary:hover {
+  color: var(--text);
+}
+
+.cx-chart-table[open] .cx-table-wrap {
+  max-height: 18rem;
+  overflow-y: auto;
+}
+
+/* ------------------------------------------------------------ profile history */
+
+.cx-history {
+  display: grid;
+  gap: 4px;
+  padding: 0 var(--pad) var(--pad);
+}
+
+.cx-history-wait {
+  min-height: 236px;
+}
+
+.cx-history-title {
+  font-family: var(--display);
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.cx-history-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  justify-content: space-between;
+  gap: 0 16px;
+}
+
+.cx-history-foot .cx-chart-table {
+  flex: 1 1 16rem;
+}
+
+/* ------------------------------------------------------------ season race */
+
+.cx-boards-two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.cx-race-card {
+  display: grid;
+  gap: 12px;
+  padding: var(--pad);
+}
+
+.cx-race-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 8px 24px;
+}
+
+.cx-race-left {
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: baseline;
+  column-gap: 10px;
+}
+
+.cx-race-left-label {
+  grid-column: 1 / -1;
+  color: var(--muted);
+}
+
+.cx-race-left-num {
+  font-family: var(--display);
+  font-size: clamp(3rem, 2.2rem + 3vw, 4.5rem);
+  font-weight: 800;
+  line-height: 0.9;
+  letter-spacing: -0.02em;
+  color: var(--ac);
+}
+
+.cx-race-left-unit {
+  font-family: var(--display);
+  font-size: 1.25rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.cx-race-note {
+  color: var(--muted);
+}
+
+.cx-race {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(16rem, 22rem);
+  align-items: start;
+  gap: 16px;
+}
+
+.cx-race-legend {
+  display: grid;
+  gap: 2px;
+}
+
+.cx-race-legend li {
+  display: grid;
+  grid-template-columns: 14px 1.75rem minmax(0, 1fr) auto;
+  grid-template-areas: "key rank name rating" "key rank matches rating";
+  align-items: center;
+  column-gap: 8px;
+  min-height: 48px;
+  padding: 4px 10px;
+  background: var(--inset);
+  border-left: 3px solid transparent;
+  transition: background-color 0.2s, border-color 0.2s;
+}
+
+.cx-race-legend li[data-lit] {
+  background: var(--band);
+  border-left-color: var(--ac);
+}
+
+.cx-race-legend .cx-chart-key {
+  grid-area: key;
+}
+
+.cx-race-rank {
+  grid-area: rank;
+  font-family: var(--display);
+  font-weight: 700;
+  color: var(--muted);
+  text-align: right;
+}
+
+.cx-race-legend li[data-lit] .cx-race-rank {
+  color: var(--ac);
+}
+
+.cx-race-name {
+  grid-area: name;
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--display);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cx-race-name a {
+  color: var(--text);
+  text-decoration: none;
+}
+
+.cx-race-name a:hover,
+.cx-race-name a:focus-visible {
+  text-decoration: underline;
+}
+
+.cx-race-rating {
+  grid-area: rating;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--display);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.cx-race-rating .cx-league img {
+  width: 24px;
+  height: 24px;
+}
+
+.cx-race-matches {
+  grid-area: matches;
+  font-size: 0.8125rem;
+}
+
+.cx-race-link {
+  justify-self: start;
+}
+
+/* ------------------------------------------------------------ live servers */
+
+.cx-head-aside {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.cx-loud-figure {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+}
+
+.cx-loud-num {
+  font-family: var(--display);
+  font-size: clamp(3rem, 2.2rem + 3vw, 4.5rem);
+  font-weight: 800;
+  line-height: 0.85;
+  letter-spacing: -0.02em;
+  color: var(--ac);
+}
+
+.cx-loud-label {
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+.cx-servers {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+  gap: var(--gap);
+}
+
+.cx-server {
+  display: grid;
+  grid-template-rows: auto 1fr;
+}
+
+.cx-server .band-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cx-server-body {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  padding: var(--pad);
+}
+
+.cx-server-players {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.cx-server-count {
+  font-family: var(--display);
+  font-size: 2.5rem;
+  font-weight: 800;
+  line-height: 0.9;
+  color: var(--ac);
+}
+
+.cx-server-max {
+  font-family: var(--display);
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.cx-server-full {
+  color: var(--text);
+}
+
+/* Meter: the band as the track, the accent as the fill, so the state reads across the whole bar. */
+.cx-meter {
+  height: 8px;
+  background: var(--band);
+}
+
+.cx-meter > span {
+  display: block;
+  height: 100%;
+  background: var(--ac);
+}
+
+.cx-server-about {
+  font-size: 0.9375rem;
+  color: var(--muted);
+}
+
+.cx-server .cx-facts dd {
+  font-size: 1rem;
+}
+
+.cx-server-heard {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+
+/* ------------------------------------------------------------ narrower screens */
+
+@media (max-width: 1099px) {
+  .cx-race {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .cx-race-legend {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+  }
+}
+
+@media (max-width: 639px) {
+  .cx-head-aside {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  /* On a phone the readout sits under the chart instead of covering half of it. */
+  .cx-chart-tip {
+    position: static;
+    max-width: none;
+    margin-top: 8px;
+    transform: none !important;
+  }
+}

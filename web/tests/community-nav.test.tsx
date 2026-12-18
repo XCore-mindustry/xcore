@@ -16,3 +16,11 @@ test("language links preserve leaderboard filters and the page", () => {
   );
   expect(html).toContain('href="/ru/top?category=hexed-elo&amp;season=2&amp;page=3"');
 });
+
+test("the season race lights Top, and the server list has its own tab", () => {
+  const season = renderToStaticMarkup(<CommunityNavLinks lang="ru" path="/ru/season" query="ladder=hexed" />);
+  expect(season).toContain(`aria-current="page" href="/ru/top"`);
+  const servers = renderToStaticMarkup(<CommunityNavLinks lang="ru" path="/ru/servers" />);
+  expect(servers).toContain(`aria-current="page" href="/ru/servers"`);
+  expect(servers).toContain("Серверы");
+});

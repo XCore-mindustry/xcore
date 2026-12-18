@@ -106,7 +106,8 @@ public class TransportService {
                         config.server.name,
                         config.discord.channelIdAsLong(),
                         Groups.player.size(),
-                        config.server.playerLimit + Groups.player.count(p -> p.admin),
+                        // A limit of 0 or less means no limit; say so with 0, as server discovery does.
+                        config.server.playerLimit > 0 ? config.server.playerLimit + Groups.player.count(p -> p.admin) : 0,
                         Version.buildString(),
                         publicHost.resolveHostAddress(),
                         Administration.Config.port.num(),

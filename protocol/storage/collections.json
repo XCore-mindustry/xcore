@@ -123,7 +123,7 @@
       "readers": {
         "plugin": ["plugins/xcore/src/main/java/org/xcore/plugin/rating/season/MongoSeasonStore.java"],
         "bot": ["services/discord-bot/src/xcore_discord_bot/rating_store.py"],
-        "web": ["web/src/lib/server/stats.ts"]
+        "web": ["web/src/lib/server/ratings.ts", "web/src/lib/server/stats.ts"]
       }
     },
     "rating_standings": {
@@ -136,12 +136,12 @@
       "readers": {
         "plugin": ["plugins/xcore/src/main/java/org/xcore/plugin/rating/ladder/MongoLadderStore.java"],
         "bot": ["services/discord-bot/src/xcore_discord_bot/rating_store.py"],
-        "web": ["web/src/lib/server/stats.ts"]
+        "web": ["web/src/lib/server/ratings.ts", "web/src/lib/server/stats.ts"]
       }
     },
     "rating_matches": {
       "writers": {"plugin": ["plugins/xcore/src/main/java/org/xcore/plugin/rating/match/MongoMatchStore.java"]},
-      "readers": {"plugin": ["plugins/xcore/src/main/java/org/xcore/plugin/rating/match/MongoMatchStore.java"], "web": ["web/src/lib/server/stats.ts"]},
+      "readers": {"plugin": ["plugins/xcore/src/main/java/org/xcore/plugin/rating/match/MongoMatchStore.java"], "web": ["web/src/lib/server/ratings.ts", "web/src/lib/server/stats.ts"]},
       "notes": ["The website reads both snake_case and camelCase names (match_id/matchId, rating_after/ratingAfter, team_sizes/teamSizes)."]
     },
     "rating_prize_grants": {

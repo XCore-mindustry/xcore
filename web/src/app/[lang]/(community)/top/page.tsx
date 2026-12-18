@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { hasLocale, type Locale } from "@/i18n/config";
 import { communityCopy } from "@/i18n/community";
+import { ratingCopy } from "@/i18n/rating";
 import {
   CommunityWindow,
   DataUnavailable,
@@ -177,6 +178,15 @@ async function Top({
               {t.show}
             </button>
           </form>
+        ) : null}
+        {seasonal ? (
+          <Link
+            className="text-link"
+            href={`/${lang}/season?ladder=${category === "pvp" ? "minipvp" : "hexed"}${(result?.season ?? season) ? `&season=${result?.season ?? season}` : ""}`}
+          >
+            <Glyph c={glyph.star} />
+            {ratingCopy(lang).race}
+          </Link>
         ) : null}
       </div>
       {content}

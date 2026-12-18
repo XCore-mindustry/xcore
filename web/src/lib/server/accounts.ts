@@ -1,6 +1,5 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
-import { createClient } from "redis";
 import type {
   DiscordAccountOperationRequestV1,
   DiscordAccountOperationResponseV1,
@@ -8,6 +7,8 @@ import type {
 import { getGameDb } from "./db";
 import { sessionDb, rateLimit, type WebSession } from "./session";
 import { RequestError } from "./security";
+import { redisClient } from "./redis";
+import { getLiveServers } from "./servers";
 import { isPid } from "@/lib/pid";
 
 type Intent = {
@@ -35,34 +36,6 @@ export type AccountResult = {
 };
 export type IntentView = Pick<Intent, "_id" | "action" | "pid" | "nickname">;
 
-let redisConnection: ReturnType<typeof connectRedis> | undefined;
-async function connectRedis() {
-  if (!process.env.REDIS_URL)
-    throw new RequestError(503, "linking-unavailable");
-  const client = createClient({
-    url: process.env.REDIS_URL,
-    disableOfflineQueue: true,
-    commandOptions: { timeout: 2_000 },
-    socket: { connectTimeout: 2_000, reconnectStrategy: false },
-  });
-  client.on("error", () => {});
-  await client.connect();
-  return client;
-}
-
-export async function redisClient() {
-  redisConnection ??= connectRedis().catch((error) => {
-    redisConnection = undefined;
-    throw error;
-  });
-  const client = await redisConnection;
-  if (!client.isReady) {
-    redisConnection = undefined;
-    return redisClient();
-  }
-  return client;
-}
-
 function serverName(value: unknown): string {
   if (typeof value !== "string" || !/^[\w.-]{1,64}$/.test(value))
     throw new RequestError(503, "linking-unavailable");
@@ -72,19 +45,7 @@ function serverName(value: unknown): string {
 async function liveExecutor(candidates: string[]): Promise<string> {
   if (!candidates.length) throw new RequestError(503, "linking-unavailable");
   const names = candidates.map(serverName);
-  const recent = await (await redisClient()).xRevRange(
-    "xcore:evt:server:heartbeat", "+", `${Date.now() - 90_000}-0`, { COUNT: 512 },
-  );
-  const live = new Set<string>();
-  for (const entry of recent ?? []) {
-    try {
-      const payload: unknown = JSON.parse(entry.message.payload_json ?? "null");
-      if (payload && typeof payload === "object" &&
-          "messageType" in payload && payload.messageType === "server.heartbeat" &&
-          "messageVersion" in payload && payload.messageVersion === 1 &&
-          "serverName" in payload && typeof payload.serverName === "string") live.add(payload.serverName);
-    } catch { /* Ignore malformed heartbeat entries. */ }
-  }
+  const live = new Set((await getLiveServers()).servers.map((server) => server.name));
   const target = names.find(name => live.has(name));
   if (!target) throw new RequestError(503, "linking-unavailable");
   return target;
