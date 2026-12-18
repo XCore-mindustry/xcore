@@ -54,3 +54,21 @@ class RedisCaseTransport:
             url=url, file_name=file_name, profile=profile, server=server
         )
         return response.to_payload()
+
+    async def rpc_alts(
+        self,
+        *,
+        target: str,
+        actor_name: str,
+        actor_discord_id: str,
+        case_number: int | None,
+        timeout_ms: int,
+    ) -> dict[str, Any] | None:
+        response = await self._rpc.alts(
+            target=target,
+            actor_name=actor_name,
+            actor_discord_id=actor_discord_id,
+            case_number=case_number,
+            timeout_ms=timeout_ms,
+        )
+        return response.to_payload()

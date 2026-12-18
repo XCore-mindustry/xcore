@@ -40,6 +40,7 @@ from ..model import (
 )
 from ..notify import Outcome
 from ..registry import Action, Flow, FormField, PanelContext, PanelEntry, flow_registry
+from ._alts import alts, has_subject
 from ._choice import PanelChoiceView
 from ._history import audit_entry, audit_line, history_rows
 
@@ -1064,6 +1065,7 @@ APPEAL_FLOW = flow_registry.register(
                 visible=_is_mute,
             ),
             Action("history", "cases-button-history", history),
+            Action("alts", "cases-button-alts", alts, visible=has_subject),
         ),
         on_closed=on_closed,
         outcomes=outcomes,

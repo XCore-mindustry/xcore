@@ -12,6 +12,10 @@ from xcore_protocol.generated.maps import (
     MapsRemoveResponseV1,
     MapsTrashListResponseV1,
 )
+from xcore_protocol.generated.moderation import (
+    ModerationAltsRequestV1,
+    ModerationAltsResponseV1,
+)
 from xcore_protocol.generated.rating import (
     RatingAccountsMergeResponseV1,
     RatingPrizeGrantUpdateResponseV1,
@@ -29,8 +33,13 @@ from xcore_protocol.generated.sentinel import (
     SentinelSubnetRulesCheckResponseV1,
     SentinelSubnetRulesListResponseV1,
 )
-from xcore_protocol.generated.shared import SeasonPrizeV1
+from xcore_protocol.generated.shared import (
+    ActorRefV1,
+    ActorRefV1ActorType,
+    SeasonPrizeV1,
+)
 
+from ..bus.alts import AltsBus
 from ..bus.cases import CasesBus
 from ..bus.maps import MapsBus
 from ..bus.rating import RatingBus
@@ -70,6 +79,7 @@ class MindustryRpcClient:
     def __init__(
         self,
         *,
+        alts: AltsBus,
         cases: CasesBus,
         maps: MapsBus,
         rating: RatingBus,
@@ -87,6 +97,7 @@ class MindustryRpcClient:
         self.read_blob = _direct(lambda: maps.read_blob)
         self.publish_blob = _direct(lambda: maps.write_blob)
         self.renderer_online = _direct(lambda: maps.renderer_online)
+        self._alts = alts
         self._maps = maps
         self._rating = rating
         self._security = security
@@ -276,6 +287,41 @@ class MindustryRpcClient:
                 note=note,
                 timeout_ms=timeout_ms,
                 player_pid=player_pid,
+            )
+        )
+
+    async def alts(
+        self,
+        *,
+        target: str,
+        actor_name: str,
+        actor_discord_id: str,
+        case_number: int | None = None,
+        include_weak: bool = False,
+        timeout_ms: int,
+    ) -> ModerationAltsResponseV1:
+        """The accounts linked to ``target`` (``#PID``, uuid, ``@username`` or name).
+
+        The ledger is shared, so any live server answers. A read: a silent server is
+        retried on the next one, and the plugin logs every lookup it answers.
+        """
+        request_id = self._request_id()
+        actor = ActorRefV1(
+            actorName=actor_name,
+            actorDiscordId=actor_discord_id,
+            actorType=ActorRefV1ActorType.DISCORD,
+        )
+        return await self.on_any_live_server(
+            lambda server: self._alts.rpc_alts(
+                ModerationAltsRequestV1(
+                    server=server,
+                    requestId=request_id,
+                    target=target,
+                    actor=actor,
+                    caseNumber=case_number,
+                    includeWeak=include_weak or None,
+                ),
+                timeout_ms=timeout_ms,
             )
         )
 

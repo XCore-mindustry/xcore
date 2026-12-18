@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 from .account_merge_store import AccountMergeStore
 from .audit_store import AuditStore
 from .bus.accounts import AccountsBus
+from .bus.alts import AltsBus
 from .bus.cases import CasesBus
 from .bus.chat import ChatBus
 from .bus.maps import MapsBus
@@ -101,6 +102,7 @@ class ServiceContainer:
         security_bus = SecurityBus(bus)
         sentinel_bus = SentinelBus(bus)
         rpc = MindustryRpcClient(
+            alts=AltsBus(bus),
             cases=cases_bus,
             maps=maps_bus,
             rating=rating_bus,

@@ -61,6 +61,7 @@ from ..registry import (
     flow_registry,
 )
 from ..views import ActionContext
+from ._alts import alts, has_subject
 from ._history import audit_at as _audit_at
 from ._history import audit_entry, audit_line, history_rows
 
@@ -1111,6 +1112,7 @@ REPORT_FLOW = flow_registry.register(
                 fields=sanction_form,
             ),
             Action("history", "cases-button-history", history, visible=_known_subject),
+            Action("alts", "cases-button-alts", alts, visible=has_subject),
             Action("refresh", "cases-button-refresh", refresh, visible=_known_subject),
         ),
         reject_reasons=REJECT_REASONS,

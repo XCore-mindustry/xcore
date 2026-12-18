@@ -53,7 +53,7 @@ async def test_a_linked_mute_opens_its_own_appeal():
     assert "ban_id" not in case.payload
     assert {
         child.verb for child in case_view(service.registry, case, "en").children
-    } == {"take", "unmute", "shorten_mute", "history", "reject"}
+    } == {"take", "unmute", "shorten_mute", "history", "alts", "reject"}
     staff = bot.channels[int(case.discord["thread_id"])]
     fields = {f.name: f.value for f in staff.messages[0].embeds[0].fields}
     assert fields[t("en", "appeals-mute")] and "private-1=" not in str(fields)
