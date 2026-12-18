@@ -4,6 +4,7 @@ import arc.util.Log;
 import com.mongodb.client.ClientSession;
 import com.mongodb.client.MongoDatabase;
 import com.mongodb.client.model.FindOneAndUpdateOptions;
+import com.mongodb.client.model.IndexOptions;
 import com.mongodb.client.model.ReplaceOptions;
 import com.mongodb.client.model.ReturnDocument;
 import jakarta.inject.Inject;
@@ -21,6 +22,7 @@ import org.xcore.plugin.model.PlayerPids;
 
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
@@ -29,6 +31,7 @@ import static com.mongodb.client.model.Filters.and;
 import static com.mongodb.client.model.Filters.eq;
 import static com.mongodb.client.model.Filters.exists;
 import static com.mongodb.client.model.Filters.gt;
+import static com.mongodb.client.model.Filters.in;
 import static com.mongodb.client.model.Filters.ne;
 import static com.mongodb.client.model.Filters.or;
 import static com.mongodb.client.model.Updates.set;
@@ -45,6 +48,12 @@ public class BanDataRepository extends DataRepository<BanData> {
         super(database, reactiveMongoStore, "bans", BanData.class, secretsConfig);
         reactiveCounters = reactiveMongoStore.collection("counters", Document.class);
         reactivePlayers = reactiveMongoStore.collection("players", Document.class);
+        if (!isReadOnly()) {
+            // BanCheck looks every connection up by uuid or ip ($or), and the alts ledger reads
+            // active bans by uuid: without these each join scanned the whole collection.
+            collection.createIndex(new Document("uuid", 1));
+            collection.createIndex(new Document("ip", 1), new IndexOptions().sparse(true));
+        }
     }
 
     public int nextBanId() {
@@ -239,6 +248,26 @@ public class BanDataRepository extends DataRepository<BanData> {
                         or(eq("expire_date", null), gt("expire_date", Instant.now()))))
                 .forEach(ban -> ids.add(ban.banId));
         return ids;
+    }
+
+    /** The bans of {@code uuids} that have not expired, by uuid. Blocking. */
+    public List<BanData> activeOf(Collection<String> uuids) {
+        if (uuids.isEmpty()) return List.of();
+        return collection.find(and(in("uuid", uuids), or(eq("expire_date", null), gt("expire_date", Instant.now()))))
+                .into(new ArrayList<>());
+    }
+
+    /** The uuids under a ban that has not expired. Blocking; the alts sweep keeps their records. */
+    public List<String> activeUuids() {
+        List<String> uuids = new ArrayList<>();
+        collection.withDocumentClass(Document.class)
+                .find(or(eq("expire_date", null), gt("expire_date", Instant.now())))
+                .projection(new Document("uuid", 1))
+                .forEach(doc -> {
+                    String uuid = doc.getString("uuid");
+                    if (uuid != null && !uuid.isBlank()) uuids.add(uuid);
+                });
+        return uuids;
     }
 
     public CompletionStage<Boolean> deleteAsync(String uuid, String ip) {
