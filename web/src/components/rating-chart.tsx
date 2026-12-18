@@ -76,7 +76,8 @@ export function RatingChart({
   const floor = frame.top + plotHeight(frame);
 
   const day = new Intl.DateTimeFormat(lang, { day: "numeric", month: "short", timeZone: "UTC" });
-  const moment = new Intl.DateTimeFormat(lang, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  // UTC everywhere, as the axis and the table view are, so the three never disagree on a date.
+  const moment = new Intl.DateTimeFormat(lang, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "UTC" });
   const number = (value: number) => value.toLocaleString(lang);
 
   function pick(at: number, pointerY?: number) {
@@ -213,7 +214,7 @@ export function RatingChart({
           role="status"
           style={{ left: `${(cursorX / width) * 100}%`, transform: tipLeft ? "translateX(calc(-100% - 12px))" : "translateX(12px)" }}
         >
-          <p className="cx-chart-tip-when">{moment.format(cursor)}</p>
+          <p className="cx-chart-tip-when">{moment.format(cursor)} UTC</p>
           <ul>
             {readout.map(({ line, value }) => (
               <li key={line.id} data-lit={line.id === litLine?.id || undefined}>

@@ -42,8 +42,11 @@ export function buildRatingSeries(
   }
   if (current && Number.isFinite(current.rating)) {
     const last = points.at(-1);
+    // The line runs to `current.at` even when the rating has not moved since the last match, so a
+    // leader who stopped playing still has a value wherever the race chart reads it.
     if (!last) points.push({ at: current.at, rating: current.rating });
     else if (last.rating !== current.rating) points.push({ at: Math.max(current.at, last.at + 1), rating: current.rating });
+    else if (current.at > last.at) points.push({ at: current.at, rating: current.rating });
   }
   return points;
 }
@@ -57,8 +60,9 @@ export function downsample(points: readonly RatingPoint[], max = MAX_SERIES_POIN
   let peak = 0;
   for (let i = 1; i < points.length; i++) if (points[i]!.rating > points[peak]!.rating) peak = i;
   const keep = new Set<number>([0, points.length - 1, peak]);
+  // An even grid of max - 2 steps from the first index to the last; it may hold fewer than max points.
   const step = (points.length - 1) / (max - 2);
-  for (let i = 0; keep.size < max && i < max; i++) keep.add(Math.round(i * step));
+  for (let i = 0; keep.size < max && i <= max - 2; i++) keep.add(Math.min(points.length - 1, Math.round(i * step)));
   return [...keep].toSorted((a, b) => a - b).map((i) => points[i]!);
 }
 

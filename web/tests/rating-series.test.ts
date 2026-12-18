@@ -22,8 +22,17 @@ describe("buildRatingSeries", () => {
     expect(series.at(-1)).toEqual({ at: 9_000, rating: 1050 });
   });
 
-  it("does not repeat the last point when the standing agrees with it", () => {
+  it("runs an unchanged rating on to the line's end, so a leader who stopped playing still reads", () => {
     const series = buildRatingSeries([{ endedAt: 1_000, before: 1000, after: 1016 }], { rating: 1016, at: 9_000 });
+    expect(series).toEqual([
+      { at: 999, rating: 1000 },
+      { at: 1_000, rating: 1016 },
+      { at: 9_000, rating: 1016 },
+    ]);
+  });
+
+  it("does not repeat the last point when the standing agrees with it at the same moment", () => {
+    const series = buildRatingSeries([{ endedAt: 1_000, before: 1000, after: 1016 }], { rating: 1016, at: 1_000 });
     expect(series).toHaveLength(2);
   });
 
@@ -42,6 +51,18 @@ describe("downsample", () => {
 
   it("keeps short series as they are", () => {
     expect(downsample(long.slice(0, 10), 160)).toHaveLength(10);
+  });
+
+  it("never reads past the end, with the peak at the last point or already on the grid", () => {
+    for (const length of [161, 162, 200, 319, 1_000]) {
+      const rising: RatingPoint[] = Array.from({ length }, (_, i) => ({ at: i, rating: i }));
+      const thin = downsample(rising, 160);
+      expect(thin.every((p) => p !== undefined)).toBe(true);
+      expect(thin.length).toBeLessThanOrEqual(160);
+      expect(thin.at(-1)).toEqual(rising.at(-1)!);
+    }
+    const onGrid: RatingPoint[] = Array.from({ length: 317 }, (_, i) => ({ at: i, rating: i === 2 ? 9 : 0 }));
+    expect(downsample(onGrid, 160).every((p) => p !== undefined)).toBe(true);
   });
 
   it("caps the count and keeps the first point, the last point and the peak", () => {

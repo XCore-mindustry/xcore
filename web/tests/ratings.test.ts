@@ -17,6 +17,9 @@ function matches(doc: Doc, filter: Doc): boolean {
   return Object.entries(filter).every(([key, want]) => {
     const have = field(doc, key);
     if (want && typeof want === "object" && "$in" in want) return have.some((v) => want.$in.includes(v));
+    if (want && typeof want === "object" && "$ne" in want) return !have.includes(want.$ne);
+    if (want && typeof want === "object" && "$elemMatch" in want)
+      return have.some((list) => Array.isArray(list) && list.some((item) => matches(item, want.$elemMatch)));
     return have.includes(want);
   });
 }
@@ -121,6 +124,15 @@ describe("getRatingHistory", () => {
     expect(points?.[1]?.at).toBe(day(3).getTime());
   });
 
+  it("lets only drawable matches count toward the read limit", async () => {
+    const db = data();
+    // Newer than every counted match: unrated or not counted, so none of them draws a step.
+    for (let i = 0; i < 1_100; i++)
+      db.rating_matches.push(match(`x${i}`, day(10), [["u-ann", 1010, 1010, false]], i % 2 ? { rated: false } : {}));
+    const points = await getRatingHistory(7, "minipvp", 3, database(db));
+    expect(points?.map((p) => p.rating)).toEqual([1000, 990, 1010, 1060]);
+  });
+
   it("is null for an unknown player and for nonsense input", async () => {
     expect(await getRatingHistory(99, "minipvp", 3, database(data()))).toBeNull();
     expect(await getRatingHistory(7, "minipvp", 0, database(data()))).toBeNull();
@@ -144,7 +156,9 @@ describe("getSeasonRace", () => {
       [1, 7, "[gold]Ann", 1060],
       [2, 8, "Bob", 1040],
     ]);
-    expect(race!.lines[1]!.points.map((p) => p.rating)).toEqual([1000, 1020, 1040]);
+    // Bob stopped after his second match; his line still runs to now, where the readout finds him.
+    expect(race!.lines[1]!.points.map((p) => p.rating)).toEqual([1000, 1020, 1040, 1040]);
+    expect(race!.lines[1]!.points.at(-1)!.at).toBe(race!.asOf);
     expect(race!.endsAt! > race!.asOf).toBe(true);
     expect(JSON.stringify(race)).not.toContain("u-ann");
   });

@@ -75,7 +75,13 @@ async function matchRows(db: Db, ladder: string, season: number, uuid: string): 
   const docs = await db
     .collection("rating_matches")
     .find(
-      { ladder, "participants.uuid": uuid, season },
+      // Eligibility is part of the query so the limit counts only matches that draw a step.
+      {
+        ladder,
+        season,
+        rated: { $ne: false },
+        participants: { $elemMatch: { uuid, counted: { $ne: false } } },
+      },
       {
         projection: { _id: 0, ended_at: 1, endedAt: 1, rated: 1, participants: { $elemMatch: { uuid } } },
         maxTimeMS: QUERY_TIMEOUT_MS,

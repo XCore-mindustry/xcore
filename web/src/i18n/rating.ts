@@ -34,6 +34,7 @@ const en = {
   version: "Version",
   heard: (seconds: number) => (seconds < 5 ? "heard just now" : `heard ${seconds} s ago`),
   full: "full",
+  unlimited: "no player limit",
 };
 
 export type RatingCopy = typeof en;
@@ -71,6 +72,7 @@ const ru: RatingCopy = {
   version: "Версия",
   heard: (seconds) => (seconds < 5 ? "отметился только что" : `отметился ${seconds} с назад`),
   full: "полный",
+  unlimited: "без лимита игроков",
 };
 
 const uk: RatingCopy = {
@@ -106,6 +108,7 @@ const uk: RatingCopy = {
   version: "Версія",
   heard: (seconds) => (seconds < 5 ? "відмітився щойно" : `відмітився ${seconds} с тому`),
   full: "повний",
+  unlimited: "без ліміту гравців",
 };
 
 const copy: Record<Locale, RatingCopy> = { en, ru, uk };

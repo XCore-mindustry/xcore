@@ -182,7 +182,7 @@ async function Top({
         {seasonal ? (
           <Link
             className="text-link"
-            href={`/${lang}/season?ladder=${category === "pvp" ? "minipvp" : "hexed"}${result?.season ? `&season=${result.season}` : ""}`}
+            href={`/${lang}/season?ladder=${category === "pvp" ? "minipvp" : "hexed"}${(result?.season ?? season) ? `&season=${result?.season ?? season}` : ""}`}
           >
             <Glyph c={glyph.star} />
             {ratingCopy(lang).race}
