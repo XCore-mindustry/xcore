@@ -24,6 +24,7 @@ from .dto import (
     MERGE_KEEP_PID_TARGET,
     AccountMergeResult,
 )
+from .friendship_merge import merge_friendships
 from .mongo_store import MongoStore, to_int
 from .punishment_store import PunishmentStore
 from .store_mappers import player_record_from_doc
@@ -387,6 +388,12 @@ class AccountMergeStore:
             )
             grants_revoked = revoked.modified_count > 0
 
+        friendships_changed = 0
+        if plan.source_uuid and plan.target_uuid:
+            friendships_changed = await merge_friendships(
+                db, session, plan.source_uuid, plan.target_uuid
+            )
+
         audit_id = await self._audit.append_moderation_audit(
             action="MERGE",
             target_uuid=plan.target_uuid,
@@ -409,6 +416,7 @@ class AccountMergeStore:
                     "ban_transferred": punishment_transfers["bans"],
                     "mute_transferred": punishment_transfers["mutes"],
                     "grants_revoked": grants_revoked,
+                    "friendships_changed": friendships_changed,
                     "discord_link_moved": plan.discord_link_moved,
                     "discord_link_conflict": plan.discord_link_conflict,
                 }

@@ -1,0 +1,4 @@
+{
+  "description": "The source's friendships and requests move to the target. Where the target already has a document with the same player, a friendship wins over a request and otherwise the target's own stays. The two accounts' friendship with each other ends, and a lapsed request does not move.",
+  "request": {"source_pid": 10, "target_pid": 20, "keep_pid": "target"}
+}

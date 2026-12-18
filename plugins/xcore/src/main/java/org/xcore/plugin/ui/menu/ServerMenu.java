@@ -3,6 +3,7 @@ package org.xcore.plugin.ui.menu;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import org.xcore.plugin.service.ServerRegistryService;
+import org.xcore.plugin.service.ServerTransferService;
 import org.xcore.plugin.session.Session;
 import org.xcore.plugin.ui.MenuService;
 
@@ -13,11 +14,13 @@ import org.xcore.plugin.ui.MenuService;
 public class ServerMenu {
 
     private final ServerRegistryService registryService;
+    private final ServerTransferService transfers;
     private final MenuService menuService;
 
     @Inject
-    public ServerMenu(ServerRegistryService registryService, MenuService menuService) {
+    public ServerMenu(ServerRegistryService registryService, ServerTransferService transfers, MenuService menuService) {
         this.registryService = registryService;
+        this.transfers = transfers;
         this.menuService = menuService;
     }
 
@@ -40,7 +43,7 @@ public class ServerMenu {
             }
         }
 
-        var controller = new ServerSelectorUiController(registryService, session);
+        var controller = new ServerSelectorUiController(registryService, transfers, session);
         var initialModel = ServerSelectorUiController.createModel(registryService, category);
         menuService.openUi(session, controller, initialModel, true);
     }

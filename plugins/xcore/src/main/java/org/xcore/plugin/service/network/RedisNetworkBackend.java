@@ -78,6 +78,7 @@ public final class RedisNetworkBackend {
 
     public static Gson createRedisGson() {
         return new GsonBuilder()
+                .registerTypeAdapterFactory(new ProtocolEnumAdapterFactory())
                 .registerTypeAdapter(Instant.class, (com.google.gson.JsonSerializer<Instant>)
                         (src, typeOfSrc, context) -> src == null ? null : new com.google.gson.JsonPrimitive(src.toString()))
                 .registerTypeAdapter(Instant.class, (com.google.gson.JsonDeserializer<Instant>)

@@ -15,6 +15,7 @@ Define the official communication model used between XCore components.
 - moderation
 - discord integration
 - maps RPC
+- identity (player sessions, badges, and friends: presence, friendship changes and invites)
 - chat and heartbeat
 - telemetry snapshots
 - rating seasons (season events, season administration, prize administration and account-merge RPC)

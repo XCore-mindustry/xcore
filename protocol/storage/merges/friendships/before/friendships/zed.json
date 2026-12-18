@@ -1,0 +1,1 @@
+{"_id": "uuid-target|uuid-zed", "a": "uuid-target", "b": "uuid-zed", "status": "accepted", "requested_by": "uuid-zed", "created_at": {"$numberLong": "1700001100000"}, "accepted_at": {"$numberLong": "1700001200000"}}

@@ -9,6 +9,13 @@ All notable changes to this project will be documented in this file.
 - The MiniPvP HUD shows each team's chance to win, and a win by a team that had less than 35% at the start is announced as an upset.
 - `minipvp-calibration [matches]` checks the win chances against the match history: chance bands, Brier score against even chances, how often the favourite won, and how the bigger team fared.
 - The `/pvp` guide explains how teams are made.
+- **Friends across the network.** `/friend add` sends a request; the other player accepts it from chat or from `/friends`, and two players who ask each other are friends at once. Requests lapse after 14 days; a player has at most 100 friends and 20 requests waiting. Blocking a player in `/inbox` ends a friendship with them and any request between you.
+- `/friends` shows friends online first, with their server, mode, map and players, and when the others were last seen. A friend opens to Join, Invite and Remove (pressed twice). Requests have their own tab; the Privacy tab sets what friends see (the server, only that you are online, or nothing), whether you accept requests, and which notices you get (all, requests and invites, none).
+- `/join <player>` moves you to the server a friend plays on, and `/invite <player>` asks a friend elsewhere to come to yours. Friends hear in chat when a friend comes online, moves away from their server, sends or accepts a request, or invites them; a player joining hears of requests waiting.
+- Presence lives in Redis (`xcore:presence:<uuid>`, refreshed every 30 s, gone 90 s after a server stops), so friends see each other on every server at once. Leaving and rejoining within a minute is not announced again.
+
+### Changed
+- A server clears at startup only the online flags it set itself, instead of every server's.
 
 ## [5.13.2] - 2026-12-15
 

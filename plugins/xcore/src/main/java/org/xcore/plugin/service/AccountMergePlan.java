@@ -163,6 +163,9 @@ record AccountMergePlan(PlayerData sourceBefore, PlayerData targetBefore,
         copy.onlineSince = original.onlineSince;
         copy.onlineServer = original.onlineServer;
         copy.badgeSymbolColorMode = original.badgeSymbolColorMode;
+        copy.friendVisibility = original.friendVisibility;
+        copy.friendRequests = original.friendRequests;
+        copy.friendNotices = original.friendNotices;
         return copy;
     }
 }

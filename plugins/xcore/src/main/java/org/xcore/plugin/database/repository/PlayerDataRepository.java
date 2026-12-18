@@ -243,41 +243,6 @@ public class PlayerDataRepository extends DataRepository<PlayerData> {
         );
     }
 
-    /**
-     * Marks a player as online (or offline) so external services - such as the Discord
-     * bot account merge - can refuse to touch an account that is currently in a game.
-     */
-    public CompletionStage<Boolean> updateOnlineAsync(String uuid, boolean online, String server) {
-        if (uuid == null || uuid.isBlank() || isReadOnly()) {
-            return CompletableFuture.completedFuture(false);
-        }
-
-        return updateByUuidAsync(uuid, Updates.combine(
-                Updates.set("online", online),
-                Updates.set("online_since", online ? System.currentTimeMillis() : 0L),
-                Updates.set("online_server", online && server != null ? server : "")
-        ));
-    }
-
-    /**
-     * Clears every {@code online} flag left behind by a previous server process.
-     * Called once on plugin startup, before any session is registered.
-     */
-    public CompletionStage<Long> clearOnlineFlagsAsync() {
-        if (isReadOnly()) {
-            return CompletableFuture.completedFuture(0L);
-        }
-
-        return MongoAsync.first(reactiveCollection.updateMany(
-                eq("online", true),
-                Updates.combine(
-                        Updates.set("online", false),
-                        Updates.set("online_since", 0L),
-                        Updates.set("online_server", "")
-                )
-        )).thenApply(result -> result == null ? 0L : result.getModifiedCount());
-    }
-
     public PlayerData updateDiscordLink(String uuid, int expectedPid, String discordId, String discordUsername, long linkedAt) {
         if (uuid == null || uuid.isBlank() || discordId == null || discordId.isBlank() || isReadOnly()) return null;
         var filter = Filters.and(eq("uuid", uuid), or(eq("discord_id", ""), Filters.exists("discord_id", false)));

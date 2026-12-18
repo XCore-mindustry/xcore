@@ -98,3 +98,47 @@ def test_generated_route_registry_includes_identity_messages() -> None:
     assert ROUTES_BY_MESSAGE[("player.active-badge.changed.command", 1)].stream == "xcore:cmd:player-active-badge:{server}"
     assert ROUTES_BY_MESSAGE[("player.badge-inventory.changed.command", 1)].stream == "xcore:cmd:player-badge-inventory:{server}"
     assert ROUTES_BY_MESSAGE[("player.badge-symbol-color-mode.changed.command", 1)].stream == "xcore:cmd:player-badge-symbol-color-mode:{server}"
+
+
+def test_generated_friend_events_roundtrip_match_fixtures() -> None:
+    from xcore_protocol.generated import (
+        PLAYER_FRIEND_INVITE_V1,
+        PLAYER_FRIENDSHIP_CHANGED_V1,
+        PLAYER_PRESENCE_CHANGED_V1,
+        PlayerFriendInviteV1,
+        PlayerFriendshipChangedV1,
+        PlayerPresenceChangedV1,
+    )
+
+    for name, model_type in (
+        ("player.presence.changed.v1", PlayerPresenceChangedV1),
+        ("player.friendship.changed.v1", PlayerFriendshipChangedV1),
+        ("player.friend-invite.v1", PlayerFriendInviteV1),
+    ):
+        payload = load_json(fixtures_root() / "valid" / "identity" / f"{name}.json")
+        model = model_type.from_payload(payload)
+        assert model.to_payload() == payload
+        validate_instance(spec_root() / "messages" / "identity" / f"{name}.json", model.to_payload())
+
+    assert PLAYER_PRESENCE_CHANGED_V1.payloadType is PlayerPresenceChangedV1
+    assert PLAYER_FRIENDSHIP_CHANGED_V1.payloadType is PlayerFriendshipChangedV1
+    assert PLAYER_FRIEND_INVITE_V1.payloadType is PlayerFriendInviteV1
+    assert ROUTES_BY_MESSAGE[("player.presence.changed", 1)].stream == "xcore:evt:player:presence"
+    assert ROUTES_BY_MESSAGE[("player.friendship.changed", 1)].stream == "xcore:evt:player:friendship"
+    assert ROUTES_BY_MESSAGE[("player.friend-invite", 1)].stream == "xcore:evt:player:friend-invite"
+
+
+def test_generated_friend_events_reject_unknown_values() -> None:
+    from xcore_protocol.generated import PlayerFriendInviteV1, PlayerFriendshipChangedV1, PlayerPresenceChangedV1
+
+    for name, model_type in (
+        ("player.presence.changed.v1.unknown-state", PlayerPresenceChangedV1),
+        ("player.friendship.changed.v1.unknown-change", PlayerFriendshipChangedV1),
+        ("player.friend-invite.v1.missing-server", PlayerFriendInviteV1),
+    ):
+        payload = load_json(fixtures_root() / "invalid" / "identity" / f"{name}.json")
+        try:
+            model_type.from_payload(payload)
+        except ValueError:
+            continue
+        raise AssertionError(f"{name} should be rejected")

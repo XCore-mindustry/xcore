@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:xcore:protocol:messages:identity:player.friend-invite:v1",
+  "title": "PlayerFriendInviteV1",
+  "description": "A player invites a friend to the server they play on. The server hosting the friend shows the invite; nothing moves the friend without their click.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["messageType", "messageVersion", "fromUuid", "fromPid", "fromName", "toUuid", "server"],
+  "properties": {
+    "messageType": {
+      "const": "player.friend-invite"
+    },
+    "messageVersion": {
+      "const": 1
+    },
+    "fromUuid": {
+      "type": "string",
+      "minLength": 1
+    },
+    "fromPid": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "fromName": {
+      "description": "The inviter's display name, with Mindustry colour tags.",
+      "type": "string",
+      "minLength": 1
+    },
+    "toUuid": {
+      "type": "string",
+      "minLength": 1
+    },
+    "server": {
+      "description": "The server the inviter plays on and invites to.",
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}

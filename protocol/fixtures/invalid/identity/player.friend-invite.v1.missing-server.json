@@ -1,0 +1,8 @@
+{
+  "messageType": "player.friend-invite",
+  "messageVersion": 1,
+  "fromUuid": "player-uuid-123",
+  "fromPid": 42,
+  "fromName": "[gold]Hero[]",
+  "toUuid": "player-uuid-456"
+}

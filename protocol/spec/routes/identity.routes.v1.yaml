@@ -54,3 +54,30 @@ messages:
     replayable: false
     idempotentConsumerRecommended: true
     owner: player-session
+  - messageType: player.presence.changed
+    messageVersion: 1
+    kind: event
+    stream: xcore:evt:player:presence
+    targetScope: broadcast
+    ttlMs: 30000
+    replayable: false
+    idempotentConsumerRecommended: true
+    owner: player-session
+  - messageType: player.friendship.changed
+    messageVersion: 1
+    kind: event
+    stream: xcore:evt:player:friendship
+    targetScope: broadcast
+    ttlMs: 60000
+    replayable: false
+    idempotentConsumerRecommended: true
+    owner: player-session
+  - messageType: player.friend-invite
+    messageVersion: 1
+    kind: event
+    stream: xcore:evt:player:friend-invite
+    targetScope: broadcast
+    ttlMs: 60000
+    replayable: false
+    idempotentConsumerRecommended: true
+    owner: player-session

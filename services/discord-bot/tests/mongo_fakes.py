@@ -302,7 +302,8 @@ class Collection:
         if open_transaction is not None and session is not open_transaction:
             raise AssertionError("Call outside the open transaction")
 
-    def find(self, query, projection=None):
+    def find(self, query, projection=None, *, session=None):
+        self._join(session)
         found = [doc for doc in self.docs if matches(doc, query)]
         if projection:
             found = [project(doc, projection) for doc in found]
@@ -433,7 +434,8 @@ class Collection:
             self.docs.remove(target)
         return SimpleNamespace(deleted_count=int(target is not None))
 
-    async def delete_many(self, query):
+    async def delete_many(self, query, *, session=None):
+        self._join(session)
         before = len(self.docs)
         self.docs = [doc for doc in self.docs if not matches(doc, query)]
         return SimpleNamespace(deleted_count=before - len(self.docs))

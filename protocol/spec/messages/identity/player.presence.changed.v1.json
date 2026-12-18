@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:xcore:protocol:messages:identity:player.presence.changed:v1",
+  "title": "PlayerPresenceChangedV1",
+  "description": "A player came online or moved to another server. Friends lists read live presence from Redis; this event only wakes friend notices, so a lost event costs a notice and nothing else. Going offline is not announced.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "messageType",
+    "messageVersion",
+    "playerUuid",
+    "playerPid",
+    "playerName",
+    "server",
+    "state",
+    "showServer"
+  ],
+  "properties": {
+    "messageType": {
+      "const": "player.presence.changed"
+    },
+    "messageVersion": {
+      "const": 1
+    },
+    "playerUuid": {
+      "type": "string",
+      "minLength": 1
+    },
+    "playerPid": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "playerName": {
+      "description": "The player's display name, with Mindustry colour tags.",
+      "type": "string",
+      "minLength": 1
+    },
+    "server": {
+      "description": "The server the player is on now.",
+      "type": "string",
+      "minLength": 1
+    },
+    "state": {
+      "type": "string",
+      "enum": [
+        "online",
+        "moved"
+      ]
+    },
+    "previousServer": {
+      "description": "Set when state is moved: the server the player came from.",
+      "type": "string",
+      "minLength": 1
+    },
+    "showServer": {
+      "description": "Whether friends may see which server the player is on. A player who hides from friends publishes no event at all.",
+      "type": "boolean"
+    }
+  }
+}

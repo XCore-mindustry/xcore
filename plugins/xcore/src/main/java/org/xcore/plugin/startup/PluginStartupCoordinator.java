@@ -9,7 +9,7 @@ import org.xcore.plugin.metrics.MetricsSnapshotPublisher;
 import org.xcore.plugin.metrics.Tags;
 import org.xcore.plugin.metrics.XcoreMetrics;
 import org.xcore.plugin.service.AutoHostService;
-import org.xcore.plugin.session.SessionService;
+import org.xcore.plugin.social.presence.PresenceService;
 
 @Singleton
 public class PluginStartupCoordinator {
@@ -21,7 +21,7 @@ public class PluginStartupCoordinator {
     private final MainThreadMetricSampler mainThreadMetricSampler;
     private final MetricsSnapshotPublisher metricsSnapshotPublisher;
     private final AutoHostService autoHostService;
-    private final SessionService sessionService;
+    private final PresenceService presenceService;
     private final MetricsService metricsService;
     private final org.xcore.plugin.service.map.MapEntities mapEntities;
 
@@ -33,7 +33,7 @@ public class PluginStartupCoordinator {
                                     MainThreadMetricSampler mainThreadMetricSampler,
                                     MetricsSnapshotPublisher metricsSnapshotPublisher,
                                     AutoHostService autoHostService,
-                                    SessionService sessionService,
+                                    PresenceService presenceService,
                                     MetricsService metricsService,
                                     org.xcore.plugin.service.map.MapEntities mapEntities) {
         this.migrationService = migrationService;
@@ -43,7 +43,7 @@ public class PluginStartupCoordinator {
         this.mainThreadMetricSampler = mainThreadMetricSampler;
         this.metricsSnapshotPublisher = metricsSnapshotPublisher;
         this.autoHostService = autoHostService;
-        this.sessionService = sessionService;
+        this.presenceService = presenceService;
         this.metricsService = metricsService;
         this.mapEntities = mapEntities;
     }
@@ -53,7 +53,7 @@ public class PluginStartupCoordinator {
             return false;
         }
 
-        sessionService.clearStalePresenceFlags();
+        presenceService.clearStale();
 
         // Log-once is right for a person reading a log and wrong for a dashboard: a site
         // that fires once at startup looks identical to one firing thousands of times under

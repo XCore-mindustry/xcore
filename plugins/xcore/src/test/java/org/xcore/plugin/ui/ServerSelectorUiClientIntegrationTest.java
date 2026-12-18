@@ -116,7 +116,7 @@ class ServerSelectorUiClientIntegrationTest {
                 "siege", 2L, 5, 20, "v160", "play.xcore.top", 7007, "Siege defense", "Citadel", 1, "siege", 60
         ));
 
-        serverMenu = new ServerMenu(registryService, menuService);
+        serverMenu = new ServerMenu(registryService, new org.xcore.plugin.service.ServerTransferService(registryService), menuService);
     }
 
     @AfterEach

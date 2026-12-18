@@ -243,6 +243,29 @@
       "x-written-by": {"plugin": ["plugins/xcore/src/main/java/org/xcore/plugin/model/PlayerData.java"]},
       "x-read-by": {"plugin": ["plugins/xcore/src/main/java/org/xcore/plugin/model/PlayerData.java"]}
     },
+    "friend_visibility": {
+      "type": "string",
+      "enum": ["server", "online", "hidden"],
+      "description": "What the player's friends see: the server they play on, only that they are online, or nothing.",
+      "x-written-by": {"plugin": ["plugins/xcore/src/main/java/org/xcore/plugin/model/PlayerData.java"]},
+      "x-read-by": {"plugin": ["plugins/xcore/src/main/java/org/xcore/plugin/model/PlayerData.java"]},
+      "x-fallback": {"plugin": "server"}
+    },
+    "friend_requests": {
+      "type": "boolean",
+      "description": "Whether other players may send this player friend requests.",
+      "x-written-by": {"plugin": ["plugins/xcore/src/main/java/org/xcore/plugin/model/PlayerData.java"]},
+      "x-read-by": {"plugin": ["plugins/xcore/src/main/java/org/xcore/plugin/model/PlayerData.java"]},
+      "x-fallback": {"plugin": "true"}
+    },
+    "friend_notices": {
+      "type": "string",
+      "enum": ["all", "invites", "off"],
+      "description": "Which friend notices the player gets in chat.",
+      "x-written-by": {"plugin": ["plugins/xcore/src/main/java/org/xcore/plugin/model/PlayerData.java"]},
+      "x-read-by": {"plugin": ["plugins/xcore/src/main/java/org/xcore/plugin/model/PlayerData.java"]},
+      "x-fallback": {"plugin": "all"}
+    },
     "legacy_pvp_rating": {
       "$ref": "urn:xcore:storage:bson-types:v1#/$defs/int32",
       "description": "The PvP rating from before the Elo ladders, kept by V4.",
@@ -485,7 +508,7 @@
       "x-written-by": {
         "plugin": [
           "plugins/xcore/src/main/java/org/xcore/plugin/model/PlayerData.java",
-          "plugins/xcore/src/main/java/org/xcore/plugin/database/repository/PlayerDataRepository.java"
+          "plugins/xcore/src/main/java/org/xcore/plugin/database/repository/PlayerPresenceRepository.java"
         ]
       },
       "x-read-by": {
@@ -501,7 +524,7 @@
       "x-written-by": {
         "plugin": [
           "plugins/xcore/src/main/java/org/xcore/plugin/model/PlayerData.java",
-          "plugins/xcore/src/main/java/org/xcore/plugin/database/repository/PlayerDataRepository.java"
+          "plugins/xcore/src/main/java/org/xcore/plugin/database/repository/PlayerPresenceRepository.java"
         ]
       },
       "x-read-by": {
@@ -515,7 +538,7 @@
       "x-written-by": {
         "plugin": [
           "plugins/xcore/src/main/java/org/xcore/plugin/model/PlayerData.java",
-          "plugins/xcore/src/main/java/org/xcore/plugin/database/repository/PlayerDataRepository.java"
+          "plugins/xcore/src/main/java/org/xcore/plugin/database/repository/PlayerPresenceRepository.java"
         ]
       },
       "x-read-by": {

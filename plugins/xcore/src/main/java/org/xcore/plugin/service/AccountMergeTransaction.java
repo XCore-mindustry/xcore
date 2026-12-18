@@ -20,6 +20,7 @@ import org.xcore.plugin.model.*;
 import org.xcore.plugin.permission.grant.GrantStore;
 import org.xcore.plugin.rating.ladder.LadderService;
 import org.xcore.plugin.service.moderation.AuditService;
+import org.xcore.plugin.social.friends.FriendStore;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -46,6 +47,7 @@ class AccountMergeTransaction {
     private final BanDataRepository banDataRepository;
     private final MuteDataRepository muteDataRepository;
     private final GrantStore grantStore;
+    private final FriendStore friendStore;
     private final AuditService auditService;
     private final LadderService ladderService;
     private final TomlXcoreConfig config;
@@ -92,6 +94,9 @@ class AccountMergeTransaction {
         // whoever connects with it next.
         boolean grantsRevoked = grantStore.revokeAll(session, oldSourceUuid);
 
+        // 2b. Friendships and requests follow the player to the account that survives.
+        int friendshipsChanged = friendStore.mergeAccounts(session, oldSourceUuid, targetWorking.uuid);
+
         // 3. Persist PlayerData
         // Bindings were refreshed before the transaction; a later change still aborts the merge.
         if (!playerDataRepository.saveMergedPlayer(session, sourceBefore, plan.sourceWorking())
@@ -122,6 +127,7 @@ class AccountMergeTransaction {
         auditDetails.put("ban_transferred", String.valueOf(banTransferred));
         auditDetails.put("mute_transferred", String.valueOf(muteTransferred));
         auditDetails.put("grants_revoked", String.valueOf(grantsRevoked));
+        auditDetails.put("friendships_changed", String.valueOf(friendshipsChanged));
         auditDetails.put("atomic_transaction", String.valueOf(session != null));
 
         AuditAppendCommand appendCommand = AuditAppendCommand.builder()

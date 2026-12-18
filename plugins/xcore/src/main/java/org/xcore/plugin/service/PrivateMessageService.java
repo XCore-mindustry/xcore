@@ -16,6 +16,7 @@ import org.xcore.plugin.model.PlayerData;
 import org.xcore.plugin.model.PrivateMessage;
 import org.xcore.plugin.session.Session;
 import org.xcore.plugin.session.SessionService;
+import org.xcore.plugin.social.friends.FriendService;
 
 import java.util.Comparator;
 import java.util.List;
@@ -39,6 +40,7 @@ public class PrivateMessageService {
     private final TomlXcoreConfig config;
     private final TomlSecretsConfig secretsConfig;
     private final Async async;
+    private final FriendService friends;
 
     @Inject
     public PrivateMessageService(PrivateMessageRepository privateMessageRepository,
@@ -49,7 +51,8 @@ public class PrivateMessageService {
                                  NetworkService networkService,
                                  TomlXcoreConfig config,
                                  TomlSecretsConfig secretsConfig,
-                                 Async async) {
+                                 Async async,
+                                 FriendService friends) {
         this.privateMessageRepository = privateMessageRepository;
         this.sessionService = sessionService;
         this.find = find;
@@ -59,6 +62,7 @@ public class PrivateMessageService {
         this.config = config;
         this.secretsConfig = secretsConfig;
         this.async = async;
+        this.friends = friends;
     }
 
     /** Sends a message to a player by pid. The future completes on the game thread. */
@@ -244,6 +248,8 @@ public class PrivateMessageService {
 
             session.data.blockedPrivateUuids.add(targetData.uuid);
             playerDataRepository.addBlockedPrivateUuidAsync(session.data.uuid, targetData.uuid);
+            // A block ends a friendship and any request between the two.
+            friends.forget(session.data, session.player.coloredName(), targetData);
             session.locale().send("private-message-block-success", args("target", targetData.nickname, "pid", targetData.pid));
             return true;
         });

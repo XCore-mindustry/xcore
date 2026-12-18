@@ -87,6 +87,7 @@ public class Session {
         if (this.data.translatorLanguage == null) this.data.translatorLanguage = "off";
         if (this.data.globalChatVisible == null) this.data.globalChatVisible = true;
         if (this.data.discordRelayVisible == null) this.data.discordRelayVisible = true;
+        if (this.data.friendRequests == null) this.data.friendRequests = true;
 
         this.localization = new Localization(bundle, this);
     }
