@@ -79,6 +79,8 @@ describe("niceTicks and ratingExtent", () => {
   it("covers the range on round steps", () => {
     expect(niceTicks(987, 1342, 4)).toEqual([900, 1000, 1100, 1200, 1300, 1400]);
     expect(niceTicks(1000, 1000)).toEqual([950, 1000, 1050]);
+    expect(niceTicks(1000, 1001)).toEqual([1000, 1001]);
+    expect(niceTicks(1000, 1003)).toEqual([1000, 1001, 1002, 1003]);
   });
 
   it("finds the extremes across lines", () => {

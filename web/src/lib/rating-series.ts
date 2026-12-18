@@ -87,7 +87,8 @@ export function niceTicks(min: number, max: number, count = 4): number[] {
   }
   const raw = (max - min) / Math.max(1, count);
   const magnitude = 10 ** Math.floor(Math.log10(raw));
-  const step = ([1, 2, 5, 10].find((m) => m * magnitude >= raw) ?? 10) * magnitude;
+  // Ratings are whole numbers, so a step under 1 would only repeat ticks after rounding.
+  const step = Math.max(1, ([1, 2, 5, 10].find((m) => m * magnitude >= raw) ?? 10) * magnitude);
   const first = Math.floor(min / step);
   const last = Math.ceil(max / step);
   return Array.from({ length: last - first + 1 }, (_, i) => Math.round((first + i) * step));
