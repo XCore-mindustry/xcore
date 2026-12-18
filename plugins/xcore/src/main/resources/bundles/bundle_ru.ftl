@@ -52,6 +52,8 @@ commands-ban-reason-description = Причина бана
 # unban
 commands-unban-id-description = ID игрока для разбана
 commands-unbanip-ban-description = Номер бана, например B-123.
+# alts
+commands-alts-target-description = Ник, @логин, #ID или UUID игрока.
 # mute
 commands-mute-id-description = ID игрока для мута
 commands-mute-period-description = Длительность мута (например: 1h, 30m)
@@ -261,6 +263,28 @@ commands-unbanip-invalid = [scarlet]Укажите номер бана, напр
 commands-unbanip-not-found = [scarlet]Бан [accent]B-{ $banId }[scarlet] не найден.
 commands-unbanip-no-ip = [scarlet]У бана [accent]B-{ $banId }[scarlet] нет IP.
 commands-unbanip-no-uuid = [scarlet]Бан [accent]B-{ $banId }[scarlet] только по IP: используйте [accent]/unban[scarlet].
+commands-alts-description = Аккаунты, связанные с игроком по устройству, адресу или Discord. Каждый запрос записывается.
+alts-disabled = [scarlet]Учёт связанных аккаунтов на этом сервере выключен.
+alts-header = [accent]Связанные аккаунты [white]{ $name }[accent] #{ $pid }[]: { $count }
+alts-line = [lightgray]•[] { $strength ->
+        [confirmed] [green]подтверждено[]
+        [definitive] [scarlet]точно[]
+        [strong] [orange]сильная[]
+        [medium] [yellow]средняя[]
+        [household] [sky]одна сеть[]
+       *[weak] [gray]слабая[]
+    } [white]{ $account }[] [lightgray]{ $kinds } · { $ago } назад[]{ $banned ->
+        [true] {" "}[scarlet]в бане { $ban }[]
+       *[false] {""}
+    }{ $flagged ->
+        [true] {" "}[orange]отмечен[]
+       *[false] {""}
+    }
+alts-shared-skipped = [lightgray]Пропущено общих адресов: { $count } — ими пользуется слишком много аккаунтов.
+alts-flag = [orange]⚠ Мульты:[] [white]{ $name }[] #{ $pid } похож на [white]{ $bannedName }[] #{ $bannedPid } из бана [accent]B-{ $banId }[] ({ $signals }).{ $action ->
+        [deny] {" "}[scarlet]Кикнут.[]
+       *[other] {" "}Проверьте: [accent]/alts #{ $pid }[].
+    }
 commands-mute-description = Замьютить игрока.
 commands-mute-success = [accent]Игрок { $nickname }[accent] успешно замьючен
 commands-unmute-description = Размутить игрока.
@@ -1177,6 +1201,7 @@ permission-mindustry-admin = Встроенное меню администра�
 permission-xcore-moderation-mute = Выдавать мут
 permission-xcore-moderation-unmute = Снимать мут
 permission-xcore-moderation-kick = Кикать игроков
+permission-xcore-moderation-alts = Видеть связанные аккаунты и узнавать о новых аккаунтах забаненных
 permission-xcore-moderation-ban = Банить игроков
 permission-xcore-moderation-unban = Снимать баны
 permission-xcore-moderation-audit-others = Смотреть историю модерации других игроков

@@ -41,6 +41,8 @@ public final class PermissionNodes {
     @Declared public static final String MODERATION_BAN = "xcore.moderation.ban";
     @Declared public static final String MODERATION_UNBAN = "xcore.moderation.unban";
     @Declared public static final String MODERATION_AUDIT_OTHERS = "xcore.moderation.audit.others";
+    /** Look up the accounts linked to a player, and be told when a banned player's new account joins. */
+    @Declared public static final String MODERATION_ALTS = "xcore.moderation.alts";
     @Declared public static final String MODERATION_VOTEKICK_IMMUNE = "xcore.moderation.votekick.immune";
 
     @Declared public static final String ADMIN_TP = "xcore.admin.tp";

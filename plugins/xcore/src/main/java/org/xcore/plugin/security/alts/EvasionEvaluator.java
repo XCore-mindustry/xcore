@@ -1,0 +1,140 @@
+package org.xcore.plugin.security.alts;
+
+import arc.util.Log;
+import jakarta.inject.Singleton;
+import lombok.RequiredArgsConstructor;
+import org.jspecify.annotations.Nullable;
+import org.xcore.plugin.database.repository.PlayerDataRepository;
+import org.xcore.plugin.metrics.MetricsService;
+import org.xcore.plugin.metrics.Tags;
+import org.xcore.plugin.metrics.XcoreMetrics;
+import org.xcore.plugin.model.AuditAction;
+import org.xcore.plugin.model.AuditActor;
+import org.xcore.plugin.model.AuditActorType;
+import org.xcore.plugin.model.AuditAppendCommand;
+import org.xcore.plugin.model.AuditAppendResult;
+import org.xcore.plugin.model.AuditDetails;
+import org.xcore.plugin.model.AuditOrigin;
+import org.xcore.plugin.model.AuditOriginChannel;
+import org.xcore.plugin.model.AuditTarget;
+import org.xcore.plugin.model.BanData;
+import org.xcore.plugin.model.PlayerData;
+import org.xcore.plugin.model.PlayerPids;
+import org.xcore.plugin.security.alts.EvasionPolicy.Action;
+import org.xcore.plugin.security.alts.EvasionPolicy.BanRef;
+import org.xcore.plugin.security.alts.EvasionPolicy.Finding;
+import org.xcore.plugin.service.NetworkService;
+import org.xcore.plugin.service.moderation.AuditService;
+import org.xcore.plugin.service.network.ModerationProtocolMapper;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * The blocking half of a join: writes the sighting, links the account, and decides what its links
+ * to banned accounts mean. Runs on the storage executor, after the player was let in.
+ */
+@Singleton
+@RequiredArgsConstructor
+public class EvasionEvaluator {
+    static final String AUDIT_ACTOR = "alts";
+    static final String AUDIT_KIND = "evasion_flag";
+
+    private final AltsSettings settings;
+    private final IdentityKeys keys;
+    private final ConnectionRepository connections;
+    private final AltsStore store;
+    private final AltLookupService lookup;
+    private final PlayerDataRepository players;
+    private final AuditService audit;
+    private final NetworkService network;
+    private final MetricsService metrics;
+
+    public Outcome onJoin(Sighting sighting) {
+        boolean inserted = connections.record(sighting, keys.of(sighting.usid(), sighting.ip()));
+        metrics.increment(XcoreMetrics.ALTS_SIGHTINGS_TOTAL,
+                Tags.of("via", sighting.via().key, "result", inserted ? "new" : "seen"));
+
+        PlayerData data = players.findByUuid(sighting.uuid());
+        boolean newAccount = data == null || data.totalPlayTime < settings.config().newAccountMinutes;
+        AltLookupService.Graph graph = lookup.graph(sighting.uuid(), data == null ? null : data.discordId, sighting.at());
+        if (graph.links().isEmpty()) return Outcome.NONE;
+        Map<String, BanData> active = lookup.activeBans(graph.links());
+        if (active.isEmpty()) return Outcome.NONE;
+
+        Map<String, BanRef> refs = new HashMap<>();
+        for (var entry : active.entrySet()) {
+            BanData ban = entry.getValue();
+            if (ban.banId != null) refs.put(entry.getKey(), new BanRef(ban.banId, ban.expireDate));
+        }
+        List<Finding> findings = EvasionPolicy.decide(graph.links(), refs, newAccount,
+                settings.config().mode(), settings.enforceAllowed(), sighting.at());
+        if (findings.isEmpty()) return Outcome.NONE;
+
+        Map<Integer, AltsStore.Flag> previous = store.flagsOf(sighting.uuid());
+        Integer pid = data == null ? null : PlayerPids.orNull(data.pid);
+        List<Notice> notices = new ArrayList<>();
+        BanData denyBy = null;
+        for (Finding finding : findings) {
+            boolean news = store.saveFlag(sighting.uuid(), finding, sighting.server(), sighting.at(),
+                    previous.get(finding.banId()));
+            BanData root = active.get(finding.bannedUuid());
+            if (finding.action() == Action.DENY && denyBy == null) denyBy = root;
+            if (!news) continue;
+            metrics.increment(XcoreMetrics.ALTS_FLAGS_TOTAL,
+                    Tags.of("rule", finding.rule().key, "action", finding.action().key));
+            if (finding.action() == Action.WATCH) continue;
+            Notice notice = new Notice(sighting.uuid(), sighting.name(), pid, root.name, PlayerPids.orNull(root.pid),
+                    finding.banId(), finding.rule(), finding.action(), finding.signals());
+            appendAudit(notice, finding);
+            notices.add(notice);
+        }
+        return new Outcome(notices, denyBy);
+    }
+
+    private void appendAudit(Notice notice, Finding finding) {
+        var details = AuditDetails.builder().build();
+        details.extra = Map.of(
+                "kind", AUDIT_KIND,
+                "ban_id", Integer.toString(finding.banId()),
+                "banned_uuid", finding.bannedUuid(),
+                "rule", finding.rule().key,
+                "action", finding.action().key,
+                "signals", String.join(",", finding.signals()));
+        try {
+            AuditAppendResult result = audit.append(AuditAppendCommand.builder()
+                    .action(AuditAction.NOTE)
+                    .target(AuditTarget.builder().uuid(notice.uuid()).pid(notice.pid())
+                            .nameSnapshot(notice.name()).build())
+                    .actor(AuditActor.builder().type(AuditActorType.SYSTEM).id(AUDIT_ACTOR)
+                            .nameSnapshot(AUDIT_ACTOR).serverId(settings.server()).build())
+                    .origin(AuditOrigin.builder().channel(AuditOriginChannel.SYSTEM).source("xcore-plugin").build())
+                    .reason("Looks like the account under ban B-" + finding.banId() + " (" + finding.rule().key + ")")
+                    .details(details)
+                    .build());
+            result.getRecord().ifPresent(record ->
+                    network.post(ModerationProtocolMapper.toAuditAppended(record, settings.server())));
+        } catch (RuntimeException error) {
+            Log.warn("Alts: the audit note on @ was not saved: @", notice.uuid(), error.toString());
+        }
+    }
+
+    /** What the game thread does after a join. */
+    public record Outcome(List<Notice> notices, @Nullable BanData denyBy) {
+        public static final Outcome NONE = new Outcome(List.of(), null);
+
+        public Outcome {
+            notices = List.copyOf(notices);
+        }
+    }
+
+    /** One thing staff hears about. */
+    public record Notice(String uuid, String name, @Nullable Integer pid, String bannedName, @Nullable Integer bannedPid,
+                         int banId, EvasionPolicy.Rule rule, Action action, List<String> signals) {
+        public Notice {
+            signals = List.copyOf(signals);
+        }
+    }
+}

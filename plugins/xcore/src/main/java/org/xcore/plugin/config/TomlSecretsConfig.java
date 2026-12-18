@@ -30,6 +30,7 @@ public class TomlSecretsConfig implements SelfNormalizing {
         translation.normalize();
         rating.normalize();
         cases.normalize();
+        moderation.alts.normalize();
     }
 
     /** Call on a normalized config, as {@link ConfigTomlLoader} returns it. */
@@ -83,6 +84,7 @@ public class TomlSecretsConfig implements SelfNormalizing {
 
     public static class ModerationConfig {
         public VotekickConfig votekick = new VotekickConfig();
+        public AltsConfig alts = new AltsConfig();
 
         public static class VotekickConfig {
             public int minPlayTimeMinutes = 60;

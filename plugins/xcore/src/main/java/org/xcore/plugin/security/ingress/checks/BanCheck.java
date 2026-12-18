@@ -1,18 +1,20 @@
 package org.xcore.plugin.security.ingress.checks;
 
 import com.ospx.flubundle.Bundle;
+import arc.util.Log;
 import jakarta.inject.Singleton;
+import lombok.RequiredArgsConstructor;
 import mindustry.net.NetConnection;
 import mindustry.net.Packets.ConnectPacket;
 import org.xcore.plugin.config.TomlSecretsConfig;
 import org.xcore.plugin.concurrent.Async;
 import org.xcore.plugin.database.repository.BanDataRepository;
 import org.xcore.plugin.model.BanData;
-import org.xcore.plugin.model.PlayerPids;
+import org.xcore.plugin.security.alts.AltsGuard;
+import org.xcore.plugin.security.alts.BanNotice;
 import org.xcore.plugin.security.ingress.AccessResult;
 import org.xcore.plugin.security.ingress.IngressCheck;
 
-import java.time.Duration;
 import java.time.Instant;
 
 import static arc.util.Strings.stripColors;
@@ -22,21 +24,19 @@ import static mindustry.Vars.netServer;
 /**
  * Refuses banned players. Runs on an ingress executor, so the MongoDB lookup may block. Lifting an
  * expired ban writes to the administration registry, which the game thread owns, and is posted there.
+ *
+ * <p>With the alts ledger on, a refused connection is written down for later matching, and an account
+ * flagged as a banned player's new one is refused with that ban's text while the ban holds.
  */
 @Singleton
+@RequiredArgsConstructor
 public class BanCheck implements IngressCheck {
 
     private final BanDataRepository banDataRepository;
     private final Bundle bundle;
     private final TomlSecretsConfig secretsConfig;
     private final Async async;
-
-    public BanCheck(BanDataRepository banDataRepository, Bundle bundle, TomlSecretsConfig secretsConfig, Async async) {
-        this.banDataRepository = banDataRepository;
-        this.bundle = bundle;
-        this.secretsConfig = secretsConfig;
-        this.async = async;
-    }
+    private final AltsGuard altsGuard;
 
     @Override
     public AccessResult check(NetConnection con, ConnectPacket packet) {
@@ -60,21 +60,14 @@ public class BanCheck implements IngressCheck {
             }
 
             banDataRepository.assignBanIdIfMissing(ban);
-            Duration duration = ban.expireDate == null ? Duration.ZERO : Duration.between(Instant.now(), ban.expireDate);
+            String usid = packet.usid;
+            String name = stripColors(packet.name == null ? "" : packet.name);
+            async.run(() -> altsGuard.recordRefused(uuid, usid, ip, name));
 
             // Runs off the game thread, so the resolver may read the player's selected language
             // from the database when it is not known yet.
-            String reason = bundle.format(bundle.locale(packet), "tempban-content", args(
-                    "nickname", stripColors(ban.name == null ? "" : ban.name),
-                    "banId", ban.banId == null ? "-" : "B-" + ban.banId,
-                    "pid", PlayerPids.isAssigned(ban.pid) ? ban.pid : "-",
-                    "adminName", stripColors(ban.adminName == null ? "" : ban.adminName),
-                    "reason", ban.reason == null ? "" : ban.reason,
-                    "duration", Math.max(0, duration.toSeconds()),
-                    "permanent", ban.expireDate == null ? "true" : "false",
-                    "expireDate", ban.expireDate,
-                    "discordUrl", secretsConfig.externalLinks.discordUrl
-            ));
+            String reason = bundle.format(bundle.locale(packet), "tempban-content", BanNotice.of(
+                    ban, ban.name, ban.pid, secretsConfig.externalLinks.discordUrl, Instant.now()));
 
             return new AccessResult.Denied(reason, false, 0);
         }
@@ -96,7 +89,24 @@ public class BanCheck implements IngressCheck {
             return new AccessResult.Denied(reason, false, 0);
         }
 
+        BanData root = heldByFlag(uuid);
+        if (root != null) {
+            String reason = bundle.format(bundle.locale(packet), "tempban-content", BanNotice.of(
+                    root, packet.name, null, secretsConfig.externalLinks.discordUrl, Instant.now()));
+            return new AccessResult.Denied(reason, false, 0);
+        }
+
         return AccessResult.Allowed.INSTANCE;
+    }
+
+    /** A ledger outage lets the player in: the flag is a second line behind the ban itself. */
+    private BanData heldByFlag(String uuid) {
+        try {
+            return altsGuard.heldBy(uuid);
+        } catch (RuntimeException error) {
+            Log.warn("Alts: could not read the flags of @: @", uuid, error.toString());
+            return null;
+        }
     }
 
     @Override

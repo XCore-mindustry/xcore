@@ -229,6 +229,18 @@ public final class ConfigTomlTemplateWriter {
         ban_duration_minutes = 30
         vote_duration_seconds = 60.0
 
+        # Linked-accounts ledger: spots alts and banned players' new accounts. Stores keyed
+        # hashes, never a raw IP or USID. Needs a key of at least 16 characters; changing it
+        # starts the ledger over. mode: watch (record only), notify (tell staff), enforce
+        # (also keep a new account of a banned player out).
+        [moderation.alts]
+        enabled = false
+        mode = "watch"
+        key = ""
+        retention_days = 90
+        shared_ip_accounts = 8
+        new_account_minutes = 60
+
         [chat.global]
         min_play_time_minutes = 240
 

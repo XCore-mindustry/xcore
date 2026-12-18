@@ -13,6 +13,7 @@ import org.xcore.plugin.concurrent.Async;
 import org.xcore.plugin.concurrent.RealStorageExecutor;
 import org.xcore.plugin.database.repository.BanDataRepository;
 import org.xcore.plugin.model.BanData;
+import org.xcore.plugin.security.alts.AltsGuard;
 import org.xcore.plugin.security.ingress.AccessResult;
 
 import java.time.Instant;
@@ -35,6 +36,7 @@ class BanCheckTest {
     private Administration admins;
     private BanDataRepository banDataRepository;
     private Async async;
+    private AltsGuard altsGuard;
     private BanCheck check;
 
     @BeforeEach
@@ -54,7 +56,8 @@ class BanCheckTest {
         var secretsConfig = new TomlSecretsConfig();
         secretsConfig.externalLinks.discordUrl = "https://discord.example";
 
-        check = new BanCheck(banDataRepository, bundle, secretsConfig, async);
+        altsGuard = mock(AltsGuard.class);
+        check = new BanCheck(banDataRepository, bundle, secretsConfig, async, altsGuard);
     }
 
     @AfterEach
@@ -107,7 +110,7 @@ class BanCheckTest {
         // not the game thread, so the registry write must be waiting, not applied inline.
         List<Runnable> marshalled = new ArrayList<>();
         check = new BanCheck(banDataRepository, IngressChecksTestSupport.testBundle(),
-                new TomlSecretsConfig(), new Async(RealStorageExecutor.create(), marshalled::add));
+                new TomlSecretsConfig(), new Async(RealStorageExecutor.create(), marshalled::add), altsGuard);
 
         var con = new IngressChecksTestSupport.DummyConnection("1.1.1.1");
         var packet = IngressChecksTestSupport.newPacket();
@@ -172,7 +175,7 @@ class BanCheckTest {
                 return id;
             }
         };
-        check = new BanCheck(banDataRepository, bundle, new TomlSecretsConfig(), async);
+        check = new BanCheck(banDataRepository, bundle, new TomlSecretsConfig(), async, altsGuard);
 
         var result = check.check(con, packet);
 
@@ -210,5 +213,46 @@ class BanCheckTest {
 
         assertThat(result).isInstanceOfSatisfying(AccessResult.Denied.class,
                 denied -> assertThat(denied.reason()).isEqualTo("ban-content"));
+    }
+
+    @Test
+    @DisplayName("flaggedAccount_isRefusedWithTheRootBan")
+    void flaggedAccount_isRefusedWithTheRootBan() {
+        var con = new IngressChecksTestSupport.DummyConnection("2.2.2.2");
+        var packet = IngressChecksTestSupport.newPacket();
+        var root = BanData.builder().uuid("banned-uuid").name("Old").reason("griefing").build();
+        root.banId = 77;
+        when(banDataRepository.find(packet.uuid, con.address)).thenReturn(null);
+        when(altsGuard.heldBy(packet.uuid)).thenReturn(root);
+
+        var result = check.check(con, packet);
+
+        assertThat(result).isInstanceOf(AccessResult.Denied.class);
+    }
+
+    @Test
+    @DisplayName("flagLookupFailure_letsThePlayerIn")
+    void flagLookupFailure_letsThePlayerIn() {
+        var con = new IngressChecksTestSupport.DummyConnection("2.2.2.2");
+        var packet = IngressChecksTestSupport.newPacket();
+        when(banDataRepository.find(packet.uuid, con.address)).thenReturn(null);
+        when(altsGuard.heldBy(packet.uuid)).thenThrow(new IllegalStateException("down"));
+
+        assertThat(check.check(con, packet)).isSameAs(AccessResult.Allowed.INSTANCE);
+    }
+
+    @Test
+    @DisplayName("refusedBan_isWrittenToTheLedger")
+    void refusedBan_isWrittenToTheLedger() {
+        var con = new IngressChecksTestSupport.DummyConnection("3.3.3.3");
+        var packet = IngressChecksTestSupport.newPacket();
+        var ban = BanData.builder().uuid(packet.uuid).name("Player").build();
+        ban.banId = 5;
+        when(banDataRepository.find(packet.uuid, con.address)).thenReturn(ban);
+
+        check.check(con, packet);
+
+        org.mockito.Mockito.verify(altsGuard, org.mockito.Mockito.timeout(2000))
+                .recordRefused(packet.uuid, packet.usid, "3.3.3.3", "Player");
     }
 }
