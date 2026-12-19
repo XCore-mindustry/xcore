@@ -7,6 +7,8 @@ import org.xcore.plugin.security.alts.AltLink.Strength;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -33,7 +35,44 @@ class AltLinksTest {
                                  Map<String, AltMark.Kind> marks) {
         List<ConnectionRecord> all = new ArrayList<>(own);
         all.addAll(others);
-        return AltLinks.links("me", own, others, AltLinks.crowd(all, NOW), 8, discord, marks);
+        return AltLinks.links("me", own, others, crowd(all, NOW), 8, discord, marks);
+    }
+
+    /** What {@link ConnectionRepository#crowd} counts, over the records given. */
+    static Map<String, Integer> crowd(List<ConnectionRecord> records, Instant now) {
+        Instant since = now.minus(AltLinks.CROWD_WINDOW);
+        Map<String, Set<String>> accounts = new HashMap<>();
+        for (ConnectionRecord record : records) {
+            if (record.lastSeen().isBefore(since)) continue;
+            if (record.ip() != null) accounts.computeIfAbsent(record.ip(), k -> new HashSet<>()).add(record.uuid());
+            if (record.net() != null) accounts.computeIfAbsent(record.net(), k -> new HashSet<>()).add(record.uuid());
+        }
+        Map<String, Integer> counts = new HashMap<>();
+        accounts.forEach((key, set) -> counts.put(key, set.size()));
+        return counts;
+    }
+
+    @Test
+    void householdOnOneRecordCoversTheAddress() {
+        var result = links(List.of(
+                        record("me", "a", "d1", "ip1", null, NOW, NOW, Set.of("alt")),
+                        record("me", "b", "d2", "ip1", null, NOW.minus(Duration.ofDays(2)), NOW.minus(Duration.ofDays(2)), Set.of())),
+                List.of(record("alt", "b", "d9", "ip1", null, NOW.minus(Duration.ofDays(1)))));
+        assertThat(result.links()).singleElement().satisfies(link -> {
+            assertThat(link.strength()).isEqualTo(Strength.HOUSEHOLD);
+            assertThat(link.kinds()).doesNotContain(Kind.IP);
+        });
+    }
+
+    @Test
+    void seenCountsEveryRecordOfALinkedAccount() {
+        var result = links(List.of(record("me", "a", "d1", "ip1", null, NOW)),
+                List.of(record("alt", "a", "d1", "ip9", null, NOW.minus(Duration.ofDays(3))),
+                        record("alt", "c", "d7", "ip8", null, NOW.minus(Duration.ofDays(30)))));
+        assertThat(result.links()).singleElement().satisfies(link -> {
+            assertThat(link.servers()).containsExactly("a", "c");
+            assertThat(link.firstSeen()).isEqualTo(NOW.minus(Duration.ofDays(30)));
+        });
     }
 
     @Test

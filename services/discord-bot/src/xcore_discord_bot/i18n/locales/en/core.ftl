@@ -169,6 +169,7 @@ alts-none = No linked accounts on record.
 alts-more = …and { $count } more: use the game console's `alts` for the full list.
 alts-last-seen = last seen { $when }
 alts-banned = banned { $ban }
+alts-banned-plain = banned
 alts-flagged = flagged on join
 alts-shared-skipped = { $count } shared address(es) skipped: too many accounts use them.
 alts-truncated = The ledger had more matches than one lookup reads; the oldest are left out.

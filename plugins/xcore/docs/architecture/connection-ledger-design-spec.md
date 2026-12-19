@@ -40,7 +40,9 @@ missing part is `-`.
 | `expires_at` | `last_seen + 365 days`: a hard TTL, ban or not |
 
 Each hash is `kid:base64url(first 16 bytes)`. `kid` is the first two bytes of SHA-256 of the key,
-so records from an old key never match a new one. Changing the key starts the ledger over.
+so records from an old key never match a new one. Changing the key starts connection matching over;
+existing flags and staff marks are kept, and a deny flag still keeps its account out while the
+root ban holds.
 
 An account keeps at most 50 documents. An evader who rotates addresses evicts their own oldest
 records. A sweep every 6 hours deletes documents not seen for `retention_days` (90). Documents of

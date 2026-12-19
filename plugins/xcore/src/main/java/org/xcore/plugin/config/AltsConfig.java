@@ -18,7 +18,8 @@ public class AltsConfig {
     public String mode = Mode.WATCH.key;
     /**
      * Secret for the keyed hashes of IPs and USIDs, at least 16 characters, the same on every
-     * server. The ledger stores no IP or USID in the clear. Changing it starts the ledger over.
+     * server. The ledger stores no IP or USID in the clear. Changing it starts connection matching
+     * over; existing flags and staff marks stay, and a deny flag holds while its ban does.
      */
     public String key = "";
     /** Days a connection is kept after it was last seen, unless the account is under a ban. */

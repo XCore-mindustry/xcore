@@ -286,9 +286,10 @@ alts-line = [lightgray]•[] { $strength ->
         [true] {" "}[orange]позначено[]
        *[false] {""}
     }
+alts-truncated = [orange]Збіжних записів забагато: список може бути неповним.
 alts-shared-skipped = [lightgray]Пропущено спільних адрес: { $count } — ними користується забагато акаунтів.
 alts-flag = [orange]⚠ Мульти:[] [white]{ $name }[] #{ $pid } схожий на [white]{ $bannedName }[] #{ $bannedPid } з бану [accent]B-{ $banId }[] ({ $signals }).{ $action ->
-        [deny] {" "}[scarlet]Вигнано.[]
+        [deny] {" "}[scarlet]Доступ заборонено.[]
        *[other] {" "}Перевірте: [accent]/alts #{ $pid }[].
     }
 commands-mute-description = Заглушити гравця.

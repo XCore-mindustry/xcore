@@ -47,10 +47,14 @@
       "minimum": 0,
       "description": "How many IPs the two accounts share. The IPs themselves are never sent."
     },
+    "banned": {
+      "type": "boolean",
+      "description": "The linked account is under an active ban. Set whenever it is, even for a legacy ban without a number."
+    },
     "banId": {
       "type": "integer",
       "minimum": 1,
-      "description": "The linked account's active ban, if it has one."
+      "description": "The number of that active ban, when it has one."
     },
     "banExpiresAt": {
       "type": "integer",

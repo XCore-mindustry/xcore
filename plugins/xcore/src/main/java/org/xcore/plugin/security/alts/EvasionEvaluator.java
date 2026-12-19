@@ -73,13 +73,11 @@ public class EvasionEvaluator {
                 settings.config().mode(), settings.enforceAllowed(), sighting.at());
         if (findings.isEmpty()) return Outcome.NONE;
 
-        Map<Integer, AltsStore.Flag> previous = store.flagsOf(sighting.uuid());
         Integer pid = data == null ? null : PlayerPids.orNull(data.pid);
         List<Notice> notices = new ArrayList<>();
         BanData denyBy = null;
         for (Finding finding : findings) {
-            boolean news = store.saveFlag(sighting.uuid(), finding, sighting.server(), sighting.at(),
-                    previous.get(finding.banId()));
+            boolean news = store.saveFlag(sighting.uuid(), finding, sighting.server(), sighting.at());
             BanData root = active.get(finding.bannedUuid());
             if (finding.action() == Action.DENY && denyBy == null) denyBy = root;
             if (!news) continue;

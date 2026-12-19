@@ -35,7 +35,7 @@
         "not_found",
         "disabled"
       ],
-      "description": "found: the player exists (links may be empty); not_found: no such player; disabled: the ledger is turned off on the network."
+      "description": "found: the player exists (links may be empty); not_found: no such player; disabled: the responding server has the ledger turned off; another server may still answer."
     },
     "subject": {
       "$ref": "urn:xcore:protocol:shared:types:alts-account:v1"

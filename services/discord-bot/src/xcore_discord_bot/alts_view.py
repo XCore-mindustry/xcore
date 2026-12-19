@@ -52,6 +52,8 @@ def link_line(link: AltsLinkV1, locale: str | None, secrets: Iterable[str] = ())
         parts.append(t(locale, "alts-last-seen", when=seen))
     if link.banId is not None:
         parts.append(t(locale, "alts-banned", ban=f"B-{link.banId}"))
+    elif link.banned:
+        parts.append(t(locale, "alts-banned-plain"))
     if link.flagged:
         parts.append(t(locale, "alts-flagged"))
     return " · ".join(filter(None, parts))
@@ -83,15 +85,21 @@ def render(
     ]
     if not response.links:
         lines.append(t(locale, "alts-none"))
+    notices = []
+    if response.sharedIpsSkipped:
+        notices.append(
+            t(locale, "alts-shared-skipped", count=response.sharedIpsSkipped)
+        )
+    if response.truncated:
+        notices.append(t(locale, "alts-truncated"))
+    notices.append(t(locale, "alts-logged"))
+    # The notices always fit: the links give way to them, and to the "more" line.
+    more = t(locale, "alts-more", count=len(response.links))
+    budget = LIMIT - sum(len(x) + 1 for x in notices) - len(more) - 1
     for shown, link in enumerate(response.links):
         line = "• " + link_line(link, locale, secrets)
-        if sum(len(x) + 1 for x in lines) + len(line) > LIMIT - 120:
+        if sum(len(x) + 1 for x in lines) + len(line) > budget:
             lines.append(t(locale, "alts-more", count=len(response.links) - shown))
             break
         lines.append(line)
-    if response.sharedIpsSkipped:
-        lines.append(t(locale, "alts-shared-skipped", count=response.sharedIpsSkipped))
-    if response.truncated:
-        lines.append(t(locale, "alts-truncated"))
-    lines.append(t(locale, "alts-logged"))
-    return "\n".join(lines)[:LIMIT]
+    return "\n".join(lines + notices)[:LIMIT]

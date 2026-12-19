@@ -70,8 +70,7 @@ class EvasionEvaluatorTest {
     @Test
     void newAccountOnABannedDeviceIsDeniedAndReported() {
         linkedBy(Set.of(Kind.DEVICE));
-        when(store.flagsOf("new")).thenReturn(Map.of());
-        when(store.saveFlag(eq("new"), any(), eq("mini-pvp"), eq(NOW), any())).thenReturn(true);
+        when(store.saveFlag(eq("new"), any(), eq("mini-pvp"), eq(NOW))).thenReturn(true);
 
         var outcome = evaluator.onJoin(join());
 
@@ -88,7 +87,7 @@ class EvasionEvaluatorTest {
     @Test
     void aKnownFlagIsNotAnnouncedAgainButStillDenies() {
         linkedBy(Set.of(Kind.DEVICE));
-        when(store.saveFlag(eq("new"), any(), anyString(), any(), any())).thenReturn(false);
+        when(store.saveFlag(eq("new"), any(), anyString(), any())).thenReturn(false);
 
         var outcome = evaluator.onJoin(join());
 
@@ -104,7 +103,7 @@ class EvasionEvaluatorTest {
         data.uuid = "new";
         data.totalPlayTime = 600;
         when(players.findByUuid("new")).thenReturn(data);
-        when(store.saveFlag(eq("new"), any(), anyString(), any(), any())).thenReturn(true);
+        when(store.saveFlag(eq("new"), any(), anyString(), any())).thenReturn(true);
 
         var outcome = evaluator.onJoin(join());
 
@@ -118,6 +117,6 @@ class EvasionEvaluatorTest {
                 .thenReturn(new AltLookupService.Graph("new", List.of(), List.of(), 0, false));
 
         assertThat(evaluator.onJoin(join())).isSameAs(EvasionEvaluator.Outcome.NONE);
-        verify(store, never()).saveFlag(anyString(), any(), anyString(), any(), any());
+        verify(store, never()).saveFlag(anyString(), any(), anyString(), any());
     }
 }

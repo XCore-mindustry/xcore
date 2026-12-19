@@ -11,11 +11,14 @@ import org.xcore.plugin.metrics.XcoreMetrics;
 import org.xcore.plugin.model.BanData;
 
 import java.time.Instant;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
- * The ledger's part of the handshake, called by {@code BanCheck} on an ingress worker. Both calls
- * are one indexed read or write, so they keep well inside the handshake budget.
+ * The ledger's part of the handshake, called by {@code BanCheck}. Each call is a few indexed reads
+ * or one write; {@code BanCheck} still runs them under its own short deadline.
  */
 @Singleton
 @RequiredArgsConstructor
@@ -27,15 +30,26 @@ public class AltsGuard {
     private final IdentityKeys keys;
     private final MetricsService metrics;
 
+    /** Whether flags keep accounts out on this server right now. */
+    public boolean enforcing() {
+        return settings.enforcing();
+    }
+
     /**
      * The ban that keeps a flagged account out: the root ban of one of its deny flags, while that
      * ban holds. {@code null} when the account may join or the server does not enforce. Blocking.
      */
     public @Nullable BanData heldBy(String uuid) {
         if (!settings.enforcing()) return null;
-        for (AltsStore.Flag flag : store.denyFlagsOf(uuid)) {
-            BanData ban = bans.findByBanId(flag.banId());
-            if (ban != null && !ban.expired()) return ban;
+        List<AltsStore.Flag> flags = store.denyFlagsOf(uuid);
+        if (flags.isEmpty()) return null;
+        Map<Integer, BanData> active = new HashMap<>();
+        for (BanData ban : bans.activeByBanIds(flags.stream().map(AltsStore.Flag::banId).toList())) {
+            if (ban.banId != null && !ban.expired()) active.putIfAbsent(ban.banId, ban);
+        }
+        for (AltsStore.Flag flag : flags) {
+            BanData ban = active.get(flag.banId());
+            if (ban != null) return ban;
         }
         return null;
     }

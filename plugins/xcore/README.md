@@ -382,7 +382,7 @@ This file contains sensitive and shared settings. **It is created automatically*
 | `moderation.votekick.vote_duration_seconds` | `60.0` | How long a vote session remains open. |
 | `moderation.alts.enabled` | `false` | Run the linked-accounts ledger. |
 | `moderation.alts.mode` | `watch` | `watch` records only, `notify` tells staff, `enforce` also keeps a new account of a banned player out. `disable-feature alts-enforce` caps one server at `notify`. |
-| `moderation.alts.key` | `""` | Secret of at least 16 characters the ledger's hashes are keyed with; the ledger stays off without one. Changing it starts the ledger over. |
+| `moderation.alts.key` | `""` | Secret of at least 16 characters the ledger's hashes are keyed with; the ledger stays off without one. Changing it stops old connection records from matching; existing flags and staff marks stay, and a deny flag holds while its ban does. |
 | `moderation.alts.retention_days` | `90` | Records not seen for this long are dropped, except those of banned and flagged accounts (never kept past 365 days). |
 | `moderation.alts.shared_ip_accounts` | `8` | An address used by more accounts within 30 days links nobody. |
 | `moderation.alts.new_account_minutes` | `60` | Accounts with less play time count as new: only new accounts are kept out. |

@@ -2,10 +2,10 @@ package org.xcore.plugin.security.alts;
 
 import com.mongodb.client.MongoCollection;
 import com.mongodb.client.MongoDatabase;
+import com.mongodb.client.model.FindOneAndUpdateOptions;
 import com.mongodb.client.model.IndexOptions;
 import com.mongodb.client.model.ReplaceOptions;
-import com.mongodb.client.model.UpdateOptions;
-import com.mongodb.client.model.Updates;
+import com.mongodb.client.model.ReturnDocument;
 import jakarta.inject.Singleton;
 import org.bson.Document;
 import org.jspecify.annotations.Nullable;
@@ -102,43 +102,64 @@ public class AltsStore {
 
     /** Takes staff's mark off a pair. Returns whether there was one. */
     public boolean unmark(String first, String second) {
-        if (readOnly) return false;
+        if (readOnly) throw new IllegalStateException("The database is read-only");
         return marks.deleteOne(eq("_id", AltMark.id(first, second))).getDeletedCount() > 0;
     }
 
     // --- flags
 
-    /** The join flags of one account, by ban number. */
-    public Map<Integer, Flag> flagsOf(String uuid) {
-        Map<Integer, Flag> result = new HashMap<>();
-        flags.find(eq("uuid", uuid)).forEach(doc -> {
-            Flag flag = Flag.from(doc);
-            if (flag != null) result.put(flag.banId(), flag);
-        });
-        return result;
+    /**
+     * Stores a finding in one atomic step: the stored action only ever goes up, whichever server
+     * writes last. Returns whether it is news: a new flag, or one whose action went up. Only news
+     * is announced, so the same finding on every rejoin tells staff once. A pair staff dismissed
+     * meanwhile is not flagged again.
+     */
+    public boolean saveFlag(String uuid, Finding finding, String server, Instant at) {
+        if (readOnly) return false;
+        if (dismissed(uuid, finding.bannedUuid())) return false;
+        int rank = rank(finding.action());
+        Document set = new Document()
+                .append("uuid", keep("uuid", uuid))
+                .append("ban_id", keep("ban_id", finding.banId()))
+                .append("first_at", keep("first_at", Date.from(at)))
+                .append("banned_uuid", literal(finding.bannedUuid()))
+                .append("rule", literal(finding.rule().key))
+                .append("signals", literal(finding.signals()))
+                .append("server", literal(server))
+                .append("last_at", literal(Date.from(at)))
+                .append("expires_at", literal(Date.from(at.plus(FLAG_RETENTION))))
+                .append("hits", new Document("$add", List.of(new Document("$ifNull", List.of("$hits", 0)), 1)))
+                .append("action_rank", new Document("$max", List.of(new Document("$ifNull", List.of("$action_rank", 0)), rank)));
+        List<Document> branches = new ArrayList<>();
+        for (Action action : Action.values()) {
+            branches.add(new Document("case", new Document("$eq", List.of("$action_rank", rank(action))))
+                    .append("then", action.key));
+        }
+        Document actionFromRank = new Document("action",
+                new Document("$switch", new Document("branches", branches).append("default", Action.WATCH.key)));
+        Document before = flags.findOneAndUpdate(eq("_id", uuid + "|" + finding.banId()),
+                List.of(new Document("$set", set), new Document("$set", actionFromRank)),
+                new FindOneAndUpdateOptions().upsert(true).returnDocument(ReturnDocument.BEFORE));
+        if (before == null) return true;
+        Number previous = before.get("action_rank", Number.class);
+        return previous == null || previous.intValue() < rank;
     }
 
-    /**
-     * Stores a finding. Returns whether it is news: a new flag, or one whose action went up.
-     * Only news is announced, so the same finding on every rejoin tells staff once.
-     */
-    public boolean saveFlag(String uuid, Finding finding, String server, Instant at, @Nullable Flag previous) {
-        if (readOnly) return false;
-        Action action = previous != null && previous.action().compareTo(finding.action()) > 0
-                ? previous.action() : finding.action();
-        flags.updateOne(eq("_id", uuid + "|" + finding.banId()), Updates.combine(
-                Updates.setOnInsert("uuid", uuid),
-                Updates.setOnInsert("ban_id", finding.banId()),
-                Updates.setOnInsert("first_at", Date.from(at)),
-                Updates.set("banned_uuid", finding.bannedUuid()),
-                Updates.set("rule", finding.rule().key),
-                Updates.set("action", action.key),
-                Updates.set("signals", finding.signals()),
-                Updates.set("server", server),
-                Updates.set("last_at", Date.from(at)),
-                Updates.set("expires_at", Date.from(at.plus(FLAG_RETENTION))),
-                Updates.inc("hits", 1)), new UpdateOptions().upsert(true));
-        return previous == null || finding.action().compareTo(previous.action()) > 0;
+    private boolean dismissed(String first, String second) {
+        Document mark = marks.find(eq("_id", AltMark.id(first, second))).first();
+        return mark != null && AltMark.Kind.parse(mark.getString("kind")) == AltMark.Kind.DISMISSED;
+    }
+
+    private static int rank(Action action) {
+        return action.ordinal() + 1;
+    }
+
+    private static Document keep(String field, Object value) {
+        return new Document("$ifNull", List.of("$" + field, literal(value)));
+    }
+
+    private static Document literal(Object value) {
+        return new Document("$literal", value);
     }
 
     /** The accounts {@code uuid} shares a join flag with, on either side. */
@@ -185,9 +206,12 @@ public class AltsStore {
 
     // --- lookups
 
-    /** Writes the lookup log entry before the result is shown. */
+    /**
+     * Writes the lookup log entry before the result is shown. A read-only database cannot keep
+     * the log, so the lookup is refused rather than left off the record.
+     */
     public void logLookup(Lookup lookup) {
-        if (readOnly) return;
+        if (readOnly) throw new IllegalStateException("The database is read-only: lookups are not logged");
         Document actor = new Document("type", lookup.actorType()).append("name", lookup.actorName());
         if (lookup.actorDiscordId() != null) actor.append("discord_id", lookup.actorDiscordId());
         Document doc = new Document("at", Date.from(lookup.at()))
@@ -233,13 +257,19 @@ public class AltsStore {
         }
     }
 
-    /** Deny flags of one account, for the handshake check. */
+    /**
+     * Deny flags of one account, for the handshake check, less those on a pair staff dismissed:
+     * a dismissal that raced a join cannot keep the account out.
+     */
     public List<Flag> denyFlagsOf(String uuid) {
-        List<Flag> result = new ArrayList<>();
+        List<Flag> found = new ArrayList<>();
         flags.find(and(eq("uuid", uuid), eq("action", Action.DENY.key))).forEach(doc -> {
             Flag flag = Flag.from(doc);
-            if (flag != null) result.add(flag);
+            if (flag != null) found.add(flag);
         });
-        return result;
+        if (found.isEmpty()) return found;
+        Map<String, AltMark.Kind> staff = marksOf(uuid);
+        found.removeIf(flag -> staff.get(flag.bannedUuid()) == AltMark.Kind.DISMISSED);
+        return found;
     }
 }

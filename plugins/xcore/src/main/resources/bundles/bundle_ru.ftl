@@ -280,9 +280,10 @@ alts-line = [lightgray]•[] { $strength ->
         [true] {" "}[orange]отмечен[]
        *[false] {""}
     }
+alts-truncated = [orange]Совпадающих записей слишком много: список может быть неполным.
 alts-shared-skipped = [lightgray]Пропущено общих адресов: { $count } — ими пользуется слишком много аккаунтов.
 alts-flag = [orange]⚠ Мульты:[] [white]{ $name }[] #{ $pid } похож на [white]{ $bannedName }[] #{ $bannedPid } из бана [accent]B-{ $banId }[] ({ $signals }).{ $action ->
-        [deny] {" "}[scarlet]Кикнут.[]
+        [deny] {" "}[scarlet]Доступ запрещён.[]
        *[other] {" "}Проверьте: [accent]/alts #{ $pid }[].
     }
 commands-mute-description = Замьютить игрока.

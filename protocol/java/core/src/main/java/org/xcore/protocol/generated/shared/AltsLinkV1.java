@@ -12,6 +12,7 @@ public record AltsLinkV1(
         List<String> kinds,
         List<String> deviceServers,
         Integer sharedIps,
+        Boolean banned,
         Integer banId,
         Long banExpiresAt,
         Boolean flagged
@@ -61,6 +62,9 @@ public record AltsLinkV1(
         }
         if (sharedIps != null) {
             payload.put("sharedIps", sharedIps);
+        }
+        if (banned != null) {
+            payload.put("banned", banned);
         }
         if (banId != null) {
             payload.put("banId", banId);

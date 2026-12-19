@@ -42,11 +42,10 @@ public class AltLookupService {
     public Graph graph(String uuid, @Nullable String discordId, Instant now) {
         List<ConnectionRecord> own = connections.ofAccount(uuid);
         ConnectionRepository.Candidates candidates = connections.candidates(uuid, own);
-        List<ConnectionRecord> all = new ArrayList<>(own);
-        all.addAll(candidates.records());
         Set<String> sameDiscord = discordId == null || discordId.isBlank()
                 ? Set.of() : new HashSet<>(players.uuidsWithDiscord(discordId));
-        AltLinks.Result result = AltLinks.links(uuid, own, candidates.records(), AltLinks.crowd(all, now),
+        AltLinks.Result result = AltLinks.links(uuid, own, candidates.records(),
+                connections.crowd(own, now.minus(AltLinks.CROWD_WINDOW)),
                 secrets.moderation.alts.sharedIpAccounts, sameDiscord, store.marksOf(uuid));
         return new Graph(uuid, own, result.links(), result.sharedIpsSkipped(), candidates.truncated());
     }

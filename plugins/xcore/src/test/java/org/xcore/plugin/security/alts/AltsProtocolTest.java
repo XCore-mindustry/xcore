@@ -45,7 +45,9 @@ class AltsProtocolTest {
         assertThat(first.account().playerName()).isEqualTo("Evader");
         assertThat(first.strength()).isEqualTo(AltsLinkV1Strength.DEFINITIVE);
         assertThat(first.kinds()).containsExactly("device", "ip");
+        assertThat(first.banned()).isTrue();
         assertThat(first.banId()).isEqualTo(12);
+        assertThat(response.links().get(1).banned()).isNull();
         assertThat(first.flagged()).isTrue();
         assertThat(response.links().get(1).account().playerName()).isEqualTo("?");
         assertThat(response.toPayload().toString()).doesNotContain("alt-uuid", "ghost-uuid", "me-uuid");

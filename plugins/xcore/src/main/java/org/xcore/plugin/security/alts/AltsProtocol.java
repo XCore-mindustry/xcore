@@ -45,6 +45,7 @@ public final class AltsProtocol {
         return new AltsLinkV1(account, AltsLinkV1Strength.fromValue(link.strength().key), kinds,
                 link.deviceServers().isEmpty() ? null : link.deviceServers(),
                 link.sharedIps() > 0 ? link.sharedIps() : null,
+                ban == null ? null : Boolean.TRUE,
                 ban == null ? null : ban.banId,
                 ban == null || ban.expireDate == null ? null : ban.expireDate.toEpochMilli(),
                 entry.flagged() ? Boolean.TRUE : null);

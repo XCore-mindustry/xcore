@@ -17,7 +17,7 @@
 |------|--------|
 | `ActorRefV1` | required: actorName; optional: actorDiscordId, actorType |
 | `AltsAccountV1` | required: playerName, servers, firstSeenAt, lastSeenAt; optional: playerPid, mergedIntoPid, playTimeMinutes |
-| `AltsLinkV1` | required: account, strength, kinds; optional: deviceServers, sharedIps, banId, banExpiresAt, flagged |
+| `AltsLinkV1` | required: account, strength, kinds; optional: deviceServers, sharedIps, banned, banId, banExpiresAt, flagged |
 | `CaseBlockAreaV1` | required: x1, y1, x2, y2 |
 | `CaseBlockEntryV1` | required: block, built, destroyed |
 | `CaseBlockSummaryV1` | required: windowSeconds, built, destroyed, configured, truncated, topBlocks; optional: area, lastActionSecondsAgo |

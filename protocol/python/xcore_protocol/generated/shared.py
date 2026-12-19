@@ -234,6 +234,7 @@ class AltsLinkV1:
     kinds: tuple[str, ...]
     deviceServers: tuple[str, ...] | None = None
     sharedIps: int | None = None
+    banned: bool | None = None
     banId: int | None = None
     banExpiresAt: int | None = None
     flagged: bool | None = None
@@ -254,6 +255,8 @@ class AltsLinkV1:
             _expect_int(self.sharedIps, 'sharedIps')
             if self.sharedIps < 0:
                 raise ValueError("sharedIps must be >= 0")
+        if self.banned is not None:
+            _expect_bool(self.banned, 'banned')
         if self.banId is not None:
             _expect_int(self.banId, 'banId')
             if self.banId < 1:
@@ -271,7 +274,7 @@ class AltsLinkV1:
         _expect_exact_keys(
             mapping,
             required=frozenset(('account', 'strength', 'kinds')),
-            allowed=frozenset(('account', 'strength', 'kinds', 'deviceServers', 'sharedIps', 'banId', 'banExpiresAt', 'flagged')),
+            allowed=frozenset(('account', 'strength', 'kinds', 'deviceServers', 'sharedIps', 'banned', 'banId', 'banExpiresAt', 'flagged')),
             model_name="AltsLinkV1",
         )
         return cls(
@@ -280,6 +283,7 @@ class AltsLinkV1:
             kinds=tuple(_expect_str(item, 'kinds[]') for item in _expect_list(mapping['kinds'], 'kinds')),
             deviceServers=(tuple(_expect_str(item, 'deviceServers[]') for item in _expect_list(mapping['deviceServers'], 'deviceServers')) if 'deviceServers' in mapping else None),
             sharedIps=(_expect_int(mapping['sharedIps'], 'sharedIps') if 'sharedIps' in mapping else None),
+            banned=(_expect_bool(mapping['banned'], 'banned') if 'banned' in mapping else None),
             banId=(_expect_int(mapping['banId'], 'banId') if 'banId' in mapping else None),
             banExpiresAt=(_expect_int(mapping['banExpiresAt'], 'banExpiresAt') if 'banExpiresAt' in mapping else None),
             flagged=(_expect_bool(mapping['flagged'], 'flagged') if 'flagged' in mapping else None),
@@ -294,6 +298,8 @@ class AltsLinkV1:
             payload['deviceServers'] = [item for item in self.deviceServers]
         if self.sharedIps is not None:
             payload['sharedIps'] = self.sharedIps
+        if self.banned is not None:
+            payload['banned'] = self.banned
         if self.banId is not None:
             payload['banId'] = self.banId
         if self.banExpiresAt is not None:

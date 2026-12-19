@@ -107,7 +107,9 @@ public class ConnectionRecorder {
             ), session -> permissions.has(session, PermissionNodes.MODERATION_ALTS));
         }
         BanData root = outcome.denyBy();
-        if (root == null) return;
+        // The decision was made on another thread: the ban may have run out, or enforcement
+        // been switched off, since.
+        if (root == null || root.expired() || !settings.enforcing()) return;
         Player player = Groups.player.find(p -> p.uuid().equals(sighting.uuid()));
         if (player == null || player.con == null) return;
         Session session = sessions.get(player);

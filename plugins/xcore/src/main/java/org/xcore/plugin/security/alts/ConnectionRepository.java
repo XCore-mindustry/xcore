@@ -2,6 +2,8 @@ package org.xcore.plugin.security.alts;
 
 import com.mongodb.client.MongoCollection;
 import com.mongodb.client.MongoDatabase;
+import com.mongodb.client.model.Accumulators;
+import com.mongodb.client.model.Aggregates;
 import com.mongodb.client.model.IndexOptions;
 import com.mongodb.client.model.Sorts;
 import com.mongodb.client.model.UpdateOptions;
@@ -16,6 +18,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -131,6 +134,32 @@ public class ConnectionRepository {
         if (!ips.isEmpty()) truncated |= read(and(ne("uuid", subject), in("ip", ips)), MAX_CANDIDATES / 2, found);
         if (!nets.isEmpty()) truncated |= read(and(ne("uuid", subject), in("net", nets)), MAX_CANDIDATES / 4, found);
         return new Candidates(List.copyOf(found.values()), truncated);
+    }
+
+    /**
+     * How many accounts used each of the subject's ip and net keys since {@code since}, counted
+     * over the whole collection so no read limit can make a crowded address look quiet.
+     */
+    public Map<String, Integer> crowd(Collection<ConnectionRecord> own, Instant since) {
+        Set<String> ips = new HashSet<>();
+        Set<String> nets = new HashSet<>();
+        for (ConnectionRecord record : own) {
+            if (record.ip() != null) ips.add(record.ip());
+            if (record.net() != null) nets.add(record.net());
+        }
+        Map<String, Integer> counts = new HashMap<>();
+        countAccounts("ip", ips, since, counts);
+        countAccounts("net", nets, since, counts);
+        return counts;
+    }
+
+    private void countAccounts(String field, Set<String> keys, Instant since, Map<String, Integer> into) {
+        if (keys.isEmpty()) return;
+        collection.aggregate(List.of(
+                Aggregates.match(and(in(field, keys), gte("last_seen", Date.from(since)))),
+                Aggregates.group(new Document("key", "$" + field).append("uuid", "$uuid")),
+                Aggregates.group("$_id.key", Accumulators.sum("accounts", 1))
+        )).forEach(doc -> into.put(doc.getString("_id"), doc.get("accounts", Number.class).intValue()));
     }
 
     private boolean read(Bson filter, int limit, Map<String, ConnectionRecord> into) {

@@ -223,11 +223,60 @@ class BanCheckTest {
         var root = BanData.builder().uuid("banned-uuid").name("Old").reason("griefing").build();
         root.banId = 77;
         when(banDataRepository.find(packet.uuid, con.address)).thenReturn(null);
+        when(altsGuard.enforcing()).thenReturn(true);
         when(altsGuard.heldBy(packet.uuid)).thenReturn(root);
 
         var result = check.check(con, packet);
 
         assertThat(result).isInstanceOf(AccessResult.Denied.class);
+        verify(altsGuard, org.mockito.Mockito.timeout(2000)).recordRefused(packet.uuid, packet.usid, "2.2.2.2", "Player");
+    }
+
+    @Test
+    @DisplayName("expiredBan_stillPassesTheFlagGate")
+    void expiredBan_stillPassesTheFlagGate() {
+        var con = new IngressChecksTestSupport.DummyConnection("2.2.2.2");
+        var packet = IngressChecksTestSupport.newPacket();
+        var expired = BanData.builder().uuid(packet.uuid).name("Player")
+                .expireDate(Instant.now().minusSeconds(1)).build();
+        var root = BanData.builder().uuid("banned-uuid").name("Old").reason("griefing").build();
+        root.banId = 78;
+        when(banDataRepository.find(packet.uuid, con.address)).thenReturn(expired);
+        when(altsGuard.enforcing()).thenReturn(true);
+        when(altsGuard.heldBy(packet.uuid)).thenReturn(root);
+
+        assertThat(check.check(con, packet)).isInstanceOf(AccessResult.Denied.class);
+        verify(banDataRepository).delete(packet.uuid, con.address);
+    }
+
+    @Test
+    @DisplayName("slowFlagRead_letsThePlayerIn")
+    void slowFlagRead_letsThePlayerIn() {
+        var con = new IngressChecksTestSupport.DummyConnection("2.2.2.2");
+        var packet = IngressChecksTestSupport.newPacket();
+        var root = BanData.builder().uuid("banned-uuid").name("Old").build();
+        when(banDataRepository.find(packet.uuid, con.address)).thenReturn(null);
+        when(altsGuard.enforcing()).thenReturn(true);
+        when(altsGuard.heldBy(packet.uuid)).thenAnswer(invocation -> {
+            Thread.sleep(BanCheck.FLAG_DEADLINE.toMillis() * 4);
+            return root;
+        });
+
+        long started = System.nanoTime();
+        assertThat(check.check(con, packet)).isSameAs(AccessResult.Allowed.INSTANCE);
+        assertThat(java.time.Duration.ofNanos(System.nanoTime() - started)).isLessThan(BanCheck.FLAG_DEADLINE.multipliedBy(3));
+    }
+
+    @Test
+    @DisplayName("nativeBan_isWrittenToTheLedger")
+    void nativeBan_isWrittenToTheLedger() {
+        var con = new IngressChecksTestSupport.DummyConnection("4.4.4.4");
+        var packet = IngressChecksTestSupport.newPacket();
+        when(banDataRepository.find(packet.uuid, con.address)).thenReturn(null);
+        when(admins.isIDBanned(packet.uuid)).thenReturn(true);
+
+        assertThat(check.check(con, packet)).isInstanceOf(AccessResult.Denied.class);
+        verify(altsGuard, org.mockito.Mockito.timeout(2000)).recordRefused(packet.uuid, packet.usid, "4.4.4.4", "Player");
     }
 
     @Test
@@ -236,6 +285,7 @@ class BanCheckTest {
         var con = new IngressChecksTestSupport.DummyConnection("2.2.2.2");
         var packet = IngressChecksTestSupport.newPacket();
         when(banDataRepository.find(packet.uuid, con.address)).thenReturn(null);
+        when(altsGuard.enforcing()).thenReturn(true);
         when(altsGuard.heldBy(packet.uuid)).thenThrow(new IllegalStateException("down"));
 
         assertThat(check.check(con, packet)).isSameAs(AccessResult.Allowed.INSTANCE);

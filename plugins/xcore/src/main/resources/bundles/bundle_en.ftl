@@ -276,9 +276,10 @@ alts-line = [lightgray]•[] { $strength ->
         [true] {" "}[orange]flagged[]
        *[false] {""}
     }
+alts-truncated = [orange]Too many matching records: the list may be incomplete.
 alts-shared-skipped = [lightgray]{ $count } shared address(es) skipped: too many accounts use them.
 alts-flag = [orange]⚠ Alts:[] [white]{ $name }[] #{ $pid } looks like [white]{ $bannedName }[] #{ $bannedPid }, banned by [accent]B-{ $banId }[] ({ $signals }).{ $action ->
-        [deny] {" "}[scarlet]Kicked.[]
+        [deny] {" "}[scarlet]Access denied.[]
        *[other] {" "}Check with [accent]/alts #{ $pid }[].
     }
 commands-mute-description = Mute a player.

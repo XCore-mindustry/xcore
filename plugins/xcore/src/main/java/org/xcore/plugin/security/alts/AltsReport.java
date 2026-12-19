@@ -50,9 +50,11 @@ public class AltsReport {
         Map<AltLink.Strength, Integer> strengths = new EnumMap<>(AltLink.Strength.class);
         Map<String, Integer> outcomes = new TreeMap<>();
         int linkedToBan = 0;
+        int truncated = 0;
         for (String uuid : sample) {
             PlayerData data = profiles.get(uuid);
             var graph = lookup.graph(uuid, data == null ? null : data.discordId, now);
+            if (graph.truncated()) truncated++;
             for (AltLink link : graph.links()) strengths.merge(link.strength(), 1, Integer::sum);
             Map<String, BanData> active = lookup.activeBans(graph.links());
             if (active.isEmpty()) continue;
@@ -78,6 +80,10 @@ public class AltsReport {
         lines.add("  Ledger: " + connections.count() + " records; " + accounts.size() + " account(s) seen in the period"
                 + (recent.size() >= 20_000 ? " (first 20000 records only)" : "") + ".");
         lines.add("  Links of " + sample.size() + " sampled account(s): " + strengths(strengths) + ".");
+        if (truncated > 0) {
+            lines.add("  " + truncated + " sampled account(s) matched more records than one lookup reads: "
+                    + "their links above may be incomplete.");
+        }
         lines.add("  Linked to an active ban: " + linkedToBan + "; under enforce: " + counts(outcomes) + ".");
         lines.add("  Flags raised: " + counts(flags) + ".");
         lines.add("  Staff marks: " + counts(marks) + ". Each dismissed pair is a false link: "

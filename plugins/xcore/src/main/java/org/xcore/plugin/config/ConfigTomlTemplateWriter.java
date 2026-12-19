@@ -231,7 +231,7 @@ public final class ConfigTomlTemplateWriter {
 
         # Linked-accounts ledger: spots alts and banned players' new accounts. Stores keyed
         # hashes, never a raw IP or USID. Needs a key of at least 16 characters; changing it
-        # starts the ledger over. mode: watch (record only), notify (tell staff), enforce
+        # starts connection matching over (flags and staff marks stay). mode: watch (record only), notify (tell staff), enforce
         # (also keep a new account of a banned player out).
         [moderation.alts]
         enabled = false

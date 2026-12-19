@@ -257,6 +257,13 @@ public class BanDataRepository extends DataRepository<BanData> {
                 .into(new ArrayList<>());
     }
 
+    /** The bans among {@code banIds} that have not expired, in one read. Blocking. */
+    public List<BanData> activeByBanIds(Collection<Integer> banIds) {
+        if (banIds.isEmpty()) return List.of();
+        return collection.find(and(in("ban_id", banIds), or(eq("expire_date", null), gt("expire_date", Instant.now()))))
+                .into(new ArrayList<>());
+    }
+
     /** The uuids under a ban that has not expired. Blocking; the alts sweep keeps their records. */
     public List<String> activeUuids() {
         List<String> uuids = new ArrayList<>();
