@@ -178,12 +178,13 @@ class MindustryRpcClient:
         assert last_error is not None
         raise last_error
 
-    def _live_server_names(self) -> list[str]:
-        """The servers ``on_any_live_server`` tries, in order; raises when none is up."""
+    def _live_server_names(self, limit: int | None = MAX_SERVERS_TRIED) -> list[str]:
+        """The live servers in name order, at most ``limit`` of them (``None``: all);
+        raises when none is up."""
         names = sorted(
             (server.name for server in self._servers.get_all_servers()),
             key=str.lower,
-        )[:MAX_SERVERS_TRIED]
+        )[:limit]
         if not names:
             raise NoLiveServerError(
                 "No Mindustry server is online to carry out this request."
@@ -310,9 +311,11 @@ class MindustryRpcClient:
         name is read as a username.
 
         The ledger is shared, so any live server answers. A read: a silent server is
-        retried on the next one, and the plugin logs every lookup it answers. Whether the
-        ledger is on is decided per server, so a server that has it off passes the
-        request on too; ``disabled`` comes back only when every server tried has it off.
+        retried on the next one, and the plugin logs every lookup that finds an account.
+        Whether the ledger is on is decided per server, so a server that has it off passes
+        the request on too. A ``disabled`` answer is quick, so it does not count against
+        the servers tried: every live server is asked until one has the ledger on, and
+        ``disabled`` comes back only when all of them have it off. Only failures are capped.
         """
         request_id = self._request_id()
         actor = ActorRefV1(
@@ -322,7 +325,8 @@ class MindustryRpcClient:
         )
         disabled: ModerationAltsResponseV1 | None = None
         last_error: TimeoutError | RpcFailed | None = None
-        for server in self._live_server_names():
+        failures = 0
+        for server in self._live_server_names(limit=None):
             try:
                 response = await self._alts.rpc_alts(
                     ModerationAltsRequestV1(
@@ -337,6 +341,9 @@ class MindustryRpcClient:
                 )
             except (TimeoutError, RpcFailed) as error:
                 last_error = error
+                failures += 1
+                if failures >= MAX_SERVERS_TRIED:
+                    break
                 continue
             if response.status == ModerationAltsResponseV1Status.DISABLED:
                 disabled = response

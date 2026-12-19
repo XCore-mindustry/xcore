@@ -21,6 +21,7 @@ import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -30,6 +31,7 @@ import static org.mockito.Mockito.when;
 
 class EvasionEvaluatorTest {
     static final Instant NOW = Instant.parse("2026-12-01T00:00:00Z");
+    static final AltsStore.Saved NEWS = new AltsStore.Saved(true, true);
 
     AltsSettings settings = mock(AltsSettings.class);
     IdentityKeys keys = IdentityKeysTest.keys("0123456789abcdef-secret");
@@ -51,7 +53,7 @@ class EvasionEvaluatorTest {
         when(settings.config()).thenReturn(config);
         when(settings.enforceAllowed()).thenReturn(true);
         when(settings.server()).thenReturn("mini-pvp");
-        when(audit.append(any())).thenReturn(AuditAppendResult.failure("test"));
+        when(audit.append(any())).thenReturn(AuditAppendResult.success(null));
         root = BanData.builder().uuid("banned").name("Old").build();
         root.banId = 41;
         evaluator = new EvasionEvaluator(settings, keys, connections, store, lookup, players, bans, audit, network, metrics);
@@ -75,7 +77,7 @@ class EvasionEvaluatorTest {
     @Test
     void newAccountOnABannedDeviceIsDeniedAndReported() {
         linkedBy(Set.of(Kind.DEVICE));
-        when(store.saveFlag(eq("new"), any(), eq("mini-pvp"), eq(NOW))).thenReturn(true);
+        when(store.saveFlag(eq("new"), any(), eq("mini-pvp"), eq(NOW))).thenReturn(NEWS);
 
         var outcome = evaluator.onJoin(join());
 
@@ -87,12 +89,37 @@ class EvasionEvaluatorTest {
         });
         verify(connections).record(eq(join()), any());
         verify(audit).append(any());
+        verify(store).markAudited("new", 41, Action.DENY);
+    }
+
+    @Test
+    void aFailedNoteLeavesTheFlagWaitingForIt() {
+        linkedBy(Set.of(Kind.DEVICE));
+        when(store.saveFlag(eq("new"), any(), anyString(), any())).thenReturn(NEWS);
+        when(audit.append(any())).thenReturn(AuditAppendResult.failure("down"));
+
+        var outcome = evaluator.onJoin(join());
+
+        assertThat(outcome.notices()).hasSize(1);
+        verify(store, never()).markAudited(anyString(), anyInt(), any());
+    }
+
+    @Test
+    void aMissingNoteIsWrittenOnTheNextJoinWithoutAnnouncingAgain() {
+        linkedBy(Set.of(Kind.DEVICE));
+        when(store.saveFlag(eq("new"), any(), anyString(), any())).thenReturn(new AltsStore.Saved(false, true));
+
+        var outcome = evaluator.onJoin(join());
+
+        assertThat(outcome.notices()).isEmpty();
+        verify(audit).append(any());
+        verify(store).markAudited("new", 41, Action.DENY);
     }
 
     @Test
     void aKnownFlagIsNotAnnouncedAgainButStillDenies() {
         linkedBy(Set.of(Kind.DEVICE));
-        when(store.saveFlag(eq("new"), any(), anyString(), any())).thenReturn(false);
+        when(store.saveFlag(eq("new"), any(), anyString(), any())).thenReturn(AltsStore.Saved.NONE);
 
         var outcome = evaluator.onJoin(join());
 
@@ -104,7 +131,7 @@ class EvasionEvaluatorTest {
     @Test
     void aPairDismissedDuringTheJoinIsNotKicked() {
         linkedBy(Set.of(Kind.DEVICE));
-        when(store.saveFlag(eq("new"), any(), anyString(), any())).thenReturn(false);
+        when(store.saveFlag(eq("new"), any(), anyString(), any())).thenReturn(AltsStore.Saved.NONE);
         when(store.denyFlagsOf("new")).thenReturn(List.of());
 
         var outcome = evaluator.onJoin(join());
@@ -123,7 +150,7 @@ class EvasionEvaluatorTest {
         when(lookup.graph(eq("new"), any(), eq(NOW)))
                 .thenReturn(new AltLookupService.Graph("new", List.of(), List.of(first, other), 0, false));
         when(lookup.activeBans(any())).thenReturn(Map.of("banned", root, "banned-2", second));
-        when(store.saveFlag(eq("new"), any(), anyString(), any())).thenReturn(false);
+        when(store.saveFlag(eq("new"), any(), anyString(), any())).thenReturn(AltsStore.Saved.NONE);
         when(store.denyFlagsOf("new")).thenReturn(List.of(new AltsStore.Flag("new", 42, "banned-2", "device",
                 Action.DENY, NOW, NOW, 1)));
         when(bans.activeByBanIds(eq(List.of(42)), any())).thenReturn(List.of(second));
@@ -134,7 +161,7 @@ class EvasionEvaluatorTest {
     @Test
     void aBanLiftedDuringTheJoinIsNotKickedFor() {
         linkedBy(Set.of(Kind.DEVICE));
-        when(store.saveFlag(eq("new"), any(), anyString(), any())).thenReturn(false);
+        when(store.saveFlag(eq("new"), any(), anyString(), any())).thenReturn(AltsStore.Saved.NONE);
         when(bans.activeByBanIds(any(), any())).thenReturn(List.of());
 
         assertThat(evaluator.onJoin(join()).denyBy()).isNull();
@@ -143,7 +170,7 @@ class EvasionEvaluatorTest {
     @Test
     void aFailedFinalCheckKeepsTheNoticesAndKicksNobody() {
         linkedBy(Set.of(Kind.DEVICE));
-        when(store.saveFlag(eq("new"), any(), anyString(), any())).thenReturn(true);
+        when(store.saveFlag(eq("new"), any(), anyString(), any())).thenReturn(NEWS);
         when(store.denyFlagsOf("new")).thenThrow(new IllegalStateException("down"));
 
         var outcome = evaluator.onJoin(join());
@@ -159,7 +186,7 @@ class EvasionEvaluatorTest {
         data.uuid = "new";
         data.totalPlayTime = 600;
         when(players.findByUuid("new")).thenReturn(data);
-        when(store.saveFlag(eq("new"), any(), anyString(), any())).thenReturn(true);
+        when(store.saveFlag(eq("new"), any(), anyString(), any())).thenReturn(NEWS);
 
         var outcome = evaluator.onJoin(join());
 

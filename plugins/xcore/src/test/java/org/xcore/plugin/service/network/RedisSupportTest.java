@@ -53,4 +53,14 @@ class RedisSupportTest {
         assertThat(RedisNetworkBackend.isAllowedAccountReply("web", "xcore:rpc:resp:discord")).isFalse();
         assertThat(RedisNetworkBackend.isAllowedAccountReply("other", "xcore:rpc:resp:other")).isFalse();
     }
+
+    @Test
+    @DisplayName("linked-account reports answer only the bot, on its own reply stream")
+    void altsReportsGoToTheBotAlone() {
+        assertThat(RedisNetworkBackend.isAllowedAltsReply("discord-bot", "xcore:rpc:resp:discord")).isTrue();
+        assertThat(RedisNetworkBackend.isAllowedAltsReply("web", "xcore:rpc:resp:web")).isFalse();
+        assertThat(RedisNetworkBackend.isAllowedAltsReply("web", "xcore:rpc:resp:discord")).isFalse();
+        assertThat(RedisNetworkBackend.isAllowedAltsReply("discord-bot", "xcore:rpc:resp:web")).isFalse();
+        assertThat(RedisNetworkBackend.isAllowedAltsReply(null, null)).isFalse();
+    }
 }
