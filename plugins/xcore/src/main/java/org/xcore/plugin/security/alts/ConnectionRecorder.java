@@ -9,6 +9,7 @@ import lombok.RequiredArgsConstructor;
 import mindustry.game.EventType;
 import mindustry.gen.Groups;
 import mindustry.gen.Player;
+import mindustry.net.NetConnection;
 import org.xcore.plugin.concurrent.Async;
 import org.xcore.plugin.concurrent.ScheduledTasks;
 import org.xcore.plugin.config.TomlSecretsConfig;
@@ -69,12 +70,13 @@ public class ConnectionRecorder {
     void onJoin(Player player) {
         if (!settings.enabled() || player.con == null) return;
         Sighting sighting = snapshot(player, settings.server(), Instant.now());
+        NetConnection con = player.con;
         async.supply(() -> evaluator.onJoin(sighting)).thenMain((outcome, error) -> {
             if (error != null) {
                 Log.warn("Alts: the join of @ was not checked: @", sighting.uuid(), error.toString());
                 return;
             }
-            act(sighting, outcome);
+            act(sighting, con, outcome);
         });
     }
 
@@ -92,7 +94,8 @@ public class ConnectionRecorder {
                 Sighting.Via.JOIN, copresent);
     }
 
-    void act(Sighting sighting, EvasionEvaluator.Outcome outcome) {
+    /** Announces the notices and kicks for {@code denyBy}, but only the connection that was checked. */
+    void act(Sighting sighting, NetConnection checked, EvasionEvaluator.Outcome outcome) {
         for (EvasionEvaluator.Notice notice : outcome.notices()) {
             Log.info("Alts: @ (@) looks like the account under ban B-@ (@, @): @", notice.name(), notice.uuid(),
                     notice.banId(), notice.rule().key, String.join("+", notice.signals()), notice.action().key);
@@ -110,8 +113,9 @@ public class ConnectionRecorder {
         // The decision was made on another thread: the ban may have run out, or enforcement
         // been switched off, since.
         if (root == null || root.expired() || !settings.enforcing()) return;
-        Player player = Groups.player.find(p -> p.uuid().equals(sighting.uuid()));
-        if (player == null || player.con == null) return;
+        // A rejoin is checked on its own: only the connection this join came on is kicked.
+        Player player = Groups.player.find(p -> p.con == checked);
+        if (player == null || !checked.isConnected() || !player.uuid().equals(sighting.uuid())) return;
         Session session = sessions.get(player);
         Localization local = session != null ? session.locale() : new Localization(bundle);
         player.con.kick(local.format("tempban-content",

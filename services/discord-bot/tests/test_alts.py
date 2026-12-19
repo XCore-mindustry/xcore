@@ -191,6 +191,44 @@ async def test_rpc_says_disabled_only_when_every_server_has_it_off():
     assert bus.rpc_alts.await_count == 2
 
 
+def many_servers(count):
+    servers = LiveServerRegistry()
+    for index in range(count):
+        servers.update_server(f"s{index}", 1, 1, 30, "160", None, None)
+    return servers
+
+
+async def test_rpc_reaches_past_three_servers_with_the_ledger_off():
+    bus = AsyncMock()
+
+    async def answer(request, *, timeout_ms):
+        if request.server != "s4":
+            return disabled_on(request.server, request.requestId)
+        return found(request_id=request.requestId, server=request.server)
+
+    bus.rpc_alts.side_effect = answer
+    rpc = make_rpc(AsyncMock(), servers=many_servers(5), alts=bus)
+
+    response = await rpc.alts(
+        target="#-5", actor_name="Mod", actor_discord_id="42", timeout_ms=100
+    )
+
+    assert response.status == ModerationAltsResponseV1Status.FOUND
+    assert response.server == "s4"
+
+
+async def test_rpc_stops_after_three_silent_servers():
+    bus = AsyncMock()
+    bus.rpc_alts.side_effect = TimeoutError
+    rpc = make_rpc(AsyncMock(), servers=many_servers(5), alts=bus)
+
+    with pytest.raises(TimeoutError):
+        await rpc.alts(
+            target="#-5", actor_name="Mod", actor_discord_id="42", timeout_ms=100
+        )
+    assert bus.rpc_alts.await_count == 3
+
+
 async def test_rpc_prefers_a_silent_server_error_to_disabled():
     bus = AsyncMock()
 

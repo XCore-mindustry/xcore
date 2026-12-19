@@ -83,17 +83,19 @@ public class EvasionEvaluator {
         List<Notice> notices = new ArrayList<>();
         List<BanData> denyRoots = new ArrayList<>();
         for (Finding finding : findings) {
-            boolean news = store.saveFlag(sighting.uuid(), finding, sighting.server(), sighting.at());
+            AltsStore.Saved saved = store.saveFlag(sighting.uuid(), finding, sighting.server(), sighting.at());
             BanData root = active.get(finding.bannedUuid());
             if (finding.action() == Action.DENY) denyRoots.add(root);
-            if (!news) continue;
-            metrics.increment(XcoreMetrics.ALTS_FLAGS_TOTAL,
-                    Tags.of("rule", finding.rule().key, "action", finding.action().key));
-            if (finding.action() == Action.WATCH) continue;
+            if (saved.news()) {
+                metrics.increment(XcoreMetrics.ALTS_FLAGS_TOTAL,
+                        Tags.of("rule", finding.rule().key, "action", finding.action().key));
+            }
+            if (!saved.auditOwed()) continue;
             Notice notice = new Notice(sighting.uuid(), sighting.name(), pid, root.name, PlayerPids.orNull(root.pid),
                     finding.banId(), finding.rule(), finding.action(), finding.signals());
-            appendAudit(notice, finding);
-            notices.add(notice);
+            // The flag acts only once its note is stored; a note that failed is written on the next join.
+            if (appendAudit(notice, finding)) store.markAudited(sighting.uuid(), finding.banId(), finding.action());
+            if (saved.news()) notices.add(notice);
         }
         return new Outcome(notices, held(sighting.uuid(), denyRoots));
     }
@@ -123,7 +125,8 @@ public class EvasionEvaluator {
         }
     }
 
-    private void appendAudit(Notice notice, Finding finding) {
+    /** Writes the flag's audit note; returns whether it is stored. */
+    private boolean appendAudit(Notice notice, Finding finding) {
         var details = AuditDetails.builder().build();
         details.extra = Map.of(
                 "kind", AUDIT_KIND,
@@ -143,10 +146,17 @@ public class EvasionEvaluator {
                     .reason("Looks like the account under ban B-" + finding.banId() + " (" + finding.rule().key + ")")
                     .details(details)
                     .build());
+            if (!result.isSuccess()) {
+                Log.warn("Alts: the audit note on @ was not saved; the flag waits for it: @", notice.uuid(),
+                        result.getMessage().orElse("no reason given"));
+                return false;
+            }
             result.getRecord().ifPresent(record ->
                     network.post(ModerationProtocolMapper.toAuditAppended(record, settings.server())));
+            return true;
         } catch (RuntimeException error) {
-            Log.warn("Alts: the audit note on @ was not saved: @", notice.uuid(), error.toString());
+            Log.warn("Alts: the audit note on @ was not saved; the flag waits for it: @", notice.uuid(), error.toString());
+            return false;
         }
     }
 

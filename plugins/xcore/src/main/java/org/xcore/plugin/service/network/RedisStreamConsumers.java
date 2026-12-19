@@ -13,6 +13,7 @@ import io.lettuce.core.api.sync.RedisCommands;
 import lombok.RequiredArgsConstructor;
 import org.xcore.plugin.config.TomlXcoreConfig;
 import org.xcore.protocol.generated.messages.discord.DiscordMessages.DiscordAccountOperationRequestV1;
+import org.xcore.protocol.generated.messages.moderation.ModerationMessages.ModerationAltsRequestV1;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -223,6 +224,9 @@ final class RedisStreamConsumers {
 
         if (type == DiscordAccountOperationRequestV1.class
                 && !RedisNetworkBackend.isAllowedAccountReply(message.getBody().get("requested_by"),
+                        message.getBody().get("reply_to"))) return true;
+        if (type == ModerationAltsRequestV1.class
+                && !RedisNetworkBackend.isAllowedAltsReply(message.getBody().get("requested_by"),
                         message.getBody().get("reply_to"))) return true;
 
         String idempotencyRedisKey = null;
