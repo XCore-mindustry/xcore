@@ -8,6 +8,7 @@ import mindustry.net.NetConnection;
 import mindustry.net.Packets.ConnectPacket;
 import org.jspecify.annotations.Nullable;
 import org.xcore.plugin.config.TomlSecretsConfig;
+import org.xcore.plugin.config.TomlXcoreConfig;
 import org.xcore.plugin.concurrent.Async;
 import org.xcore.plugin.database.repository.BanDataRepository;
 import org.xcore.plugin.model.BanData;
@@ -18,7 +19,6 @@ import org.xcore.plugin.security.ingress.IngressCheck;
 
 import java.time.Duration;
 import java.time.Instant;
-import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
@@ -43,12 +43,16 @@ public class BanCheck implements IngressCheck {
     private final TomlSecretsConfig secretsConfig;
     private final Async async;
     private final AltsGuard altsGuard;
+    private final TomlXcoreConfig xcoreConfig;
 
-    /** How long the flag read may take out of the handshake budget. */
+    /** The longest the flag read may take out of the handshake budget. */
     static final Duration FLAG_DEADLINE = Duration.ofMillis(300);
+    /** What the flag read leaves of the handshake budget for everything else. */
+    static final Duration BUDGET_MARGIN = Duration.ofMillis(100);
 
     @Override
     public AccessResult check(NetConnection con, ConnectPacket packet) {
+        long started = System.nanoTime();
         String uuid = packet.uuid;
         String ip = con.address;
 
@@ -95,7 +99,7 @@ public class BanCheck implements IngressCheck {
             return new AccessResult.Denied(reason, false, 0);
         }
 
-        BanData root = heldByFlag(uuid);
+        BanData root = heldByFlag(uuid, started);
         if (root != null) {
             recordRefused(uuid, packet, ip);
             String reason = bundle.format(bundle.locale(packet), "tempban-content", BanNotice.of(
@@ -118,18 +122,23 @@ public class BanCheck implements IngressCheck {
     }
 
     /**
-     * A ledger outage, or a read slower than {@link #FLAG_DEADLINE}, lets the player in: the flag
-     * is a second line behind the ban itself and must not spend the handshake budget.
+     * A ledger outage, or a read slower than its deadline, lets the player in: the flag is a second
+     * line behind the ban itself and must not spend the handshake budget. The deadline is
+     * {@link #FLAG_DEADLINE}, or what is left of the budget less {@link #BUDGET_MARGIN} if that is
+     * less; the database reads give up at the same deadline, so a stalled one frees its thread.
      */
-    private @Nullable BanData heldByFlag(String uuid) {
+    private @Nullable BanData heldByFlag(String uuid, long started) {
         if (!altsGuard.enforcing()) return null;
-        CompletableFuture<BanData> read = null;
+        Duration deadline = flagDeadline(started);
+        if (deadline.isZero()) {
+            Log.warn("Alts: no handshake budget left to read the flags of @; letting them in", uuid);
+            return null;
+        }
         try {
-            read = async.supply(() -> altsGuard.heldBy(uuid)).future();
-            return read.get(FLAG_DEADLINE.toMillis(), TimeUnit.MILLISECONDS);
+            return async.supply(() -> altsGuard.heldBy(uuid, deadline)).future()
+                    .get(deadline.toMillis(), TimeUnit.MILLISECONDS);
         } catch (TimeoutException error) {
-            read.cancel(true);
-            Log.warn("Alts: the flags of @ took longer than @ms; letting them in", uuid, FLAG_DEADLINE.toMillis());
+            Log.warn("Alts: the flags of @ took longer than @ms; letting them in", uuid, deadline.toMillis());
             return null;
         } catch (InterruptedException error) {
             Thread.currentThread().interrupt();
@@ -139,6 +148,13 @@ public class BanCheck implements IngressCheck {
             Log.warn("Alts: could not read the flags of @: @", uuid, cause.toString());
             return null;
         }
+    }
+
+    Duration flagDeadline(long started) {
+        Duration budget = Duration.ofMillis(xcoreConfig.server.ingressHandshakeBudgetMillis);
+        Duration left = budget.minus(Duration.ofNanos(System.nanoTime() - started)).minus(BUDGET_MARGIN);
+        if (left.isNegative() || left.isZero()) return Duration.ZERO;
+        return left.compareTo(FLAG_DEADLINE) < 0 ? left : FLAG_DEADLINE;
     }
 
     @Override

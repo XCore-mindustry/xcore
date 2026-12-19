@@ -20,12 +20,14 @@ import org.xcore.plugin.database.ReactiveMongoStore;
 import org.xcore.plugin.model.BanData;
 import org.xcore.plugin.model.PlayerPids;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
+import java.util.concurrent.TimeUnit;
 
 import static com.mongodb.client.model.Filters.and;
 import static com.mongodb.client.model.Filters.eq;
@@ -257,10 +259,10 @@ public class BanDataRepository extends DataRepository<BanData> {
                 .into(new ArrayList<>());
     }
 
-    /** The bans among {@code banIds} that have not expired, in one read. Blocking. */
-    public List<BanData> activeByBanIds(Collection<Integer> banIds) {
+    /** The bans among {@code banIds} that have not expired, in one read that gives up after {@code timeout}. */
+    public List<BanData> activeByBanIds(Collection<Integer> banIds, Duration timeout) {
         if (banIds.isEmpty()) return List.of();
-        return collection.find(and(in("ban_id", banIds), or(eq("expire_date", null), gt("expire_date", Instant.now()))))
+        return collection.withTimeout(timeout.toMillis(), TimeUnit.MILLISECONDS).find(and(in("ban_id", banIds), or(eq("expire_date", null), gt("expire_date", Instant.now()))))
                 .into(new ArrayList<>());
     }
 

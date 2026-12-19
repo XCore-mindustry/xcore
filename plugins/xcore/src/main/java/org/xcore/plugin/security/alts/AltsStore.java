@@ -72,6 +72,10 @@ public class AltsStore {
 
     /** Staff marks of pairs that include {@code uuid}, by the other account. */
     public Map<String, AltMark.Kind> marksOf(String uuid) {
+        return marksOf(marks, uuid);
+    }
+
+    private static Map<String, AltMark.Kind> marksOf(MongoCollection<Document> marks, String uuid) {
         Map<String, AltMark.Kind> result = new HashMap<>();
         marks.find(or(eq("a", uuid), eq("b", uuid))).forEach(doc -> {
             AltMark.Kind kind = AltMark.Kind.parse(doc.getString("kind"));
@@ -264,17 +268,28 @@ public class AltsStore {
     }
 
     /**
-     * Deny flags of one account, for the handshake check, less those on a pair staff dismissed:
-     * a dismissal that raced a join cannot keep the account out.
+     * Deny flags of one account, less those on a pair staff dismissed: a dismissal that raced a
+     * join cannot keep the account out.
      */
     public List<Flag> denyFlagsOf(String uuid) {
+        return denyFlags(flags, marks, uuid);
+    }
+
+    /** {@link #denyFlagsOf(String)} for the handshake: each read gives up after {@code timeout}. */
+    public List<Flag> denyFlagsOf(String uuid, Duration timeout) {
+        long millis = timeout.toMillis();
+        return denyFlags(flags.withTimeout(millis, TimeUnit.MILLISECONDS),
+                marks.withTimeout(millis, TimeUnit.MILLISECONDS), uuid);
+    }
+
+    private static List<Flag> denyFlags(MongoCollection<Document> flags, MongoCollection<Document> marks, String uuid) {
         List<Flag> found = new ArrayList<>();
         flags.find(and(eq("uuid", uuid), eq("action", Action.DENY.key))).forEach(doc -> {
             Flag flag = Flag.from(doc);
             if (flag != null) found.add(flag);
         });
         if (found.isEmpty()) return found;
-        Map<String, AltMark.Kind> staff = marksOf(uuid);
+        Map<String, AltMark.Kind> staff = marksOf(marks, uuid);
         found.removeIf(flag -> staff.get(flag.bannedUuid()) == AltMark.Kind.DISMISSED);
         return found;
     }

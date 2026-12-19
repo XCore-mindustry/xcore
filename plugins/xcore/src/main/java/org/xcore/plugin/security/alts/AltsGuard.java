@@ -10,6 +10,7 @@ import org.xcore.plugin.metrics.Tags;
 import org.xcore.plugin.metrics.XcoreMetrics;
 import org.xcore.plugin.model.BanData;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
@@ -37,14 +38,15 @@ public class AltsGuard {
 
     /**
      * The ban that keeps a flagged account out: the root ban of one of its deny flags, while that
-     * ban holds. {@code null} when the account may join or the server does not enforce. Blocking.
+     * ban holds. {@code null} when the account may join or the server does not enforce. Blocking;
+     * each database read gives up after {@code timeout}, so a stalled one frees its thread.
      */
-    public @Nullable BanData heldBy(String uuid) {
+    public @Nullable BanData heldBy(String uuid, Duration timeout) {
         if (!settings.enforcing()) return null;
-        List<AltsStore.Flag> flags = store.denyFlagsOf(uuid);
+        List<AltsStore.Flag> flags = store.denyFlagsOf(uuid, timeout);
         if (flags.isEmpty()) return null;
         Map<Integer, BanData> active = new HashMap<>();
-        for (BanData ban : bans.activeByBanIds(flags.stream().map(AltsStore.Flag::banId).toList())) {
+        for (BanData ban : bans.activeByBanIds(flags.stream().map(AltsStore.Flag::banId).toList(), timeout)) {
             if (ban.banId != null && !ban.expired()) active.putIfAbsent(ban.banId, ban);
         }
         for (AltsStore.Flag flag : flags) {
