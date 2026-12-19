@@ -4,7 +4,11 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [5.14.0] - 2026-12-19
+
 ### Added
+- **Connection ledger for alts and ban evasion.** Each join is recorded under keyed hashes of the device and address, and accounts are linked by device, address, subnet, Discord and staff marks. A link to a banned account is acted on after the player is in: watched, reported to holders of `xcore.moderation.alts`, or in `enforce` mode the new account is kicked and kept out while the root ban holds. Pardoning that ban or dismissing the pair frees the account. Off by default: `[moderation.alts]` in `secrets.toml` needs `enabled = true` and a key; `disable-feature alts` and `disable-feature alts-enforce` cap a server at run time.
+- `/alts <target> [--all]` and the console commands `alts`, `alts-mark`, `alts-report` and `alts-status`. The bot asks a live server for linked accounts (`moderation.alts`); only the bot gets the answer, and only a lookup that finds an account is logged.
 - **MiniPvP balances teams by rating.** When a map starts, players are split into teams of the usual sizes so that the win chances come as close as possible; line-ups already within 10 points (45% against 55%) stay as the game makes them. Players with fewer than five rated matches this season are spread by count. A late joiner takes one of the smallest teams, the one that evens the chances most; a reconnecting player returns to their team. Configured under `[pvp.balance]`, with a shadow mode that only logs and a list of excluded maps.
 - The MiniPvP HUD shows each team's chance to win, and a win by a team that had less than 35% at the start is announced as an upset.
 - `minipvp-calibration [matches]` checks the win chances against the match history: chance bands, Brier score against even chances, how often the favourite won, and how the bigger team fared.
@@ -16,6 +20,13 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 - A server clears at startup only the online flags it set itself, instead of every server's.
+- Bans are indexed by uuid and ip, so the ban check at join no longer scans the whole collection.
+- A server with no player limit reports 0 in its heartbeat; connected admins made it read as full.
+
+### Fixed
+- `/votekick` started during an rtv, vnw or event vote no longer ends that vote when it times out. It is refused while any vote runs.
+- Season and prize requests are marked completed in the rating ledger, so a repeat of the same request id after five minutes is not applied twice.
+- The game-over menu no longer fails on a map without a file, which also skipped loading the next map.
 
 ## [5.13.2] - 2026-12-15
 
