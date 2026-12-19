@@ -9,6 +9,7 @@ from discord.ext import commands
 from .. import (
     handlers_account_merge,
     handlers_admin_access,
+    handlers_alts,
     handlers_badges,
     handlers_moderation,
     handlers_stats,
@@ -152,6 +153,21 @@ class AdminCog(commands.Cog):
     @require(Permission.MODERATION_UNMUTE)
     async def cmd_unmute(self, interaction: Interaction, player_id: int) -> None:
         await handlers_moderation.cmd_unmute(self.bot, interaction, player_id)
+
+    @app_commands.command(
+        name="alts",
+        description="Accounts linked to a player; every lookup is logged (staff)",
+    )
+    @app_commands.describe(
+        player_id="Numeric player ID",
+        include_weak="Also show same-subnet links, which are often strangers",
+    )
+    @app_commands.autocomplete(player_id=autocomplete_player_id)
+    @require(Permission.MODERATION_ALTS)
+    async def cmd_alts(
+        self, interaction: Interaction, player_id: int, include_weak: bool = False
+    ) -> None:
+        await handlers_alts.cmd_alts(self.bot, interaction, player_id, include_weak)
 
     @app_commands.command(
         name="merge_player",

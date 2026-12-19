@@ -1,0 +1,14 @@
+{
+  "messageType": "moderation.alts.request",
+  "messageVersion": 1,
+  "server": "mini-pvp",
+  "requestId": "4f2b8f3e-1d7a-4b55-9a0e-6f0c2d9b1a77",
+  "target": "#1234",
+  "actor": {
+    "actorName": "moderator",
+    "actorDiscordId": "123456789012345678",
+    "actorType": "discord"
+  },
+  "caseNumber": 57,
+  "includeWeak": false
+}

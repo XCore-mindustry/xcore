@@ -82,7 +82,9 @@ class BanCheckIntegrationTest {
         var bundle = new Bundle(Locale.ENGLISH);
         bundle.addSource(new Fi("src/main/resources/bundles"));
         storage = RealStorageExecutor.create();
-        check = new BanCheck(repository, bundle, config, new Async(storage, Runnable::run));
+        check = new BanCheck(repository, bundle, config, new Async(storage, Runnable::run),
+                org.mockito.Mockito.mock(org.xcore.plugin.security.alts.AltsGuard.class),
+                new org.xcore.plugin.config.TomlXcoreConfig());
     }
 
     @AfterEach

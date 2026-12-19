@@ -78,12 +78,15 @@ from .discord import (
     DiscordLinkStatusChangedV1Action,
 )
 from .moderation import (
+    ModerationAltsRequestV1,
+    ModerationAltsResponseV1,
     ModerationAuditAppendedV1,
     ModerationBanCreatedV1,
     ModerationKickBannedCommandV1,
     ModerationMuteCreatedV1,
     ModerationPardonCommandV1,
     ModerationVoteKickCreatedV1,
+    ModerationAltsResponseV1Status,
     ModerationAuditAppendedV1EntryType,
 )
 from .telemetry import (
@@ -172,6 +175,7 @@ from .routes import (
     MODERATION_KICK_BANNED_COMMAND_V1,
     MODERATION_PARDON_COMMAND_V1,
     MODERATION_AUDIT_APPENDED_V1,
+    MODERATION_ALTS_REQUEST_V1,
     SENTINEL_SUBNET_RULES_INVALIDATED_V1,
     SENTINEL_SUBNET_SWEEP_COMMAND_V1,
     SENTINEL_SUBNET_RULES_COMMAND_V1,
@@ -194,6 +198,8 @@ from .routes import (
 )
 from .shared import (
     ActorRefV1,
+    AltsAccountV1,
+    AltsLinkV1,
     CaseBlockAreaV1,
     CaseBlockEntryV1,
     CaseBlockSummaryV1,
@@ -218,6 +224,7 @@ from .shared import (
     SeasonSummaryV1,
     VoteKickParticipantV1,
     ActorRefV1ActorType,
+    AltsLinkV1Strength,
     CaseChatLineV1Role,
     MapBlobRefV1ContentType,
     MapInspectFindingV1Severity,
@@ -229,6 +236,8 @@ from .shared import (
 
 __all__ = [
     "ActorRefV1",
+    "AltsAccountV1",
+    "AltsLinkV1",
     "CaseBlockAreaV1",
     "CaseBlockEntryV1",
     "CaseBlockSummaryV1",
@@ -253,6 +262,7 @@ __all__ = [
     "SeasonSummaryV1",
     "VoteKickParticipantV1",
     "ActorRefV1ActorType",
+    "AltsLinkV1Strength",
     "CaseChatLineV1Role",
     "MapBlobRefV1ContentType",
     "MapInspectFindingV1Severity",
@@ -319,6 +329,8 @@ __all__ = [
     "DiscordLinkConfirmCommandV1",
     "DiscordLinkStatusChangedV1",
     "DiscordUnlinkCommandV1",
+    "ModerationAltsRequestV1",
+    "ModerationAltsResponseV1",
     "ModerationAuditAppendedV1",
     "ModerationBanCreatedV1",
     "ModerationKickBannedCommandV1",
@@ -358,6 +370,7 @@ __all__ = [
     "DiscordAccountOperationRequestV1Action",
     "DiscordAccountOperationResponseV1Status",
     "DiscordLinkStatusChangedV1Action",
+    "ModerationAltsResponseV1Status",
     "ModerationAuditAppendedV1EntryType",
     "SentinelSubnetRulesCommandV1Operation",
     "RatingPrizeGrantUpdateRequestV1Status",
@@ -407,6 +420,7 @@ __all__ = [
     "MODERATION_KICK_BANNED_COMMAND_V1",
     "MODERATION_PARDON_COMMAND_V1",
     "MODERATION_AUDIT_APPENDED_V1",
+    "MODERATION_ALTS_REQUEST_V1",
     "SENTINEL_SUBNET_RULES_INVALIDATED_V1",
     "SENTINEL_SUBNET_SWEEP_COMMAND_V1",
     "SENTINEL_SUBNET_RULES_COMMAND_V1",

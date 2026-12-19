@@ -144,6 +144,27 @@ public final class XcoreMetrics {
             LabelSchema.empty()
     );
 
+    public static final CounterDef ALTS_SIGHTINGS_TOTAL = new CounterDef(
+            "xcore_alts_sightings_total",
+            "Connections written to the alts ledger",
+            "events",
+            LabelSchema.of("via", "result")
+    );
+
+    public static final CounterDef ALTS_FLAGS_TOTAL = new CounterDef(
+            "xcore_alts_flags_total",
+            "Joins that looked like a banned player's other account",
+            "events",
+            LabelSchema.of("rule", "action")
+    );
+
+    public static final CounterDef ALTS_LOOKUPS_TOTAL = new CounterDef(
+            "xcore_alts_lookups_total",
+            "Staff lookups of linked accounts",
+            "events",
+            LabelSchema.of("channel", "status")
+    );
+
     private XcoreMetrics() {
     }
 }

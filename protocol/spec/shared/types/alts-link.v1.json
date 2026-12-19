@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:xcore:protocol:shared:types:alts-link:v1",
+  "title": "AltsLinkV1",
+  "description": "One account linked to the subject of an alts lookup, with why and how strongly.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "account",
+    "strength",
+    "kinds"
+  ],
+  "properties": {
+    "account": {
+      "$ref": "urn:xcore:protocol:shared:types:alts-account:v1"
+    },
+    "strength": {
+      "type": "string",
+      "enum": [
+        "definitive",
+        "strong",
+        "medium",
+        "weak",
+        "household",
+        "confirmed"
+      ],
+      "description": "definitive: same Discord account, or same device and IP; strong: same device; medium: same IP close in time; weak: same subnet; household: both were online at once from one IP, so most likely two people; confirmed: staff marked the pair as one person."
+    },
+    "kinds": {
+      "type": "array",
+      "description": "Signals behind the link: discord, device, ip, net, household, confirmed.",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "deviceServers": {
+      "type": "array",
+      "description": "Servers on which both accounts used the same device.",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "sharedIps": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "How many IPs the two accounts share. The IPs themselves are never sent."
+    },
+    "banned": {
+      "type": "boolean",
+      "description": "The linked account is under an active ban. Set whenever it is, even for a legacy ban without a number."
+    },
+    "banId": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "The number of that active ban, when it has one."
+    },
+    "banExpiresAt": {
+      "type": "integer",
+      "format": "int64",
+      "minimum": 0,
+      "description": "When that ban ends, epoch milliseconds; absent for a permanent ban."
+    },
+    "flagged": {
+      "type": "boolean",
+      "description": "The subject was flagged at join as possibly evading this account's ban."
+    }
+  }
+}

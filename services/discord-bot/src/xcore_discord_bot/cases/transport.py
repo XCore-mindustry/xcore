@@ -41,6 +41,18 @@ class CaseTransport(Protocol):
         """``maps.inspect.request`` on ``server`` or on any live server; the response payload,
         or ``None`` without a transport. Raises the existing RPC errors."""
 
+    async def rpc_alts(
+        self,
+        *,
+        target: str,
+        actor_name: str,
+        actor_discord_id: str,
+        case_number: int | None,
+        timeout_ms: int,
+    ) -> dict[str, Any] | None:
+        """``moderation.alts.request`` on any live server; the response payload, or ``None``
+        without a transport. Raises the existing RPC errors."""
+
 
 class NoCaseTransport:
     async def publish_case_notice(
@@ -65,5 +77,16 @@ class NoCaseTransport:
         file_name: str,
         profile: str | None = None,
         server: str | None = None,
+    ) -> dict[str, Any] | None:
+        return None
+
+    async def rpc_alts(
+        self,
+        *,
+        target: str,
+        actor_name: str,
+        actor_discord_id: str,
+        case_number: int | None,
+        timeout_ms: int,
     ) -> dict[str, Any] | None:
         return None

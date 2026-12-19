@@ -171,6 +171,7 @@ async def test_an_unresolved_subject_is_set_by_the_player_id_of_the_ban_form():
         a.verb for a in reports.REPORT_FLOW.actions if a.visible and not a.visible(case)
     ] == [
         "history",
+        "alts",
         "refresh",
     ]
     closed = await sanction(service, case, "ban", pid="#-5")

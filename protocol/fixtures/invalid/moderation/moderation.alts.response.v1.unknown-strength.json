@@ -1,0 +1,14 @@
+{
+  "messageType": "moderation.alts.response",
+  "messageVersion": 1,
+  "server": "mini-pvp",
+  "requestId": "req-1",
+  "status": "found",
+  "links": [
+    {
+      "account": {"playerName": "x", "servers": [], "firstSeenAt": 0, "lastSeenAt": 0},
+      "strength": "certain",
+      "kinds": ["device"]
+    }
+  ]
+}

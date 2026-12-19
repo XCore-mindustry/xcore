@@ -204,6 +204,7 @@ permissions = ["discord.maps.review"]   # Discord only: no game rights, no /logi
 | `discord.moderation.ban` | `/ban` and the ban buttons |
 | `discord.moderation.unban` | `/unban`, `/unban-ip`, `/pardon` |
 | `discord.moderation.mute`, `discord.moderation.unmute` | `/mute`, `/unmute` |
+| `discord.moderation.alts` | `/alts` and the **Linked accounts** button of reports and appeals; the game servers log every lookup |
 | `discord.cases.review` | taking reports and appeals |
 | `discord.cases.senior` | complaints, `/cases reopen`, `/cases subject`, `/cases panel publish`, releasing someone else's case |
 | `discord.badges.manage` | `/badge`, badge requests |

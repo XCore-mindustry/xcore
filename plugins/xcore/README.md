@@ -50,6 +50,7 @@ Multifunctional plugin for XCore Mindustry servers. Provides player profiles, cr
 - Votekick (`/votekick <target> <reason>`) with playtime requirements; only online players can be targeted.
 - Account merges from the console (`merge-player`), following the shared merge definition in [`protocol/storage/merges`](../../protocol/storage/merges/README.md).
 - Ingress connection validation pipeline for join-time security checks.
+- Linked-accounts ledger (`[moderation.alts]`, off by default): records each join under keyed hashes of the device and address, links accounts by device, address, subnet or Discord, and tells staff (or, in `enforce` mode, keeps out) a new account of a banned player. `/alts`, `alts`, `alts-mark`, `alts-report`; the bot's `/alts` and the "Linked accounts" button on cases. Design: [`docs/architecture/connection-ledger-design-spec.md`](docs/architecture/connection-ledger-design-spec.md).
 
 ### Events & Gamemodes
 - Event system with voting and dedicated event menus. On the event server the rotation is kept in memory, and a scheduled event starts only if its map is found.
@@ -148,6 +149,7 @@ For local development, `./dev up xcore` at the repository root builds the plugin
 | `/like` `/+` | Like the current map. |
 | `/dislike` `/-` | Dislike the current map. |
 | `/votekick <target> <reason>` | Start a votekick. |
+| `/alts <target> [--all]` | Accounts linked to a player (`xcore.moderation.alts`); `--all` adds same-subnet links. Every lookup is logged. |
 | `/vote <choice>` | Vote `yes`/`no` (or `c` to cancel as admin). |
 | `/msg <id> <message>` | Send a private message. |
 | `/reply <message>` | Reply to the last private message. |
@@ -206,7 +208,11 @@ Each command needs the permission node shown; staff get nodes from their roles a
 | `disable-cmd <command>` | Disable a command at runtime. |
 | `enable-cmd <command>` | Re-enable a disabled command. |
 | `disabled-cmds` | List disabled commands. |
-| `disable-feature <feature>` | Disable a feature (`rtv`, `vnw`). |
+| `alts <target> [--all]` | Accounts linked to a player by device, address or Discord. Logged. |
+| `alts-mark <first> <second> confirm\|dismiss\|clear [reason]` | Mark two accounts as one person, as unrelated (also drops the join flags between them), or remove the mark. |
+| `alts-report [days]` | What the ledger links and what `enforce` would do, over the last days (default 30). Read-only; use it to pick a mode. |
+| `alts-status` | Whether the ledger runs here, its mode, key id and size. |
+| `disable-feature <feature>` | Disable a feature (`rtv`, `vnw`, `alts`, `alts-enforce`). |
 | `enable-feature <feature>` | Re-enable a disabled feature. |
 | `disabled-features` | List disabled features. |
 | `xconfig` | Show current server-local XCore configuration. |
@@ -374,6 +380,12 @@ This file contains sensitive and shared settings. **It is created automatically*
 | `moderation.votekick.min_play_time_minutes` | `60` | Minimum playtime (minutes) required to start a votekick. |
 | `moderation.votekick.ban_duration_minutes` | `30` | Duration of a votekick ban in minutes. |
 | `moderation.votekick.vote_duration_seconds` | `60.0` | How long a vote session remains open. |
+| `moderation.alts.enabled` | `false` | Run the linked-accounts ledger. |
+| `moderation.alts.mode` | `watch` | `watch` records only, `notify` tells staff, `enforce` also keeps a new account of a banned player out. `disable-feature alts-enforce` caps one server at `notify`. |
+| `moderation.alts.key` | `""` | Secret of at least 16 characters the ledger's hashes are keyed with; the ledger stays off without one. Changing it stops old connection records from matching; existing flags and staff marks stay, and a deny flag holds while its ban does. |
+| `moderation.alts.retention_days` | `90` | Records not seen for this long are dropped, except those of banned and flagged accounts (never kept past 365 days). |
+| `moderation.alts.shared_ip_accounts` | `8` | An address used by more accounts within 30 days links nobody. |
+| `moderation.alts.new_account_minutes` | `60` | Accounts with less play time count as new: only new accounts are kept out. |
 | `chat.global.min_play_time_minutes` | `240` | Minimum playtime (minutes) required to use global chat (`/g`). |
 | `maps.voting.switch_delay_seconds` | `10` | Delay before switching maps after a successful vote. |
 | `maps.trash.retention_days` | `30` | How long removed and replaced map files are kept in the map trash. |

@@ -4,6 +4,7 @@ from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock
 
 from xcore_discord_bot.bot import XCoreDiscordBot
+from xcore_discord_bot.bus.alts import AltsBus
 from xcore_discord_bot.bus.cases import CasesBus
 from xcore_discord_bot.bus.maps import MapsBus
 from xcore_discord_bot.bus.rating import RatingBus
@@ -75,6 +76,7 @@ def make_rpc(bus, *, servers=None, **families) -> MindustryRpcClient:
     ``servers`` is the live server registry; a fresh, empty one by default.
     """
     defaults = {
+        "alts": AltsBus,
         "cases": CasesBus,
         "maps": MapsBus,
         "rating": RatingBus,

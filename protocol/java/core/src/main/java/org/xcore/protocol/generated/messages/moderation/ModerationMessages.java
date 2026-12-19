@@ -6,6 +6,8 @@ import java.util.Map;
 import java.util.Objects;
 import org.xcore.protocol.generated.runtime.ProtocolPayload;
 import org.xcore.protocol.generated.shared.ActorRefV1;
+import org.xcore.protocol.generated.shared.AltsAccountV1;
+import org.xcore.protocol.generated.shared.AltsLinkV1;
 import org.xcore.protocol.generated.shared.ExpirationInfoV1;
 import org.xcore.protocol.generated.shared.ModerationTargetRefV1;
 import org.xcore.protocol.generated.shared.PlayerCommandTargetV1;
@@ -15,6 +17,125 @@ import org.xcore.protocol.generated.shared.VoteKickParticipantV1;
 public final class ModerationMessages {
     private ModerationMessages() {
         throw new AssertionError("No org.xcore.protocol.generated.messages.moderation.ModerationMessages instances");
+    }
+
+    public record ModerationAltsRequestV1(
+            String server,
+            String requestId,
+            String target,
+            ActorRefV1 actor,
+            Integer caseNumber,
+            Boolean includeWeak
+    ) implements ProtocolPayload {
+    public static final String MESSAGE_TYPE = "moderation.alts.request";
+    public static final int MESSAGE_VERSION = 1;
+
+        public ModerationAltsRequestV1 {
+            Objects.requireNonNull(server, "server must not be null");
+            if (server.length() < 1) {
+                throw new IllegalArgumentException("server must be at least 1 characters");
+            }
+            Objects.requireNonNull(requestId, "requestId must not be null");
+            if (requestId.length() < 1) {
+                throw new IllegalArgumentException("requestId must be at least 1 characters");
+            }
+            Objects.requireNonNull(target, "target must not be null");
+            if (target.length() < 1) {
+                throw new IllegalArgumentException("target must be at least 1 characters");
+            }
+            Objects.requireNonNull(actor, "actor must not be null");
+            if (caseNumber != null) {
+                if (caseNumber < 1) {
+                    throw new IllegalArgumentException("caseNumber must be >= 1");
+                }
+            }
+        }
+
+        @Override
+        public Map<String, Object> toPayload() {
+            Map<String, Object> payload = new LinkedHashMap<>();
+            payload.put("messageType", MESSAGE_TYPE);
+            payload.put("messageVersion", MESSAGE_VERSION);
+            payload.put("server", server);
+            payload.put("requestId", requestId);
+            payload.put("target", target);
+            payload.put("actor", actor.toPayload());
+            if (caseNumber != null) {
+                payload.put("caseNumber", caseNumber);
+            }
+            if (includeWeak != null) {
+                payload.put("includeWeak", includeWeak);
+            }
+            return payload;
+        }
+    }
+
+    public record ModerationAltsResponseV1(
+            String server,
+            String requestId,
+            ModerationAltsResponseV1Status status,
+            AltsAccountV1 subject,
+            List<AltsLinkV1> links,
+            Integer sharedIpsSkipped,
+            Boolean truncated
+    ) implements ProtocolPayload {
+    public static final String MESSAGE_TYPE = "moderation.alts.response";
+    public static final int MESSAGE_VERSION = 1;
+
+        public ModerationAltsResponseV1 {
+            Objects.requireNonNull(server, "server must not be null");
+            if (server.length() < 1) {
+                throw new IllegalArgumentException("server must be at least 1 characters");
+            }
+            Objects.requireNonNull(requestId, "requestId must not be null");
+            if (requestId.length() < 1) {
+                throw new IllegalArgumentException("requestId must be at least 1 characters");
+            }
+            Objects.requireNonNull(status, "status must not be null");
+            if (subject != null) {
+                Objects.requireNonNull(subject, "subject must not be null");
+            }
+            links = Objects.requireNonNull(links, "links must not be null");
+            links = List.copyOf(links);
+            for (AltsLinkV1 item : links) {
+                Objects.requireNonNull(item, "links[] must not be null");
+            }
+            if (sharedIpsSkipped != null) {
+                if (sharedIpsSkipped < 0) {
+                    throw new IllegalArgumentException("sharedIpsSkipped must be >= 0");
+                }
+            }
+        }
+
+        @Override
+        public Map<String, Object> toPayload() {
+            Map<String, Object> payload = new LinkedHashMap<>();
+            payload.put("messageType", MESSAGE_TYPE);
+            payload.put("messageVersion", MESSAGE_VERSION);
+            payload.put("server", server);
+            payload.put("requestId", requestId);
+            if (status != null) {
+                payload.put("status", status.toString());
+            }
+            if (subject != null) {
+                payload.put("subject", subject.toPayload());
+            }
+            if (links != null) {
+                payload.put(
+        "links",
+        links.stream()
+            .map(item -> item.toPayload())
+            .toList()
+    );
+            }
+            if (sharedIpsSkipped != null) {
+                payload.put("sharedIpsSkipped", sharedIpsSkipped);
+            }
+            if (truncated != null) {
+                payload.put("truncated", truncated);
+            }
+            return payload;
+        }
     }
 
     public record ModerationAuditAppendedV1(

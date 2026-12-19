@@ -10,12 +10,15 @@ from typing import Any, ClassVar
 
 from .shared import (
     ActorRefV1,
+    AltsAccountV1,
+    AltsLinkV1,
     ExpirationInfoV1,
     ModerationTargetRefV1,
     PlayerCommandTargetV1,
     PlayerRefV1,
     VoteKickParticipantV1,
     ActorRefV1ActorType,
+    AltsLinkV1Strength,
 )
 
 def _expect_mapping(value: Any, field_name: str) -> Mapping[str, Any]:
@@ -116,6 +119,150 @@ def _expect_enum(value: Any, field_name: str, enum_type: type[StrEnum]) -> StrEn
 def _expect_instance(value: Any, field_name: str, expected_type: type[Any]) -> None:
     if not isinstance(value, expected_type):
         raise TypeError(f"{field_name} must be a {expected_type.__name__}")
+
+@dataclass(frozen=True, slots=True)
+class ModerationAltsRequestV1:
+    server: str
+    requestId: str
+    target: str
+    actor: ActorRefV1
+    caseNumber: int | None = None
+    includeWeak: bool | None = None
+
+    MESSAGE_TYPE: ClassVar[str] = 'moderation.alts.request'
+    MESSAGE_VERSION: ClassVar[int] = 1
+    def __post_init__(self) -> None:
+        _expect_str(self.server, 'server')
+        if len(self.server) < 1:
+            raise ValueError("server is too short")
+        _expect_str(self.requestId, 'requestId')
+        if len(self.requestId) < 1:
+            raise ValueError("requestId is too short")
+        _expect_str(self.target, 'target')
+        if len(self.target) < 1:
+            raise ValueError("target is too short")
+        _expect_instance(self.actor, 'actor', ActorRefV1)
+        if self.caseNumber is not None:
+            _expect_int(self.caseNumber, 'caseNumber')
+            if self.caseNumber < 1:
+                raise ValueError("caseNumber must be >= 1")
+        if self.includeWeak is not None:
+            _expect_bool(self.includeWeak, 'includeWeak')
+
+    @classmethod
+    def from_payload(cls, payload: Mapping[str, Any]) -> "ModerationAltsRequestV1":
+        mapping = _expect_mapping(payload, "ModerationAltsRequestV1")
+        _expect_exact_keys(
+            mapping,
+            required=frozenset(('messageType', 'messageVersion', 'server', 'requestId', 'target', 'actor')),
+            allowed=frozenset(('messageType', 'messageVersion', 'server', 'requestId', 'target', 'actor', 'caseNumber', 'includeWeak')),
+            model_name="ModerationAltsRequestV1",
+        )
+        if mapping['messageType'] != cls.MESSAGE_TYPE:
+            raise ValueError('messageType' + " must equal " + repr(cls.MESSAGE_TYPE))
+        if mapping['messageVersion'] != cls.MESSAGE_VERSION:
+            raise ValueError('messageVersion' + " must equal " + repr(cls.MESSAGE_VERSION))
+        return cls(
+            server=_expect_str(mapping['server'], 'server'),
+            requestId=_expect_str(mapping['requestId'], 'requestId'),
+            target=_expect_str(mapping['target'], 'target'),
+            actor=ActorRefV1.from_payload(_expect_mapping(mapping['actor'], 'actor')),
+            caseNumber=(_expect_int(mapping['caseNumber'], 'caseNumber') if 'caseNumber' in mapping else None),
+            includeWeak=(_expect_bool(mapping['includeWeak'], 'includeWeak') if 'includeWeak' in mapping else None),
+        )
+
+    def to_payload(self) -> dict[str, Any]:
+        payload: dict[str, Any] = {
+            'messageType': self.MESSAGE_TYPE,
+            'messageVersion': self.MESSAGE_VERSION,
+        }
+        payload['server'] = self.server
+        payload['requestId'] = self.requestId
+        payload['target'] = self.target
+        payload['actor'] = self.actor.to_payload()
+        if self.caseNumber is not None:
+            payload['caseNumber'] = self.caseNumber
+        if self.includeWeak is not None:
+            payload['includeWeak'] = self.includeWeak
+        return payload
+
+class ModerationAltsResponseV1Status(StrEnum):
+    FOUND = 'found'
+    NOT_FOUND = 'not_found'
+    DISABLED = 'disabled'
+
+@dataclass(frozen=True, slots=True)
+class ModerationAltsResponseV1:
+    server: str
+    requestId: str
+    status: ModerationAltsResponseV1Status
+    links: tuple[AltsLinkV1, ...]
+    subject: AltsAccountV1 | None = None
+    sharedIpsSkipped: int | None = None
+    truncated: bool | None = None
+
+    MESSAGE_TYPE: ClassVar[str] = 'moderation.alts.response'
+    MESSAGE_VERSION: ClassVar[int] = 1
+    def __post_init__(self) -> None:
+        _expect_str(self.server, 'server')
+        if len(self.server) < 1:
+            raise ValueError("server is too short")
+        _expect_str(self.requestId, 'requestId')
+        if len(self.requestId) < 1:
+            raise ValueError("requestId is too short")
+        _expect_instance(self.status, 'status', ModerationAltsResponseV1Status)
+        if self.subject is not None:
+            _expect_instance(self.subject, 'subject', AltsAccountV1)
+        if not isinstance(self.links, tuple):
+            raise TypeError("links must be a tuple")
+        for item in self.links:
+            _expect_instance(item, 'links[]', AltsLinkV1)
+        if self.sharedIpsSkipped is not None:
+            _expect_int(self.sharedIpsSkipped, 'sharedIpsSkipped')
+            if self.sharedIpsSkipped < 0:
+                raise ValueError("sharedIpsSkipped must be >= 0")
+        if self.truncated is not None:
+            _expect_bool(self.truncated, 'truncated')
+
+    @classmethod
+    def from_payload(cls, payload: Mapping[str, Any]) -> "ModerationAltsResponseV1":
+        mapping = _expect_mapping(payload, "ModerationAltsResponseV1")
+        _expect_exact_keys(
+            mapping,
+            required=frozenset(('messageType', 'messageVersion', 'server', 'requestId', 'status', 'links')),
+            allowed=frozenset(('messageType', 'messageVersion', 'server', 'requestId', 'status', 'subject', 'links', 'sharedIpsSkipped', 'truncated')),
+            model_name="ModerationAltsResponseV1",
+        )
+        if mapping['messageType'] != cls.MESSAGE_TYPE:
+            raise ValueError('messageType' + " must equal " + repr(cls.MESSAGE_TYPE))
+        if mapping['messageVersion'] != cls.MESSAGE_VERSION:
+            raise ValueError('messageVersion' + " must equal " + repr(cls.MESSAGE_VERSION))
+        return cls(
+            server=_expect_str(mapping['server'], 'server'),
+            requestId=_expect_str(mapping['requestId'], 'requestId'),
+            status=_expect_enum(mapping['status'], 'status', ModerationAltsResponseV1Status),
+            subject=(AltsAccountV1.from_payload(_expect_mapping(mapping['subject'], 'subject')) if 'subject' in mapping else None),
+            links=tuple(AltsLinkV1.from_payload(_expect_mapping(item, 'links[]')) for item in _expect_list(mapping['links'], 'links')),
+            sharedIpsSkipped=(_expect_int(mapping['sharedIpsSkipped'], 'sharedIpsSkipped') if 'sharedIpsSkipped' in mapping else None),
+            truncated=(_expect_bool(mapping['truncated'], 'truncated') if 'truncated' in mapping else None),
+        )
+
+    def to_payload(self) -> dict[str, Any]:
+        payload: dict[str, Any] = {
+            'messageType': self.MESSAGE_TYPE,
+            'messageVersion': self.MESSAGE_VERSION,
+        }
+        payload['server'] = self.server
+        payload['requestId'] = self.requestId
+        payload['status'] = str(self.status)
+        if self.subject is not None:
+            payload['subject'] = self.subject.to_payload()
+        payload['links'] = [item.to_payload() for item in self.links]
+        if self.sharedIpsSkipped is not None:
+            payload['sharedIpsSkipped'] = self.sharedIpsSkipped
+        if self.truncated is not None:
+            payload['truncated'] = self.truncated
+        return payload
 
 class ModerationAuditAppendedV1EntryType(StrEnum):
     BAN = 'ban'
@@ -497,11 +644,14 @@ class ModerationVoteKickCreatedV1:
         return payload
 
 __all__ = [
+    "ModerationAltsRequestV1",
+    "ModerationAltsResponseV1",
     "ModerationAuditAppendedV1",
     "ModerationBanCreatedV1",
     "ModerationKickBannedCommandV1",
     "ModerationMuteCreatedV1",
     "ModerationPardonCommandV1",
     "ModerationVoteKickCreatedV1",
+    "ModerationAltsResponseV1Status",
     "ModerationAuditAppendedV1EntryType",
 ]

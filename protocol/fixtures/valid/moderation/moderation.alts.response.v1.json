@@ -1,0 +1,49 @@
+{
+  "messageType": "moderation.alts.response",
+  "messageVersion": 1,
+  "server": "mini-pvp",
+  "requestId": "4f2b8f3e-1d7a-4b55-9a0e-6f0c2d9b1a77",
+  "status": "found",
+  "subject": {
+    "playerPid": 1234,
+    "playerName": "Newcomer",
+    "playTimeMinutes": 12,
+    "servers": ["mini-pvp"],
+    "firstSeenAt": 1797600000000,
+    "lastSeenAt": 1797603600000
+  },
+  "links": [
+    {
+      "account": {
+        "playerPid": 998,
+        "playerName": "Griefer",
+        "playTimeMinutes": 310,
+        "servers": ["mini-pvp", "survival"],
+        "firstSeenAt": 1790000000000,
+        "lastSeenAt": 1797500000000
+      },
+      "strength": "definitive",
+      "kinds": ["device", "ip"],
+      "deviceServers": ["mini-pvp"],
+      "sharedIps": 1,
+      "banned": true,
+      "banId": 123,
+      "flagged": true
+    },
+    {
+      "account": {
+        "playerName": "Unknown",
+        "mergedIntoPid": 20,
+        "servers": ["survival"],
+        "firstSeenAt": 1791000000000,
+        "lastSeenAt": 1791000500000
+      },
+      "strength": "weak",
+      "kinds": ["net"],
+      "banId": 77,
+      "banExpiresAt": 1798000000000
+    }
+  ],
+  "sharedIpsSkipped": 1,
+  "truncated": false
+}

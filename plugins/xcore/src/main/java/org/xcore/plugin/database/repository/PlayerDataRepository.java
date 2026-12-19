@@ -221,6 +221,16 @@ public class PlayerDataRepository extends DataRepository<PlayerData> {
         return MongoAsync.first(reactiveCollection.find(eq("uuid", uuid)));
     }
 
+    /** The uuids of every account linked to one Discord account. Blocking. */
+    public List<String> uuidsWithDiscord(String discordId) {
+        List<String> uuids = new ArrayList<>();
+        if (discordId == null || discordId.isBlank()) return uuids;
+        collection.withDocumentClass(Document.class).find(eq("discord_id", discordId))
+                .projection(Projections.include("uuid"))
+                .forEach(doc -> uuids.add(doc.getString("uuid")));
+        return uuids;
+    }
+
     public PlayerData findByPid(int id) {
         return collection.find(eq("pid", id)).first();
     }

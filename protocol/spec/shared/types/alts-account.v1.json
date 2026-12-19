@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:xcore:protocol:shared:types:alts-account:v1",
+  "title": "AltsAccountV1",
+  "description": "An account as the connection ledger shows it to staff. Carries no UUID, IP or USID: only the public PID, the name, and when and where it was seen.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "playerName",
+    "servers",
+    "firstSeenAt",
+    "lastSeenAt"
+  ],
+  "properties": {
+    "playerPid": {
+      "type": "integer",
+      "description": "Absent when the account has no players document any more (db-delete-bots) or no PID."
+    },
+    "playerName": {
+      "type": "string"
+    },
+    "mergedIntoPid": {
+      "type": "integer",
+      "description": "Set when the account was closed by an account merge: the PID it was merged into."
+    },
+    "playTimeMinutes": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "servers": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "firstSeenAt": {
+      "type": "integer",
+      "format": "int64",
+      "minimum": 0,
+      "description": "Epoch milliseconds of the first connection the ledger keeps."
+    },
+    "lastSeenAt": {
+      "type": "integer",
+      "format": "int64",
+      "minimum": 0,
+      "description": "Epoch milliseconds of the last connection the ledger keeps."
+    }
+  }
+}

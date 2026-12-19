@@ -52,6 +52,8 @@ commands-ban-reason-description = Reason for the ban.
 # unban
 commands-unban-id-description = Player ID to unban.
 commands-unbanip-ban-description = Ban number, e.g. B-123.
+# alts
+commands-alts-target-description = Player name, @username, #ID or UUID.
 # mute
 commands-mute-id-description = Player ID to mute.
 commands-mute-period-description = Mute duration (e.g. 1h, 30m).
@@ -257,6 +259,29 @@ commands-unbanip-invalid = [scarlet]Give a ban number such as [accent]B-123[scar
 commands-unbanip-not-found = [scarlet]Ban [accent]B-{ $banId }[scarlet] not found.
 commands-unbanip-no-ip = [scarlet]Ban [accent]B-{ $banId }[scarlet] has no IP.
 commands-unbanip-no-uuid = [scarlet]Ban [accent]B-{ $banId }[scarlet] has only an IP: use [accent]/unban[scarlet] instead.
+commands-alts-description = Accounts linked to a player by device, address or Discord. Every lookup is logged.
+alts-disabled = [scarlet]The linked-accounts ledger is off on this server.
+alts-header = [accent]Linked accounts of [white]{ $name }[accent] #{ $pid }[]: { $count }
+alts-line = [lightgray]•[] { $strength ->
+        [confirmed] [green]confirmed[]
+        [definitive] [scarlet]definitive[]
+        [strong] [orange]strong[]
+        [medium] [yellow]medium[]
+        [household] [sky]household[]
+       *[weak] [gray]weak[]
+    } [white]{ $account }[] [lightgray]{ $kinds } · { $ago } ago[]{ $banned ->
+        [true] {" "}[scarlet]banned { $ban }[]
+       *[false] {""}
+    }{ $flagged ->
+        [true] {" "}[orange]flagged[]
+       *[false] {""}
+    }
+alts-truncated = [orange]Too many matching records: the list may be incomplete.
+alts-shared-skipped = [lightgray]{ $count } shared address(es) skipped: too many accounts use them.
+alts-flag = [orange]⚠ Alts:[] [white]{ $name }[] #{ $pid } looks like [white]{ $bannedName }[] #{ $bannedPid }, banned by [accent]B-{ $banId }[] ({ $signals }).{ $action ->
+        [deny] {" "}[scarlet]Access denied.[]
+       *[other] {" "}Check with [accent]/alts #{ $pid }[].
+    }
 commands-mute-description = Mute a player.
 commands-mute-success = [accent]Successfully muted { $nickname }
 commands-unmute-description = Unmute player.
@@ -1154,6 +1179,7 @@ permission-mindustry-admin = Use the game's built-in admin menu and skip waves
 permission-xcore-moderation-mute = Mute players
 permission-xcore-moderation-unmute = Unmute players
 permission-xcore-moderation-kick = Kick players
+permission-xcore-moderation-alts = See linked accounts and hear about banned players' new accounts
 permission-xcore-moderation-ban = Ban players
 permission-xcore-moderation-unban = Unban players
 permission-xcore-moderation-audit-others = View the moderation history of other players

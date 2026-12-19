@@ -39,6 +39,7 @@ class Permission(StrEnum):
     MODERATION_UNBAN = "discord.moderation.unban"
     MODERATION_MUTE = "discord.moderation.mute"
     MODERATION_UNMUTE = "discord.moderation.unmute"
+    MODERATION_ALTS = "discord.moderation.alts"
     CASES_REVIEW = "discord.cases.review"
     CASES_SENIOR = "discord.cases.senior"
     BADGES_MANAGE = "discord.badges.manage"
@@ -58,6 +59,7 @@ DESCRIPTIONS: Mapping[Permission, str] = {
     Permission.MODERATION_UNBAN: "/unban, /unban-ip, /pardon",
     Permission.MODERATION_MUTE: "/mute",
     Permission.MODERATION_UNMUTE: "/unmute",
+    Permission.MODERATION_ALTS: "/alts and the linked accounts button of reports and appeals",
     Permission.CASES_REVIEW: "take reports and appeals",
     Permission.CASES_SENIOR: "complaints, reopening cases, changing the subject, the cases panel",
     Permission.BADGES_MANAGE: "/badge and badge requests",

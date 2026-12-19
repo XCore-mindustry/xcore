@@ -1,19 +1,27 @@
 package org.xcore.plugin.security.ingress.checks;
 
 import com.ospx.flubundle.Bundle;
+import arc.util.Log;
 import jakarta.inject.Singleton;
+import lombok.RequiredArgsConstructor;
 import mindustry.net.NetConnection;
 import mindustry.net.Packets.ConnectPacket;
+import org.jspecify.annotations.Nullable;
 import org.xcore.plugin.config.TomlSecretsConfig;
+import org.xcore.plugin.config.TomlXcoreConfig;
 import org.xcore.plugin.concurrent.Async;
 import org.xcore.plugin.database.repository.BanDataRepository;
 import org.xcore.plugin.model.BanData;
-import org.xcore.plugin.model.PlayerPids;
+import org.xcore.plugin.security.alts.AltsGuard;
+import org.xcore.plugin.security.alts.BanNotice;
 import org.xcore.plugin.security.ingress.AccessResult;
 import org.xcore.plugin.security.ingress.IngressCheck;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 import static arc.util.Strings.stripColors;
 import static com.ospx.flubundle.Bundle.args;
@@ -22,70 +30,65 @@ import static mindustry.Vars.netServer;
 /**
  * Refuses banned players. Runs on an ingress executor, so the MongoDB lookup may block. Lifting an
  * expired ban writes to the administration registry, which the game thread owns, and is posted there.
+ *
+ * <p>With the alts ledger on, a refused connection is written down for later matching, and an account
+ * flagged as a banned player's new one is refused with that ban's text while the ban holds.
  */
 @Singleton
+@RequiredArgsConstructor
 public class BanCheck implements IngressCheck {
 
     private final BanDataRepository banDataRepository;
     private final Bundle bundle;
     private final TomlSecretsConfig secretsConfig;
     private final Async async;
+    private final AltsGuard altsGuard;
+    private final TomlXcoreConfig xcoreConfig;
 
-    public BanCheck(BanDataRepository banDataRepository, Bundle bundle, TomlSecretsConfig secretsConfig, Async async) {
-        this.banDataRepository = banDataRepository;
-        this.bundle = bundle;
-        this.secretsConfig = secretsConfig;
-        this.async = async;
-    }
+    /** The longest the flag read may take out of the handshake budget. */
+    static final Duration FLAG_DEADLINE = Duration.ofMillis(300);
+    /** What the flag read leaves of the handshake budget for everything else. */
+    static final Duration BUDGET_MARGIN = Duration.ofMillis(100);
 
     @Override
     public AccessResult check(NetConnection con, ConnectPacket packet) {
+        long started = System.nanoTime();
         String uuid = packet.uuid;
         String ip = con.address;
 
         BanData ban = banDataRepository.find(uuid, ip);
 
-        if (ban != null) {
-            if (ban.expired()) {
-                // Expired bans are lifted asynchronously: the connection is allowed either
-                // way, so there is nothing to wait for and the registry write belongs on
-                // the game thread. The row delete stays here so it happens even if the
-                // player disconnects before the game thread next drains.
-                async.main(() -> {
-                    netServer.admins.unbanPlayerID(uuid);
-                    netServer.admins.unbanPlayerIP(ip);
-                });
-                banDataRepository.delete(ban.uuid, ip);
-                return AccessResult.Allowed.INSTANCE;
-            }
-
+        if (ban != null && !ban.expired()) {
             banDataRepository.assignBanIdIfMissing(ban);
-            Duration duration = ban.expireDate == null ? Duration.ZERO : Duration.between(Instant.now(), ban.expireDate);
+            recordRefused(uuid, packet, ip);
 
             // Runs off the game thread, so the resolver may read the player's selected language
             // from the database when it is not known yet.
-            String reason = bundle.format(bundle.locale(packet), "tempban-content", args(
-                    "nickname", stripColors(ban.name == null ? "" : ban.name),
-                    "banId", ban.banId == null ? "-" : "B-" + ban.banId,
-                    "pid", PlayerPids.isAssigned(ban.pid) ? ban.pid : "-",
-                    "adminName", stripColors(ban.adminName == null ? "" : ban.adminName),
-                    "reason", ban.reason == null ? "" : ban.reason,
-                    "duration", Math.max(0, duration.toSeconds()),
-                    "permanent", ban.expireDate == null ? "true" : "false",
-                    "expireDate", ban.expireDate,
-                    "discordUrl", secretsConfig.externalLinks.discordUrl
-            ));
+            String reason = bundle.format(bundle.locale(packet), "tempban-content", BanNotice.of(
+                    ban, ban.name, ban.pid, secretsConfig.externalLinks.discordUrl, Instant.now()));
 
             return new AccessResult.Denied(reason, false, 0);
         }
 
-        // Read off the game thread on purpose. Waiting for a tick here would stall every connection,
-        // and a stall denies it, as this check fails closed. The only concurrent writer is the
-        // expired-ban unban above, so the worst case is missing an unban that lands a frame later.
-        if (netServer.admins.isIPBanned(ip) ||
+        if (ban != null) {
+            // Expired bans are lifted asynchronously: the registry write belongs on the game
+            // thread. The row delete stays here so it happens even if the player disconnects
+            // before the game thread next drains. The registry still holds the old entries
+            // until then, so it is not read on this path; the flag gate below still is.
+            async.main(() -> {
+                netServer.admins.unbanPlayerID(uuid);
+                netServer.admins.unbanPlayerIP(ip);
+            });
+            banDataRepository.delete(ban.uuid, ip);
+        } else if (netServer.admins.isIPBanned(ip) ||
+                // Read off the game thread on purpose. Waiting for a tick here would stall every
+                // connection, and a stall denies it, as this check fails closed. The only concurrent
+                // writer is the expired-ban unban above, so the worst case is missing an unban that
+                // lands a frame later.
                 netServer.admins.isSubnetBanned(ip) ||
                 netServer.admins.isIDBanned(uuid)) {
 
+            recordRefused(uuid, packet, ip);
             Integer pid = banDataRepository.findPlayerPid(uuid);
             String reason = bundle.format(bundle.locale(packet), "ban-content", args(
                     "nickname", stripColors(packet.name),
@@ -96,7 +99,64 @@ public class BanCheck implements IngressCheck {
             return new AccessResult.Denied(reason, false, 0);
         }
 
+        BanData root = heldByFlag(uuid, started);
+        if (root != null) {
+            recordRefused(uuid, packet, ip);
+            String reason = bundle.format(bundle.locale(packet), "tempban-content", BanNotice.of(
+                    root, packet.name, null, secretsConfig.externalLinks.discordUrl, Instant.now()));
+            return new AccessResult.Denied(reason, false, 0);
+        }
+
         return AccessResult.Allowed.INSTANCE;
+    }
+
+    /** Writes a refused connection to the ledger in the background. Never throws. */
+    private void recordRefused(String uuid, ConnectPacket packet, String ip) {
+        String usid = packet.usid;
+        String name = stripColors(packet.name == null ? "" : packet.name);
+        try {
+            async.run(() -> altsGuard.recordRefused(uuid, usid, ip, name));
+        } catch (RuntimeException error) {
+            Log.warn("Alts: the refused connection of @ was not queued: @", uuid, error.toString());
+        }
+    }
+
+    /**
+     * A ledger outage, or a read slower than its deadline, lets the player in: the flag is a second
+     * line behind the ban itself and must not spend the handshake budget. The deadline is
+     * {@link #FLAG_DEADLINE}, or what is left of the budget less {@link #BUDGET_MARGIN} if that is
+     * less; the database reads give up at the same deadline, so a stalled one frees its thread.
+     */
+    private @Nullable BanData heldByFlag(String uuid, long started) {
+        if (!altsGuard.enforcing()) return null;
+        Duration deadline = flagDeadline(started);
+        if (deadline.isZero()) {
+            Log.warn("Alts: no handshake budget left to read the flags of @; letting them in", uuid);
+            return null;
+        }
+        try {
+            return async.supply(() -> altsGuard.heldBy(uuid, deadline)).future()
+                    .get(deadline.toMillis(), TimeUnit.MILLISECONDS);
+        } catch (TimeoutException error) {
+            Log.warn("Alts: the flags of @ took longer than @ms; letting them in", uuid, deadline.toMillis());
+            return null;
+        } catch (InterruptedException error) {
+            Thread.currentThread().interrupt();
+            return null;
+        } catch (ExecutionException | RuntimeException error) {
+            Throwable cause = error instanceof ExecutionException && error.getCause() != null ? error.getCause() : error;
+            Log.warn("Alts: could not read the flags of @: @", uuid, cause.toString());
+            return null;
+        }
+    }
+
+    Duration flagDeadline(long started) {
+        Duration budget = Duration.ofMillis(xcoreConfig.server.ingressHandshakeBudgetMillis);
+        Duration left = budget.minus(Duration.ofNanos(System.nanoTime() - started)).minus(BUDGET_MARGIN);
+        // Whole milliseconds only: the driver reads a zero timeout as no timeout at all.
+        if (left.toMillis() < 1) return Duration.ZERO;
+        left = Duration.ofMillis(left.toMillis());
+        return left.compareTo(FLAG_DEADLINE) < 0 ? left : FLAG_DEADLINE;
     }
 
     @Override

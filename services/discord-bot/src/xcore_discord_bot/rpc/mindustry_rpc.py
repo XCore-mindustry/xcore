@@ -12,6 +12,11 @@ from xcore_protocol.generated.maps import (
     MapsRemoveResponseV1,
     MapsTrashListResponseV1,
 )
+from xcore_protocol.generated.moderation import (
+    ModerationAltsRequestV1,
+    ModerationAltsResponseV1,
+    ModerationAltsResponseV1Status,
+)
 from xcore_protocol.generated.rating import (
     RatingAccountsMergeResponseV1,
     RatingPrizeGrantUpdateResponseV1,
@@ -29,8 +34,13 @@ from xcore_protocol.generated.sentinel import (
     SentinelSubnetRulesCheckResponseV1,
     SentinelSubnetRulesListResponseV1,
 )
-from xcore_protocol.generated.shared import SeasonPrizeV1
+from xcore_protocol.generated.shared import (
+    ActorRefV1,
+    ActorRefV1ActorType,
+    SeasonPrizeV1,
+)
 
+from ..bus.alts import AltsBus
 from ..bus.cases import CasesBus
 from ..bus.maps import MapsBus
 from ..bus.rating import RatingBus
@@ -70,6 +80,7 @@ class MindustryRpcClient:
     def __init__(
         self,
         *,
+        alts: AltsBus,
         cases: CasesBus,
         maps: MapsBus,
         rating: RatingBus,
@@ -87,6 +98,7 @@ class MindustryRpcClient:
         self.read_blob = _direct(lambda: maps.read_blob)
         self.publish_blob = _direct(lambda: maps.write_blob)
         self.renderer_online = _direct(lambda: maps.renderer_online)
+        self._alts = alts
         self._maps = maps
         self._rating = rating
         self._security = security
@@ -157,6 +169,17 @@ class MindustryRpcClient:
         change that must not happen twice has to carry a request id (see ``_request_id``),
         which makes every server but the first refuse it.
         """
+        last_error: TimeoutError | RpcFailed | None = None
+        for name in self._live_server_names():
+            try:
+                return await call(name)
+            except (TimeoutError, RpcFailed) as error:
+                last_error = error
+        assert last_error is not None
+        raise last_error
+
+    def _live_server_names(self) -> list[str]:
+        """The servers ``on_any_live_server`` tries, in order; raises when none is up."""
         names = sorted(
             (server.name for server in self._servers.get_all_servers()),
             key=str.lower,
@@ -165,14 +188,7 @@ class MindustryRpcClient:
             raise NoLiveServerError(
                 "No Mindustry server is online to carry out this request."
             )
-        last_error: TimeoutError | RpcFailed | None = None
-        for name in names:
-            try:
-                return await call(name)
-            except (TimeoutError, RpcFailed) as error:
-                last_error = error
-        assert last_error is not None
-        raise last_error
+        return names
 
     @staticmethod
     def _request_id() -> str:
@@ -278,6 +294,59 @@ class MindustryRpcClient:
                 player_pid=player_pid,
             )
         )
+
+    async def alts(
+        self,
+        *,
+        target: str,
+        actor_name: str,
+        actor_discord_id: str,
+        case_number: int | None = None,
+        include_weak: bool = False,
+        timeout_ms: int,
+    ) -> ModerationAltsResponseV1:
+        """The accounts linked to ``target`` (``#PID``, uuid or ``@username``). A bare
+        number is tried as a PID first and ``@1234`` forces a username; any other bare
+        name is read as a username.
+
+        The ledger is shared, so any live server answers. A read: a silent server is
+        retried on the next one, and the plugin logs every lookup it answers. Whether the
+        ledger is on is decided per server, so a server that has it off passes the
+        request on too; ``disabled`` comes back only when every server tried has it off.
+        """
+        request_id = self._request_id()
+        actor = ActorRefV1(
+            actorName=actor_name,
+            actorDiscordId=actor_discord_id,
+            actorType=ActorRefV1ActorType.DISCORD,
+        )
+        disabled: ModerationAltsResponseV1 | None = None
+        last_error: TimeoutError | RpcFailed | None = None
+        for server in self._live_server_names():
+            try:
+                response = await self._alts.rpc_alts(
+                    ModerationAltsRequestV1(
+                        server=server,
+                        requestId=request_id,
+                        target=target,
+                        actor=actor,
+                        caseNumber=case_number,
+                        includeWeak=include_weak or None,
+                    ),
+                    timeout_ms=timeout_ms,
+                )
+            except (TimeoutError, RpcFailed) as error:
+                last_error = error
+                continue
+            if response.status == ModerationAltsResponseV1Status.DISABLED:
+                disabled = response
+                continue
+            return response
+        # A server that did not answer may have the ledger on: its error says more.
+        if last_error is not None:
+            raise last_error
+        assert disabled is not None
+        return disabled
 
     async def merge_ratings(
         self,

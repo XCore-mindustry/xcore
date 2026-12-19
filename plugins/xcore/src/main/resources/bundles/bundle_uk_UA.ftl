@@ -54,6 +54,8 @@ commands-ban-reason-description = Причина блокування.
 # unban
 commands-unban-id-description = ID гравця для розблокування.
 commands-unbanip-ban-description = Номер бану, наприклад B-123.
+# alts
+commands-alts-target-description = Нік, @логін, #ID або UUID гравця.
 # mute
 commands-mute-id-description = ID гравця для вимкнення можливості писати.
 commands-mute-period-description = Тривалість вимкнення чату (наприклад: 1h, 30m).
@@ -267,6 +269,29 @@ commands-unbanip-invalid = [scarlet]Вкажіть номер бану, напр
 commands-unbanip-not-found = [scarlet]Бан [accent]B-{ $banId }[scarlet] не знайдено.
 commands-unbanip-no-ip = [scarlet]Бан [accent]B-{ $banId }[scarlet] не має IP.
 commands-unbanip-no-uuid = [scarlet]Бан [accent]B-{ $banId }[scarlet] лише за IP: використайте [accent]/unban[scarlet].
+commands-alts-description = Акаунти, пов'язані з гравцем за пристроєм, адресою чи Discord. Кожен запит записується.
+alts-disabled = [scarlet]Облік пов'язаних акаунтів на цьому сервері вимкнено.
+alts-header = [accent]Пов'язані акаунти [white]{ $name }[accent] #{ $pid }[]: { $count }
+alts-line = [lightgray]•[] { $strength ->
+        [confirmed] [green]підтверджено[]
+        [definitive] [scarlet]точно[]
+        [strong] [orange]сильний[]
+        [medium] [yellow]середній[]
+        [household] [sky]одна мережа[]
+       *[weak] [gray]слабкий[]
+    } [white]{ $account }[] [lightgray]{ $kinds } · { $ago } тому[]{ $banned ->
+        [true] {" "}[scarlet]заблоковано { $ban }[]
+       *[false] {""}
+    }{ $flagged ->
+        [true] {" "}[orange]позначено[]
+       *[false] {""}
+    }
+alts-truncated = [orange]Збіжних записів забагато: список може бути неповним.
+alts-shared-skipped = [lightgray]Пропущено спільних адрес: { $count } — ними користується забагато акаунтів.
+alts-flag = [orange]⚠ Мульти:[] [white]{ $name }[] #{ $pid } схожий на [white]{ $bannedName }[] #{ $bannedPid } з бану [accent]B-{ $banId }[] ({ $signals }).{ $action ->
+        [deny] {" "}[scarlet]Доступ заборонено.[]
+       *[other] {" "}Перевірте: [accent]/alts #{ $pid }[].
+    }
 commands-mute-description = Заглушити гравця.
 commands-mute-success = [accent]Успішно заглушено гравця { $nickname }
 commands-unmute-description = Зняти заглушення з гравця.
@@ -1189,6 +1214,7 @@ permission-mindustry-admin = Користуватися вбудованим м�
 permission-xcore-moderation-mute = Видати вимкнення чату
 permission-xcore-moderation-unmute = Знімати вимкнення чату
 permission-xcore-moderation-kick = Виганяти гравців
+permission-xcore-moderation-alts = Бачити пов'язані акаунти й дізнаватися про нові акаунти заблокованих
 permission-xcore-moderation-ban = Блокувати гравців
 permission-xcore-moderation-unban = Розблоковувати гравців
 permission-xcore-moderation-audit-others = Переглядати історію модерації інших гравців
