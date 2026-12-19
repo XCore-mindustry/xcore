@@ -59,12 +59,16 @@ Staff's word on a pair. `_id` is the sorted pair `low|high`, and `kind` is `conf
 ### 2.3 `evasion_flags`
 
 `_id` is `uuid|banId`. Fields: `banned_uuid`, `rule`, `action`, `signals`, `server`, `first_at`,
-`last_at`, `hits`, and `expires_at = last_at + 180 days`. A flag's action only goes up. Only a new
-flag, or a flag whose action went up, is announced.
+`last_at`, `hits`, `audited`, and `expires_at = last_at + 180 days`. A flag's action only goes up.
+Only a new flag, or a flag whose action went up, is announced. A notify or deny flag is written
+with `audited: false`, set to true once its audit note is stored. A deny flag acts, at the
+handshake or after a join, only once `audited` is true. Until then the flag lets the account in,
+so a note lost to a failure is written on its next join.
 
 ### 2.4 `alt_lookups`
 
-Every staff lookup is written here before its result is shown. Fields: actor, channel (`console`,
+Every staff lookup that finds an account is written here before its result is shown; a target
+that matches no account is not logged. Fields: actor, channel (`console`,
 `game`, `discord`), server, target, case number and result count. `expires_at` is 400 days later.
 
 ### 2.5 `bans`
@@ -112,8 +116,11 @@ The mode caps the action:
    - link the account;
    - read active bans of the linked accounts and run the policy;
    - store each finding as a flag;
-   - for news at notify or deny, append an audit `NOTE` from `SYSTEM`/`alts` with
-     `details.extra.kind = evasion_flag` and publish `moderation.audit.appended`.
+   - for news at notify or deny, and for a flag of the same action still owing its note, append
+     an audit `NOTE` from `SYSTEM`/`alts` with `details.extra.kind = evasion_flag`, publish
+     `moderation.audit.appended`, and set the flag's `audited`;
+   - kick for a deny flag only if it is still stored, audited and not dismissed, and its ban
+     still holds.
 3. Game thread (`ConnectionRecorder`):
    - broadcast `alts-flag` to holders of `xcore.moderation.alts`;
    - on deny, kick with the root ban's `tempban-content`. The text shows the account's own name,

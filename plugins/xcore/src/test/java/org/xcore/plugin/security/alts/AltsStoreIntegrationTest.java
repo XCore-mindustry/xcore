@@ -55,8 +55,8 @@ class AltsStoreIntegrationTest {
 
     @Test
     void aNewFlagIsNewsAndTheSameOneIsNot() {
-        assertThat(store.saveFlag("alt", finding(Action.NOTIFY), "a", NOW)).isTrue();
-        assertThat(store.saveFlag("alt", finding(Action.NOTIFY), "b", NOW.plusSeconds(5))).isFalse();
+        assertThat(store.saveFlag("alt", finding(Action.NOTIFY), "a", NOW).news()).isTrue();
+        assertThat(store.saveFlag("alt", finding(Action.NOTIFY), "b", NOW.plusSeconds(5)).news()).isFalse();
 
         var flag = database.getCollection(AltsStore.FLAGS).find().first();
         assertThat(flag.getString("action")).isEqualTo("notify");
@@ -68,8 +68,9 @@ class AltsStoreIntegrationTest {
     @Test
     void theActionOnlyGoesUp() {
         store.saveFlag("alt", finding(Action.WATCH), "a", NOW);
-        assertThat(store.saveFlag("alt", finding(Action.DENY), "a", NOW)).isTrue();
-        assertThat(store.saveFlag("alt", finding(Action.NOTIFY), "a", NOW)).isFalse();
+        assertThat(store.saveFlag("alt", finding(Action.DENY), "a", NOW).news()).isTrue();
+        store.markAudited("alt", 7, Action.DENY);
+        assertThat(store.saveFlag("alt", finding(Action.NOTIFY), "a", NOW)).isEqualTo(AltsStore.Saved.NONE);
 
         assertThat(store.denyFlagsOf("alt")).singleElement().satisfies(flag -> {
             assertThat(flag.banId()).isEqualTo(7);
@@ -81,13 +82,14 @@ class AltsStoreIntegrationTest {
     void aDismissedPairIsNotFlagged() {
         store.mark("alt", "banned", AltMark.Kind.DISMISSED, "staff", "siblings", NOW);
 
-        assertThat(store.saveFlag("alt", finding(Action.DENY), "a", NOW)).isFalse();
+        assertThat(store.saveFlag("alt", finding(Action.DENY), "a", NOW)).isEqualTo(AltsStore.Saved.NONE);
         assertThat(database.getCollection(AltsStore.FLAGS).countDocuments()).isZero();
     }
 
     @Test
     void dismissingDropsTheFlagAndADismissalAloneReleasesTheAccount() {
         store.saveFlag("alt", finding(Action.DENY), "a", NOW);
+        store.markAudited("alt", 7, Action.DENY);
         assertThat(store.denyFlagsOf("alt", Duration.ofSeconds(5))).hasSize(1);
 
         store.mark("alt", "banned", AltMark.Kind.DISMISSED, "staff", "siblings", NOW);
@@ -97,5 +99,28 @@ class AltsStoreIntegrationTest {
         database.getCollection(AltsStore.FLAGS).insertOne(new org.bson.Document("_id", "alt|7")
                 .append("uuid", "alt").append("ban_id", 7).append("banned_uuid", "banned").append("action", "deny"));
         assertThat(store.denyFlagsOf("alt", Duration.ofSeconds(5))).isEmpty();
+    }
+
+    @Test
+    void aDenyFlagActsOnlyOnceItsNoteIsStored() {
+        assertThat(store.saveFlag("alt", finding(Action.DENY), "a", NOW)).isEqualTo(new AltsStore.Saved(true, true));
+        assertThat(store.denyFlagsOf("alt")).isEmpty();
+
+        // The note failed: the next join owes it again, without announcing the flag again.
+        assertThat(store.saveFlag("alt", finding(Action.DENY), "a", NOW)).isEqualTo(new AltsStore.Saved(false, true));
+
+        store.markAudited("alt", 7, Action.DENY);
+        assertThat(store.denyFlagsOf("alt")).hasSize(1);
+        assertThat(store.saveFlag("alt", finding(Action.DENY), "a", NOW)).isEqualTo(AltsStore.Saved.NONE);
+    }
+
+    @Test
+    void aNoteForALowerActionDoesNotCoverARaisedFlag() {
+        store.saveFlag("alt", finding(Action.NOTIFY), "a", NOW);
+        store.saveFlag("alt", finding(Action.DENY), "b", NOW);
+        store.markAudited("alt", 7, Action.NOTIFY);
+
+        assertThat(store.denyFlagsOf("alt")).isEmpty();
+        assertThat(store.saveFlag("alt", finding(Action.WATCH), "a", NOW).auditOwed()).isFalse();
     }
 }

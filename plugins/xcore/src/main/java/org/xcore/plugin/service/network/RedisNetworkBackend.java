@@ -94,6 +94,14 @@ public final class RedisNetworkBackend {
                 || "discord-bot".equals(requester) && "xcore:rpc:resp:discord".equals(replyTo);
     }
 
+    /**
+     * Linked-account reports go to the bot's reply stream alone. The website may append to the
+     * request streams too, but its credential cannot read that stream, so it cannot get a report.
+     */
+    static boolean isAllowedAltsReply(String requester, String replyTo) {
+        return "discord-bot".equals(requester) && "xcore:rpc:resp:discord".equals(replyTo);
+    }
+
     public void connect() {
         connectionManager.connect();
     }

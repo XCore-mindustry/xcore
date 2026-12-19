@@ -23,8 +23,11 @@ Expected initial contracts:
 Asks a server for the accounts linked to one player in the connection ledger (the plugin's
 `player_connections` collection). Any server with the ledger enabled can answer, because the
 ledger is shared; the bot picks a live one. A server that has the ledger off (`disable-feature
-alts`) answers `disabled`, and the bot asks the next one. The server logs every lookup with
-`actor` and `caseNumber` before answering; a server that cannot write the log refuses the lookup.
+alts`) answers `disabled`, and the bot asks the next one. The server logs every lookup that finds
+an account, with `actor` and `caseNumber`, before answering; a server that cannot write the log
+refuses the lookup. `not_found` and `disabled` reveal nothing from the ledger and are not logged.
+The server answers only a request from the bot (`requested_by = discord-bot`) whose reply goes to
+`xcore:rpc:resp:discord`; any other request is dropped unanswered.
 
 - The answer names accounts by PID and name only. UUIDs, IPs and USIDs never leave the server.
 - `links` holds depth-one links, strongest first. `household` links (both accounts were online at

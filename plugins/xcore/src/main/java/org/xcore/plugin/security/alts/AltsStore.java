@@ -27,6 +27,7 @@ import java.util.concurrent.TimeUnit;
 import static com.mongodb.client.model.Filters.and;
 import static com.mongodb.client.model.Filters.eq;
 import static com.mongodb.client.model.Filters.gte;
+import static com.mongodb.client.model.Filters.ne;
 import static com.mongodb.client.model.Filters.or;
 
 /**
@@ -114,14 +115,20 @@ public class AltsStore {
 
     /**
      * Stores a finding in one atomic step: the stored action only ever goes up, whichever server
-     * writes last. Returns whether it is news: a new flag, or one whose action went up. Only news
-     * is announced, so the same finding on every rejoin tells staff once. A pair staff dismissed
+     * writes last. {@link Saved#news()} is a new flag, or one whose action went up; only news is
+     * announced, so the same finding on every rejoin tells staff once. A pair staff dismissed
      * meanwhile is not flagged again.
+     *
+     * <p>A notify or deny flag owes an audit note, and stays {@code audited: false} until
+     * {@link #markAudited} records it. {@link Saved#auditOwed()} is set on news, and on a later
+     * finding of the same action while the note is still missing, so a note lost to a failure is
+     * written on the next join.
      */
-    public boolean saveFlag(String uuid, Finding finding, String server, Instant at) {
-        if (readOnly) return false;
-        if (dismissed(uuid, finding.bannedUuid())) return false;
+    public Saved saveFlag(String uuid, Finding finding, String server, Instant at) {
+        if (readOnly) return Saved.NONE;
+        if (dismissed(uuid, finding.bannedUuid())) return Saved.NONE;
         int rank = rank(finding.action());
+        Document raised = new Document("$lt", List.of(new Document("$ifNull", List.of("$action_rank", 0)), rank));
         Document set = new Document()
                 .append("uuid", keep("uuid", uuid))
                 .append("ban_id", keep("ban_id", finding.banId()))
@@ -133,7 +140,9 @@ public class AltsStore {
                 .append("last_at", literal(Date.from(at)))
                 .append("expires_at", literal(Date.from(at.plus(FLAG_RETENTION))))
                 .append("hits", new Document("$add", List.of(new Document("$ifNull", List.of("$hits", 0)), 1)))
-                .append("action_rank", new Document("$max", List.of(new Document("$ifNull", List.of("$action_rank", 0)), rank)));
+                .append("action_rank", new Document("$max", List.of(new Document("$ifNull", List.of("$action_rank", 0)), rank)))
+                .append("audited", new Document("$cond", List.of(raised, finding.action() == Action.WATCH,
+                        new Document("$ifNull", List.of("$audited", true)))));
         List<Document> branches = new ArrayList<>();
         for (Action action : Action.values()) {
             branches.add(new Document("case", new Document("$eq", List.of("$action_rank", rank(action))))
@@ -148,11 +157,27 @@ public class AltsStore {
         // writes the mark before it deletes the pair's flags, so looking again closes the gap.
         if (dismissed(uuid, finding.bannedUuid())) {
             flags.deleteOne(eq("_id", uuid + "|" + finding.banId()));
-            return false;
+            return Saved.NONE;
         }
-        if (before == null) return true;
-        Number previous = before.get("action_rank", Number.class);
-        return previous == null || previous.intValue() < rank;
+        boolean owes = finding.action() != Action.WATCH;
+        Number previous = before == null ? null : before.get("action_rank", Number.class);
+        if (previous == null || previous.intValue() < rank) return new Saved(true, owes);
+        return new Saved(false, owes && previous.intValue() == rank && Boolean.FALSE.equals(before.getBoolean("audited")));
+    }
+
+    /**
+     * Records that the audit note of a flag is stored. Only a flag still at {@code action} is
+     * marked: one raised meanwhile owes a note of its own.
+     */
+    public void markAudited(String uuid, int banId, Action action) {
+        if (readOnly) return;
+        flags.updateOne(and(eq("_id", uuid + "|" + banId), eq("action_rank", rank(action))),
+                new Document("$set", new Document("audited", true)));
+    }
+
+    /** What {@link #saveFlag} did. */
+    public record Saved(boolean news, boolean auditOwed) {
+        public static final Saved NONE = new Saved(false, false);
     }
 
     private boolean dismissed(String first, String second) {
@@ -269,7 +294,8 @@ public class AltsStore {
 
     /**
      * Deny flags of one account, less those on a pair staff dismissed: a dismissal that raced a
-     * join cannot keep the account out.
+     * join cannot keep the account out. A flag whose audit note is not stored yet acts on no one:
+     * the account joins, and the join writes the note before the flag can deny it.
      */
     public List<Flag> denyFlagsOf(String uuid) {
         return denyFlags(flags, marks, uuid);
@@ -284,7 +310,7 @@ public class AltsStore {
 
     private static List<Flag> denyFlags(MongoCollection<Document> flags, MongoCollection<Document> marks, String uuid) {
         List<Flag> found = new ArrayList<>();
-        flags.find(and(eq("uuid", uuid), eq("action", Action.DENY.key))).forEach(doc -> {
+        flags.find(and(eq("uuid", uuid), eq("action", Action.DENY.key), ne("audited", false))).forEach(doc -> {
             Flag flag = Flag.from(doc);
             if (flag != null) found.add(flag);
         });

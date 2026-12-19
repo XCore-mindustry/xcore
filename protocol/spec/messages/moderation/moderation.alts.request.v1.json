@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:xcore:protocol:messages:moderation:moderation.alts.request:v1",
   "title": "ModerationAltsRequestV1",
-  "description": "Asks a server for the accounts linked to one player in the connection ledger. Any server with the ledger enabled can answer, as the ledger is shared. The server logs the lookup with the actor.",
+  "description": "Asks a server for the accounts linked to one player in the connection ledger. Any server with the ledger enabled can answer, as the ledger is shared. A lookup that finds an account is logged with the actor before the answer; not_found and disabled are not logged. Only a request from the bot whose reply goes to xcore:rpc:resp:discord is answered.",
   "type": "object",
   "additionalProperties": false,
   "required": [
