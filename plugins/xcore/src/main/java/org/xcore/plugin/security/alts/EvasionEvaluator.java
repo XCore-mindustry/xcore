@@ -89,7 +89,19 @@ public class EvasionEvaluator {
             appendAudit(notice, finding);
             notices.add(notice);
         }
-        return new Outcome(notices, denyBy);
+        return new Outcome(notices, held(sighting.uuid(), denyBy));
+    }
+
+    /**
+     * The deny decision, if a deny flag for that ban is still stored once the flags are written:
+     * staff may have dismissed the pair while this join was evaluated, and then nobody is kicked.
+     */
+    private @Nullable BanData held(String uuid, @Nullable BanData denyBy) {
+        if (denyBy == null || denyBy.banId == null) return null;
+        for (AltsStore.Flag flag : store.denyFlagsOf(uuid)) {
+            if (flag.banId() == denyBy.banId) return denyBy;
+        }
+        return null;
     }
 
     private void appendAudit(Notice notice, Finding finding) {

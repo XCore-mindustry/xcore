@@ -140,6 +140,12 @@ public class AltsStore {
         Document before = flags.findOneAndUpdate(eq("_id", uuid + "|" + finding.banId()),
                 List.of(new Document("$set", set), new Document("$set", actionFromRank)),
                 new FindOneAndUpdateOptions().upsert(true).returnDocument(ReturnDocument.BEFORE));
+        // A dismissal written between the check above and this write would miss the flag: mark()
+        // writes the mark before it deletes the pair's flags, so looking again closes the gap.
+        if (dismissed(uuid, finding.bannedUuid())) {
+            flags.deleteOne(eq("_id", uuid + "|" + finding.banId()));
+            return false;
+        }
         if (before == null) return true;
         Number previous = before.get("action_rank", Number.class);
         return previous == null || previous.intValue() < rank;

@@ -65,6 +65,8 @@ class EvasionEvaluatorTest {
         when(lookup.graph(eq("new"), any(), eq(NOW)))
                 .thenReturn(new AltLookupService.Graph("new", List.of(), List.of(link), 0, false));
         when(lookup.activeBans(any())).thenReturn(Map.of("banned", root));
+        when(store.denyFlagsOf("new")).thenReturn(List.of(new AltsStore.Flag("new", 41, "banned", "device",
+                Action.DENY, NOW, NOW, 1)));
     }
 
     @Test
@@ -94,6 +96,17 @@ class EvasionEvaluatorTest {
         assertThat(outcome.denyBy()).isSameAs(root);
         assertThat(outcome.notices()).isEmpty();
         verify(audit, never()).append(any());
+    }
+
+    @Test
+    void aPairDismissedDuringTheJoinIsNotKicked() {
+        linkedBy(Set.of(Kind.DEVICE));
+        when(store.saveFlag(eq("new"), any(), anyString(), any())).thenReturn(false);
+        when(store.denyFlagsOf("new")).thenReturn(List.of());
+
+        var outcome = evaluator.onJoin(join());
+
+        assertThat(outcome.denyBy()).isNull();
     }
 
     @Test
