@@ -4,6 +4,7 @@ import arc.util.Log;
 import jakarta.inject.Singleton;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
+import org.xcore.plugin.database.repository.BanDataRepository;
 import org.xcore.plugin.database.repository.PlayerDataRepository;
 import org.xcore.plugin.metrics.MetricsService;
 import org.xcore.plugin.metrics.Tags;
@@ -27,10 +28,13 @@ import org.xcore.plugin.service.NetworkService;
 import org.xcore.plugin.service.moderation.AuditService;
 import org.xcore.plugin.service.network.ModerationProtocolMapper;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * The blocking half of a join: writes the sighting, links the account, and decides what its links
@@ -41,6 +45,7 @@ import java.util.Map;
 public class EvasionEvaluator {
     static final String AUDIT_ACTOR = "alts";
     static final String AUDIT_KIND = "evasion_flag";
+    static final Duration FINAL_CHECK_TIMEOUT = Duration.ofSeconds(2);
 
     private final AltsSettings settings;
     private final IdentityKeys keys;
@@ -48,6 +53,7 @@ public class EvasionEvaluator {
     private final AltsStore store;
     private final AltLookupService lookup;
     private final PlayerDataRepository players;
+    private final BanDataRepository bans;
     private final AuditService audit;
     private final NetworkService network;
     private final MetricsService metrics;
@@ -75,11 +81,11 @@ public class EvasionEvaluator {
 
         Integer pid = data == null ? null : PlayerPids.orNull(data.pid);
         List<Notice> notices = new ArrayList<>();
-        BanData denyBy = null;
+        List<BanData> denyRoots = new ArrayList<>();
         for (Finding finding : findings) {
             boolean news = store.saveFlag(sighting.uuid(), finding, sighting.server(), sighting.at());
             BanData root = active.get(finding.bannedUuid());
-            if (finding.action() == Action.DENY && denyBy == null) denyBy = root;
+            if (finding.action() == Action.DENY) denyRoots.add(root);
             if (!news) continue;
             metrics.increment(XcoreMetrics.ALTS_FLAGS_TOTAL,
                     Tags.of("rule", finding.rule().key, "action", finding.action().key));
@@ -89,19 +95,32 @@ public class EvasionEvaluator {
             appendAudit(notice, finding);
             notices.add(notice);
         }
-        return new Outcome(notices, held(sighting.uuid(), denyBy));
+        return new Outcome(notices, held(sighting.uuid(), denyRoots));
     }
 
     /**
-     * The deny decision, if a deny flag for that ban is still stored once the flags are written:
-     * staff may have dismissed the pair while this join was evaluated, and then nobody is kicked.
+     * The ban to kick for: one of {@code roots} whose deny flag is still stored once the flags
+     * are written, and which still holds. Staff may have dismissed a pair, or lifted a ban, while
+     * this join was evaluated. A failed read kicks nobody and keeps the notices.
      */
-    private @Nullable BanData held(String uuid, @Nullable BanData denyBy) {
-        if (denyBy == null || denyBy.banId == null) return null;
-        for (AltsStore.Flag flag : store.denyFlagsOf(uuid)) {
-            if (flag.banId() == denyBy.banId) return denyBy;
+    private @Nullable BanData held(String uuid, List<BanData> roots) {
+        if (roots.isEmpty()) return null;
+        try {
+            Set<Integer> flagged = new HashSet<>();
+            for (AltsStore.Flag flag : store.denyFlagsOf(uuid)) flagged.add(flag.banId());
+            List<Integer> candidates = new ArrayList<>();
+            for (BanData root : roots) {
+                if (root.banId != null && flagged.contains(root.banId)) candidates.add(root.banId);
+            }
+            if (candidates.isEmpty()) return null;
+            for (BanData ban : bans.activeByBanIds(candidates, FINAL_CHECK_TIMEOUT)) {
+                if (!ban.expired()) return ban;
+            }
+            return null;
+        } catch (RuntimeException error) {
+            Log.warn("Alts: could not confirm the deny flags of @; not kicking: @", uuid, error.toString());
+            return null;
         }
-        return null;
     }
 
     private void appendAudit(Notice notice, Finding finding) {

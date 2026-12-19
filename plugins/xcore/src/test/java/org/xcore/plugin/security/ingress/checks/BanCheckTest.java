@@ -304,6 +304,20 @@ class BanCheckTest {
     }
 
     @Test
+    @DisplayName("flagDeadline_underOneMillisecondCountsAsSpent")
+    void flagDeadline_underOneMillisecondCountsAsSpent() {
+        var config = new TomlXcoreConfig();
+        config.server.ingressHandshakeBudgetMillis = 1;
+        check = new BanCheck(banDataRepository, IngressChecksTestSupport.testBundle(), new TomlSecretsConfig(), async,
+                altsGuard, config);
+        // 1 ms budget, 100 ms margin: nothing is left, and a fraction of a millisecond is never passed down.
+        assertThat(check.flagDeadline(System.nanoTime())).isEqualTo(java.time.Duration.ZERO);
+        long almost = System.nanoTime() - java.time.Duration.ofMillis(1900).toNanos() + 500_000;
+        assertThat(new BanCheck(banDataRepository, IngressChecksTestSupport.testBundle(), new TomlSecretsConfig(), async,
+                altsGuard, new TomlXcoreConfig()).flagDeadline(almost).toNanos() % 1_000_000).isZero();
+    }
+
+    @Test
     @DisplayName("nativeBan_isWrittenToTheLedger")
     void nativeBan_isWrittenToTheLedger() {
         var con = new IngressChecksTestSupport.DummyConnection("4.4.4.4");

@@ -32,7 +32,7 @@ alts`) answers `disabled`, and the bot asks the next one. The server logs every 
   `weak` links are left out unless `includeWeak` is true.
 - `sharedIpsSkipped` counts IPs that link nobody because too many accounts use them.
 - `banned` marks a linked account under an active ban; `banId` is its number when it has one.
-- `target` is `#PID`, a UUID or `@username`; a bare name is read as a username.
+- `target` is `#PID`, a UUID or `@username`; a bare number is tried as a PID first and `@1234` forces a username; any other bare name is read as a username.
 
 Errors use the RPC response envelope with `status = "error"`: `UNAVAILABLE` when the server
 cannot reach its store.

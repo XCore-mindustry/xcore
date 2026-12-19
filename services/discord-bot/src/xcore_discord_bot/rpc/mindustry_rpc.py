@@ -305,8 +305,9 @@ class MindustryRpcClient:
         include_weak: bool = False,
         timeout_ms: int,
     ) -> ModerationAltsResponseV1:
-        """The accounts linked to ``target`` (``#PID``, uuid or ``@username``; a bare
-        name is read as a username).
+        """The accounts linked to ``target`` (``#PID``, uuid or ``@username``). A bare
+        number is tried as a PID first and ``@1234`` forces a username; any other bare
+        name is read as a username.
 
         The ledger is shared, so any live server answers. A read: a silent server is
         retried on the next one, and the plugin logs every lookup it answers. Whether the

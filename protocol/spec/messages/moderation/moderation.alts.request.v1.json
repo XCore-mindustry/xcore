@@ -31,7 +31,7 @@
     "target": {
       "type": "string",
       "minLength": 1,
-      "description": "The player as staff name them: #PID, UUID or @username. A bare name is read as a username."
+      "description": "The player as staff name them: #PID, UUID or @username. A bare number is tried as a PID first; @1234 forces a username. Any other bare name is read as a username."
     },
     "actor": {
       "$ref": "urn:xcore:protocol:shared:types:actor-ref:v1",

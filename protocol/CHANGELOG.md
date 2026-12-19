@@ -3,7 +3,7 @@
 ## 0.22.0
 
 - Add the `moderation.alts.request` / `moderation.alts.response` v1 RPC on `xcore:rpc:req:{server}`: the accounts linked to one player in the plugin's connection ledger, strongest first. Any server with the ledger enabled can answer, as the ledger is shared; the server records each lookup with its `actor` (`ActorRefV1`) and optional `caseNumber`.
-- `target` is the player as staff name them (`#PID`, UUID or `@username`; a bare name is read as a username). `status` is `found`, `not_found` or `disabled` (the responding server has the ledger off; the caller should ask another server).
+- `target` is the player as staff name them (`#PID`, UUID or `@username`; a bare number is tried as a PID first and `@1234` forces a username; any other bare name is read as a username). `status` is `found`, `not_found` or `disabled` (the responding server has the ledger off; the caller should ask another server).
 - Add the shared types `AltsAccountV1` (PID, name, merge target, play time, servers, first and last seen in epoch milliseconds) and `AltsLinkV1` (`strength` `definitive`/`strong`/`medium`/`weak`/`household`/`confirmed`, the signal `kinds`, the servers with a shared device, how many IPs are shared, whether the linked account is `banned` and the number of that ban, and whether the subject was flagged at join as evading it). Neither carries a UUID, an IP or a USID.
 - Upgrade the game servers before the bot starts sending the request.
 

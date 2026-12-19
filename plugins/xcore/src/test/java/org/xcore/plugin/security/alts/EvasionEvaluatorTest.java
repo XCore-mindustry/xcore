@@ -3,6 +3,7 @@ package org.xcore.plugin.security.alts;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.xcore.plugin.config.AltsConfig;
+import org.xcore.plugin.database.repository.BanDataRepository;
 import org.xcore.plugin.database.repository.PlayerDataRepository;
 import org.xcore.plugin.metrics.MetricsService;
 import org.xcore.plugin.model.AuditAppendResult;
@@ -36,6 +37,7 @@ class EvasionEvaluatorTest {
     AltsStore store = mock(AltsStore.class);
     AltLookupService lookup = mock(AltLookupService.class);
     PlayerDataRepository players = mock(PlayerDataRepository.class);
+    BanDataRepository bans = mock(BanDataRepository.class);
     AuditService audit = mock(AuditService.class);
     NetworkService network = mock(NetworkService.class);
     MetricsService metrics = mock(MetricsService.class);
@@ -52,7 +54,7 @@ class EvasionEvaluatorTest {
         when(audit.append(any())).thenReturn(AuditAppendResult.failure("test"));
         root = BanData.builder().uuid("banned").name("Old").build();
         root.banId = 41;
-        evaluator = new EvasionEvaluator(settings, keys, connections, store, lookup, players, audit, network, metrics);
+        evaluator = new EvasionEvaluator(settings, keys, connections, store, lookup, players, bans, audit, network, metrics);
     }
 
     Sighting join() {
@@ -67,6 +69,7 @@ class EvasionEvaluatorTest {
         when(lookup.activeBans(any())).thenReturn(Map.of("banned", root));
         when(store.denyFlagsOf("new")).thenReturn(List.of(new AltsStore.Flag("new", 41, "banned", "device",
                 Action.DENY, NOW, NOW, 1)));
+        when(bans.activeByBanIds(any(), any())).thenReturn(List.of(root));
     }
 
     @Test
@@ -107,6 +110,46 @@ class EvasionEvaluatorTest {
         var outcome = evaluator.onJoin(join());
 
         assertThat(outcome.denyBy()).isNull();
+    }
+
+    @Test
+    void anotherBanStillDeniesWhenOnePairWasDismissed() {
+        var second = BanData.builder().uuid("banned-2").name("Other").build();
+        second.banId = 42;
+        var first = new AltLink("banned", AltLinks.strength(Set.of(Kind.DEVICE)), Set.of(Kind.DEVICE),
+                List.of("mini-pvp"), 0, Instant.EPOCH, NOW, NOW, List.of("mini-pvp"));
+        var other = new AltLink("banned-2", AltLinks.strength(Set.of(Kind.DEVICE)), Set.of(Kind.DEVICE),
+                List.of("mini-pvp"), 0, Instant.EPOCH, NOW, NOW, List.of("mini-pvp"));
+        when(lookup.graph(eq("new"), any(), eq(NOW)))
+                .thenReturn(new AltLookupService.Graph("new", List.of(), List.of(first, other), 0, false));
+        when(lookup.activeBans(any())).thenReturn(Map.of("banned", root, "banned-2", second));
+        when(store.saveFlag(eq("new"), any(), anyString(), any())).thenReturn(false);
+        when(store.denyFlagsOf("new")).thenReturn(List.of(new AltsStore.Flag("new", 42, "banned-2", "device",
+                Action.DENY, NOW, NOW, 1)));
+        when(bans.activeByBanIds(eq(List.of(42)), any())).thenReturn(List.of(second));
+
+        assertThat(evaluator.onJoin(join()).denyBy()).isSameAs(second);
+    }
+
+    @Test
+    void aBanLiftedDuringTheJoinIsNotKickedFor() {
+        linkedBy(Set.of(Kind.DEVICE));
+        when(store.saveFlag(eq("new"), any(), anyString(), any())).thenReturn(false);
+        when(bans.activeByBanIds(any(), any())).thenReturn(List.of());
+
+        assertThat(evaluator.onJoin(join()).denyBy()).isNull();
+    }
+
+    @Test
+    void aFailedFinalCheckKeepsTheNoticesAndKicksNobody() {
+        linkedBy(Set.of(Kind.DEVICE));
+        when(store.saveFlag(eq("new"), any(), anyString(), any())).thenReturn(true);
+        when(store.denyFlagsOf("new")).thenThrow(new IllegalStateException("down"));
+
+        var outcome = evaluator.onJoin(join());
+
+        assertThat(outcome.denyBy()).isNull();
+        assertThat(outcome.notices()).hasSize(1);
     }
 
     @Test

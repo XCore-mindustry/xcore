@@ -153,7 +153,9 @@ public class BanCheck implements IngressCheck {
     Duration flagDeadline(long started) {
         Duration budget = Duration.ofMillis(xcoreConfig.server.ingressHandshakeBudgetMillis);
         Duration left = budget.minus(Duration.ofNanos(System.nanoTime() - started)).minus(BUDGET_MARGIN);
-        if (left.isNegative() || left.isZero()) return Duration.ZERO;
+        // Whole milliseconds only: the driver reads a zero timeout as no timeout at all.
+        if (left.toMillis() < 1) return Duration.ZERO;
+        left = Duration.ofMillis(left.toMillis());
         return left.compareTo(FLAG_DEADLINE) < 0 ? left : FLAG_DEADLINE;
     }
 

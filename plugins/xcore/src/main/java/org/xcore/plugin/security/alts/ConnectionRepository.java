@@ -92,12 +92,19 @@ public class ConnectionRepository {
         return inserted;
     }
 
-    /** Keeps the newest {@link #MAX_PER_ACCOUNT} documents of an account. */
+    /**
+     * Keeps the newest {@link #MAX_PER_ACCOUNT} documents of an account. A document another
+     * server refreshed after it was picked is not deleted; the trim then looks again.
+     */
     void trim(String uuid) {
-        List<Object> extra = new ArrayList<>();
-        collection.find(eq("uuid", uuid)).sort(Sorts.descending("last_seen")).skip(MAX_PER_ACCOUNT)
-                .projection(new Document("_id", 1)).forEach(doc -> extra.add(doc.get("_id")));
-        if (!extra.isEmpty()) collection.deleteMany(in("_id", extra));
+        for (int attempt = 0; attempt < 3; attempt++) {
+            List<Bson> extra = new ArrayList<>();
+            collection.find(eq("uuid", uuid)).sort(Sorts.descending("last_seen")).skip(MAX_PER_ACCOUNT)
+                    .projection(new Document("_id", 1).append("last_seen", 1))
+                    .forEach(doc -> extra.add(and(eq("_id", doc.get("_id")), eq("last_seen", doc.get("last_seen")))));
+            if (extra.isEmpty()) return;
+            if (collection.deleteMany(or(extra)).getDeletedCount() == extra.size()) return;
+        }
     }
 
     public List<ConnectionRecord> ofAccount(String uuid) {
@@ -160,6 +167,23 @@ public class ConnectionRepository {
                 Aggregates.group(new Document("key", "$" + field).append("uuid", "$uuid")),
                 Aggregates.group("$_id.key", Accumulators.sum("accounts", 1))
         )).forEach(doc -> into.put(doc.getString("_id"), doc.get("accounts", Number.class).intValue()));
+    }
+
+    /**
+     * Other accounts' documents on the subject's addresses that list the subject as online with
+     * them. Read apart from {@link #candidates}, so no read limit can hide that two accounts are
+     * a household.
+     */
+    public List<ConnectionRecord> copresentWith(String subject, Collection<ConnectionRecord> own) {
+        Set<String> ips = new HashSet<>();
+        for (ConnectionRecord record : own) {
+            if (record.ip() != null) ips.add(record.ip());
+        }
+        List<ConnectionRecord> records = new ArrayList<>();
+        if (ips.isEmpty()) return records;
+        collection.find(and(in("ip", ips), eq("copresent", subject), ne("uuid", subject)))
+                .limit(MAX_CANDIDATES).forEach(doc -> records.add(ConnectionRecord.from(doc)));
+        return records;
     }
 
     private boolean read(Bson filter, int limit, Map<String, ConnectionRecord> into) {

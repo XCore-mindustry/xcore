@@ -44,7 +44,10 @@ public class AltLookupService {
         ConnectionRepository.Candidates candidates = connections.candidates(uuid, own);
         Set<String> sameDiscord = discordId == null || discordId.isBlank()
                 ? Set.of() : new HashSet<>(players.uuidsWithDiscord(discordId));
-        AltLinks.Result result = AltLinks.links(uuid, own, candidates.records(),
+        // Household records come in on their own read, so pagination cannot drop the protection they give.
+        List<ConnectionRecord> others = new ArrayList<>(candidates.records());
+        others.addAll(connections.copresentWith(uuid, own));
+        AltLinks.Result result = AltLinks.links(uuid, own, others,
                 connections.crowd(own, now.minus(AltLinks.CROWD_WINDOW)),
                 secrets.moderation.alts.sharedIpAccounts, sameDiscord, store.marksOf(uuid));
         return new Graph(uuid, own, result.links(), result.sharedIpsSkipped(), candidates.truncated());
