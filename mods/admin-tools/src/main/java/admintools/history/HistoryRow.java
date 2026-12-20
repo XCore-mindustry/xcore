@@ -1,5 +1,6 @@
 package admintools.history;
 
+import arc.Core;
 import arc.util.Strings;
 import mindustry.Vars;
 import mindustry.gen.Iconc;
@@ -9,6 +10,10 @@ import java.util.Locale;
 /** An immutable, display-ready record. Game content is resolved when the snapshot is taken. */
 public record HistoryRow(long id, String player, String block, String symbol, long seconds, boolean valid,
                          String action, String config, String search) {
+    /** TileLogger's ActionKind ids 0-9, in order; 255 is a legacy snapshot. */
+    private static final String[] ACTIONS = {"baseline", "build_started", "build_completed", "destroy_started",
+            "destroy_completed", "rotate", "configure", "pickup", "drop", "admin_fill"};
+
     static HistoryRow fromGame(HistoryEntry entry) {
         var blocks = Vars.content.blocks();
         var block = entry.block >= 0 && entry.block < blocks.size ? blocks.get(entry.block) : null;
@@ -24,13 +29,25 @@ public record HistoryRow(long id, String player, String block, String symbol, lo
                 default -> "";
             };
         }
-        return of(entry, block == null ? number : block.localizedName, symbol);
+        // The server words the action in its own language; the client's bundle keeps the window in one language.
+        String key = actionKey(entry);
+        String action = key == null ? entry.action : Core.bundle.get(key, entry.action);
+        return of(entry, block == null ? number : block.localizedName, symbol, action);
     }
 
-    static HistoryRow of(HistoryEntry entry, String block, String symbol) {
+    /** The bundle key for the entry's action, or null when only the server's text describes it. */
+    static String actionKey(HistoryEntry entry) {
+        // Old packets carry no action kind, so their default 0 does not mean a map baseline.
+        if (entry.legacy) return null;
+        if (entry.action_kind == 255) return "admintools.history.action.legacy";
+        if (entry.action_kind < 0 || entry.action_kind >= ACTIONS.length) return null;
+        return "admintools.history.action." + ACTIONS[entry.action_kind];
+    }
+
+    static HistoryRow of(HistoryEntry entry, String block, String symbol, String serverAction) {
         String player = plain(entry.name);
         String config = entry.config == null ? "" : entry.config.replace("[[", "[");
-        String action = plain(entry.action);
+        String action = plain(serverAction);
         String search = (player + "\n" + config).toLowerCase(Locale.ROOT);
         return new HistoryRow(entry.sequence, player, block,
                 (entry.destroy ? "[scarlet]" : "[white]") + symbol + "[]",

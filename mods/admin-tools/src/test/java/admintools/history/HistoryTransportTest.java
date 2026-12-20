@@ -12,7 +12,7 @@ final class HistoryTransportTest {
     private boolean online = true;
     private final List<String> sent = new ArrayList<>();
     private final HistoryTransport history = new HistoryTransport(() -> now, () -> online, sent::add,
-            entry -> HistoryRow.of(entry, "block", "#"));
+            entry -> HistoryRow.of(entry, "block", "#", entry.action));
 
     private static String hello(String session) {
         var page = new HistoryPage();

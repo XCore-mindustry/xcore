@@ -256,6 +256,10 @@ public class FloatingWindow extends Table {
         add(bottomBar).growX().height(8f);
     }
 
+    public boolean isCollapsed() {
+        return collapsed;
+    }
+
     public void toggleCollapse() {
         if (!spec.collapsible()) return;
 

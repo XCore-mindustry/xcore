@@ -107,6 +107,11 @@ public class DevHarness {
 
     public static void applyScreen(String screen) {
         Log.info("[DevHarness] Applying mock screen: @", screen);
+        // Window state persists between runs; every scene starts from expanded windows.
+        for (var window : new admintools.ui.window.FloatingWindow[]{ui.historyWindow, ui.portalWindow}) {
+            window.ensureRestored();
+            if (window.isCollapsed()) window.toggleCollapse();
+        }
         switch (screen.toLowerCase()) {
             case "local" -> {
                 BanChecks.run();
@@ -176,11 +181,13 @@ public class DevHarness {
     public static void mockHistoryData() {
         String[] players = {"Vova_Griefer", "MegaBuilder2026", "[scarlet]Suspicious[]Guy"};
         String[] actions = {"Destroy completed", "Build completed", "Configure"};
+        int[] kinds = {4, 2, 6};
         var entries = new HistoryEntry[12];
         for (int i = 0; i < entries.length; i++) {
             var entry = entries[i] = new HistoryEntry();
             entry.name = players[i % 3];
             entry.action = actions[i % 3];
+            entry.action_kind = kinds[i % 3];
             entry.block = 1 + i % 4;
             entry.destroy = i % 3 == 0;
             entry.rotation = i % 4;

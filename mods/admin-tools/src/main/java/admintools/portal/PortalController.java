@@ -22,7 +22,6 @@ import java.util.function.Supplier;
 final class PortalController implements UiController<Snapshot, PortalController.Event> {
     static final SlotKey<?> RESULTS = SlotKey.of("portal/results");
     private static final String CONNECT = "portal.connect.";
-    private static final float REFRESH_WIDTH = 130f;
     private final Supplier<PanelSize> size;
     private final Runnable refresh;
     private final IntConsumer connect;
@@ -69,11 +68,12 @@ final class PortalController implements UiController<Snapshot, PortalController.
                 results.layout(l -> l.grow());
                 results.add(Ui.table(bar -> {
                     bar.layout(l -> l.padBottom(Kit.TAB_GAP));
-                    float label = width - REFRESH_WIDTH - Kit.GAP;
+                    // A glyph like the Kit pager's refresh: a worded button wraps in Russian at this width.
+                    float label = width - Kit.GLYPH_BUTTON - Kit.GAP;
                     bar.add(one("[lightgray]" + status(model, ctx) + "[]", label));
                     bar.space(l -> l.width(Kit.GAP));
-                    bar.add(Kit.button(new Kit.Action("[sky]" + Iconc.refresh + "[] " + t(ctx, "refresh"),
-                            "portal.refresh"), REFRESH_WIDTH));
+                    bar.add(Kit.button(new Kit.Action("[sky]" + Iconc.refresh + "[]", "portal.refresh"),
+                            Kit.GLYPH_BUTTON));
                 })).row();
                 results.add(size.get().list("portal.scroll", list -> rows(list, model, width, ctx))).row();
             }));

@@ -39,7 +39,7 @@ final class HistoryControllerTest implements UiSession.DeliveryGateway, Controll
         entry.name = player;
         entry.time = seconds;
         entry.config = config;
-        return HistoryRow.of(entry, "block", "#");
+        return HistoryRow.of(entry, "block", "#", entry.action);
     }
 
     private static HistoryTransport.Snapshot data(long selection, boolean more, HistoryRow... rows) {
@@ -138,5 +138,19 @@ final class HistoryControllerTest implements UiSession.DeliveryGateway, Controll
         session.handle(new MenuResult("history.select.x"));
         session.handle(new MenuResult("history.sort.NOPE"));
         assertSame(before, session.model());
+    }
+
+    @Test
+    void actionKindsMapToClientKeysExceptLegacyPackets() {
+        var entry = new HistoryEntry();
+        entry.action_kind = 2;
+        assertEquals("admintools.history.action.build_completed", HistoryRow.actionKey(entry));
+        entry.action_kind = 255;
+        assertEquals("admintools.history.action.legacy", HistoryRow.actionKey(entry));
+        entry.action_kind = 42;
+        assertNull(HistoryRow.actionKey(entry));
+        entry.action_kind = 0;
+        entry.legacy = true;
+        assertNull(HistoryRow.actionKey(entry), "old packets have no kind, so 0 is not a baseline");
     }
 }
