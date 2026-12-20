@@ -124,6 +124,16 @@ public class DevHarness {
                 ui.historyWindow.setPosition(40f, 120f);
                 ui.historyWindow.clampToBounds();
             }
+            case "collapsed" -> {
+                mockHistoryData();
+                ui.historyWindow.show();
+                ui.historyWindow.setPosition(40f, 40f);
+                ui.historyWindow.clampToBounds();
+                ui.portalWindow.show();
+                ui.portalWindow.setPosition(40f + ui.historyWindow.getWidth() + 12f, 300f);
+                ui.portalWindow.clampToBounds();
+                ui.portalWindow.toggleCollapse();
+            }
             case "history_empty" -> {
                 ui.historyWindow.show();
                 ui.historyWindow.setPosition(40f, 120f);

@@ -104,11 +104,8 @@ public class FloatingWindow extends Table {
         bottomBar.add(resizeGrip).size(12f);
 
         // 4. Assemble layout
-        add(titleBar).growX().height(38f).row();
-        add(line).growX().height(Kit.LINE).row();
+        rows();
         setFocused(false);
-        add(contentArea).grow().row();
-        add(bottomBar).growX().height(8f);
 
         setSize(Scl.scl(spec.defaultWidth()), uncollapsedHeight);
 
@@ -249,18 +246,26 @@ public class FloatingWindow extends Table {
         line.setColor(focused ? accent : Skin.color(spec.accent().band()));
     }
 
+    /** A collapsed window has only its header, so the pane's frame wraps the header and nothing else. */
+    private void rows() {
+        clearChildren();
+        add(titleBar).growX().height(38f).row();
+        add(line).growX().height(Kit.LINE).row();
+        if (collapsed) return;
+        add(contentArea).grow().row();
+        add(bottomBar).growX().height(8f);
+    }
+
     public void toggleCollapse() {
         if (!spec.collapsible()) return;
 
         float topY = y + height;
         collapsed = !collapsed;
-        contentArea.visible = !collapsed;
-        bottomBar.visible = !collapsed;
-
-        float titleHeight = Scl.scl(38f + Kit.LINE);
+        rows();
 
         if (collapsed) {
             uncollapsedHeight = height;
+            float titleHeight = getPrefHeight();
             y = topY - titleHeight;
             setHeight(titleHeight);
             if (collapseBtn != null) collapseBtn.getStyle().imageUp = Icon.downOpen;
