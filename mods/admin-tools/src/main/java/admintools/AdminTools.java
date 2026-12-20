@@ -7,6 +7,7 @@ import admintools.ban.BanManager;
 import admintools.ban.BanTransport;
 import admintools.client.ClientSession;
 import admintools.client.input.ChatGuard;
+import admintools.history.HistoryNetwork;
 import admintools.input.FreeCamController;
 import admintools.ui.components.ToastManager;
 import arc.Core;
@@ -34,7 +35,7 @@ public class AdminTools extends Mod {
         Vars.netClient.addPacketHandler("adm_mod_begin", ignored -> connection.begin());
         Vars.netClient.addPacketHandler("give_ban_data", bans::receive);
         AuthNetwork.install(connection, auth);
-        HistoryTransport.init();
+        var history = HistoryNetwork.install();
         FreeCamController.get().init();
 
         Events.run(EventType.Trigger.update, auth::tick);
@@ -57,7 +58,7 @@ public class AdminTools extends Mod {
             if (connection.active()) auth.requestStatus();
         });
         Events.on(EventType.ClientLoadEvent.class, event -> {
-            var ui = new UIController(login);
+            var ui = new UIController(login, history);
             installChatGuard(login);
             settings(ui, auth, login);
             development(ui);

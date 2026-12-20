@@ -2,11 +2,10 @@ package admintools.dev;
 
 import admintools.ban.BanManager;
 import admintools.ban.BanTransport;
-import admintools.HistoryEntry;
-import admintools.HistoryFrame;
-import admintools.HistoryPage;
-import admintools.HistoryTransport;
 import admintools.UIController;
+import admintools.history.HistoryEntry;
+import admintools.history.HistoryPage;
+import admintools.history.HistoryWire;
 import admintools.input.FreeCamController;
 import admintools.ui.theme.LucidTheme;
 import arc.Core;
@@ -155,50 +154,36 @@ public class DevHarness {
     }
 
     public static void mockHistoryData() {
-        HistoryEntry h1 = new HistoryEntry();
-        h1.name = "Vova_Griefer";
-        h1.block = 1;
-        h1.destroy = true;
-        h1.time = 70000;
-        h1.sequence = 3;
-        h1.action = "Destroy completed";
-        h1.rotation = 1;
-        h1.valid = true;
-        h1.config = "copper";
+        String[] players = {"Vova_Griefer", "MegaBuilder2026", "[scarlet]Suspicious[]Guy"};
+        String[] actions = {"Destroy completed", "Build completed", "Configure"};
+        var entries = new HistoryEntry[12];
+        for (int i = 0; i < entries.length; i++) {
+            var entry = entries[i] = new HistoryEntry();
+            entry.name = players[i % 3];
+            entry.action = actions[i % 3];
+            entry.block = 1 + i % 4;
+            entry.destroy = i % 3 == 0;
+            entry.rotation = i % 4;
+            entry.valid = i % 5 != 0;
+            entry.time = 70000 - i * 10L;
+            entry.sequence = i + 1;
+        }
+        entries[0].config = "copper";
+        // A configuration with no spaces exercises word breaking and the detail pager.
+        entries[2].config = "x".repeat(1500);
 
-        HistoryEntry h2 = new HistoryEntry();
-        h2.name = "MegaBuilder2026";
-        h2.block = 4;
-        h2.destroy = false;
-        h2.time = 69990;
-        h2.sequence = 2;
-        h2.action = "Build completed";
-        h2.rotation = 0;
-        h2.valid = true;
-        h2.config = null;
-
-        HistoryEntry h3 = new HistoryEntry();
-        h3.name = "SuspiciousGuy";
-        h3.block = 2;
-        h3.destroy = true;
-        h3.time = 69980;
-        h3.sequence = 1;
-        h3.action = "Configure";
-        h3.rotation = 3;
-        h3.valid = false;
-        h3.config = null;
-
-        HistoryTransport.state.session("dev-preview");
-        HistoryTransport.state.begin(1);
-        HistoryPage page = new HistoryPage();
+        var hello = new HistoryPage();
+        hello.version = 2;
+        hello.sessionId = "dev-preview";
+        ui.history.session(HistoryWire.write(hello));
+        var page = new HistoryPage();
         page.version = 2;
-        page.requestId = 1;
+        page.requestId = -1;
         page.sessionId = "dev-preview";
-        page.entries = new HistoryEntry[] {h1, h2, h3};
+        page.entries = entries;
         page.nextCursor = "dev-cursor";
         page.truncated = true;
-        HistoryTransport.state.accept(page);
-        HistoryFrame.update(HistoryTransport.state.entries());
+        ui.history.page(HistoryWire.write(page));
     }
 
     public static void scheduleScreenshot(String outputPath, int delayTicks, boolean autoExit) {

@@ -1,6 +1,8 @@
 package admintools;
 
 import admintools.auth.AuthWindow;
+import admintools.history.HistoryTransport;
+import admintools.history.HistoryWindow;
 import admintools.input.FreeCamController;
 import admintools.ui.components.ToastManager;
 import admintools.ui.theme.LucidTheme;
@@ -9,9 +11,7 @@ import admintools.ui.window.WindowManager;
 import admintools.ui.window.WindowSpec;
 import arc.Core;
 import arc.graphics.Color;
-import arc.graphics.g2d.Draw;
 import arc.input.KeyCode;
-import arc.math.geom.Rect;
 import arc.scene.ui.Label;
 import arc.scene.ui.ScrollPane;
 import arc.scene.ui.TextButton;
@@ -19,25 +19,20 @@ import arc.scene.ui.layout.Table;
 import arc.struct.Seq;
 import arc.util.Strings;
 import mindustry.Vars;
-import mindustry.content.Blocks;
 import mindustry.gen.Icon;
 import mindustry.gen.Iconc;
 import mindustry.graphics.Pal;
 import mindustry.ui.Styles;
 
-import static arc.Core.camera;
-import static mindustry.Vars.renderer;
 import static mindustry.Vars.ui;
 
 public class UIController {
     public static final String IP = "159.195.205.212";
-    public static final Rect bounds = new Rect();
 
     public final WindowManager windowManager;
     public final FloatingWindow historyWindow;
     public final FloatingWindow portalWindow;
-
-    public final Seq<HistoryEntry> preview = new Seq<>();
+    public final HistoryTransport history;
 
     public static class ServerEntry {
         public final int port;
@@ -66,13 +61,14 @@ public class UIController {
         ui.join.connect(IP, port);
     }
 
-    public UIController(AuthWindow auth) {
+    public UIController(AuthWindow auth, HistoryTransport history) {
+        this.history = history;
         windowManager = new WindowManager(auth);
         ToastManager.install();
 
         historyWindow = windowManager.createWindow(
             WindowSpec.of("history", Core.bundle.get("admintools.window.history"), Icon.book, 580f, 380f),
-            win -> win.content(body -> body.add(HistoryFrame.buildView()).grow())
+            win -> new HistoryWindow(win.getContent(), win::hide, history)
         );
 
         portalWindow = windowManager.createWindow(
@@ -86,21 +82,6 @@ public class UIController {
         // Install into Scene
         windowManager.install(Core.scene);
         FreeCamController.get().installHUD();
-
-        // World tile preview renderer for history
-        renderer.addEnvRenderer(0, () -> {
-            camera.bounds(bounds);
-            preview.each(t -> {
-                var tile = Vars.world.tile(t.x, t.y);
-                var block = Vars.content.block(t.block);
-
-                if (block == Blocks.air) {
-                    if (tile != null && tile.floor() != null) tile.floor().drawBase(tile);
-                } else if (block != null && block.region != null) {
-                    Draw.rect(block.region, t.x, t.y, t.rotation);
-                }
-            });
-        });
     }
 
     private void buildPortalContent(Table body) {
@@ -214,11 +195,6 @@ public class UIController {
 
             serverListTable.add(row).growX().padBottom(5f).row();
         }
-    }
-
-    public void updatePreview(HistoryEntry[] p) {
-        preview.clear();
-        if (p != null) preview.addAll(p);
     }
 
     public void setHideAll(boolean hide) {

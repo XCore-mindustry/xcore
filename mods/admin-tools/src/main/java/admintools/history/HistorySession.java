@@ -1,4 +1,4 @@
-package admintools;
+package admintools.history;
 
 import java.util.TreeMap;
 

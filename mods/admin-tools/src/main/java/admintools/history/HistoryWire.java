@@ -1,4 +1,4 @@
-package admintools;
+package admintools.history;
 
 import arc.util.serialization.Json;
 import arc.util.serialization.JsonWriter;

@@ -1,4 +1,4 @@
-package admintools;
+package admintools.history;
 
 /** TileLogger v2 wire response; old packet names remain supported independently. */
 public class HistoryPage {
