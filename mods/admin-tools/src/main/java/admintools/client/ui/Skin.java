@@ -35,7 +35,6 @@ public final class Skin {
     }
 
     public static Drawable window() {
-        // Plugin menus sit on a dimmed dialog; these windows overlap each other, so the frame is opaque.
-        return Tex.paneSolid;
+        return Tex.pane;
     }
 }
