@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.23.0
+
+- `moderation.audit.appended`: `entryType` gains `kick`. The plugin now posts the audit event for kicks staff give from the player list, and the bot logs them next to vote-kicks.
+- `moderation.vote-kick.created`: add the optional `rolledBack` (integer, at least 0), how many blocks TileLogger restored after the kick. Absent when no rollback ran.
+- Both messages forbid unknown fields, so deploy the bot before the game servers.
+
 ## 0.22.0
 
 - Add the `moderation.alts.request` / `moderation.alts.response` v1 RPC on `xcore:rpc:req:{server}`: the accounts linked to one player in the plugin's connection ledger, strongest first. Any server with the ledger enabled can answer, as the ledger is shared; the server records each lookup that finds an account with its `actor` (`ActorRefV1`) and optional `caseNumber` before answering (`not_found` and `disabled` are not logged). Only a request from the bot whose reply goes to `xcore:rpc:resp:discord` is answered.

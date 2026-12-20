@@ -3,6 +3,7 @@ package org.xcore.protocol.generated.messages.moderation;
 public enum ModerationAuditAppendedV1EntryType {
     BAN("ban"),
     MUTE("mute"),
+    KICK("kick"),
     VOTE_KICK("voteKick"),
     PARDON("pardon"),
     OTHER("other");

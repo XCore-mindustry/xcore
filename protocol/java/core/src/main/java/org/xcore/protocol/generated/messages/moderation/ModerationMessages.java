@@ -393,6 +393,7 @@ public final class ModerationMessages {
             String reason,
             List<VoteKickParticipantV1> votesFor,
             List<VoteKickParticipantV1> votesAgainst,
+            Integer rolledBack,
             String server,
             String occurredAt
     ) implements ProtocolPayload {
@@ -418,6 +419,11 @@ public final class ModerationMessages {
                 votesAgainst = List.copyOf(votesAgainst);
                 for (VoteKickParticipantV1 item : votesAgainst) {
                     Objects.requireNonNull(item, "votesAgainst[] must not be null");
+                }
+            }
+            if (rolledBack != null) {
+                if (rolledBack < 0) {
+                    throw new IllegalArgumentException("rolledBack must be >= 0");
                 }
             }
             if (server != null) {
@@ -454,6 +460,9 @@ public final class ModerationMessages {
             .map(item -> item.toPayload())
             .toList()
     );
+            }
+            if (rolledBack != null) {
+                payload.put("rolledBack", rolledBack);
             }
             if (server != null) {
                 payload.put("server", server);

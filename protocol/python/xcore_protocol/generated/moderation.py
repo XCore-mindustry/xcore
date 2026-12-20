@@ -267,6 +267,7 @@ class ModerationAltsResponseV1:
 class ModerationAuditAppendedV1EntryType(StrEnum):
     BAN = 'ban'
     MUTE = 'mute'
+    KICK = 'kick'
     VOTE_KICK = 'voteKick'
     PARDON = 'pardon'
     OTHER = 'other'
@@ -574,6 +575,7 @@ class ModerationVoteKickCreatedV1:
     reason: str
     votesFor: tuple[VoteKickParticipantV1, ...] | None = None
     votesAgainst: tuple[VoteKickParticipantV1, ...] | None = None
+    rolledBack: int | None = None
     server: str | None = None
     occurredAt: str | None = None
 
@@ -595,6 +597,10 @@ class ModerationVoteKickCreatedV1:
                 raise TypeError("votesAgainst must be a tuple")
             for item in self.votesAgainst:
                 _expect_instance(item, 'votesAgainst[]', VoteKickParticipantV1)
+        if self.rolledBack is not None:
+            _expect_int(self.rolledBack, 'rolledBack')
+            if self.rolledBack < 0:
+                raise ValueError("rolledBack must be >= 0")
         if self.server is not None:
             _expect_str(self.server, 'server')
             if len(self.server) < 1:
@@ -608,7 +614,7 @@ class ModerationVoteKickCreatedV1:
         _expect_exact_keys(
             mapping,
             required=frozenset(('messageType', 'messageVersion', 'target', 'actor', 'reason')),
-            allowed=frozenset(('messageType', 'messageVersion', 'target', 'actor', 'reason', 'votesFor', 'votesAgainst', 'server', 'occurredAt')),
+            allowed=frozenset(('messageType', 'messageVersion', 'target', 'actor', 'reason', 'votesFor', 'votesAgainst', 'rolledBack', 'server', 'occurredAt')),
             model_name="ModerationVoteKickCreatedV1",
         )
         if mapping['messageType'] != cls.MESSAGE_TYPE:
@@ -621,6 +627,7 @@ class ModerationVoteKickCreatedV1:
             reason=_expect_str(mapping['reason'], 'reason'),
             votesFor=(tuple(VoteKickParticipantV1.from_payload(_expect_mapping(item, 'votesFor[]')) for item in _expect_list(mapping['votesFor'], 'votesFor')) if 'votesFor' in mapping else None),
             votesAgainst=(tuple(VoteKickParticipantV1.from_payload(_expect_mapping(item, 'votesAgainst[]')) for item in _expect_list(mapping['votesAgainst'], 'votesAgainst')) if 'votesAgainst' in mapping else None),
+            rolledBack=(_expect_int(mapping['rolledBack'], 'rolledBack') if 'rolledBack' in mapping else None),
             server=(_expect_str(mapping['server'], 'server') if 'server' in mapping else None),
             occurredAt=(_expect_str(mapping['occurredAt'], 'occurredAt') if 'occurredAt' in mapping else None),
         )
@@ -637,6 +644,8 @@ class ModerationVoteKickCreatedV1:
             payload['votesFor'] = [item.to_payload() for item in self.votesFor]
         if self.votesAgainst is not None:
             payload['votesAgainst'] = [item.to_payload() for item in self.votesAgainst]
+        if self.rolledBack is not None:
+            payload['rolledBack'] = self.rolledBack
         if self.server is not None:
             payload['server'] = self.server
         if self.occurredAt is not None:
