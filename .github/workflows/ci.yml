@@ -157,6 +157,10 @@ jobs:
       - name: Build a development jar, then verify the stripped Android and Desktop release
         run: |
           ./gradlew :mods:admin-tools:build
+          timeout 180s xvfb-run -a ./gradlew :mods:admin-tools:runMindustryDesktop \
+            -Pscreen=local -Pscreenshot="$RUNNER_TEMP/local.png" | tee "$RUNNER_TEMP/local.log"
+          grep -F 'Local UI checks passed' "$RUNNER_TEMP/local.log"
+          test -s "$RUNNER_TEMP/local.png"
           ./gradlew :mods:admin-tools:releaseJar -Prelease
       - uses: actions/upload-artifact@v7
         with:

@@ -109,6 +109,7 @@ public class DevHarness {
     public static void applyScreen(String screen) {
         Log.info("[DevHarness] Applying mock screen: @", screen);
         switch (screen.toLowerCase()) {
+            case "local" -> LocalUiChecks.run();
             case "portal" -> {
                 ui.portalWindow.show();
                 ui.portalWindow.setPosition(40f, 100f);
