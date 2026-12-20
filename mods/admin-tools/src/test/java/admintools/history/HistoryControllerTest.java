@@ -1,6 +1,7 @@
 package admintools.history;
 
 import admintools.client.ui.PanelSize;
+import arc.util.io.Writes;
 import mindustry.ui.builder.MenuResult;
 import mindustry.ui.builder.UiBuilder;
 import org.junit.jupiter.api.Test;
@@ -9,6 +10,9 @@ import org.xcore.ui.UiPackets;
 import org.xcore.ui.runtime.ControllerContext;
 import org.xcore.ui.runtime.UiSession;
 
+import java.io.ByteArrayOutputStream;
+import java.io.DataOutputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -20,7 +24,11 @@ final class HistoryControllerTest implements UiSession.DeliveryGateway, Controll
     private final List<Integer> copied = new ArrayList<>();
     private final List<String> patches = new ArrayList<>();
     private int shows;
-    private final HistoryController controller = new HistoryController(() -> size, () -> loads++, copied::add);
+    private String patch = "";
+    private final List<Integer> rollback = new ArrayList<>();
+    private boolean available;
+    private final HistoryController controller = new HistoryController(
+            () -> size, () -> loads++, copied::add, () -> available, rollback::add);
 
     @Override public String playerId() { return "local"; }
     @Override public void close() {}
@@ -30,6 +38,9 @@ final class HistoryControllerTest implements UiSession.DeliveryGateway, Controll
     }
     @Override public void update(String player, long token, String id, UiBuilder.NodeBuilder<?> tree) {
         patches.add(id);
+        var bytes = new ByteArrayOutputStream();
+        tree.write(new Writes(new DataOutputStream(bytes)));
+        patch = bytes.toString(StandardCharsets.UTF_8);
         assertTrue(UiPackets.fits(tree));
     }
     @Override public void hide(String player) {}
@@ -57,6 +68,48 @@ final class HistoryControllerTest implements UiSession.DeliveryGateway, Controll
         var session = UiSession.start(controller, HistoryModel.initial(data), this, this, LocalizerResolver.IDENTITY);
         session.open();
         return session;
+    }
+
+    @Test
+    void rollbackRequiresCapabilityAndASelectedPid() {
+        var session = open(data(1, false, row(1, "[gold]Quasar[] #482", 12, "")));
+        session.handle(new MenuResult("history.select.1"));
+        session.handle(new MenuResult("history.rollback"));
+        assertTrue(rollback.isEmpty());
+        available = true;
+        session.handle(new MenuResult("history.rollback"));
+        session.handle(new MenuResult("history.select.1"));
+        session.handle(new MenuResult("history.rollback"));
+        assertEquals(List.of(482), rollback);
+    }
+
+    @Test
+    void refreshShowsOrHidesTheRollbackButtonOfTheOpenRow() {
+        var data = data(1, false, row(1, "Quasar #482", 12, ""));
+        var session = open(data);
+        session.handle(new MenuResult("history.select.1"));
+        assertFalse(patch.contains("history.rollback"));
+        for (boolean access : new boolean[]{true, false}) {
+            available = access;
+            session.dispatch(new HistoryController.Refresh(data));
+            assertTrue(patch.contains("history.copy"), "the row stays open");
+            assertEquals(access, patch.contains("history.rollback"));
+        }
+    }
+
+    @Test
+    void zeroAndNegativePidsWorkButAnUnknownOneDoesNot() {
+        available = true;
+        // "#?" is TileLogger's mark for an unknown id; the number before it is part of the nickname.
+        var session = open(data(1, false, row(1, "Guest [gray]#[white]0", 1, ""), row(2, "Event [gray]#[white]-12", 2, ""),
+                row(3, "Fake #482 [gray]#[white]?", 3, "")));
+        for (int id = 1; id <= 3; id++) {
+            session.handle(new MenuResult("history.select." + id));
+            session.handle(new MenuResult("history.copy"));
+            session.handle(new MenuResult("history.rollback"));
+        }
+        assertEquals(List.of(0, -12), copied);
+        assertEquals(List.of(0, -12), rollback);
     }
 
     @Test

@@ -20,6 +20,10 @@ Game-thread ownership, archive workers, rollback limits and durability semantics
 
 [Migration benchmark results and reproduction steps](docs/benchmarks/ffm-2026-10-30/README.md) include the query improvements, recording tradeoffs and Java allocation costs.
 
+## Targeted rollback in AdminTools
+
+Press Ctrl+R or open a history entry with a PID. Select a player, a time window of 1–60 minutes and two corners of the live map. Preview changes, tap buildings or categories to exclude them, then confirm. Hold Space to see the current map. The optional [rollback protocol](../../docs/admin-tools/rollback.md) uses a separate handshake after history v2. The server checks permissions and rebuilds the plan before applying a single-use selection. Previews expire after two minutes. A partial result reports the number of buildings changed.
+
 ## Commands
 
 - `/history [size]`: toggle tap inspection; 0 toggles/off, nonzero sizes are 1–100.
@@ -126,7 +130,7 @@ JMH uses the release native library through FFM, and writes JSON results under `
 
 Compare revisions on the same machine/JVM, check every expected result is present, and compare uncertainty as well as scores. Crash/power-loss and disk-fault testing remain separate correctness work.
 
-In the separate AdminTools repository: `./gradlew build -Prelease`. Release jars exclude `admintools/dev/**` and include Android DEX. The existing in-engine DevHarness can capture the history view in portrait, landscape, and desktop modes, including v2 action labels, time beyond 65,535 seconds, and paging state.
+Build the client from the repository root with `./gradlew :mods:admin-tools:releaseJar -Prelease`. Release jars exclude `admintools/dev/**` and include Android DEX. The existing in-engine DevHarness can capture the history view in portrait, landscape, and desktop modes, including v2 action labels, time beyond 65,535 seconds, and paging state.
 
 ## Releases
 

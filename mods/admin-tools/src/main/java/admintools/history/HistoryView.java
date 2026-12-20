@@ -15,7 +15,7 @@ import java.util.List;
 final class HistoryView {
     private HistoryView() {}
 
-    static VNode render(HistoryModel model, PanelSize size, RenderContext ctx) {
+    static VNode render(HistoryModel model, PanelSize size, RenderContext ctx, boolean rollback) {
         float width = size.width();
         return Ui.table(window -> {
             window.field("history.search", f -> f.value(model.query()).hint(Text.t("admintools.search.history"))
@@ -27,7 +27,7 @@ final class HistoryView {
                     if (!size.shortPanel()) sort(results, model, width, ctx);
                     results.add(size.list("history.scroll", list -> {
                         if (size.shortPanel()) sort(list, model, width, ctx);
-                        list.slot(HistoryController.ROWS, rows -> rows(rows, model, width, ctx)).row();
+                        list.slot(HistoryController.ROWS, rows -> rows(rows, model, width, ctx, rollback)).row();
                         if (size.shortPanel()) status(list, model, width, ctx);
                     })).row();
                     if (model.pages() > 1) {
@@ -58,7 +58,7 @@ final class HistoryView {
         })).row();
     }
 
-    private static void rows(Ui.TableBuilder rows, HistoryModel model, float width, RenderContext ctx) {
+    private static void rows(Ui.TableBuilder rows, HistoryModel model, float width, RenderContext ctx, boolean rollback) {
         var data = model.data();
         if (model.matches().isEmpty()) {
             String key = data.busy() ? "loading" : data.failed() ? "failed" : !data.received() ? "hint"
@@ -89,7 +89,7 @@ final class HistoryView {
                 }).row();
                 if (width < 500f) line.add(one(row.symbol() + "  " + detail, inner));
             })).row();
-            if (selected) rows.add(detail(model, row, width, ctx)).row();
+            if (selected) rows.add(detail(model, row, width, ctx, rollback)).row();
         }
     }
 
@@ -97,15 +97,16 @@ final class HistoryView {
         return Ui.label(Text.raw(TextWidth.fit(value, width)), l -> l.width(width));
     }
 
-    private static VNode detail(HistoryModel model, HistoryRow row, float width, RenderContext ctx) {
+    private static VNode detail(HistoryModel model, HistoryRow row, float width, RenderContext ctx, boolean rollback) {
         return Kit.card(width, (card, inner) -> {
             String title = TextWidth.escape(row.player() + " · " + row.block());
             card.add(Kit.text(TextWidth.breakWords(title, inner), inner)).row();
             String text = TextWidth.escape(model.detail(row));
             if (!text.isEmpty()) card.add(Kit.text(TextWidth.breakWords(text, inner), inner)).row();
-            if (row.pid() > 0) {
-                card.add(Kit.bar(inner, List.of(new Kit.Action(Iconc.copy + " " + t(ctx, "copy_pid", row.pid()),
-                        "history.copy")))).row();
+            if (row.pid() != HistoryRow.NO_PID) {
+                var copy = new Kit.Action(Iconc.copy + " " + t(ctx, "copy_pid", row.pid()), "history.copy");
+                var preview = new Kit.Action(Iconc.undo + " " + ctx.t("admintools.rollback.title"), "history.rollback");
+                card.add(Kit.bar(inner, rollback ? List.of(copy, preview) : List.of(copy))).row();
             }
             int parts = HistoryModel.parts(row);
             if (parts > 1) {

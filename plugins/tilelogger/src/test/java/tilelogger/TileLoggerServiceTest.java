@@ -13,6 +13,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.xcore.plugin.concurrent.Async;
 import org.xcore.plugin.database.repository.PlayerDataRepository;
+import org.xcore.plugin.model.PlayerPids;
 import org.xcore.plugin.service.FindService;
 import org.xcore.plugin.session.SessionService;
 import org.xcore.testkit.fixtures.HeadlessWorld;
@@ -158,7 +159,7 @@ class TileLoggerServiceTest {
         service.resetHistory("", true);
         tile.setBlock(Blocks.copperWall, Team.sharded, 0);
         service.logBuild(tile, player.player().getInfo(), ActionKind.BUILD_COMPLETED);
-        var target = new PlayerDescriptor("Builder", player.uuid(), -1);
+        var target = new PlayerDescriptor("Builder", player.uuid(), PlayerPids.NONE);
         var rect = new Rect(0, 0, 31, 31);
         service.rollback(null, target, -1, 0, rect, true);
         assertThat(tile.block()).isEqualTo(Blocks.copperWall);
@@ -178,7 +179,7 @@ class TileLoggerServiceTest {
         service.logBuild(tile, player.player().getInfo(), ActionKind.BUILD_COMPLETED);
         long sequence = TileLogger.currentState(10, 10).sequence;
         service.rollback(
-                null, new PlayerDescriptor("Builder", player.uuid(), -1), -1, 0, new Rect(0, 0, 31, 31));
+                null, new PlayerDescriptor("Builder", player.uuid(), PlayerPids.NONE), -1, 0, new Rect(0, 0, 31, 31));
         assertThat(tile.block()).isEqualTo(Blocks.copperWall);
         assertThat(TileLogger.currentState(10, 10).sequence).isEqualTo(sequence);
     }

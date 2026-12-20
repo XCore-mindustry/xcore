@@ -114,6 +114,11 @@ public class DevHarness {
             if (window.isCollapsed()) window.toggleCollapse();
         }
         switch (screen.toLowerCase()) {
+            case "rollback", "rollback-setup" -> {
+                ui.historyWindow.hide();
+                ui.portalWindow.hide();
+                admintools.rollback.RollbackDemo.show(ui.windowManager.getWindow("rollback"), screen.equals("rollback"));
+            }
             case "local" -> {
                 BanChecks.run();
                 AuthChecks.run();

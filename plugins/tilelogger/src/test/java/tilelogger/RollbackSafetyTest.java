@@ -15,6 +15,7 @@ import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.xcore.plugin.concurrent.Async;
 import org.xcore.plugin.database.repository.PlayerDataRepository;
+import org.xcore.plugin.model.PlayerPids;
 import org.xcore.plugin.service.FindService;
 import org.xcore.plugin.session.SessionService;
 import org.xcore.testkit.fixtures.HeadlessWorld;
@@ -31,7 +32,7 @@ class RollbackSafetyTest {
     private TileLoggerService service;
     private TileLoggerEventHandler handler;
     private final Rect area = new Rect(0, 0, 31, 31);
-    private final PlayerDescriptor all = new PlayerDescriptor("all", "", -1);
+    private final PlayerDescriptor all = new PlayerDescriptor("all", "", PlayerPids.NONE);
 
     @BeforeEach
     void start() {

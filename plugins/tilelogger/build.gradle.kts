@@ -32,7 +32,12 @@ repositories {
     maven("https://maven.x-core.org/releases")
 }
 
+// Bundle just the client packet classes so an older XCore installation can also load the plugin.
+val clientPackets = configurations.create("clientPackets") { isTransitive = false }
+
 dependencies {
+    clientPackets(project(":protocol"))
+    compileOnly(project(":protocol"))
     compileOnly(toxopid.dependencies.arcCore)
     compileOnly(toxopid.dependencies.mindustryCore)
     compileOnly(toxopid.dependencies.mindustryHeadless)
@@ -49,6 +54,7 @@ dependencies {
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
     testImplementation(project(":libs:flubundle"))
     testImplementation(project(":plugins:xcore"))
+    testImplementation(project(":protocol"))
     testImplementation(libs.avaje.inject)
     testImplementation(libs.assertj.core)
     testImplementation(libs.mockito.core)
@@ -91,6 +97,11 @@ tasks.named<JavaCompile>("compileJava") {
 
 tasks.named<JavaCompile>("compileTestJava") {
     options.encoding = "UTF-8"
+}
+
+tasks.withType<Jar>().matching { it.name in setOf("jar", "shadowJar", "jarRelease", "jarDebug") }.configureEach {
+    dependsOn(clientPackets)
+    from({ zipTree(clientPackets.singleFile) }) { include("org/xcore/protocol/packet/rollback/**") }
 }
 
 tasks.named<Jar>("jar") {

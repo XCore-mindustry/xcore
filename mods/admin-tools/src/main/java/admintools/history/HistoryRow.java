@@ -11,7 +11,9 @@ import java.util.regex.Pattern;
 /** An immutable, display-ready record. Game content is resolved when the snapshot is taken. */
 public record HistoryRow(long id, String player, int pid, String block, String symbol, long seconds, boolean valid,
                          String action, String config, String search) {
-    private static final Pattern PID = Pattern.compile(" #(\\d{1,9})$");
+    /** Zero and negative PIDs belong to special players, so only this value means "unknown". */
+    public static final int NO_PID = Integer.MIN_VALUE;
+    private static final Pattern PID = Pattern.compile(" #(-?\\d{1,9})$");
     /** TileLogger's ActionKind ids 0-9, in order; 255 is a legacy snapshot. */
     private static final String[] ACTIONS = {"baseline", "build_started", "build_completed", "destroy_started",
             "destroy_completed", "rotate", "configure", "pickup", "drop", "admin_fill"};
@@ -57,13 +59,14 @@ public record HistoryRow(long id, String player, int pid, String block, String s
     }
 
     /**
-     * The author's player id, or -1. TileLogger ends a known player's name with {@code #id}; the v2 wire is strict,
+     * The author's player id, or {@link #NO_PID}. TileLogger ends a name with {@code #id}, or {@code #?} when the id is
+     * unknown, so a number inside the nickname cannot pose as one. The v2 wire is strict,
      * so a field of its own would break released clients. It cuts names at 128 characters, which could cut the id too.
      */
     private static int pid(String name, String plain) {
-        if (name == null || name.codePointCount(0, name.length()) >= 128) return -1;
+        if (name == null || name.codePointCount(0, name.length()) >= 128) return NO_PID;
         var suffix = PID.matcher(plain);
-        return suffix.find() ? Integer.parseInt(suffix.group(1)) : -1;
+        return suffix.find() ? Integer.parseInt(suffix.group(1)) : NO_PID;
     }
 
     private static String plain(String value) {
