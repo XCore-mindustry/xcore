@@ -24,7 +24,7 @@ public record VTable(
 
     @Override
     public List<VNode> children() {
-        return entries.stream().filter(e -> e instanceof VNode).map(e -> (VNode) e).toList();
+        return VNodes.childrenOf(entries);
     }
 
     /**

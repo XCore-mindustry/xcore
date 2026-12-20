@@ -17,7 +17,7 @@ permissions:
 
 jobs:
   publish:
-    if: ${{ !startsWith(inputs.tag || github.ref_name, 'tilelogger/') }}
+    if: ${{ !startsWith(inputs.tag || github.ref_name, 'tilelogger/') && !startsWith(inputs.tag || github.ref_name, 'admin-tools/') }}
     runs-on: ubuntu-latest
     environment: release
     outputs:
@@ -135,6 +135,34 @@ jobs:
             protocol/dist/*.whl
             protocol/dist/*.tar.gz
             protocol/dist/*.publish.attestation
+
+  admin-tools:
+    if: startsWith(inputs.tag || github.ref_name, 'admin-tools/')
+    runs-on: ubuntu-latest
+    environment: release
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - name: Check client release version
+        env:
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          [[ "$TAG" =~ ^admin-tools/v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test "$TAG" = "admin-tools/v$(jq -r .version mods/admin-tools/mod.json)"
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          cache-read-only: true
+      - run: ./gradlew :mods:admin-tools:check :mods:admin-tools:releaseJar -Prelease
+      - uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ inputs.tag || github.ref_name }}
+          fail_on_unmatched_files: true
+          files: mods/admin-tools/build/libs/AdminTools.jar
 
   tilelogger-native:
     if: startsWith(inputs.tag || github.ref_name, 'tilelogger/')

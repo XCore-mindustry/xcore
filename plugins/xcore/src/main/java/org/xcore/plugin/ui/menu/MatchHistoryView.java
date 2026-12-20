@@ -13,16 +13,16 @@ import org.xcore.plugin.rating.view.LadderProgress;
 import org.xcore.plugin.rating.view.MatchPresenter;
 import org.xcore.plugin.rating.view.MatchPresenters;
 import org.xcore.plugin.session.Session;
-import org.xcore.plugin.ui.kit.Accent;
-import org.xcore.plugin.ui.kit.Kit;
-import org.xcore.plugin.ui.kit.Screen;
-import org.xcore.plugin.ui.kit.TextWidth;
 import org.xcore.plugin.ui.kit.Texts;
 import org.xcore.plugin.ui.menu.MatchHistoryUiController.LadderTab;
 import org.xcore.plugin.ui.menu.MatchHistoryUiController.Model;
 import org.xcore.ui.Text;
 import org.xcore.ui.Ui;
 import org.xcore.ui.VNode;
+import org.xcore.ui.kit.Accent;
+import org.xcore.ui.kit.Kit;
+import org.xcore.ui.kit.Screen;
+import org.xcore.ui.kit.TextWidth;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -37,7 +37,6 @@ import java.util.Map;
 import java.util.Objects;
 
 import static com.ospx.flubundle.Bundle.args;
-import static org.xcore.plugin.ui.kit.Kit.GAP;
 import static org.xcore.plugin.ui.kit.Texts.locale;
 import static org.xcore.plugin.ui.kit.Texts.t;
 import static org.xcore.plugin.ui.menu.MatchHistoryUiController.PARTICIPANTS_PER_PAGE;
@@ -45,6 +44,7 @@ import static org.xcore.plugin.ui.menu.MatchHistoryUiController.SLOT_LIST;
 import static org.xcore.plugin.ui.menu.MatchHistoryUiController.SLOT_PAGER;
 import static org.xcore.plugin.ui.menu.MatchHistoryUiController.participantPages;
 import static org.xcore.plugin.ui.menu.MatchHistoryUiController.participants;
+import static org.xcore.ui.kit.Kit.GAP;
 
 /**
  * The windows of the match history: the list of a ladder's matches with the owner's standing and

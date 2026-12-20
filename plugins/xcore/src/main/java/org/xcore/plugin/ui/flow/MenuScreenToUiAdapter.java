@@ -2,14 +2,14 @@ package org.xcore.plugin.ui.flow;
 
 import mindustry.gen.Iconc;
 import mindustry.ui.builder.UiBuilder.NodeBuilder;
-import org.xcore.plugin.ui.kit.Accent;
-import org.xcore.plugin.ui.kit.Kit;
-import org.xcore.plugin.ui.kit.Screen;
-import org.xcore.plugin.ui.kit.TextWidth;
 import org.xcore.ui.LocalizerResolver;
 import org.xcore.ui.Ui;
 import org.xcore.ui.VNode;
 import org.xcore.ui.VNodeCompiler;
+import org.xcore.ui.kit.Accent;
+import org.xcore.ui.kit.Kit;
+import org.xcore.ui.kit.Screen;
+import org.xcore.ui.kit.TextWidth;
 
 import java.util.ArrayList;
 import java.util.List;

@@ -57,6 +57,7 @@ dependencies {
     implementation(project(":libs:flubundle"))
     implementation(project(":libs:msav"))
     implementation(project(":libs:xcore-ui"))
+    implementation(project(":libs:xcore-ui-kit"))
     implementation(project(":libs:cloud-mindustry:lib"))
     implementation(libs.mongodb.sync)
     implementation(libs.mongodb.reactive)

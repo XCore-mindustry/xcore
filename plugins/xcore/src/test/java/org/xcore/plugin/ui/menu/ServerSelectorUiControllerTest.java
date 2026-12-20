@@ -15,12 +15,12 @@ import org.xcore.plugin.service.ServerRegistryService.Category;
 import org.xcore.plugin.session.Session;
 import org.xcore.plugin.session.SessionFixture;
 import org.xcore.plugin.ui.kit.LayoutAssert;
-import org.xcore.plugin.ui.kit.Screen;
 import org.xcore.testkit.fixtures.HeadlessWorld;
 import org.xcore.testkit.fixtures.MockNetConnection;
 import org.xcore.testkit.fixtures.MockPlayer;
 import org.xcore.testkit.fixtures.junit.WithHeadlessWorld;
 import org.xcore.ui.VNode;
+import org.xcore.ui.kit.Screen;
 import org.xcore.ui.runtime.ControllerContext;
 import org.xcore.ui.runtime.UpdateResult;
 

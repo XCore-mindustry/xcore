@@ -8,11 +8,11 @@ import org.xcore.plugin.rating.view.LadderViews;
 import org.xcore.plugin.rating.view.SeasonCard;
 import org.xcore.plugin.rating.view.SeasonOverview;
 import org.xcore.plugin.session.Session;
-import org.xcore.plugin.ui.kit.Accent;
-import org.xcore.plugin.ui.kit.Kit;
-import org.xcore.plugin.ui.kit.Screen;
 import org.xcore.ui.Ui;
 import org.xcore.ui.VNode;
+import org.xcore.ui.kit.Accent;
+import org.xcore.ui.kit.Kit;
+import org.xcore.ui.kit.Screen;
 import org.xcore.ui.runtime.ActionRouter;
 import org.xcore.ui.runtime.ControllerContext;
 import org.xcore.ui.runtime.UiController;
@@ -22,9 +22,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
 
-import static org.xcore.plugin.ui.kit.Kit.GAP;
 import static org.xcore.plugin.ui.kit.Texts.locale;
 import static org.xcore.plugin.ui.kit.Texts.t;
+import static org.xcore.ui.kit.Kit.GAP;
 
 /**
  * The {@code /season} dialog: one card per rating ladder with its current season, the time it

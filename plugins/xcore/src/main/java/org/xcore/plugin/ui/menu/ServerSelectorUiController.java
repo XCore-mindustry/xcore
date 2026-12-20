@@ -7,12 +7,12 @@ import org.xcore.plugin.service.ServerRegistryService.Category;
 import org.xcore.plugin.service.ServerRegistryService.ServerStatus;
 import org.xcore.plugin.service.ServerTransferService;
 import org.xcore.plugin.session.Session;
-import org.xcore.plugin.ui.kit.Accent;
-import org.xcore.plugin.ui.kit.Kit;
-import org.xcore.plugin.ui.kit.Screen;
-import org.xcore.plugin.ui.kit.TextWidth;
 import org.xcore.ui.Ui;
 import org.xcore.ui.VNode;
+import org.xcore.ui.kit.Accent;
+import org.xcore.ui.kit.Kit;
+import org.xcore.ui.kit.Screen;
+import org.xcore.ui.kit.TextWidth;
 import org.xcore.ui.runtime.ActionRouter;
 import org.xcore.ui.runtime.ControllerContext;
 import org.xcore.ui.runtime.UiController;
@@ -23,8 +23,8 @@ import java.util.List;
 import java.util.Locale;
 
 import static com.ospx.flubundle.Bundle.args;
-import static org.xcore.plugin.ui.kit.Kit.GAP;
 import static org.xcore.plugin.ui.kit.Texts.t;
+import static org.xcore.ui.kit.Kit.GAP;
 
 /**
  * The server browser ({@code /servers}, {@code /hub}, {@code /play}): a tab per kind of server and

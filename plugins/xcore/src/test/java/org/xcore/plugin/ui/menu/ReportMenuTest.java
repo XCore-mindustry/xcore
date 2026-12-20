@@ -15,11 +15,11 @@ import org.xcore.plugin.concurrent.GameThread;
 import org.xcore.plugin.model.PlayerPids;
 import org.xcore.plugin.permission.RolesWorld;
 import org.xcore.plugin.ui.kit.LayoutAssert;
-import org.xcore.plugin.ui.kit.Screen;
 import org.xcore.ui.VField;
 import org.xcore.ui.VNodes;
 import org.xcore.ui.VButton;
-import org.xcore.plugin.ui.kit.Kit;
+import org.xcore.ui.kit.Kit;
+import org.xcore.ui.kit.Screen;
 
 import java.time.Instant;
 import java.util.ArrayList;

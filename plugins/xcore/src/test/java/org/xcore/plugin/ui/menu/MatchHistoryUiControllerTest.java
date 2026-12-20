@@ -35,8 +35,8 @@ import org.xcore.plugin.session.Session;
 import org.xcore.plugin.session.SessionService;
 import org.xcore.plugin.ui.MenuService;
 import org.xcore.plugin.ui.kit.LayoutAssert;
-import org.xcore.plugin.ui.kit.Screen;
 import org.xcore.ui.VNode;
+import org.xcore.ui.kit.Screen;
 import org.xcore.ui.runtime.EffectRunner;
 import org.xcore.ui.runtime.UpdateResult;
 

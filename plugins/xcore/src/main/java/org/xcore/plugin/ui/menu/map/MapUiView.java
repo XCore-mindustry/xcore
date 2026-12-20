@@ -9,30 +9,30 @@ import org.jspecify.annotations.Nullable;
 import org.xcore.plugin.model.MapDiscordUpload;
 import org.xcore.plugin.service.map.MapCatalogService;
 import org.xcore.plugin.session.Session;
-import org.xcore.plugin.ui.kit.Accent;
-import org.xcore.plugin.ui.kit.Kit;
-import org.xcore.plugin.ui.kit.Screen;
-import org.xcore.plugin.ui.kit.TextWidth;
 import org.xcore.ui.Text;
 import org.xcore.ui.Ui;
 import org.xcore.ui.VImage;
 import org.xcore.ui.VNode;
+import org.xcore.ui.kit.Accent;
+import org.xcore.ui.kit.Kit;
+import org.xcore.ui.kit.Screen;
+import org.xcore.ui.kit.TextWidth;
 
 import java.util.ArrayList;
 import java.util.List;
 
 import static com.ospx.flubundle.Bundle.args;
-import static org.xcore.plugin.ui.kit.Kit.FIELD_HEIGHT;
-import static org.xcore.plugin.ui.kit.Kit.GAP;
-import static org.xcore.plugin.ui.kit.Kit.GLYPH_BUTTON;
-import static org.xcore.plugin.ui.kit.Kit.MARGIN;
-import static org.xcore.plugin.ui.kit.Kit.PAD;
-import static org.xcore.plugin.ui.kit.Kit.TAB_GAP;
 import static org.xcore.plugin.ui.kit.Texts.t;
 import static org.xcore.plugin.ui.menu.map.MapUiController.SLOT_MAP_TABLE;
 import static org.xcore.plugin.ui.menu.map.MapUiController.SLOT_PREVIEW;
 import static org.xcore.plugin.ui.menu.map.MapUiController.SLOT_REPUTATION;
 import static org.xcore.plugin.ui.menu.map.MapUiController.SLOT_RTV;
+import static org.xcore.ui.kit.Kit.FIELD_HEIGHT;
+import static org.xcore.ui.kit.Kit.GAP;
+import static org.xcore.ui.kit.Kit.GLYPH_BUTTON;
+import static org.xcore.ui.kit.Kit.MARGIN;
+import static org.xcore.ui.kit.Kit.PAD;
+import static org.xcore.ui.kit.Kit.TAB_GAP;
 
 /**
  * The two screens of the maps menu: the list of the server's maps with a search above it, and

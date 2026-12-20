@@ -1,4 +1,4 @@
-package org.xcore.plugin.ui.kit;
+package org.xcore.ui.kit;
 
 /**
  * The colour of a topic: tabs, title bands and lines of one topic share it, so they read as one

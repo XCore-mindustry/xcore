@@ -1,7 +1,7 @@
 package org.xcore.plugin.ui.menu.event;
 
 import org.xcore.plugin.localization.Localization;
-import org.xcore.plugin.ui.kit.TextWidth;
+import org.xcore.ui.kit.TextWidth;
 
 import java.time.Clock;
 import java.time.Instant;

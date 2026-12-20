@@ -14,7 +14,6 @@ import org.xcore.plugin.service.EventEditorService.MapChoice;
 import org.xcore.plugin.service.EventEditorService.Problem;
 import org.xcore.plugin.service.EventEditorService.SaveResult;
 import org.xcore.plugin.session.Session;
-import org.xcore.plugin.ui.kit.Screen;
 import org.xcore.plugin.ui.menu.EventMenu;
 import org.xcore.plugin.ui.menu.event.EventUiEvent.EditorAction;
 import org.xcore.plugin.ui.menu.event.EventUiEvent.EditorInput;
@@ -24,6 +23,7 @@ import org.xcore.plugin.ui.menu.event.EventUiModel.Tab;
 import org.xcore.plugin.ui.menu.event.EventUiModel.TimeField;
 import org.xcore.plugin.ui.menu.event.EventUiModel.View;
 import org.xcore.plugin.ui.menu.event.EventUiModel.Viewer;
+import org.xcore.ui.kit.Screen;
 import org.xcore.ui.runtime.Dispatcher;
 import org.xcore.ui.runtime.UpdateResult;
 

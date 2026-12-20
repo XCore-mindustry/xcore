@@ -8,14 +8,14 @@ import org.xcore.plugin.service.ServerTransferService.Check;
 import org.xcore.plugin.session.Session;
 import org.xcore.plugin.social.friends.Notices;
 import org.xcore.plugin.social.presence.Visibility;
-import org.xcore.plugin.ui.kit.Accent;
-import org.xcore.plugin.ui.kit.Kit;
-import org.xcore.plugin.ui.kit.Screen;
-import org.xcore.plugin.ui.kit.TextWidth;
 import org.xcore.plugin.ui.menu.friends.FriendsModel.Request;
 import org.xcore.plugin.ui.menu.friends.FriendsModel.Tab;
 import org.xcore.ui.Ui;
 import org.xcore.ui.VNode;
+import org.xcore.ui.kit.Accent;
+import org.xcore.ui.kit.Kit;
+import org.xcore.ui.kit.Screen;
+import org.xcore.ui.kit.TextWidth;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -24,9 +24,9 @@ import java.util.Arrays;
 import java.util.List;
 
 import static com.ospx.flubundle.Bundle.args;
-import static org.xcore.plugin.ui.kit.Kit.GAP;
 import static org.xcore.plugin.ui.kit.Texts.locale;
 import static org.xcore.plugin.ui.kit.Texts.t;
+import static org.xcore.ui.kit.Kit.GAP;
 
 /**
  * Lays out the {@code /friends} dialog: a list of one column on every screen, since a row is a

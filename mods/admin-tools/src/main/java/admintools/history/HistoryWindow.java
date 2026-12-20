@@ -1,0 +1,19 @@
+package admintools.history;
+
+import admintools.client.ui.PanelHost;
+import arc.scene.ui.TextField;
+import arc.scene.ui.layout.Table;
+
+public final class HistoryWindow {
+    private HistoryWindow() {}
+
+    public static void install(Table content, Runnable hide, HistoryTransport transport) {
+        var panel = new PanelHost<>(content, hide, size -> new HistoryController(size, transport::more),
+                HistoryModel.initial(transport.snapshot()));
+        panel.gateway().onBuild(ui -> {
+            var search = (TextField) ui.find("history.search");
+            search.changed(() -> ui.session().dispatch(new HistoryController.Search(search.getText())));
+        });
+        transport.observe(() -> panel.post(() -> new HistoryController.Refresh(transport.snapshot())));
+    }
+}

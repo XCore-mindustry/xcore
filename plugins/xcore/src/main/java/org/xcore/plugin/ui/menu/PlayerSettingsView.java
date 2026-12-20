@@ -6,10 +6,6 @@ import org.xcore.plugin.localization.Localization;
 import org.xcore.plugin.model.enums.IdentityDisplayMode;
 import org.xcore.plugin.player.Badge;
 import org.xcore.plugin.session.Session;
-import org.xcore.plugin.ui.kit.Kit;
-import org.xcore.plugin.ui.kit.Kit.Option;
-import org.xcore.plugin.ui.kit.Screen;
-import org.xcore.plugin.ui.kit.TextWidth;
 import org.xcore.plugin.ui.menu.PlayerSettingsUiController.BadgesFilter;
 import org.xcore.plugin.ui.menu.PlayerSettingsUiController.LanguageOption;
 import org.xcore.plugin.ui.menu.PlayerSettingsUiController.Setting;
@@ -18,18 +14,16 @@ import org.xcore.plugin.ui.menu.PlayerSettingsUiController.Tab;
 import org.xcore.ui.Text;
 import org.xcore.ui.Ui;
 import org.xcore.ui.VNode;
+import org.xcore.ui.kit.Kit.Option;
+import org.xcore.ui.kit.Kit;
+import org.xcore.ui.kit.Screen;
+import org.xcore.ui.kit.TextWidth;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-import static org.xcore.plugin.ui.kit.Kit.BUTTON_HEIGHT;
-import static org.xcore.plugin.ui.kit.Kit.FIELD_HEIGHT;
-import static org.xcore.plugin.ui.kit.Kit.GAP;
-import static org.xcore.plugin.ui.kit.Kit.MARGIN;
-import static org.xcore.plugin.ui.kit.Kit.PAD;
-import static org.xcore.plugin.ui.kit.Kit.TAB_GAP;
 import static org.xcore.plugin.ui.kit.Texts.locale;
 import static org.xcore.plugin.ui.kit.Texts.t;
 import static org.xcore.plugin.ui.menu.PlayerSettingsUiController.AVAILABLE_LANGUAGES;
@@ -38,6 +32,12 @@ import static org.xcore.plugin.ui.menu.PlayerSettingsUiController.buildChatPrevi
 import static org.xcore.plugin.ui.menu.PlayerSettingsUiController.resolveLanguageDisplay;
 import static org.xcore.plugin.ui.menu.PlayerSettingsUiController.resolveTranslatorDisplay;
 import static org.xcore.plugin.ui.menu.PlayerSettingsUiController.symbolColorMode;
+import static org.xcore.ui.kit.Kit.BUTTON_HEIGHT;
+import static org.xcore.ui.kit.Kit.FIELD_HEIGHT;
+import static org.xcore.ui.kit.Kit.GAP;
+import static org.xcore.ui.kit.Kit.MARGIN;
+import static org.xcore.ui.kit.Kit.PAD;
+import static org.xcore.ui.kit.Kit.TAB_GAP;
 
 final class PlayerSettingsView {
     private static final float STATE_ICON = 24f;

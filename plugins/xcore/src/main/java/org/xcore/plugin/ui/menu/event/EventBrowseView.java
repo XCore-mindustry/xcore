@@ -11,10 +11,6 @@ import org.xcore.plugin.model.EventData;
 import org.xcore.plugin.model.MapData;
 import org.xcore.plugin.service.EventEditorService;
 import org.xcore.plugin.session.Session;
-import org.xcore.plugin.ui.kit.Accent;
-import org.xcore.plugin.ui.kit.Kit;
-import org.xcore.plugin.ui.kit.Screen;
-import org.xcore.plugin.ui.kit.TextWidth;
 import org.xcore.plugin.ui.menu.event.EventUiModel.Catalog;
 import org.xcore.plugin.ui.menu.event.EventUiModel.Confirm;
 import org.xcore.plugin.ui.menu.event.EventUiModel.Details;
@@ -25,6 +21,10 @@ import org.xcore.ui.Text;
 import org.xcore.ui.Ui;
 import org.xcore.ui.VImage;
 import org.xcore.ui.VNode;
+import org.xcore.ui.kit.Accent;
+import org.xcore.ui.kit.Kit;
+import org.xcore.ui.kit.Screen;
+import org.xcore.ui.kit.TextWidth;
 
 import java.time.Clock;
 import java.time.ZoneId;
@@ -32,7 +32,6 @@ import java.util.ArrayList;
 import java.util.List;
 
 import static com.ospx.flubundle.Bundle.args;
-import static org.xcore.plugin.ui.kit.Kit.GAP;
 import static org.xcore.plugin.ui.kit.Texts.locale;
 import static org.xcore.plugin.ui.kit.Texts.t;
 import static org.xcore.plugin.ui.menu.event.EventUiController.SLOT_LAUNCH;
@@ -41,6 +40,7 @@ import static org.xcore.plugin.ui.menu.event.EventUiController.SLOT_NOW;
 import static org.xcore.plugin.ui.menu.event.EventUiController.SLOT_PAGER;
 import static org.xcore.plugin.ui.menu.event.EventUiController.SLOT_PREVIEW;
 import static org.xcore.plugin.ui.menu.event.EventUiController.SLOT_RATING;
+import static org.xcore.ui.kit.Kit.GAP;
 
 /**
  * The screens of the events menu that show events: the list by tabs, with the event that runs

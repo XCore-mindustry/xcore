@@ -1,5 +1,6 @@
 package org.xcore.ui;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -9,6 +10,15 @@ import java.util.function.Predicate;
 public final class VNodes {
 
     private VNodes() {
+    }
+
+    /** Table entries also contain row breaks and cell defaults. */
+    static List<VNode> childrenOf(List<Object> entries) {
+        List<VNode> nodes = new ArrayList<>();
+        for (Object entry : entries) {
+            if (entry instanceof VNode node) nodes.add(node);
+        }
+        return List.copyOf(nodes);
     }
 
     /** Collects all nodes matching the predicate, pre-order. */

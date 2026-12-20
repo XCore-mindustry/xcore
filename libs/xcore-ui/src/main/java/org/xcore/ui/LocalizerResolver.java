@@ -308,7 +308,7 @@ public interface LocalizerResolver {
         /** The language of the first resolver: the others are its fallbacks. */
         @Override
         public Locale locale() {
-            return resolvers.getFirst().locale();
+            return resolvers.get(0).locale();
         }
 
         @Override

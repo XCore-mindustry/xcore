@@ -1,4 +1,4 @@
-package org.xcore.plugin.ui.kit;
+package org.xcore.ui.kit;
 
 import org.xcore.ui.VNode;
 import org.xcore.ui.responsive.Variants;

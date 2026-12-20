@@ -11,8 +11,8 @@ import org.xcore.plugin.gamemode.pvp.guide.MiniPvPModeFacts.Multiplier;
 import org.xcore.plugin.gamemode.pvp.guide.MiniPvPModeFacts.Rating;
 import org.xcore.plugin.gamemode.pvp.guide.MiniPvPModeFacts.TeamCount;
 import org.xcore.plugin.ui.kit.LayoutAssert;
-import org.xcore.plugin.ui.kit.Screen;
 import org.xcore.ui.VNode;
+import org.xcore.ui.kit.Screen;
 
 import java.util.List;
 

@@ -13,13 +13,13 @@ import org.xcore.plugin.permission.RolesWorld;
 import org.xcore.plugin.player.Badge;
 import org.xcore.plugin.session.Session;
 import org.xcore.plugin.ui.kit.LayoutAssert;
-import org.xcore.plugin.ui.kit.Screen;
 import org.xcore.plugin.ui.menu.PlayerProfileUiController.OnlinePlayerRow;
 import org.xcore.plugin.ui.menu.PlayerProfileUiController.ProfileModel;
 import org.xcore.plugin.ui.menu.PlayerProfileUiController.Tab;
 import org.xcore.ui.LocalizerResolver;
 import org.xcore.ui.VNode;
 import org.xcore.ui.VNodeCompiler;
+import org.xcore.ui.kit.Screen;
 
 import java.time.Instant;
 import java.util.List;

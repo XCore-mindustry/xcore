@@ -8,11 +8,11 @@ import org.xcore.plugin.gamemode.pvp.guide.MiniPvPModeFacts.ContentRef;
 import org.xcore.plugin.gamemode.pvp.guide.MiniPvPModeFacts.Multiplier;
 import org.xcore.plugin.gamemode.pvp.guide.MiniPvPModeFacts.Rating;
 import org.xcore.plugin.gamemode.pvp.guide.MiniPvPModeFacts.TeamCount;
-import org.xcore.plugin.ui.kit.Accent;
-import org.xcore.plugin.ui.kit.Kit;
-import org.xcore.plugin.ui.kit.Screen;
 import org.xcore.ui.Ui;
 import org.xcore.ui.VNode;
+import org.xcore.ui.kit.Accent;
+import org.xcore.ui.kit.Kit;
+import org.xcore.ui.kit.Screen;
 import org.xcore.ui.runtime.ControllerContext;
 import org.xcore.ui.runtime.RenderContext;
 import org.xcore.ui.runtime.UiController;
@@ -25,7 +25,7 @@ import java.util.Map;
 import java.util.StringJoiner;
 import java.util.stream.Collectors;
 
-import static org.xcore.plugin.ui.kit.Kit.GAP;
+import static org.xcore.ui.kit.Kit.GAP;
 
 /**
  * The MiniPvP guide: the round as it stands, the rules this server plays by and how a round is

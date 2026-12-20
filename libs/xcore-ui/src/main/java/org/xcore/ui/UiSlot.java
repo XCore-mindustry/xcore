@@ -23,10 +23,6 @@ final class UiSlot {
             VTable wrapper = new VTable(null, FILL, table.background(), table.margin(), table.wrap(), table.entries());
             return new VSlot(slotKey, table.layout(), List.of(wrapper));
         }
-        List<VNode> children = table.entries().stream()
-                .map(e -> e instanceof VNode n ? n : null)
-                .filter(java.util.Objects::nonNull)
-                .toList();
-        return new VSlot(slotKey, table.layout(), children);
+        return new VSlot(slotKey, table.layout(), table.children());
     }
 }

@@ -45,7 +45,9 @@ public final class FormSchema<Model> {
     }
 
     public List<String> fieldIds() {
-        return bindings.stream().map(Binding::fieldId).toList();
+        List<String> ids = new ArrayList<>(bindings.size());
+        for (var binding : bindings) ids.add(binding.fieldId());
+        return List.copyOf(ids);
     }
 
     /** Decodes, validates and applies all bound fields. Atomic: on error, the model is returned untouched. */
