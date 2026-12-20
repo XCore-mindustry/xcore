@@ -6,6 +6,8 @@ import admintools.auth.AuthWindow;
 import admintools.ban.BanManager;
 import admintools.ban.BanTransport;
 import admintools.client.ClientSession;
+import admintools.client.Servers;
+import admintools.client.Updater;
 import admintools.client.input.ChatGuard;
 import admintools.history.HistoryNetwork;
 import admintools.input.FreeCamController;
@@ -34,6 +36,9 @@ public class AdminTools extends Mod {
 
         Vars.netClient.addPacketHandler("adm_mod_begin", ignored -> connection.begin());
         Vars.netClient.addPacketHandler("give_ban_data", bans::receive);
+        Vars.netClient.addPacketHandler("adm_servers", list -> {
+            if (connection.trusted()) Servers.remember(list, connection.host());
+        });
         AuthNetwork.install(connection, auth);
         var history = HistoryNetwork.install();
         FreeCamController.get().init();
@@ -61,7 +66,7 @@ public class AdminTools extends Mod {
             var ui = new UIController(login, history);
             installChatGuard(login);
             settings(ui, auth, login);
-            development(ui);
+            if (!development(ui)) Updater.check(Vars.mods.getMod(AdminTools.class));
         });
     }
 
@@ -112,9 +117,10 @@ public class AdminTools extends Mod {
         });
     }
 
-    private static void development(UIController ui) {
+    /** Starts the developer harness when a run asks for it; such runs never update themselves. */
+    private static boolean development(UIController ui) {
         if (System.getProperty("admintools.screen") == null && System.getProperty("admintools.dev") == null
-                && System.getProperty("admintools.screenshot") == null) return;
+                && System.getProperty("admintools.screenshot") == null) return false;
         try {
             Class.forName("admintools.dev.DevHarness").getMethod("init", UIController.class).invoke(null, ui);
         } catch (ClassNotFoundException release) {
@@ -122,5 +128,6 @@ public class AdminTools extends Mod {
         } catch (ReflectiveOperationException error) {
             throw new IllegalStateException("AdminTools developer harness failed", error);
         }
+        return true;
     }
 }

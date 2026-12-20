@@ -108,15 +108,27 @@ class ServerRegistryServiceTest {
         ServerRegistryService service = new ServerRegistryService(config, network);
 
         service.handleHeartbeat(new ServerHeartbeatV1(
-                "mini-attack", 1L, 5, 20, "v160", "play.xcore.top", 7003, null, null, null, null, null
+                "mini-attack", 1L, 5, 20, "v160", "203.0.113.7", 7003, null, null, null, null, null
         ));
         service.handleHeartbeat(new ServerHeartbeatV1(
-                "siege", 2L, 8, 20, "v160", "play.xcore.top", 7007, null, null, null, null, null
+                "siege", 2L, 8, 20, "v160", "203.0.113.7", 7007, null, null, null, null, null
         ));
 
         assertThat(service.findServer("mini-attack")).isPresent();
         assertThat(service.findServer("MINI-ATTACK")).isPresent();
         assertThat(service.findServer("[green]The[] [blue]Siege[]")).isPresent();
         assertThat(service.findServer("unknown-server-xyz")).isEmpty();
+    }
+
+    @Test
+    @DisplayName("A server whose heartbeat has no address is not offered, since nobody could be sent there")
+    void handleHeartbeat_withoutHostIsHidden() {
+        ServerRegistryService service = new ServerRegistryService(createConfig("mini-pvp"), mock(NetworkService.class));
+
+        service.handleHeartbeat(new ServerHeartbeatV1("mini-surv", 1L, 5, 20, "v160", null, 7002, null, null, null, null, null));
+        service.handleHeartbeat(new ServerHeartbeatV1("siege", 2L, 5, 20, "v160", " ", 7007, null, null, null, null, null));
+
+        assertThat(service.findServer("mini-surv")).isEmpty();
+        assertThat(service.findServer("siege")).isEmpty();
     }
 }

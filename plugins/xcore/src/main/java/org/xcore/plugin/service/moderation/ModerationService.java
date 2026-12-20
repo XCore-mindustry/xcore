@@ -310,8 +310,11 @@ public class ModerationService {
 
     /** Records a kick the caller has already done; a kick has no stored state besides this row. */
     public void recordKick(String uuid, int pid, String playerName, ModerationActor actor) {
-        storage(() -> appendAudit(AuditAction.KICK, auditTarget(uuid, PlayerPids.orNull(pid), playerName, null),
-                actor, null, auditDetails(null, null))).exceptionally(error -> {
+        storage(() -> {
+            postAuditEvent(appendAudit(AuditAction.KICK, auditTarget(uuid, PlayerPids.orNull(pid), playerName, null),
+                    actor, null, auditDetails(null, null)));
+            return null;
+        }).exceptionally(error -> {
             Log.err("Kick audit for " + uuid + " failed", error);
             return null;
         });

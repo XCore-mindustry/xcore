@@ -1,6 +1,7 @@
 package tilelogger.event;
 
 import arc.func.Cons;
+import arc.func.Intf;
 import arc.util.Log;
 import com.ospx.flubundle.Args;
 import com.ospx.flubundle.mindustry.Messenger;
@@ -23,7 +24,7 @@ public class TileLoggerEventHandler {
     private final TileLoggerService service;
     private final Messenger messenger;
     private final EventSubscriptions subscriptions = new EventSubscriptions();
-    private Cons<Player> previousOnKick, onKick;
+    private Intf<Player> previousOnKick, onKick;
     private volatile boolean stopped;
     @Inject
     public TileLoggerEventHandler(TileLoggerService service, Messenger messenger) {
@@ -44,13 +45,14 @@ public class TileLoggerEventHandler {
         previousOnKick = VoteKick.onKick;
         onKick = player -> {
             if (stopped)
-                return;
+                return -1;
             // Identity is already known. Never resolve a vote target through synchronous storage.
             try {
-                service.rollback(null, new PlayerDescriptor(player.plainName(), player.uuid(), -1), -1, -180,
+                return service.rollback(null, new PlayerDescriptor(player.plainName(), player.uuid(), -1), -1, -180,
                         new Rect(0, 0, Vars.world.width() - 1, Vars.world.height() - 1));
             } catch (RuntimeException error) {
                 Log.err("[TileLogger] Vote rollback failed", error);
+                return -1;
             }
         };
         VoteKick.setOnKick(onKick);

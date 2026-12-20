@@ -1,6 +1,6 @@
 package org.xcore.plugin.vote;
 
-import arc.func.Cons;
+import arc.func.Intf;
 import org.xcore.plugin.common.PLog;
 import com.ospx.flubundle.Bundle;
 import io.avaje.inject.AssistFactory;
@@ -33,7 +33,8 @@ import static com.ospx.flubundle.Bundle.args;
 @AssistFactory(VoteKickFactory.class)
 public class VoteKick extends VoteSession {
 
-    public static Cons<Player> onKick = (player) -> {};
+    /** Rolls the kicked player back and returns how many blocks it restored, or -1 if nothing ran. */
+    public static Intf<Player> onKick = player -> -1;
 
     public final Player starter;
     public final Player target;
@@ -73,7 +74,7 @@ public class VoteKick extends VoteSession {
         this.targetData = dataOf(target);
     }
 
-    public static void setOnKick(Cons<Player> onKick) {
+    public static void setOnKick(Intf<Player> onKick) {
         if (onKick == null) return;
         VoteKick.onKick = onKick;
     }
@@ -114,7 +115,7 @@ public class VoteKick extends VoteSession {
         network.post(new ServerActionV1(stripColors(message), config.server.name));
     }
 
-    private ModerationVoteKickCreatedV1 buildVoteKickEvent() {
+    private ModerationVoteKickCreatedV1 buildVoteKickEvent(int rolledBack) {
         var votesFor = new ArrayList<VoteKickParticipantV1>();
         var votesAgainst = new ArrayList<VoteKickParticipantV1>();
 
@@ -143,6 +144,7 @@ public class VoteKick extends VoteSession {
                 reason,
                 List.copyOf(votesFor),
                 List.copyOf(votesAgainst),
+                rolledBack < 0 ? null : rolledBack,
                 config.server.name,
                 Instant.now()
         );
@@ -214,10 +216,10 @@ public class VoteKick extends VoteSession {
         sessionService.broadcast(messageKey, bundleArgs);
         target.kick(Packets.KickReason.vote, (long) secretsConfig.moderation.votekick.banDurationMinutes * 60 * 1000);
 
-        network.post(buildVoteKickEvent());
+        int rolledBack = onKick.get(target);
+        network.post(buildVoteKickEvent(rolledBack));
         network.post(new ServerActionV1(
                 stripColors(systemLocal.format(messageKey, bundleArgs)), config.server.name));
-        onKick.get(target);
     }
 
     @Override

@@ -9,6 +9,7 @@ import admintools.history.HistoryWire;
 import admintools.input.FreeCamController;
 import admintools.ui.components.ToastManager;
 import arc.Core;
+import arc.scene.Element;
 import arc.Events;
 import arc.files.Fi;
 import arc.input.KeyCode;
@@ -139,6 +140,22 @@ public class DevHarness {
                 ui.portalWindow.clampToBounds();
                 ui.portalWindow.toggleCollapse();
             }
+            case "history_detail" -> {
+                mockHistoryData();
+                ui.historyWindow.show();
+                ui.historyWindow.setSize(460f, 620f);
+                ui.historyWindow.setPosition(40f, 40f);
+                ui.historyWindow.clampToBounds();
+                // Rows are built on the next frames; open the second one, whose author has a PID.
+                Time.runTask(60f, () -> {
+                    var rows = new arc.struct.Seq<Element>();
+                    ui.historyWindow.forEach(element -> {
+                        if (element instanceof arc.scene.ui.Button button
+                                && button.getStyle() == mindustry.ui.Styles.flatt) rows.add(button);
+                    });
+                    if (rows.size > 1) rows.get(1).fireClick();
+                });
+            }
             case "history_empty" -> {
                 ui.historyWindow.show();
                 ui.historyWindow.setPosition(40f, 120f);
@@ -146,7 +163,12 @@ public class DevHarness {
             }
             case "ban" -> new BanManager(new BanTransport(() -> true,
                     (packet, payload) -> Log.info("[DevHarness] @", packet), command -> {}))
-                    .receive("{\"name\":\"Griefer_Target\",\"pid\":42}");
+                    .receive("{\"name\":\"Griefer_Target\",\"pid\":42,\"history\":["
+                            + "{\"action\":\"BAN\",\"reason\":\"Griefing the core with plastanium conveyors\","
+                            + "\"admin\":\"[scarlet]Moderator\",\"duration\":604800000,\"at\":1765000000000},"
+                            + "{\"action\":\"KICK\",\"reason\":\"Not Specified\",\"admin\":\"Helper\",\"at\":1764000000000},"
+                            + "{\"action\":\"MUTE\",\"reason\":\"Spam\",\"admin\":\"Admin\",\"duration\":3600000,"
+                            + "\"at\":1763000000000}]}");
             case "auth", "auth_code", "auth_offline", "auth_wait", "auth_new", "auth_link", "auth_admin",
                     "auth_no_role", "auth_pending", "auth_error" -> AuthScenes.show(screen);
             case "dock_collapsed" -> {
@@ -185,7 +207,7 @@ public class DevHarness {
         var entries = new HistoryEntry[12];
         for (int i = 0; i < entries.length; i++) {
             var entry = entries[i] = new HistoryEntry();
-            entry.name = players[i % 3];
+            entry.name = players[i % 3] + (i % 3 == 2 ? "" : " [[gray]#[[white]" + (100 + i % 3));
             entry.action = actions[i % 3];
             entry.action_kind = kinds[i % 3];
             entry.block = 1 + i % 4;

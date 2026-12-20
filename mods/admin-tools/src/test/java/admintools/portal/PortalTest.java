@@ -21,10 +21,11 @@ import static org.junit.jupiter.api.Assertions.*;
 final class PortalTest implements UiSession.DeliveryGateway, ControllerContext {
     private final Map<Integer, Consumer<Server>> found = new HashMap<>();
     private final Map<Integer, Runnable> failed = new HashMap<>();
-    private final PortalDiscovery discovery = new PortalDiscovery((port, ok, error) -> {
-        found.put(port, ok);
-        failed.put(port, error);
-    });
+    private final PortalDiscovery discovery = new PortalDiscovery((address, ok, error) -> {
+        found.put(address.port(), ok);
+        failed.put(address.port(), error);
+    }, () -> java.util.stream.IntStream.rangeClosed(7000, 7025)
+            .mapToObj(port -> new admintools.client.Servers.Address("host", port)).toList());
     private final List<Integer> connected = new ArrayList<>();
     private PanelSize size = new PanelSize(460f, 340f);
     private final UiSession<PortalDiscovery.Snapshot, PortalController.Event> session = UiSession.start(
@@ -101,6 +102,7 @@ final class PortalTest implements UiSession.DeliveryGateway, ControllerContext {
         session.handle(new MenuResult("portal.connect.7999"));
         session.handle(new MenuResult("portal.connect.x"));
         assertEquals(List.of(7010), connected);
+        assertEquals(new admintools.client.Servers.Address("host", 7010), discovery.address(7010));
     }
 
     @Test

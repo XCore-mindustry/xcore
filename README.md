@@ -133,6 +133,7 @@ Every component has its own version. To release one, bump the version, merge, an
 |---|---|---|
 | XCore | `plugins/xcore/build.gradle.kts` | `xcore/vX.Y.Z` |
 | TileLogger | `plugins/tilelogger/plugin.json` | `tilelogger/vX.Y.Z` |
+| AdminTools | `mods/admin-tools/mod.json` | `admin-tools/vX.Y.Z` |
 | FluBundle | `libs/flubundle/build.gradle` | `flubundle/vX.Y.Z` |
 | cloud-mindustry | `libs/cloud-mindustry/build.gradle.kts` | `cloud-mindustry/vX.Y.Z` |
 | xcore-ui | `libs/xcore-ui/build.gradle.kts` | `xcore-ui/vX.Y.Z` |

@@ -1,6 +1,8 @@
 package admintools.history;
 
 import admintools.client.ui.PanelHost;
+import admintools.ui.components.ToastManager;
+import arc.Core;
 import arc.scene.ui.TextField;
 import arc.scene.ui.layout.Table;
 
@@ -8,7 +10,10 @@ public final class HistoryWindow {
     private HistoryWindow() {}
 
     public static void install(Table content, Runnable hide, HistoryTransport transport) {
-        var panel = new PanelHost<>(content, hide, size -> new HistoryController(size, transport::more),
+        var panel = new PanelHost<>(content, hide, size -> new HistoryController(size, transport::more, pid -> {
+                    Core.app.setClipboardText(String.valueOf(pid));
+                    ToastManager.info(Core.bundle.format("admintools.history.copied", pid));
+                }),
                 HistoryModel.initial(transport.snapshot()));
         panel.gateway().onBuild(ui -> {
             var search = (TextField) ui.find("history.search");

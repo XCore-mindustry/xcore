@@ -101,6 +101,7 @@ class RedisRoutesTest {
                         "griefing",
                         List.of(org.xcore.plugin.service.network.ModerationProtocolMapper.toVoteKickParticipant("starter", 7, "123")),
                         List.of(),
+                        null,
                         "mini-pvp",
                         Instant.parse("2026-04-26T00:00:02Z")
                 ),

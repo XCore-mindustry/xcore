@@ -4,6 +4,7 @@ import mindustry.gen.Iconc;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.xcore.ui.VButton;
+import org.xcore.ui.VButtonTable;
 import org.xcore.ui.VNode;
 import org.xcore.ui.VNodes;
 import org.xcore.ui.runtime.SlotKey;
@@ -130,6 +131,14 @@ class KitTest {
         assertThat(accent.color()).isEqualTo("ff5555");
         assertThat(accent.band()).isEqualTo("4f2626");
         assertThat(Accent.of("not a colour")).isEqualTo(Accent.GRAY);
+    }
+
+    @Test
+    @DisplayName("only a chosen row has a toggle style, so a pressed one does not stay outlined")
+    void row_isAToggleOnlyWhenChosen() {
+        assertThat(((VButtonTable) Kit.row("open", 300f, false, true, (row, inner) -> { })).style()).isEqualTo("flatt");
+        assertThat(((VButtonTable) Kit.row("open", 300f, true, true, (row, inner) -> { })).style())
+                .isEqualTo("flatTogglet");
     }
 
     private static List<Float> buttonWidths(VNode node) {

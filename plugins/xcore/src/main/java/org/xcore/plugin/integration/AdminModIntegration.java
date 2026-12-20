@@ -17,6 +17,7 @@ import org.xcore.protocol.packet.auth.AuthTokenLoginPacket;
 import org.xcore.protocol.packet.auth.DiscordLinkInfoPacket;
 import org.xcore.plugin.service.AdminAuthService;
 import org.xcore.plugin.service.DiscordLinkService;
+import org.xcore.plugin.service.ServerRegistryService;
 import org.xcore.plugin.service.moderation.ModerationActor;
 import org.xcore.plugin.service.moderation.ModerationService;
 import org.xcore.plugin.ui.menu.DiscordMenu;
@@ -48,6 +49,7 @@ public class AdminModIntegration {
     private final Async async;
     private final PermissionService permissions;
     private final TargetHierarchy hierarchy;
+    private final ServerRegistryService servers;
     private final ObjectSet<String> pendingVanillaBanUuids = new ObjectSet<>();
 
     @Inject
@@ -60,7 +62,8 @@ public class AdminModIntegration {
                                @Named("raw") Gson rawGson,
                                Async async,
                                PermissionService permissions,
-                               TargetHierarchy hierarchy) {
+                               TargetHierarchy hierarchy,
+                               ServerRegistryService servers) {
         this.playerDataRepository = playerDataRepository;
         this.sessionService = sessionService;
         this.moderationService = moderationService;
@@ -71,6 +74,7 @@ public class AdminModIntegration {
         this.async = async;
         this.permissions = permissions;
         this.hierarchy = hierarchy;
+        this.servers = servers;
     }
 
     @PostConstruct
@@ -189,6 +193,7 @@ public class AdminModIntegration {
                 return;
             }
             data.adminModVersion = content;
+            Call.clientPacketReliable(player.con, "adm_servers", serverList(servers.snapshot()));
 
             // Push updated auth & discord link status to AdminTools client
             adminAuthService.pushStatus(player);
@@ -322,6 +327,15 @@ public class AdminModIntegration {
             }
             adminAuthService.logout(player, req != null ? req.token : null);
         });
+    }
+
+    /** The portal's servers as {@code host:port}; this server has an empty host, as the client knows its address. */
+    static String serverList(java.util.List<ServerRegistryService.ServerStatus> statuses) {
+        var list = new java.util.ArrayList<String>();
+        for (var status : statuses) {
+            list.add((status.isCurrent() ? "" : status.host()) + ":" + status.template().port());
+        }
+        return String.join(",", list);
     }
 
     private void replyToLogin(Player player, int requestId, AdminAuthService.AuthResult result) {

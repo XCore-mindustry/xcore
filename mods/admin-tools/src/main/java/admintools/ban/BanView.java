@@ -1,6 +1,7 @@
 package admintools.ban;
 
 import admintools.client.ui.LocalModal;
+import arc.util.Strings;
 import mindustry.gen.Iconc;
 import org.xcore.ui.Text;
 import org.xcore.ui.VNode;
@@ -10,11 +11,43 @@ import org.xcore.ui.kit.Screen;
 import org.xcore.ui.kit.TextWidth;
 import org.xcore.ui.runtime.RenderContext;
 
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.List;
+import java.util.Locale;
 
 final class BanView {
     private BanView() {}
+
+    /** The target's latest sanctions, so a repeat offence gets a longer term. */
+    private static VNode history(List<BanModel.Past> history, float width, RenderContext ctx) {
+        var date = new SimpleDateFormat("dd.MM.yy", Locale.ROOT);
+        return Kit.card(width, (card, inner) -> {
+            card.add(Kit.text(ctx.t("admintools.ban.history"), inner)).row();
+            for (var past : history) {
+                var line = new StringBuilder("[#" + Accent.RED.color() + "]" + ctx.t("admintools.ban.past." + past.action()) + "[]");
+                String span = span(past.duration(), ctx.t("admintools.ban.permanent"));
+                if (!span.isEmpty()) line.append(" ").append(span);
+                if (past.at() > 0) line.append("  [lightgray]").append(date.format(new Date(past.at()))).append("[]");
+                if (!past.admin().isEmpty()) line.append("  [lightgray]").append(TextWidth.escape(Strings.stripColors(past.admin()))).append("[]");
+                card.add(Kit.text(TextWidth.breakWords(line.toString(), inner), inner)).row();
+                if (!past.reason().isEmpty()) {
+                    String reason = "[lightgray]" + TextWidth.escape(past.reason().replace('\n', ' ')) + "[]";
+                    card.add(Kit.text(TextWidth.breakWords(reason, inner), inner)).row();
+                }
+            }
+        });
+    }
+
+    /** A term as the ban form writes one: 30m, 12h, 7d; ten years or more is permanent. */
+    static String span(Long millis, String permanent) {
+        if (millis == null || millis <= 0) return "";
+        long minutes = millis / 60_000;
+        if (minutes >= 3650L * 1440) return permanent;
+        if (minutes >= 1440) return minutes / 1440 + "d";
+        return minutes >= 60 ? minutes / 60 + "h" : minutes + "m";
+    }
 
     static VNode render(BanModel model, Screen screen, RenderContext ctx) {
         float width = screen.width();
@@ -28,6 +61,7 @@ final class BanView {
                     if (!name.isEmpty()) card.add(Kit.text(TextWidth.breakWords("[white]" + name + "[]", inner), inner)).row();
                     card.add(Kit.text("[lightgray]PID [white]" + model.target().pid(), inner));
                 })).row();
+                if (!model.target().history().isEmpty()) body.add(history(model.target().history(), width, ctx)).row();
                 body.add(Kit.card(width, (card, inner) -> {
                     card.add(Kit.text(ctx.t("admintools.ban.reason"), inner)).row();
                     card.slot(BanController.REASONS, slot -> {

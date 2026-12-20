@@ -34,6 +34,10 @@
         "$ref": "urn:xcore:protocol:shared:types:vote-kick-participant:v1"
       }
     },
+    "rolledBack": {
+      "type": "integer",
+      "minimum": 0
+    },
     "server": {
       "type": "string",
       "minLength": 1

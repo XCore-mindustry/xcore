@@ -4,7 +4,7 @@
 
 ## Overview
 
-- **Protocol Version:** 0.22.0
+- **Protocol Version:** 0.23.0
 - **Message Families:** 11
 - **Total Messages:** 80
 - **Total Routes:** 58
@@ -151,7 +151,7 @@
 | `ModerationKickBannedCommandV1` | `urn:xcore:protocol:messages:moderation:moderation.kick-banned.command:v1` | required: messageType, messageVersion, target, server; optional: requestedAt |
 | `ModerationMuteCreatedV1` | `urn:xcore:protocol:messages:moderation:moderation.mute.created:v1` | required: messageType, messageVersion, target, actor, reason; optional: expiration, server, occurredAt |
 | `ModerationPardonCommandV1` | `urn:xcore:protocol:messages:moderation:moderation.pardon.command:v1` | required: messageType, messageVersion, target, server; optional: requestedAt |
-| `ModerationVoteKickCreatedV1` | `urn:xcore:protocol:messages:moderation:moderation.vote-kick.created:v1` | required: messageType, messageVersion, target, actor, reason; optional: votesFor, votesAgainst, server, occurredAt |
+| `ModerationVoteKickCreatedV1` | `urn:xcore:protocol:messages:moderation:moderation.vote-kick.created:v1` | required: messageType, messageVersion, target, actor, reason; optional: votesFor, votesAgainst, rolledBack, server, occurredAt |
 
 ## Telemetry Messages
 

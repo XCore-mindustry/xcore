@@ -4,6 +4,7 @@ from xcore_protocol.generated import (
     ChatGlobalV1,
     ChatMessageV1,
     DiscordLinkStatusChangedV1,
+    ModerationAuditAppendedV1,
     ModerationBanCreatedV1,
     ModerationMuteCreatedV1,
     ModerationVoteKickCreatedV1,
@@ -22,6 +23,7 @@ parse_server_action_payload = ServerActionV1.from_payload
 parse_ban_payload = ModerationBanCreatedV1.from_payload
 parse_mute_payload = ModerationMuteCreatedV1.from_payload
 parse_vote_kick_payload = ModerationVoteKickCreatedV1.from_payload
+parse_audit_payload = ModerationAuditAppendedV1.from_payload
 parse_global_chat_payload = ChatGlobalV1.from_payload
 parse_discord_link_status_payload = DiscordLinkStatusChangedV1.from_payload
 parse_season_started_payload = RatingSeasonStartedV1.from_payload
@@ -34,6 +36,7 @@ __all__ = [
     "ChatGlobalV1",
     "ChatMessageV1",
     "DiscordLinkStatusChangedV1",
+    "ModerationAuditAppendedV1",
     "ModerationBanCreatedV1",
     "ModerationMuteCreatedV1",
     "ModerationVoteKickCreatedV1",
@@ -44,6 +47,7 @@ __all__ = [
     "RatingSeasonStartedV1",
     "ServerActionV1",
     "ServerHeartbeatV1",
+    "parse_audit_payload",
     "parse_ban_payload",
     "parse_chat_message_payload",
     "parse_discord_link_status_payload",

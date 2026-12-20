@@ -1,5 +1,8 @@
 package admintools.client;
 
+import arc.Core;
+import arc.mock.MockSettings;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -13,6 +16,11 @@ class ClientSessionTest {
     private boolean online = true;
     private final ClientSession session = new ClientSession("2.2", () -> online,
             (name, value) -> sent.add(name + "=" + value), queued::add);
+
+    @BeforeEach
+    void settings() {
+        Core.settings = new MockSettings();
+    }
 
     @Test
     void versionAlwaysPrecedesPostHandshakeHelloIncludingWorldLoadedFirst() {
@@ -50,14 +58,45 @@ class ClientSessionTest {
 
     @Test
     void onlyPortalAddressesCanReceiveSavedCredentials() {
-        session.connect("play.xcore.top", 7000);
+        session.connect(ClientSession.HOST, 7000);
         session.begin();
         assertTrue(session.trusted());
+        // Older clients trusted this name, but XCore never owned the domain.
+        session.connect("play.xcore.top", 7000);
+        session.begin();
+        assertFalse(session.trusted());
         session.connect("play.xcore.top.invalid", 7001);
         session.begin();
         assertFalse(session.trusted());
         session.connect(ClientSession.HOST, 7026);
         session.begin();
         assertFalse(session.trusted());
+    }
+
+    @Test
+    void aListFromAJustRestartedServerDoesNotHideTheOthers() {
+        mindustry.Vars.defaultServers.add(new mindustry.net.ServerGroup("XCore", new String[]{"1.1.1.1:7001", "1.1.1.1:7002"}));
+        try {
+            Servers.remember(":7001", "1.1.1.1");
+            assertEquals(List.of(new Servers.Address("1.1.1.1", 7001), new Servers.Address("1.1.1.1", 7002)), Servers.portal());
+        } finally {
+            mindustry.Vars.defaultServers.clear();
+        }
+    }
+
+    @Test
+    void aServerListFromXcoreMovesTrustToTheNewHost() {
+        session.connect("5.6.7.8", 7001);
+        session.begin();
+        assertFalse(session.trusted());
+        Servers.remember(":7001,5.6.7.8:7002,bad,:x", "5.6.7.8");
+        assertEquals(List.of(new Servers.Address("5.6.7.8", 7001), new Servers.Address("5.6.7.8", 7002)), Servers.portal());
+        session.connect("5.6.7.8", 7001);
+        session.begin();
+        assertTrue(session.trusted());
+        // The fixed host stays trusted for clients that come back after a long time.
+        session.connect(ClientSession.HOST, 7003);
+        session.begin();
+        assertTrue(session.trusted());
     }
 }

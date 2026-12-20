@@ -655,10 +655,11 @@ public class TileLoggerService {
             return Check.UNRESTORABLE;
         }
     }
-    public void rollback(@Nullable Player caller, PlayerDescriptor target, int teams, long time, Rect rect) {
-        rollback(caller, target, teams, time, rect, false);
+    /** Returns how many positions it restored (for a preview, how many it would). */
+    public int rollback(@Nullable Player caller, PlayerDescriptor target, int teams, long time, Rect rect) {
+        return rollback(caller, target, teams, time, rect, false);
     }
-    public void rollback(@Nullable Player caller, PlayerDescriptor target, int teams, long time,
+    public int rollback(@Nullable Player caller, PlayerDescriptor target, int teams, long time,
             Rect requested, boolean preview) {
         requireWritable();
         Rect rect = checkedRect(requested);
@@ -758,6 +759,7 @@ public class TileLoggerService {
             Groups.player.each(p -> messenger.to(p).send(key, args));
             Log.info(bundle.format(bundle.getDefaultLocale(), key, args));
         }
+        return applied;
     }
     public void fill(@Nullable Player caller, @Nullable Team team, Block block, Rect requested) {
         requireWritable();

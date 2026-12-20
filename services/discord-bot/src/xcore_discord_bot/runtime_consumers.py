@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 
 from discord.abc import Messageable
 from redis.exceptions import RedisError
+from xcore_protocol.generated import ModerationAuditAppendedV1EntryType
 
 from .cases.model import CaseKind
 from .contracts import (
@@ -25,7 +26,12 @@ from .handlers_seasons import (
     on_season_rescheduled,
     on_season_started,
 )
-from .moderation_logs import post_ban_log, post_mute_log, post_vote_kick_log
+from .moderation_logs import (
+    post_ban_log,
+    post_kick_log,
+    post_mute_log,
+    post_vote_kick_log,
+)
 from .player_pids import NO_PID
 from .retry import retry_reconnect_bus
 from .utils.mindustry_colors import strip_mindustry_colors
@@ -34,6 +40,7 @@ if TYPE_CHECKING:
     from .bot import XCoreDiscordBot
     from .bus.transport import RedisTransport
     from .contracts import (
+        ModerationAuditAppendedV1,
         ModerationBanCreatedV1,
         ModerationMuteCreatedV1,
         ModerationVoteKickCreatedV1,
@@ -337,10 +344,29 @@ async def consume_vote_kicks(bot: XCoreDiscordBot) -> None:
             reason=event.reason,
             votes_for=list(event.votesFor or ()),
             votes_against=list(event.votesAgainst or ()),
+            rolled_back=event.rolledBack,
         )
 
     await run_consumer_forever(
         bot.bus, "Vote-kick", bot.container.moderation_bus.consume_vote_kicks, dispatch
+    )
+
+
+async def consume_staff_kicks(bot: XCoreDiscordBot) -> None:
+    async def dispatch(event: ModerationAuditAppendedV1) -> None:
+        if event.entryType != ModerationAuditAppendedV1EntryType.KICK:
+            return
+        await post_kick_log(
+            bot,
+            target_name=event.target.playerName or "Unknown",
+            target_pid=event.target.playerPid,
+            admin_name=event.actor.actorName,
+            admin_discord_id=event.actor.actorDiscordId,
+            server=event.server,
+        )
+
+    await run_consumer_forever(
+        bot.bus, "Staff kick", bot.container.moderation_bus.consume_audit, dispatch
     )
 
 

@@ -3,7 +3,6 @@ package org.xcore.plugin.vote;
 import arc.Application;
 import arc.Core;
 import arc.files.Fi;
-import arc.func.Cons;
 import com.ospx.flubundle.Bundle;
 import mindustry.gen.Player;
 import mindustry.net.Packets;
@@ -30,7 +29,7 @@ import static org.mockito.Mockito.*;
 
 class VoteKickTest {
     private Application originalApp;
-    private Cons<Player> originalHook;
+    private arc.func.Intf<Player> originalHook;
     private VoteService service;
 
     @BeforeEach
@@ -69,7 +68,10 @@ class VoteKickTest {
         var vote = new VoteKick(starter, target, "test", bundle, sessions, network,
                 service, new TomlXcoreConfig(), config);
         var rolledBack = new java.util.ArrayList<Player>();
-        VoteKick.setOnKick(rolledBack::add);
+        VoteKick.setOnKick(player -> {
+            rolledBack.add(player);
+            return 12;
+        });
         service.startVote(vote);
         vote.voted.put(starter.id, 1);
 
@@ -87,6 +89,8 @@ class VoteKickTest {
         verify(network).post(new ServerActionV1(stripColors(bundle.format(Locale.ENGLISH, key, args)), new TomlXcoreConfig().server.name));
         verify(target).kick(Packets.KickReason.vote, (long) config.moderation.votekick.banDurationMinutes * 60_000);
         assertThat(rolledBack).containsExactly(target);
+        verify(network).post(argThat(event -> event instanceof ModerationVoteKickCreatedV1 kick
+                && Integer.valueOf(12).equals(kick.rolledBack())));
         assertThat(service.isVoting()).isFalse();
         assertThat(vote.end.isActive()).isFalse();
 

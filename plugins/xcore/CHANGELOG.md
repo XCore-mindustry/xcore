@@ -4,6 +4,18 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+- The AdminTools ban form gets the player's five latest sanctions, for staff with `xcore.moderation.audit.others`.
+- AdminTools gets the server list from the plugin (`adm_servers`) when a moderator signs in, so the client no longer needs a fixed address.
+- Kicks given by staff are logged to Discord next to vote-kicks, and the vote-kick log says how many blocks were rolled back. Deploy the bot first.
+
+### Changed
+- `VoteKick.onKick` returns the number of restored blocks. Install the TileLogger release made with this one: an older TileLogger does not start on it.
+
+### Fixed
+- A pressed row of a menu list no longer keeps the border of a chosen one.
+- The server list no longer shows an address that does not exist for servers that never reported theirs.
+
 ## [5.15.0] - 2026-12-20
 
 ### Added

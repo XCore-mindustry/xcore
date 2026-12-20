@@ -418,7 +418,8 @@ public final class Kit {
      */
     public static VNode row(String action, float width, boolean selected, boolean enabled, RowContent content) {
         return Ui.buttonTable(action, row -> {
-            row.style("flatTogglet").checked(selected).margin(MARGIN);
+            // A toggle style would leave the chosen border on every row pressed until the next render.
+            row.style(selected ? "flatTogglet" : "flatt").checked(selected).margin(MARGIN);
             if (!enabled) row.disabled();
             row.layout(l -> l.width(width).padBottom(TAB_GAP));
             content.render(row, width - 2f * MARGIN);

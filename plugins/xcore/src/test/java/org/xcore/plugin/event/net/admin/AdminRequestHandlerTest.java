@@ -57,7 +57,8 @@ class AdminRequestHandlerTest {
                         new Async(InlineStorageExecutor.create(), Runnable::run)),
                 banMenu, mock(AdminModIntegration.class), new Gson(),
                 RolesWorld.permissions(() -> registry), moderationService,
-                new Async(InlineStorageExecutor.create(), Runnable::run));
+                new Async(InlineStorageExecutor.create(), Runnable::run),
+                mock(org.xcore.plugin.service.moderation.AuditService.class));
     }
 
     /** An online player; an admin holds the role admin and has logged in. */
@@ -245,5 +246,23 @@ class AdminRequestHandlerTest {
 
     private Session adminSession(Player admin) {
         return registry.get(admin.uuid());
+    }
+
+    @Test
+    @DisplayName("The ban form lists only sanctions, newest first, at most five")
+    void banHistoryKeepsTheLatestSanctions() {
+        var rows = new java.util.ArrayList<org.xcore.plugin.model.AuditRecordSummary>();
+        rows.add(new org.xcore.plugin.model.AuditRecordSummary("n", org.xcore.plugin.model.AuditAction.NOTE, "t", "a", "note", null, null, 9));
+        rows.add(new org.xcore.plugin.model.AuditRecordSummary("u", org.xcore.plugin.model.AuditAction.UNBAN, "t", "a", "appeal", null, null, 8));
+        for (int i = 0; i < 6; i++) {
+            rows.add(new org.xcore.plugin.model.AuditRecordSummary("b" + i, org.xcore.plugin.model.AuditAction.BAN, "t", "Admin", "grief " + i, 86_400_000L, null, 7 - i));
+        }
+
+        var history = AdminRequestHandler.sanctions(rows);
+
+        org.assertj.core.api.Assertions.assertThat(history).hasSize(5);
+        org.assertj.core.api.Assertions.assertThat(history.get(0).reason).isEqualTo("grief 0");
+        org.assertj.core.api.Assertions.assertThat(history.get(0).action).isEqualTo("BAN");
+        org.assertj.core.api.Assertions.assertThat(history.get(0).duration).isEqualTo(86_400_000L);
     }
 }

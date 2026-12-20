@@ -349,9 +349,10 @@ class ProtocolPayloadTest {
         );
 
         var vk = new ModerationVoteKickCreatedV1(
-            target, starter, "griefing", votesFor, votesAgainst, "alpha", "2026-01-01T00:00:00Z"
+            target, starter, "griefing", votesFor, votesAgainst, 12, "alpha", "2026-01-01T00:00:00Z"
         );
         var payload = vk.toPayload();
+        assertEquals(12, payload.get("rolledBack"));
 
         assertEquals("moderation.vote-kick.created", payload.get("messageType"));
         assertEquals(1, payload.get("messageVersion"));
