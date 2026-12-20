@@ -1,4 +1,4 @@
-package org.xcore.plugin.ui.kit;
+package org.xcore.ui.kit;
 
 /**
  * How wide the client draws a line of text, in its own UI units.

@@ -11,15 +11,15 @@ import org.xcore.plugin.localization.Localization;
 import org.xcore.plugin.player.Badge;
 import org.xcore.plugin.rating.RatingLeague;
 import org.xcore.plugin.session.Session;
-import org.xcore.plugin.ui.kit.Accent;
-import org.xcore.plugin.ui.kit.Kit;
-import org.xcore.plugin.ui.kit.Screen;
-import org.xcore.plugin.ui.kit.TextWidth;
 import org.xcore.plugin.ui.menu.TopUiController.CategoryTab;
 import org.xcore.plugin.ui.menu.TopUiController.TopModel;
 import org.xcore.ui.Text;
 import org.xcore.ui.Ui;
 import org.xcore.ui.VNode;
+import org.xcore.ui.kit.Accent;
+import org.xcore.ui.kit.Kit;
+import org.xcore.ui.kit.Screen;
+import org.xcore.ui.kit.TextWidth;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -27,12 +27,12 @@ import java.util.Map;
 import java.util.Objects;
 
 import static com.ospx.flubundle.Bundle.args;
-import static org.xcore.plugin.ui.kit.Kit.GAP;
 import static org.xcore.plugin.ui.kit.Texts.locale;
 import static org.xcore.plugin.ui.kit.Texts.t;
 import static org.xcore.plugin.ui.menu.TopUiController.SLOT_ENTRIES;
 import static org.xcore.plugin.ui.menu.TopUiController.SLOT_PAGINATION;
 import static org.xcore.plugin.ui.menu.TopUiController.SLOT_SELF_RANK;
+import static org.xcore.ui.kit.Kit.GAP;
 
 /**
  * The window of the leaderboard: the category tabs, the season switcher, the players of a page

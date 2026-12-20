@@ -3,7 +3,7 @@ package org.xcore.plugin.ui.menu.friends;
 import org.xcore.plugin.model.PlayerData;
 import org.xcore.plugin.social.friends.Notices;
 import org.xcore.plugin.social.presence.Visibility;
-import org.xcore.plugin.ui.kit.Accent;
+import org.xcore.ui.kit.Accent;
 
 import java.util.List;
 import java.util.Optional;

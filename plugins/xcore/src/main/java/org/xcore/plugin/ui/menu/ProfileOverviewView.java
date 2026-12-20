@@ -7,14 +7,14 @@ import org.xcore.plugin.integration.profile.ProfileSection;
 import org.xcore.plugin.localization.Localization;
 import org.xcore.plugin.model.AggregatedPlayerStats;
 import org.xcore.plugin.model.PlayerStatsOverview;
-import org.xcore.plugin.ui.kit.Accent;
-import org.xcore.plugin.ui.kit.Kit;
-import org.xcore.plugin.ui.kit.Screen;
-import org.xcore.plugin.ui.kit.TextWidth;
 import org.xcore.plugin.ui.kit.Texts;
 import org.xcore.plugin.ui.menu.PlayerProfileUiController.ProfileModel;
 import org.xcore.ui.Ui;
 import org.xcore.ui.VNode;
+import org.xcore.ui.kit.Accent;
+import org.xcore.ui.kit.Kit;
+import org.xcore.ui.kit.Screen;
+import org.xcore.ui.kit.TextWidth;
 
 import java.text.NumberFormat;
 import java.time.Instant;
@@ -27,8 +27,8 @@ import java.util.List;
 import java.util.Locale;
 
 import static com.ospx.flubundle.Bundle.args;
-import static org.xcore.plugin.ui.kit.Kit.GAP;
 import static org.xcore.plugin.ui.kit.Texts.t;
+import static org.xcore.ui.kit.Kit.GAP;
 
 /**
  * The first tab of a profile: who the player is, their games in short with the last matches,

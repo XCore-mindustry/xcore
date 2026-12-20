@@ -1,4 +1,4 @@
-package org.xcore.plugin.ui.kit;
+package org.xcore.ui.kit;
 
 /**
  * Advance widths of the client's interface font, in the client's own UI units.

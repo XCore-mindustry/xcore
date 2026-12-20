@@ -9,13 +9,13 @@ import org.xcore.plugin.localization.Localization;
 import org.xcore.plugin.model.AggregatedPlayerStats;
 import org.xcore.plugin.model.ModeStatsSummary;
 import org.xcore.plugin.model.PlayerStatsOverview;
-import org.xcore.plugin.ui.kit.Accent;
-import org.xcore.plugin.ui.kit.Kit;
-import org.xcore.plugin.ui.kit.Screen;
-import org.xcore.plugin.ui.kit.TextWidth;
 import org.xcore.plugin.ui.menu.PlayerProfileUiController.ProfileModel;
 import org.xcore.ui.Ui;
 import org.xcore.ui.VNode;
+import org.xcore.ui.kit.Accent;
+import org.xcore.ui.kit.Kit;
+import org.xcore.ui.kit.Screen;
+import org.xcore.ui.kit.TextWidth;
 
 import java.text.NumberFormat;
 import java.util.ArrayList;
@@ -23,8 +23,8 @@ import java.util.List;
 import java.util.Locale;
 
 import static com.ospx.flubundle.Bundle.args;
-import static org.xcore.plugin.ui.kit.Kit.GAP;
 import static org.xcore.plugin.ui.kit.Texts.t;
+import static org.xcore.ui.kit.Kit.GAP;
 
 /**
  * The statistics tab of a profile: every mode together, a card per mode with its figures, the

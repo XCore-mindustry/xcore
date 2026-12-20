@@ -21,12 +21,12 @@ import org.xcore.plugin.social.friends.Notices;
 import org.xcore.plugin.social.presence.Presence;
 import org.xcore.plugin.social.presence.Visibility;
 import org.xcore.plugin.ui.kit.LayoutAssert;
-import org.xcore.plugin.ui.kit.Screen;
 import org.xcore.plugin.ui.menu.friends.FriendsModel.Request;
 import org.xcore.plugin.ui.menu.friends.FriendsModel.Settings;
 import org.xcore.plugin.ui.menu.friends.FriendsModel.Tab;
 import org.xcore.plugin.ui.menu.friends.FriendsUiController.FriendsEvent;
 import org.xcore.ui.VNode;
+import org.xcore.ui.kit.Screen;
 import org.xcore.ui.runtime.ControllerContext;
 
 import java.time.Clock;

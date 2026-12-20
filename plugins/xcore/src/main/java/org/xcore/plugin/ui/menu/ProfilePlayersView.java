@@ -4,19 +4,19 @@ import jakarta.inject.Singleton;
 import lombok.RequiredArgsConstructor;
 import mindustry.gen.Iconc;
 import org.xcore.plugin.localization.Localization;
-import org.xcore.plugin.ui.kit.Kit;
-import org.xcore.plugin.ui.kit.Screen;
-import org.xcore.plugin.ui.kit.TextWidth;
 import org.xcore.plugin.ui.menu.PlayerProfileUiController.OnlinePlayerRow;
 import org.xcore.plugin.ui.menu.PlayerProfileUiController.ProfileModel;
 import org.xcore.ui.Ui;
+import org.xcore.ui.kit.Kit;
+import org.xcore.ui.kit.Screen;
+import org.xcore.ui.kit.TextWidth;
 
 import java.util.List;
 import java.util.Objects;
 
-import static org.xcore.plugin.ui.kit.Kit.GAP;
 import static org.xcore.plugin.ui.kit.Texts.t;
 import static org.xcore.plugin.ui.menu.PlayerProfileUiController.PLAYERS_PER_PAGE;
+import static org.xcore.ui.kit.Kit.GAP;
 
 /** The players tab of a profile: who is online, a page at a time, as rows that open their profiles. */
 @Singleton

@@ -20,7 +20,6 @@ import org.xcore.plugin.service.PlayerProfileSettingsService;
 import org.xcore.plugin.session.Session;
 import org.xcore.plugin.session.SessionFixture;
 import org.xcore.plugin.ui.kit.LayoutAssert;
-import org.xcore.plugin.ui.kit.Screen;
 import org.xcore.ui.LocalizerResolver;
 import org.xcore.ui.VButton;
 import org.xcore.ui.VButtonTable;
@@ -31,6 +30,7 @@ import org.xcore.ui.VNode;
 import org.xcore.ui.VNodeCompiler;
 import org.xcore.ui.VNodes;
 import org.xcore.ui.VTable;
+import org.xcore.ui.kit.Screen;
 import org.xcore.ui.runtime.ControllerContext;
 import org.xcore.ui.runtime.UpdateResult;
 

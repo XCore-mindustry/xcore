@@ -12,15 +12,15 @@ import org.xcore.plugin.service.EventEditorService;
 import org.xcore.plugin.service.EventEditorService.Draft;
 import org.xcore.plugin.service.EventEditorService.MapChoice;
 import org.xcore.plugin.session.Session;
-import org.xcore.plugin.ui.kit.Accent;
-import org.xcore.plugin.ui.kit.Kit;
-import org.xcore.plugin.ui.kit.Screen;
-import org.xcore.plugin.ui.kit.TextWidth;
 import org.xcore.plugin.ui.menu.event.EventUiModel.Editing;
 import org.xcore.plugin.ui.menu.event.EventUiModel.TimeField;
 import org.xcore.ui.Text;
 import org.xcore.ui.Ui;
 import org.xcore.ui.VNode;
+import org.xcore.ui.kit.Accent;
+import org.xcore.ui.kit.Kit;
+import org.xcore.ui.kit.Screen;
+import org.xcore.ui.kit.TextWidth;
 
 import java.time.Clock;
 import java.time.ZoneId;
@@ -30,7 +30,6 @@ import java.util.Locale;
 import java.util.Objects;
 
 import static com.ospx.flubundle.Bundle.args;
-import static org.xcore.plugin.ui.kit.Kit.GAP;
 import static org.xcore.plugin.ui.kit.Texts.locale;
 import static org.xcore.plugin.ui.kit.Texts.t;
 import static org.xcore.plugin.ui.menu.event.EventUiController.SLOT_FLAGS;
@@ -40,6 +39,7 @@ import static org.xcore.plugin.ui.menu.event.EventUiController.SLOT_TIME;
 import static org.xcore.plugin.ui.menu.event.EventUiEvent.FIELD_DESCRIPTION;
 import static org.xcore.plugin.ui.menu.event.EventUiEvent.FIELD_MAP_QUERY;
 import static org.xcore.plugin.ui.menu.event.EventUiEvent.FIELD_NAME;
+import static org.xcore.ui.kit.Kit.GAP;
 
 /**
  * The screens of the events menu that write an event: the editor, and the screens it opens to

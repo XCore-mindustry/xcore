@@ -7,10 +7,6 @@ import org.xcore.plugin.model.AuditAction;
 import org.xcore.plugin.model.AuditRecord;
 import org.xcore.plugin.model.AuditRecordSummary;
 import org.xcore.plugin.session.Session;
-import org.xcore.plugin.ui.kit.Accent;
-import org.xcore.plugin.ui.kit.Kit;
-import org.xcore.plugin.ui.kit.Screen;
-import org.xcore.plugin.ui.kit.TextWidth;
 import org.xcore.plugin.ui.kit.Texts;
 import org.xcore.plugin.ui.menu.AuditHistoryUiController.ActionFilter;
 import org.xcore.plugin.ui.menu.AuditHistoryUiController.AuditHistoryModel;
@@ -18,6 +14,10 @@ import org.xcore.plugin.ui.menu.AuditHistoryUiController.AuditViewMode;
 import org.xcore.plugin.ui.menu.AuditHistoryUiController.ViewScreen;
 import org.xcore.ui.Ui;
 import org.xcore.ui.VNode;
+import org.xcore.ui.kit.Accent;
+import org.xcore.ui.kit.Kit;
+import org.xcore.ui.kit.Screen;
+import org.xcore.ui.kit.TextWidth;
 
 import java.time.Instant;
 import java.time.ZoneId;
@@ -26,14 +26,14 @@ import java.util.ArrayList;
 import java.util.List;
 
 import static com.ospx.flubundle.Bundle.args;
-import static org.xcore.plugin.ui.kit.Kit.GAP;
-import static org.xcore.plugin.ui.kit.Kit.MARGIN;
 import static org.xcore.plugin.ui.kit.Texts.locale;
 import static org.xcore.plugin.ui.kit.Texts.t;
 import static org.xcore.plugin.ui.menu.AuditHistoryUiController.SLOT_HEADER;
 import static org.xcore.plugin.ui.menu.AuditHistoryUiController.SLOT_LIST;
 import static org.xcore.plugin.ui.menu.AuditHistoryUiController.SLOT_PAGINATION;
 import static org.xcore.plugin.ui.menu.AuditHistoryUiController.SLOT_TABS;
+import static org.xcore.ui.kit.Kit.GAP;
+import static org.xcore.ui.kit.Kit.MARGIN;
 
 /**
  * The windows of the audit history: a player's records as rows under the mode and filter tabs,

@@ -29,6 +29,8 @@ dependencies {
     compileOnly(toxopid.dependencies.mindustryCore)
     compileOnly(toxopid.dependencies.arcCore)
     implementation(project(":protocol"))
+    implementation(project(":libs:xcore-ui"))
+    implementation(project(":libs:xcore-ui-kit"))
 
     testImplementation(toxopid.dependencies.mindustryCore)
     testImplementation(toxopid.dependencies.arcCore)
@@ -50,7 +52,7 @@ tasks.jar {
     val dependencies = configurations.runtimeClasspath.get()
     dependsOn(dependencies)
     from({ dependencies.map { zipTree(it) } }) {
-        include("org/xcore/protocol/packet/auth/**")
+        include("org/xcore/protocol/packet/auth/**", "org/xcore/ui/**")
     }
 }
 
@@ -91,7 +93,7 @@ tasks.register("releaseJar") {
                 }
             }
             for (name in listOf("classes.dex", "mod.json", "bundles/bundle.properties", "admintools/AdminTools.class",
-                "org/xcore/protocol/packet/auth/AuthStatusPacket.class")) {
+                "org/xcore/protocol/packet/auth/AuthStatusPacket.class", "org/xcore/ui/kit/Kit.class")) {
                 check(name in names) { "Missing $name" }
             }
             val dex = zip.getInputStream(zip.getEntry("classes.dex")).use { it.readBytes().toString(Charsets.ISO_8859_1) }

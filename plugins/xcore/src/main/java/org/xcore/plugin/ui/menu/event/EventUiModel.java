@@ -9,7 +9,7 @@ import org.xcore.plugin.model.MapData;
 import org.xcore.plugin.service.EventEditorService.Draft;
 import org.xcore.plugin.service.EventEditorService.Editor;
 import org.xcore.plugin.service.EventEditorService.MapChoice;
-import org.xcore.plugin.ui.kit.Accent;
+import org.xcore.ui.kit.Accent;
 
 import java.util.List;
 import java.util.Locale;

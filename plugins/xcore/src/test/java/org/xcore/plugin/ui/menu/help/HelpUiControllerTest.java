@@ -1,6 +1,5 @@
 package org.xcore.plugin.ui.menu.help;
 
-import org.xcore.plugin.ui.kit.TextWidth;
 import mindustry.ui.builder.MenuResult;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -9,8 +8,9 @@ import org.xcore.plugin.model.PlayerData;
 import org.xcore.plugin.session.Session;
 import org.xcore.plugin.session.SessionFixture;
 import org.xcore.plugin.ui.kit.LayoutAssert;
-import org.xcore.plugin.ui.kit.Screen;
 import org.xcore.ui.VNode;
+import org.xcore.ui.kit.Screen;
+import org.xcore.ui.kit.TextWidth;
 import org.xcore.ui.runtime.ControllerContext;
 import org.xcore.ui.runtime.UpdateResult;
 
@@ -266,7 +266,7 @@ class HelpUiControllerTest {
         assertThat(lines).hasSize(2);
         assertThat(lines[0]).contains("[accent]/alert[]", "<targets> <message>");
         assertThat(lines[1]).endsWith("…[]").doesNotContain("Тільки для адміністраторів");
-        assertThat(org.xcore.plugin.ui.kit.TextWidth.of(text)).isLessThanOrEqualTo(340f);
+        assertThat(org.xcore.ui.kit.TextWidth.of(text)).isLessThanOrEqualTo(340f);
         // A row too narrow for the command itself cuts that too.
         assertThat(HelpUiController.rowText(alert, 150f, null).split("\n")[0]).contains("…");
 

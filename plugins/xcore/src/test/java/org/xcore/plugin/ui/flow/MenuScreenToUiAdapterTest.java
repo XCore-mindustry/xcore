@@ -3,8 +3,8 @@ package org.xcore.plugin.ui.flow;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.xcore.plugin.ui.kit.LayoutAssert;
-import org.xcore.plugin.ui.kit.Screen;
 import org.xcore.ui.VNode;
+import org.xcore.ui.kit.Screen;
 
 import java.util.ArrayList;
 import java.util.List;

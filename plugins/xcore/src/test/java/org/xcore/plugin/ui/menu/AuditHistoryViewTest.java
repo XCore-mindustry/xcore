@@ -2,7 +2,7 @@ package org.xcore.plugin.ui.menu;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.xcore.plugin.ui.kit.TextWidth;
+import org.xcore.ui.kit.TextWidth;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

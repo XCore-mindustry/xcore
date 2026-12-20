@@ -1,4 +1,4 @@
-package org.xcore.plugin.ui.kit;
+package org.xcore.ui.kit;
 
 import mindustry.gen.Iconc;
 import org.xcore.ui.Text;
@@ -52,8 +52,7 @@ public final class Kit {
     /** A caption is a couple of short words; a tile narrower than this would break them apart. */
     private static final float TILE_MIN = 140f;
 
-    private Kit() {
-    }
+    private Kit() {}
 
     /** Fills a piece with rows, none wider than {@code inner}. */
     public interface Content {
@@ -78,8 +77,7 @@ public final class Kit {
     }
 
     /** One choice of several, as a button that stays pressed while it is the chosen one. */
-    public record Option(String text, String action, boolean selected) {
-    }
+    public record Option(String text, String action, boolean selected) {}
 
     /** Something to do, as a button. One that is not {@code enabled} is shown and cannot be pressed. */
     public record Action(String text, String action, boolean enabled) {
@@ -282,7 +280,7 @@ public final class Kit {
             }
         }
         float tileMin = widest + 2f * BAND_MARGIN;
-        int perRow = Math.clamp((int) ((screen.cards() + GAP) / (tileMin + GAP)), 1, 4);
+        int perRow = Math.max(1, Math.min(4, (int) ((screen.cards() + GAP) / (tileMin + GAP))));
         for (int from = 0; from < tiles.size(); from += perRow) {
             List<Tile> rowTiles = tiles.subList(from, Math.min(tiles.size(), from + perRow));
             float tileWidth = (screen.cards() - (rowTiles.size() - 1) * GAP) / rowTiles.size();
@@ -370,8 +368,9 @@ public final class Kit {
         if (items.isEmpty()) return;
         float widest = 0f;
         for (T item : items) widest = Math.max(widest, TextWidth.of(label.apply(item)) + BUTTON_INSET);
-        int fits = Math.clamp((int) ((width + TAB_GAP) / (widest + TAB_GAP)), 1, items.size());
-        int perRow = Math.ceilDiv(items.size(), Math.ceilDiv(items.size(), fits));
+        int fits = Math.max(1, (int) ((width + TAB_GAP) / (widest + TAB_GAP)));
+        int rows = 1 + (items.size() - 1) / fits;
+        int perRow = 1 + (items.size() - 1) / rows;
         for (int from = 0; from < items.size(); from += perRow) {
             int end = Math.min(items.size(), from + perRow);
             List<T> cells = items.subList(from, end);
