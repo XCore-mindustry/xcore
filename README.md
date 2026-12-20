@@ -90,6 +90,8 @@ cd web && bun install && bun run dev
 
 Inside this repository everything builds against the code in the same commit: a change to a library is immediately what XCore uses.
 
+The [AdminTools migration design](docs/admin-tools/README.md) covers the planned client mod, shared UI components and compatibility checks.
+
 ## Repository layout
 
 ```
