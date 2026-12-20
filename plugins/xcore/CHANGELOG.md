@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [5.16.0] - 2026-12-20
+
 ### Added
 - The AdminTools ban form gets the player's five latest sanctions, for staff with `xcore.moderation.audit.others`.
 - AdminTools gets the server list from the plugin (`adm_servers`) when a moderator signs in, so the client no longer needs a fixed address.
