@@ -4,6 +4,7 @@ import admintools.client.ui.Skin;
 import arc.Core;
 import arc.func.Cons;
 import arc.graphics.g2d.Draw;
+import arc.graphics.g2d.Fill;
 import arc.graphics.g2d.Lines;
 import arc.input.KeyCode;
 import arc.math.Mathf;
@@ -208,6 +209,28 @@ public class FloatingWindow extends Table {
                 }
             });
         }
+    }
+
+    /**
+     * The pane is translucent so the world shows through. A window below would show through too, so the part
+     * that it covers is filled solid first.
+     */
+    @Override
+    protected void drawBackground(float x, float y) {
+        if (parent != null) {
+            var siblings = parent.getChildren();
+            for (int i = 0, self = siblings.indexOf(this, true); i < self; i++) {
+                if (!(siblings.get(i) instanceof FloatingWindow below) || !below.visible) continue;
+                // Siblings share the parent's coordinates; x and y are where this window is drawn.
+                float left = Math.max(this.x, below.x), right = Math.min(this.x + width, below.x + below.width);
+                float bottom = Math.max(this.y, below.y), top = Math.min(this.y + height, below.y + below.height);
+                if (left >= right || bottom >= top) continue;
+                Draw.color(0f, 0f, 0f, color.a * parentAlpha);
+                Fill.crect(x + left - this.x, y + bottom - this.y, right - left, top - bottom);
+            }
+            Draw.color();
+        }
+        super.drawBackground(x, y);
     }
 
     public Table getContent() {
