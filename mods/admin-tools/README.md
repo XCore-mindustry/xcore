@@ -9,7 +9,7 @@ Client tools for XCore moderators on Mindustry v160. Install `AdminTools.jar` on
 ## Development
 
 Run from the repository root with JDK 25. The mod and its bundled libraries target Java 17.
-The root build runs JVM checks. The separate release task also builds and verifies the Android DEX.
+The root build runs JVM checks. For the Android build, set `ANDROID_HOME` to an SDK with a recent platform installed. The separate release task builds and verifies both the application and the Java library backports for Android API 21.
 
 ```sh
 ./gradlew :mods:admin-tools:check

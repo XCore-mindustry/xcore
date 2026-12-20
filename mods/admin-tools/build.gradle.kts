@@ -65,15 +65,19 @@ tasks.named<JavaExec>("runMindustryDesktop") {
     }
 }
 
-tasks.dexJar {
-    minSdkVersion.set(21)
+// Use the multidex workflow for both development and release clients.
+apply(from = "android.gradle.kts")
+tasks.dexJar { enabled = false }
+tasks.mergeJar {
+    enabled = false
+    dependsOn("clientJar")
 }
 
 // Keep D8 out of the root JVM build. Only this task produces the distributable jar.
 tasks.register("releaseJar") {
     group = "distribution"
     description = "Verify and package AdminTools for Android and Desktop (-Prelease)."
-    val merged = tasks.mergeJar
+    val merged = tasks.named<Jar>("clientJar")
     val output = layout.buildDirectory.file("libs/AdminTools.jar")
     inputs.files(merged)
     inputs.property("release", release)
@@ -92,12 +96,16 @@ tasks.register("releaseJar") {
                     check(header[6].toInt() == 0 && (header[7].toInt() and 255) <= 61) { entry.name }
                 }
             }
-            for (name in listOf("classes.dex", "mod.json", "bundles/bundle.properties", "admintools/AdminTools.class",
+            for (name in listOf("classes.dex", "classes2.dex", "mod.json", "bundles/bundle.properties", "admintools/AdminTools.class",
                 "org/xcore/protocol/packet/auth/AuthStatusPacket.class", "org/xcore/ui/kit/Kit.class")) {
                 check(name in names) { "Missing $name" }
             }
-            val dex = zip.getInputStream(zip.getEntry("classes.dex")).use { it.readBytes().toString(Charsets.ISO_8859_1) }
-            check("Ladmintools/AdminTools;" in dex && "Ladmintools/dev/" !in dex)
+            for (name in names.filter { it.endsWith(".dex") }) {
+                val dex = zip.getInputStream(zip.getEntry(name)).use { it.readBytes().toString(Charsets.ISO_8859_1) }
+                check("Ladmintools/dev/" !in dex && "Lorg/xcore/plugin/" !in dex) { name }
+                if (name == "classes.dex") check("Ladmintools/AdminTools;" in dex)
+                if (name == "classes2.dex") check("Lj$/" in dex)
+            }
         }
         jar.copyTo(output.get().asFile, overwrite = true)
     }
