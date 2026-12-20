@@ -12,6 +12,7 @@ of the game server; it is not stored in this repository.
 | Changed | Release | Deploy | Rollout |
 |---|---|---|---|
 | XCore, TileLogger | yes | | yes |
+| AdminTools | yes | | clients update themselves |
 | a library, the protocol | yes | | via XCore or a satellite |
 | the bot, the gateway, the website | | yes | |
 
@@ -29,7 +30,7 @@ of the root `README.md`.
    `protocol/CHANGELOG.md`.
 2. Push it, tag that commit and push the tag:
    `git tag xcore/v5.4.0 <sha> && git push origin xcore/v5.4.0`. Tags are
-   `xcore`, `tilelogger`, `flubundle`, `cloud-mindustry`, `xcore-ui`,
+   `xcore`, `tilelogger`, `admin-tools`, `flubundle`, `cloud-mindustry`, `xcore-ui`,
    `testkit` or `protocol`, then `/vX.Y.Z`.
 3. Watch the Release workflow (`gh run watch`). It fails if the tag and the
    build version differ; fix the version, delete the tag and tag again.
@@ -37,7 +38,7 @@ of the root `README.md`.
    `https://maven.x-core.org/releases/<group path>/<artifact>/maven-metadata.xml`,
    the protocol also on PyPI.
 
-Satellites (xcore-sentinel, HexedCore-plugin, AdminTools) are not released
+Satellites (xcore-sentinel, HexedCore-plugin) are not released
 here. Renovate opens an "update xcore core" pull request in each of them after
 a release; merge it and release the satellite in its own repository.
 
