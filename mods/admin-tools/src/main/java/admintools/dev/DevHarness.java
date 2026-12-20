@@ -1,6 +1,7 @@
 package admintools.dev;
 
-import admintools.BanDialog;
+import admintools.ban.BanManager;
+import admintools.ban.BanTransport;
 import admintools.HistoryEntry;
 import admintools.HistoryFrame;
 import admintools.HistoryPage;
@@ -109,7 +110,10 @@ public class DevHarness {
     public static void applyScreen(String screen) {
         Log.info("[DevHarness] Applying mock screen: @", screen);
         switch (screen.toLowerCase()) {
-            case "local" -> LocalUiChecks.run();
+            case "local" -> {
+                BanChecks.run();
+                LocalUiChecks.run();
+            }
             case "portal" -> {
                 ui.portalWindow.show();
                 ui.portalWindow.setPosition(40f, 100f);
@@ -120,10 +124,9 @@ public class DevHarness {
                 ui.historyWindow.setPosition(40f, 120f);
                 ui.historyWindow.clampToBounds();
             }
-            case "ban" -> {
-                new BanDialog(
-                        "{\"name\":\"Griefer_Target\",\"pid\":42,\"ip\":\"127.0.0.1\",\"id\":\"abc12345\"}");
-            }
+            case "ban" -> new BanManager(new BanTransport(() -> true,
+                    (packet, payload) -> Log.info("[DevHarness] @", packet), command -> {}))
+                    .receive("{\"name\":\"Griefer_Target\",\"pid\":42}");
             case "auth" -> {
                 AuthDialog.showDialog();
             }

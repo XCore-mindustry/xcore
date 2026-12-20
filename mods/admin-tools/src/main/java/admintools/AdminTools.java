@@ -1,5 +1,7 @@
 package admintools;
 
+import admintools.ban.BanManager;
+import admintools.ban.BanTransport;
 import admintools.input.FreeCamController;
 import admintools.ui.auth.AuthDialog;
 import admintools.ui.auth.AuthManager;
@@ -15,6 +17,7 @@ import arc.util.Log;
 import arc.util.Reflect;
 import mindustry.Vars;
 import mindustry.game.EventType;
+import mindustry.gen.Call;
 import mindustry.gen.Icon;
 import mindustry.io.JsonIO;
 import mindustry.mod.Mod;
@@ -26,7 +29,11 @@ public class AdminTools extends Mod {
 
     @Override
     public void init() {
-        netClient.addPacketHandler("give_ban_data", BanDialog::new);
+        var bans = new BanManager(new BanTransport(() -> Vars.net.client() && Vars.net.active(),
+                Call::serverPacketReliable, Call::sendChatMessage));
+        netClient.addPacketHandler("give_ban_data", bans::receive);
+        Events.on(EventType.ClientServerConnectEvent.class, e -> bans.reset());
+        Events.on(EventType.ResetEvent.class, e -> bans.reset());
 
         // Initialize unified AuthManager (handles adm_mod_begin, adm_auth_result, auto-login)
         AuthManager.get().init();
