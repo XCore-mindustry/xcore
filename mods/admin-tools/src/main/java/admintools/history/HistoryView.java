@@ -89,7 +89,7 @@ final class HistoryView {
                 }).row();
                 if (width < 500f) line.add(one(row.symbol() + "  " + detail, inner));
             })).row();
-            if (selected) rows.add(detail(model, row, width)).row();
+            if (selected) rows.add(detail(model, row, width, ctx)).row();
         }
     }
 
@@ -97,12 +97,16 @@ final class HistoryView {
         return Ui.label(Text.raw(TextWidth.fit(value, width)), l -> l.width(width));
     }
 
-    private static VNode detail(HistoryModel model, HistoryRow row, float width) {
+    private static VNode detail(HistoryModel model, HistoryRow row, float width, RenderContext ctx) {
         return Kit.card(width, (card, inner) -> {
             String title = TextWidth.escape(row.player() + " · " + row.block());
             card.add(Kit.text(TextWidth.breakWords(title, inner), inner)).row();
             String text = TextWidth.escape(model.detail(row));
             if (!text.isEmpty()) card.add(Kit.text(TextWidth.breakWords(text, inner), inner)).row();
+            if (row.pid() > 0) {
+                card.add(Kit.bar(inner, List.of(new Kit.Action(Iconc.copy + " " + t(ctx, "copy_pid", row.pid()),
+                        "history.copy")))).row();
+            }
             int parts = HistoryModel.parts(row);
             if (parts > 1) {
                 card.add(Kit.pager(inner, (model.part() + 1) + " / " + parts,

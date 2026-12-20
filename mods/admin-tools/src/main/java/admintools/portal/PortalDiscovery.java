@@ -1,32 +1,38 @@
 package admintools.portal;
 
+import admintools.client.Servers.Address;
 import arc.util.Strings;
 
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
-/** Pings every XCore port once per refresh. Answers from an earlier refresh and repeated answers are dropped. */
+/** Pings every XCore address once per refresh. Answers from an earlier refresh and repeated answers are dropped. */
 public final class PortalDiscovery {
-    static final int FIRST_PORT = 7000, LAST_PORT = 7025;
     private final Pinger pinger;
+    private final Supplier<List<Address>> addresses;
     private final TreeMap<Integer, Server> servers = new TreeMap<>();
+    private final Map<Integer, Address> asked = new HashMap<>();
     private final Set<Integer> waiting = new HashSet<>();
     private Runnable listener = () -> {};
     private long generation;
 
     public interface Pinger {
-        void ping(int port, Consumer<Server> found, Runnable failed);
+        void ping(Address address, Consumer<Server> found, Runnable failed);
     }
 
     public record Server(int port, String name, int players, int ping) {}
 
     public record Snapshot(long generation, List<Server> servers, boolean searching) {}
 
-    public PortalDiscovery(Pinger pinger) {
+    public PortalDiscovery(Pinger pinger, Supplier<List<Address>> addresses) {
         this.pinger = pinger;
+        this.addresses = addresses;
     }
 
     public void observe(Runnable listener) {
@@ -45,12 +51,20 @@ public final class PortalDiscovery {
         long attempt = ++generation;
         servers.clear();
         waiting.clear();
-        for (int port = FIRST_PORT; port <= LAST_PORT; port++) waiting.add(port);
+        asked.clear();
+        // Rows are keyed by port: XCore runs every mode on its own port.
+        for (var address : addresses.get()) asked.putIfAbsent(address.port(), address);
+        waiting.addAll(asked.keySet());
         listener.run();
-        for (int port = FIRST_PORT; port <= LAST_PORT; port++) {
-            int target = port;
-            pinger.ping(port, server -> answer(attempt, target, server), () -> answer(attempt, target, null));
+        for (var address : List.copyOf(asked.values())) {
+            int target = address.port();
+            pinger.ping(address, server -> answer(attempt, target, server), () -> answer(attempt, target, null));
         }
+    }
+
+    /** The address a listed port was pinged at in the current refresh. */
+    public Address address(int port) {
+        return asked.get(port);
     }
 
     private void answer(long attempt, int port, Server server) {

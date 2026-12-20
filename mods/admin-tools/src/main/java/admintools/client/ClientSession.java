@@ -6,9 +6,8 @@ import java.util.function.Consumer;
 
 /** Server identity comes from the connection event. A capability packet alone never unlocks credentials. */
 public final class ClientSession {
-    public static final String HOST = "159.195.205.212";
-    public static final int FIRST_PORT = 7000;
-    public static final int LAST_PORT = 7025;
+    public static final String HOST = Servers.FALLBACK_HOST;
+    public static final int FIRST_PORT = Servers.FIRST_PORT;
 
     private final String version;
     private final BooleanSupplier online;
@@ -16,6 +15,7 @@ public final class ClientSession {
     private final Consumer<Runnable> main;
     private long generation;
     private boolean trusted;
+    private String host;
     private boolean announced;
 
     public ClientSession(String version, BooleanSupplier online, BiConsumer<String, String> network, Consumer<Runnable> main) {
@@ -28,8 +28,8 @@ public final class ClientSession {
     public void connect(String host, int port) {
         generation++;
         announced = false;
-        trusted = port >= FIRST_PORT && port <= LAST_PORT
-                && (HOST.equals(host) || "play.xcore.top".equalsIgnoreCase(host));
+        this.host = host;
+        trusted = Servers.trusted(host, port);
     }
 
     /** World changes can reset game state on the same server. The next connection replaces the address. */
@@ -58,6 +58,11 @@ public final class ClientSession {
 
     public boolean trusted() {
         return trusted && active();
+    }
+
+    /** The address this session connected to, for the plugin's own entry in its server list. */
+    public String host() {
+        return host;
     }
 
     public void send(String name, String data) {

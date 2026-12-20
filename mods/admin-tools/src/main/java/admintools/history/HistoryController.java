@@ -9,6 +9,7 @@ import org.xcore.ui.runtime.SlotKey;
 import org.xcore.ui.runtime.UiController;
 import org.xcore.ui.runtime.UpdateResult;
 
+import java.util.function.IntConsumer;
 import java.util.function.Supplier;
 
 final class HistoryController implements UiController<HistoryModel, HistoryController.Event> {
@@ -16,17 +17,19 @@ final class HistoryController implements UiController<HistoryModel, HistoryContr
     static final SlotKey<?> ROWS = RESULTS.child("rows");
     private final Supplier<PanelSize> size;
     private final Runnable more;
+    private final IntConsumer copy;
 
     sealed interface Event {}
     record Search(String query) implements Event {}
     record Sort(HistoryModel.Sort by) implements Event {}
     record Select(long id) implements Event {}
     record Refresh(HistoryTransport.Snapshot data) implements Event {}
-    enum Action implements Event { NEXT, PREVIOUS, MORE, NEXT_PART, PREVIOUS_PART }
+    enum Action implements Event { NEXT, PREVIOUS, MORE, NEXT_PART, PREVIOUS_PART, COPY_PID }
 
-    HistoryController(Supplier<PanelSize> size, Runnable more) {
+    HistoryController(Supplier<PanelSize> size, Runnable more, IntConsumer copy) {
         this.size = size;
         this.more = more;
+        this.copy = copy;
     }
 
     @Override
@@ -42,6 +45,7 @@ final class HistoryController implements UiController<HistoryModel, HistoryContr
             case "history.previous" -> Action.PREVIOUS;
             case "history.next" -> Action.NEXT;
             case "history.more" -> Action.MORE;
+            case "history.copy" -> Action.COPY_PID;
             case "history.part.previous" -> Action.PREVIOUS_PART;
             case "history.part.next" -> Action.NEXT_PART;
             case "history.sort.PLAYER" -> new Sort(HistoryModel.Sort.PLAYER);
@@ -56,6 +60,12 @@ final class HistoryController implements UiController<HistoryModel, HistoryContr
         if (event == Action.MORE) {
             var stay = UpdateResult.of(model);
             return model.data().more() ? stay.effect(d -> more.run()) : stay;
+        }
+        if (event == Action.COPY_PID) {
+            var stay = UpdateResult.of(model);
+            int pid = model.visible().stream().filter(row -> row.id() == model.selected())
+                    .mapToInt(HistoryRow::pid).findFirst().orElse(-1);
+            return pid > 0 ? stay.effect(d -> copy.accept(pid)) : stay;
         }
         if (event instanceof Select select) return UpdateResult.patch(model.toggle(select.id()), ROWS);
         if (event == Action.PREVIOUS_PART) return UpdateResult.patch(model.detail(-1), ROWS);

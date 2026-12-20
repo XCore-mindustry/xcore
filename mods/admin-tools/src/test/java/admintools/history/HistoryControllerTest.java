@@ -17,9 +17,10 @@ import static org.junit.jupiter.api.Assertions.*;
 final class HistoryControllerTest implements UiSession.DeliveryGateway, ControllerContext {
     private PanelSize size = new PanelSize(560f, 330f);
     private int loads;
+    private final List<Integer> copied = new ArrayList<>();
     private final List<String> patches = new ArrayList<>();
     private int shows;
-    private final HistoryController controller = new HistoryController(() -> size, () -> loads++);
+    private final HistoryController controller = new HistoryController(() -> size, () -> loads++, copied::add);
 
     @Override public String playerId() { return "local"; }
     @Override public void close() {}
@@ -152,5 +153,31 @@ final class HistoryControllerTest implements UiSession.DeliveryGateway, Controll
         entry.action_kind = 0;
         entry.legacy = true;
         assertNull(HistoryRow.actionKey(entry), "old packets have no kind, so 0 is not a baseline");
+    }
+
+    @Test
+    void theSelectedRowCopiesItsAuthorsPidOnlyWhenKnown() {
+        var known = new HistoryEntry();
+        known.sequence = 1;
+        // As TileLogger sends it: the server appends the id, so a number inside the nickname cannot pose as one.
+        known.name = "Alpha #7 [[gray]#[[white]42";
+        var unknown = new HistoryEntry();
+        unknown.sequence = 2;
+        unknown.name = "@sharded";
+        var cut = new HistoryEntry();
+        cut.sequence = 3;
+        cut.name = "x".repeat(125) + " #4";
+        var session = open(data(1, false, HistoryRow.of(known, "block", "#", ""), HistoryRow.of(unknown, "block", "#", ""),
+                HistoryRow.of(cut, "block", "#", "")));
+
+        session.handle(new MenuResult("history.copy"));
+        assertTrue(copied.isEmpty(), "nothing is selected yet");
+        session.handle(new MenuResult("history.select.1"));
+        session.handle(new MenuResult("history.copy"));
+        session.handle(new MenuResult("history.select.2"));
+        session.handle(new MenuResult("history.copy"));
+        session.handle(new MenuResult("history.select.3"));
+        session.handle(new MenuResult("history.copy"));
+        assertEquals(List.of(42), copied);
     }
 }

@@ -6,10 +6,12 @@ import mindustry.Vars;
 import mindustry.gen.Iconc;
 
 import java.util.Locale;
+import java.util.regex.Pattern;
 
 /** An immutable, display-ready record. Game content is resolved when the snapshot is taken. */
-public record HistoryRow(long id, String player, String block, String symbol, long seconds, boolean valid,
+public record HistoryRow(long id, String player, int pid, String block, String symbol, long seconds, boolean valid,
                          String action, String config, String search) {
+    private static final Pattern PID = Pattern.compile(" #(\\d{1,9})$");
     /** TileLogger's ActionKind ids 0-9, in order; 255 is a legacy snapshot. */
     private static final String[] ACTIONS = {"baseline", "build_started", "build_completed", "destroy_started",
             "destroy_completed", "rotate", "configure", "pickup", "drop", "admin_fill"};
@@ -49,9 +51,19 @@ public record HistoryRow(long id, String player, String block, String symbol, lo
         String config = entry.config == null ? "" : entry.config.replace("[[", "[");
         String action = plain(serverAction);
         String search = (player + "\n" + config).toLowerCase(Locale.ROOT);
-        return new HistoryRow(entry.sequence, player, block,
+        return new HistoryRow(entry.sequence, player, pid(entry.name, player), block,
                 (entry.destroy ? "[scarlet]" : "[white]") + symbol + "[]",
                 entry.legacy ? entry.time & 0xffff : entry.time, entry.valid, action, config, search);
+    }
+
+    /**
+     * The author's player id, or -1. TileLogger ends a known player's name with {@code #id}; the v2 wire is strict,
+     * so a field of its own would break released clients. It cuts names at 128 characters, which could cut the id too.
+     */
+    private static int pid(String name, String plain) {
+        if (name == null || name.codePointCount(0, name.length()) >= 128) return -1;
+        var suffix = PID.matcher(plain);
+        return suffix.find() ? Integer.parseInt(suffix.group(1)) : -1;
     }
 
     private static String plain(String value) {

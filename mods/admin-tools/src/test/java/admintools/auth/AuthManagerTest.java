@@ -35,6 +35,7 @@ class AuthManagerTest {
 
     @BeforeEach
     void connect() {
+        arc.Core.settings = new arc.mock.MockSettings();
         connection.connect(ClientSession.HOST, 7002);
         connection.begin();
         methods.clear();

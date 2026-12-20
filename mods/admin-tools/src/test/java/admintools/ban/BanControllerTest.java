@@ -178,4 +178,20 @@ final class BanControllerTest implements UiSession.DeliveryGateway, ControllerCo
     void malformedPayloadCannotCreateATarget(String text) {
         assertThrows(RuntimeException.class, () -> BanTransport.decode(text));
     }
+
+    @Test
+    void pastSanctionsArriveWithTheTargetAndBadEntriesAreDropped() {
+        var target = BanTransport.decode("""
+                {"pid":7,"name":"griefer","history":[
+                 {"action":"BAN","reason":"grief","admin":"Admin","duration":86400000,"at":1700000000000},
+                 {"action":"KICK","admin":"Mod","at":1690000000000},
+                 {"action":"NOTE","reason":"not a sanction"}]}""");
+        assertEquals(List.of(new BanModel.Past("BAN", "grief", "Admin", 86_400_000L, 1_700_000_000_000L),
+                new BanModel.Past("KICK", "", "Mod", null, 1_690_000_000_000L)), target.history());
+        // A broken list never blocks the form itself.
+        assertEquals(List.of(), BanTransport.decode("{\"pid\":7,\"history\":[{\"action\":[]}]}").history());
+        assertEquals(List.of(), BanTransport.decode("{\"pid\":7}").history());
+        assertEquals("1d", BanView.span(86_400_000L, "forever"));
+        assertEquals("forever", BanView.span(3650L * 86_400_000L, "forever"));
+    }
 }
