@@ -491,6 +491,8 @@ class ModerationServiceAvajeTest {
                         && "769".equals(command.actor().id)
                         && "769".equals(command.actor().discordId)
                         && command.origin().channel == org.xcore.plugin.model.AuditOriginChannel.IN_GAME));
+        // The bot posts staff kicks to the kick log from this event.
+        verify(network).post(any(ModerationAuditAppendedV1.class));
     }
 
     @Test

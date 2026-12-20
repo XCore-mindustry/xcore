@@ -96,7 +96,7 @@ class ServerSelectorUiControllerTest {
 
         // Heartbeat for surv
         service.handleHeartbeat(new ServerHeartbeatV1(
-                "mini-surv", 1L, 10, 20, "v160", "play.xcore.top", 7002, "Survival server", "Islands", 5, "survival", 60
+                "mini-surv", 1L, 10, 20, "v160", "203.0.113.7", 7002, "Survival server", "Islands", 5, "survival", 60
         ));
         return service;
     }
@@ -105,14 +105,14 @@ class ServerSelectorUiControllerTest {
     private ServerRegistryService crowdedRegistry() {
         ServerRegistryService service = createRegistry();
         service.handleHeartbeat(new ServerHeartbeatV1(
-                "hexedcore", 2L, 16, 16, "v160", "play.xcore.top", 7005,
+                "hexedcore", 2L, 16, 16, "v160", "203.0.113.7", 7005,
                 "Захватывайте гексы, стройте базу и не дайте соседям вырасти раньше вас", "Hexed Arena", null, "hexed", 58
         ));
         service.handleHeartbeat(new ServerHeartbeatV1(
-                "towerdefence", 3L, 7, 12, "v160", "play.xcore.top", 7009, "", "Supercalifragilistic_Crossroads_v12_final", 143, "td", 60
+                "towerdefence", 3L, 7, 12, "v160", "203.0.113.7", 7009, "", "Supercalifragilistic_Crossroads_v12_final", 143, "td", 60
         ));
         service.handleHeartbeat(new ServerHeartbeatV1(
-                "sandbox", 4L, 0, 20, "v160", "play.xcore.top", 7013, "", "-", null, "sandbox", 60
+                "sandbox", 4L, 0, 20, "v160", "203.0.113.7", 7013, "", "-", null, "sandbox", 60
         ));
         return service;
     }
@@ -351,6 +351,6 @@ class ServerSelectorUiControllerTest {
         assertThat(result.close()).isTrue();
         // The result closes the dialog; closing it through the context as well would close it twice.
         verify(ctx, never()).close();
-        assertThat(player.con().redirects()).containsExactly(new MockNetConnection.Redirect("play.xcore.top", 7002));
+        assertThat(player.con().redirects()).containsExactly(new MockNetConnection.Redirect("203.0.113.7", 7002));
     }
 }

@@ -65,6 +65,7 @@ public final class ModerationProtocolMapper {
             String reason,
             List<VoteKickParticipantV1> votesFor,
             List<VoteKickParticipantV1> votesAgainst,
+            Integer rolledBack,
             String server,
             Instant occurredAt
     ) {
@@ -74,6 +75,7 @@ public final class ModerationProtocolMapper {
                 resolveReason(reason),
                 votesFor == null ? List.of() : List.copyOf(votesFor),
                 votesAgainst == null ? List.of() : List.copyOf(votesAgainst),
+                rolledBack,
                 normalizeOptional(server),
                 toOccurredAt(occurredAt)
         );
@@ -202,6 +204,7 @@ public final class ModerationProtocolMapper {
         return switch (action) {
             case BAN -> ModerationAuditAppendedV1EntryType.BAN;
             case MUTE -> ModerationAuditAppendedV1EntryType.MUTE;
+            case KICK -> ModerationAuditAppendedV1EntryType.KICK;
             case UNBAN, UNMUTE -> ModerationAuditAppendedV1EntryType.PARDON;
             default -> ModerationAuditAppendedV1EntryType.OTHER;
         };

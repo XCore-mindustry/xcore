@@ -150,7 +150,7 @@ public class ServerRegistryService {
         if (hb == null || hb.serverName() == null) return;
         String id = normalizeId(hb.serverName());
         int port = hb.port() != null ? hb.port() : resolveDefaultPort(id);
-        String host = (hb.host() != null && !hb.host().isBlank()) ? hb.host() : "play.xcore.top";
+        String host = hb.host() != null ? hb.host().trim() : "";
         String desc = hb.description() != null ? hb.description().trim() : "";
         String map = (hb.map() != null && !hb.map().isBlank()) ? hb.map() : "-";
         Integer wave = hb.wave();
@@ -183,17 +183,18 @@ public class ServerRegistryService {
                         ? (Vars.state.rules.modeName != null && !Vars.state.rules.modeName.isEmpty() ? Vars.state.rules.modeName : Vars.state.rules.mode().name())
                         : "";
                 int tps = Core.graphics != null ? Core.graphics.getFramesPerSecond() : 60;
-                list.add(new ServerStatus(tmpl, onlinePlayers, maxPlayers, true, true, desc, mapName, wave, mode, tps, 0, "play.xcore.top", now));
+                list.add(new ServerStatus(tmpl, onlinePlayers, maxPlayers, true, true, desc, mapName, wave, mode, tps, 0, "", now));
             } else {
                 HeartbeatEntry hb = heartbeats.get(tmpl.id());
                 boolean isOnline = hb != null && (now - hb.receivedAtMs() < HEARTBEAT_EXPIRATION_MS);
-                if (!isOnline) {
+                // Without an address nobody can be sent there, so it is left out like an offline server.
+                if (!isOnline || hb.host().isEmpty()) {
                     // Filter out offline/inactive servers so they do not clutter the browser
                     continue;
                 }
                 int onlinePlayers = hb.players();
                 int maxPlayers = hb.maxPlayers() > 0 ? hb.maxPlayers() : tmpl.defaultMaxPlayers();
-                String host = (hb.host() != null && !hb.host().isBlank()) ? hb.host() : "play.xcore.top";
+                String host = hb.host();
                 int tps = hb.tps() > 0 ? hb.tps() : 60;
                 int pingMs = hb.pingMs() > 0 ? hb.pingMs() : 35;
                 list.add(new ServerStatus(tmpl, onlinePlayers, maxPlayers, true, false, hb.description(), hb.map(), hb.wave(), hb.mode(), tps, pingMs, host, hb.receivedAtMs()));

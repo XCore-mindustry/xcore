@@ -107,13 +107,13 @@ class ServerSelectorUiClientIntegrationTest {
 
         // Heartbeat for surv, hexed and siege
         registryService.handleHeartbeat(new ServerHeartbeatV1(
-                "mini-surv", 1L, 12, 20, "v160", "play.xcore.top", 7002, "Survival", "Islands", 1, "survival", 60
+                "mini-surv", 1L, 12, 20, "v160", "203.0.113.7", 7002, "Survival", "Islands", 1, "survival", 60
         ));
         registryService.handleHeartbeat(new ServerHeartbeatV1(
-                "hexedcore", 3L, 8, 16, "v160", "play.xcore.top", 7005, "Battle Royale", "Hexed", 1, "hexed", 60
+                "hexedcore", 3L, 8, 16, "v160", "203.0.113.7", 7005, "Battle Royale", "Hexed", 1, "hexed", 60
         ));
         registryService.handleHeartbeat(new ServerHeartbeatV1(
-                "siege", 2L, 5, 20, "v160", "play.xcore.top", 7007, "Siege defense", "Citadel", 1, "siege", 60
+                "siege", 2L, 5, 20, "v160", "203.0.113.7", 7007, "Siege defense", "Citadel", 1, "siege", 60
         ));
 
         serverMenu = new ServerMenu(registryService, new org.xcore.plugin.service.ServerTransferService(registryService), menuService);

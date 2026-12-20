@@ -365,6 +365,7 @@ class RedisNetworkBackendIntegrationTest {
                 "griefing",
                 List.of(org.xcore.plugin.service.network.ModerationProtocolMapper.toVoteKickParticipant("Starter", 7, "123456")),
                 List.of(org.xcore.plugin.service.network.ModerationProtocolMapper.toVoteKickParticipant("Voter2", 8, "654321")),
+                null,
                 "alpha",
                 Instant.parse("2026-04-26T00:00:00Z")
         ));

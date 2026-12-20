@@ -56,7 +56,8 @@ class AdminModIntegrationTest {
                 new Gson(),
                 mock(org.xcore.plugin.concurrent.Async.class),
                 mock(org.xcore.plugin.permission.PermissionService.class),
-                mock(org.xcore.plugin.permission.TargetHierarchy.class)
+                mock(org.xcore.plugin.permission.TargetHierarchy.class),
+                mock(org.xcore.plugin.service.ServerRegistryService.class)
         );
 
         integration.holdVanillaBan("uuid-1");
@@ -74,7 +75,8 @@ class AdminModIntegrationTest {
         var integration = new AdminModIntegration(mock(PlayerDataRepository.class), sessions, mock(ModerationService.class),
                 mock(AdminAuthService.class), links, mock(DiscordMenu.class), new Gson(),
                 mock(org.xcore.plugin.concurrent.Async.class), mock(org.xcore.plugin.permission.PermissionService.class),
-                mock(org.xcore.plugin.permission.TargetHierarchy.class));
+                mock(org.xcore.plugin.permission.TargetHierarchy.class),
+                mock(org.xcore.plugin.service.ServerRegistryService.class));
         integration.init();
         var handler = org.mockito.ArgumentCaptor.forClass(arc.func.Cons2.class);
         verify(netServer).addPacketHandler(eq("adm_discord_link_req"), handler.capture());
@@ -88,5 +90,17 @@ class AdminModIntegrationTest {
 
         verify(links).requestCode(eq(session), eq(false), any());
         verify(links, never()).getOrCreateActiveCode(any(org.xcore.plugin.session.Session.class));
+    }
+
+    @Test
+    @DisplayName("The portal list gives other servers their public host and leaves this one's to the client")
+    void serverListLeavesTheCurrentHostToTheClient() {
+        var pvp = new org.xcore.plugin.service.ServerRegistryService.ServerTemplate("pvp", "PvP", null, "", "", "", 7001, 30);
+        var surv = new org.xcore.plugin.service.ServerRegistryService.ServerTemplate("surv", "Survival", null, "", "", "", 7002, 30);
+        var list = java.util.List.of(
+                new org.xcore.plugin.service.ServerRegistryService.ServerStatus(pvp, 1, 30, true, true, "", "", null, "", 60, 0, "", 0),
+                new org.xcore.plugin.service.ServerRegistryService.ServerStatus(surv, 1, 30, true, false, "", "", null, "", 60, 0, "1.2.3.4", 0));
+
+        org.assertj.core.api.Assertions.assertThat(AdminModIntegration.serverList(list)).isEqualTo(":7001,1.2.3.4:7002");
     }
 }
