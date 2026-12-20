@@ -5,8 +5,6 @@ import arc.struct.ObjectMap;
 import arc.util.Log;
 import arc.util.Nullable;
 import arc.util.Strings;
-import arc.util.io.Reads;
-import arc.util.io.Writes;
 import com.ospx.flubundle.Args;
 import com.ospx.flubundle.Bundle;
 import com.ospx.flubundle.mindustry.Markup;
@@ -34,20 +32,23 @@ import org.xcore.plugin.model.PlayerData;
 import org.xcore.plugin.service.FindService;
 import org.xcore.plugin.session.SessionService;
 import org.xcore.plugin.startup.ShutdownOrder;
+import org.xcore.protocol.packet.rollback.RollbackPackets;
 import tilelogger.*;
 
 import java.nio.charset.StandardCharsets;
-import java.io.*;
 import java.time.Duration;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 
+import static tilelogger.service.WorldEdits.*;
+
 @Singleton
 public class TileLoggerService {
-    public static final int MAX_HISTORY = 100, MAX_MUTATIONS = 256;
+    public static final int MAX_HISTORY = 100, MAX_MUTATIONS = RollbackPackets.MAX_ROWS;
     public static final List<Block> rollbackBlacklist = List.of(Blocks.coreShard, Blocks.coreFoundation,
             Blocks.coreNucleus, Blocks.coreCitadel, Blocks.coreBastion, Blocks.coreAcropolis);
+    private final RollbackEndpoint rollbackEndpoint;
     private final PlayerDataRepository repository;
     private final SessionService sessions;
     private final FindService find;
@@ -73,6 +74,7 @@ public class TileLoggerService {
     @Inject
     public TileLoggerService(PlayerDataRepository repository, SessionService sessions, FindService find,
             Bundle bundle, Async async) {
+        rollbackEndpoint = new RollbackEndpoint(this, repository, sessions, async);
         this.repository = repository;
         this.sessions = sessions;
         this.find = find;
@@ -89,6 +91,7 @@ public class TileLoggerService {
         return configs.get(player.uuid(), PlayerConfig::new);
     }
     public void removePlayerConfig(String uuid) {
+        rollbackEndpoint.remove(uuid);
         configs.remove(uuid);
         descriptors.remove(uuid);
         absentUntil.remove(uuid);
@@ -123,6 +126,7 @@ public class TileLoggerService {
         ++archiveRequest;
         recording = false;
         requests.clear();
+        rollbackEndpoint.clear();
         TileLogger.setLive(false);
         configs.each((uuid, config) -> {
             config.selection = PlayerConfig.Selection.NONE;
@@ -425,7 +429,7 @@ public class TileLoggerService {
         return String.format(Locale.ROOT, "%.2f", bytes / 1e6);
     }
 
-    private void requireWritable() {
+    void requireWritable() {
         if (stopped || !recording)
             throw new XCoreCommandException("tilelogger-error-session");
         try {
@@ -523,138 +527,6 @@ public class TileLoggerService {
             }
         });
     }
-    private record PowerLink(Building building, Team team, boolean reciprocal) {}
-    private record Image(Tile tile, Block block, Team team, int rotation, ConfigCodec.Encoded config,
-            byte version, byte[] state, List<PowerLink> powerLinks) {
-        static ConfigCodec.Encoded check(Tile tile) {
-            if (tile.build != null && (tile.build.rotation < 0 || tile.build.rotation > 3))
-                throw new IllegalArgumentException("Cannot restore non-cardinal rotation");
-            var config = ConfigCodec.encode(tile.build == null ? null : tile.build.config());
-            if (!config.supported())
-                throw new IllegalArgumentException("Cannot restore current configuration");
-            return config;
-        }
-        static Image capture(Tile tile) {
-            var config = check(tile);
-            byte[] state = null;
-            byte version = 0;
-            var powerLinks = new ArrayList<PowerLink>();
-            if (tile.build != null) {
-                // A transient before-image, never a historical inventory to replay on success.
-                var bytes = new ByteArrayOutputStream() {
-                    private void checkSize(int length) {
-                        if (length > 4 * 1024 * 1024 - count)
-                            throw new IllegalArgumentException("Building before-image exceeds 4 MiB");
-                    }
-                    @Override public synchronized void write(int value) { checkSize(1); super.write(value); }
-                    @Override public synchronized void write(byte[] data, int offset, int length) {
-                        checkSize(length); super.write(data, offset, length);
-                    }
-                };
-                version = tile.build.version();
-                tile.build.writeAll(new Writes(new DataOutputStream(bytes)));
-                state = bytes.toByteArray();
-                if (tile.build.power != null)
-                    for (int i = 0; i < tile.build.power.links.size; i++) {
-                        Building other = Vars.world.build(tile.build.power.links.get(i));
-                        if (other != null && other.power != null)
-                            powerLinks.add(new PowerLink(other, other.team,
-                                    other.power.links.contains(tile.pos())));
-                    }
-            }
-            return new Image(
-                    tile, tile.block(), tile.team(), tile.build == null ? 0 : tile.build.rotation, config,
-                    version, state, powerLinks);
-        }
-        void restore() {
-            set(tile, block, team, rotation,
-                    ConfigCodec.decode(config.type(), config.type() >= 5 ? config.bytes() : config.scalar()));
-            if (state != null) {
-                tile.build.readAll(new Reads(new DataInputStream(new ByteArrayInputStream(state))), version);
-                // Team changes/removal unlink neighbors too; reading our module cannot repair them.
-                for (PowerLink link : powerLinks)
-                    if (!link.building.isValid() || link.building.team != link.team
-                            || link.building.power == null)
-                        throw new IllegalStateException("Power neighbor changed during recovery");
-                for (PowerLink link : powerLinks) {
-                    if (link.reciprocal) link.building.power.links.addUnique(tile.pos());
-                    else link.building.power.links.removeValue(tile.pos());
-                }
-                if (tile.build.power != null) tile.build.updatePowerGraph();
-                for (PowerLink link : powerLinks) NetServer.syncBuilding(link.building);
-                NetServer.syncBuilding(tile.build);
-            }
-        }
-    }
-    private static void set(Tile tile, Block block, Team team, int rotation, Object config) {
-        if (tile.build != null && tile.block() == block) {
-            if (tile.team() != team) Call.setTeam(tile.build, team);
-            for (int turns = 0; tile.build.rotation != rotation && turns < 4; turns++)
-                Call.rotateBlock(null, tile.build, true);
-            if (tile.build.rotation != rotation)
-                throw new IllegalStateException("Building rotation did not apply");
-        } else {
-            Call.setTile(tile, block, team, rotation);
-        }
-        if (tile.build != null && !Objects.deepEquals(tile.build.config(), config))
-            tile.build.configureAny(config);
-    }
-    private enum Check { OK, PROTECTED, CONFLICT, UNRESTORABLE }
-    private static Set<Integer> footprint(Tile anchor, Block block, Rect area) {
-        var positions = new HashSet<Integer>();
-        for (int dx = 0; dx < block.size; dx++)
-            for (int dy = 0; dy < block.size; dy++) {
-                int x = anchor.x + block.sizeOffset + dx, y = anchor.y + block.sizeOffset + dy;
-                if (!area.contains(x, y) || Vars.world.tile(x, y) == null)
-                    throw new IllegalArgumentException("Building footprint out of selection");
-                positions.add(arc.math.geom.Point2.pack(x, y));
-            }
-        return positions;
-    }
-    private static boolean matches(Tile tile, TileState expected) {
-        if (expected == null || expected.destroy || expected.block == 0)
-            return tile.block() == Blocks.air;
-        return tile.build != null && tile.build.tile == tile
-                && Short.toUnsignedInt(tile.blockID()) == expected.block && tile.team().id == expected.team
-                && tile.build.rotation == expected.rotation
-                && Objects.deepEquals(tile.build.config(), expected.getConfig());
-    }
-    private Check validate(TileState change, Rect area, Set<Integer> reserved) {
-        Tile tile = change.tile();
-        Block target = change.destroy ? Blocks.air : change.block();
-        if (tile == null || target == null)
-            return Check.UNRESTORABLE;
-        if (!change.destroy && (change.rotation < 0 || change.rotation > 3))
-            return Check.UNRESTORABLE;
-        if (tile.block() instanceof CoreBlock || target instanceof CoreBlock)
-            return Check.PROTECTED;
-        if (tile.block() instanceof ConstructBlock || target instanceof ConstructBlock)
-            return Check.CONFLICT;
-        try {
-            var current = TileLogger.currentState(change.x, change.y);
-            if ((current == null ? 0 : current.sequence) != change.expectedSequence
-                    || !matches(tile, current))
-                return Check.CONFLICT;
-            var covered = footprint(tile, tile.block(), area);
-            covered.addAll(footprint(tile, target, area));
-            for (int position : covered) {
-                Tile other = Vars.world.tile(position);
-                if (other.block() instanceof CoreBlock)
-                    return Check.PROTECTED;
-                if (other.build != null && other.build != tile.build)
-                    return Check.CONFLICT;
-                if (reserved.contains(position))
-                    return Check.CONFLICT;
-            }
-            if (!change.destroy)
-                change.getConfig();
-            Image.check(tile);
-            reserved.addAll(covered);
-            return Check.OK;
-        } catch (IllegalArgumentException invalid) {
-            return Check.UNRESTORABLE;
-        }
-    }
     /** Returns how many positions it restored (for a preview, how many it would). */
     public int rollback(@Nullable Player caller, PlayerDescriptor target, int teams, long time, Rect rect) {
         return rollback(caller, target, teams, time, rect, false);
@@ -663,88 +535,82 @@ public class TileLoggerService {
             Rect requested, boolean preview) {
         requireWritable();
         Rect rect = checkedRect(requested);
-        TileState[] changes;
-        try { changes = TileLogger.planRollback(rect, target.uuid, teams, time); }
-        catch (IllegalArgumentException failure) {
-            Log.info("[TileLogger] Rollback plan rejected: @", failure.getMessage());
-            // This native diagnostic is also the machine-readable rejection reason across FFM.
-            throw new XCoreCommandException("Rollback crosses a payload move".equals(failure.getMessage())
-                    ? "tilelogger-error-payload" : "tilelogger-error-plan");
+        try (var plan = RollbackPlan.open(rect, target.uuid, teams, time)) {
+            return execute(caller, target, plan, null, preview);
         }
-        long plan = changes.length == 0 ? 0 : changes[0].planId;
+    }
+
+    int execute(@Nullable Player caller, PlayerDescriptor target, RollbackPlan plan,
+            @Nullable String mask, boolean preview) {
+        requireWritable();
+        Rect rect = plan.area();
         int applied = 0, protectedCount = 0, conflicts = 0, unrestorable = 0, failed = 0;
-        try {
-            if (changes.length > MAX_MUTATIONS)
-                throw new XCoreCommandException("tilelogger-error-mutations", Args.of("max", MAX_MUTATIONS));
-            var reserved = new HashSet<Integer>();
-            var ready = new ArrayList<TileState>();
-            for (var change : changes) {
-                switch (validate(change, rect, reserved)) {
-                    case OK -> ready.add(change);
-                    case PROTECTED -> protectedCount++;
-                    case CONFLICT -> conflicts++;
-                    case UNRESTORABLE -> unrestorable++;
+        var ready = new ArrayList<TileState>();
+        for (int i = 0; i < plan.rows().size(); i++) {
+            switch (plan.rows().get(i).kind()) {
+                case PROTECTED -> protectedCount++;
+                case CONFLICT -> conflicts++;
+                case UNSUPPORTED -> unrestorable++;
+                default -> {
+                    if (mask == null || mask.charAt(i) == '1') ready.add(plan.change(i));
                 }
             }
-            if (preview)
-                applied = ready.size();
-            else
-                for (int index = 0; index < ready.size(); index++) {
-                    var change = ready.get(index);
-                    Image before = null;
-                    boolean mutationStarted = false;
-                    try {
-                        requireWritable();
-                        // A previous Call may synchronously invoke another plugin. Check the full footprint
-                        // again.
-                        Check recheck = validate(change, rect, new HashSet<>());
-                        if (recheck != Check.OK) {
-                            switch (recheck) {
-                                case PROTECTED -> protectedCount++;
-                                case CONFLICT -> conflicts++;
-                                case UNRESTORABLE -> unrestorable++;
-                                default -> {
-                                }
+        }
+        if (preview)
+            applied = ready.size();
+        else
+            for (int index = 0; index < ready.size(); index++) {
+                var change = ready.get(index);
+                Image before = null;
+                boolean mutationStarted = false;
+                try {
+                    requireWritable();
+                    // A previous Call may synchronously invoke another plugin. Check the full footprint
+                    // again.
+                    Check recheck = validate(change, rect, new HashSet<>());
+                    if (recheck != Check.OK) {
+                        switch (recheck) {
+                            case PROTECTED -> protectedCount++;
+                            case CONFLICT -> conflicts++;
+                            case UNRESTORABLE -> unrestorable++;
+                            default -> {
                             }
-                            continue;
                         }
-                        before = Image.capture(change.tile());
-                        suppressEvents = true;
-                        mutationStarted = true;
-                        set(change.tile(), change.destroy ? Blocks.air : change.block(), change.team(),
-                                change.rotation, change.destroy ? null : change.getConfig());
-                        TileLogger.commitRollback(change);
-                        applied++;
-                    } catch (RuntimeException failure) {
-                        failed++;
-                        Log.err("[TileLogger] Rollback position failed", failure);
-                        boolean abort = false;
-                        if (mutationStarted && before != null)
-                            try {
-                                before.restore();
-                            } catch (RuntimeException restoreFailure) {
-                                Log.err("[TileLogger] Before-image restore failed; recording suspended",
-                                        restoreFailure);
-                                abort = true;
-                            }
+                        continue;
+                    }
+                    before = Image.capture(change.tile());
+                    suppressEvents = true;
+                    mutationStarted = true;
+                    set(change.tile(), change.destroy ? Blocks.air : change.block(), change.team(),
+                            change.rotation, change.destroy ? null : change.getConfig());
+                    TileLogger.commitRollback(change);
+                    applied++;
+                } catch (RuntimeException failure) {
+                    failed++;
+                    Log.err("[TileLogger] Rollback position failed", failure);
+                    boolean abort = false;
+                    if (mutationStarted && before != null)
                         try {
-                            TileLogger.checkWritable();
-                        } catch (RuntimeException storageFailure) {
+                            before.restore();
+                        } catch (RuntimeException restoreFailure) {
+                            Log.err("[TileLogger] Before-image restore failed; recording suspended",
+                                    restoreFailure);
                             abort = true;
                         }
-                        if (abort) {
-                            suspendRecording();
-                            failed += ready.size() - index - 1;
-                            break;
-                        }
-                    } finally {
-                        suppressEvents = false;
+                    try {
+                        TileLogger.checkWritable();
+                    } catch (RuntimeException storageFailure) {
+                        abort = true;
                     }
+                    if (abort) {
+                        suspendRecording();
+                        failed += ready.size() - index - 1;
+                        break;
+                    }
+                } finally {
+                    suppressEvents = false;
                 }
-        } finally {
-            if (plan != 0)
-                TileLogger.discardPlan(plan);
-        }
+            }
         var args = Bundle.args("count", applied, "protected", protectedCount, "conflicts", conflicts,
                 "unsupported", unrestorable, "failed", failed, "target", target.toString(), "caller",
                 caller == null ? bundle.format(bundle.getDefaultLocale(), "tilelogger-server")
@@ -835,6 +701,7 @@ public class TileLoggerService {
         if (packetServer != null)
             return;
         packetServer = Vars.netServer;
+        rollbackEndpoint.register(packetServer);
         helloHandler = (player, version) -> {
             if (!stopped && "2".equals(version) && useAdminTools(player)) {
                 v2Clients.add(player.uuid());
@@ -894,6 +761,7 @@ public class TileLoggerService {
             return;
         packetServer.getPacketHandlers("tilelogger_hello").remove(helloHandler, true);
         packetServer.getPacketHandlers("tilelogger_history_request").remove(requestHandler, true);
+        rollbackEndpoint.unregister(packetServer);
         packetServer = null;
     }
     private void sendSession(Player player) {
