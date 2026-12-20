@@ -116,6 +116,7 @@ public class DevHarness {
             case "portal" -> {
                 ui.portalWindow.show();
                 ui.portalWindow.setPosition(40f, 100f);
+                ui.portalWindow.clampToBounds();
             }
             case "history" -> {
                 mockHistoryData();
