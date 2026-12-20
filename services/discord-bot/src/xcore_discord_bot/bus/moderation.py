@@ -1,4 +1,4 @@
-"""Moderation: ban, mute and vote-kick events, kick and pardon commands, and the once-per-delivery ban log."""
+"""Moderation: ban, mute, vote-kick and audit events, kick and pardon commands, and the once-per-delivery ban log."""
 
 from __future__ import annotations
 
@@ -7,9 +7,11 @@ import hashlib
 from collections.abc import Awaitable, Callable
 
 from ..contracts import (
+    ModerationAuditAppendedV1,
     ModerationBanCreatedV1,
     ModerationMuteCreatedV1,
     ModerationVoteKickCreatedV1,
+    parse_audit_payload,
     parse_ban_payload,
     parse_mute_payload,
     parse_vote_kick_payload,
@@ -56,6 +58,16 @@ class ModerationBus:
             stream="xcore:evt:moderation:votekick",
             group_suffix="discord-votekick",
             parse_payload=parse_vote_kick_payload,
+            callback=callback,
+        )
+
+    async def consume_audit(
+        self, callback: Callable[[ModerationAuditAppendedV1], Awaitable[None]]
+    ) -> None:
+        await self._transport.consume(
+            stream="xcore:evt:moderation:audit",
+            group_suffix="discord-audit",
+            parse_payload=parse_audit_payload,
             callback=callback,
         )
 

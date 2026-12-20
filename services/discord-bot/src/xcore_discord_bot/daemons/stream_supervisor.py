@@ -41,6 +41,10 @@ class StreamSupervisor:
                 "redis-votekick-consumer",
             ),
             (
+                runtime_consumers.consume_staff_kicks(self._bot),
+                "redis-staff-kick-consumer",
+            ),
+            (
                 runtime_consumers.consume_season_started(self._bot),
                 "redis-season-started-consumer",
             ),

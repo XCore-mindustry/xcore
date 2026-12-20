@@ -12,6 +12,7 @@ from xcore_protocol.generated.shared import VoteKickParticipantV1
 
 from xcore_discord_bot.moderation_logs import (
     post_ban_log,
+    post_kick_log,
     post_mute_log,
     post_vote_kick_log,
 )
@@ -183,3 +184,27 @@ async def test_post_vote_kick_log_shows_none_when_against_list_is_empty() -> Non
     embed = channel.sent[0]["embed"]
     fields = {field.name: field.value for field in embed.fields}
     assert fields["Against (0)"] == "None"
+
+
+@pytest.mark.asyncio
+async def test_post_kick_log_names_the_target_admin_and_server() -> None:
+    bot, channel = await _bot(votekicks_channel_id=12)
+
+    await post_kick_log(
+        bot,
+        target_name="[red]Griefer",
+        target_pid=42,
+        admin_name="Admin",
+        admin_discord_id="769",
+        server="mini-pvp",
+    )
+
+    bot.resolve_channel.assert_awaited_once_with(12, context="kick logs")
+    embed = channel.sent[0]["embed"]
+    assert embed.title == "Player Kicked"
+    fields = {field.name: field.value for field in embed.fields}
+    assert fields == {
+        "Target": "Griefer (pid=42)",
+        "Admin": "Admin (<@769>)",
+        "Server": "mini-pvp",
+    }

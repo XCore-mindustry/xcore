@@ -212,7 +212,7 @@ async def test_supervisor_installs_only_configured_report_task(
         supervisor.start()
         assert len(supervisor._tasks) == len(names)
         assert ("redis-case-report-consumer" in names) is expected
-        assert len(names) == 12 + int(expected)
+        assert len(names) == 13 + int(expected)
     finally:
         await supervisor.stop()
 

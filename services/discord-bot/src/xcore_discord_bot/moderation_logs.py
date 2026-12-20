@@ -1,4 +1,4 @@
-"""The embeds posted to the ban, mute and vote-kick log channels."""
+"""The embeds posted to the ban, mute and kick log channels; staff kicks share the vote-kick channel."""
 
 from __future__ import annotations
 
@@ -264,6 +264,7 @@ async def post_vote_kick_log(
     reason: str,
     votes_for: list[VoteKickParticipantV1],
     votes_against: list[VoteKickParticipantV1],
+    rolled_back: int | None = None,
 ) -> None:
     votekicks_channel_id = bot.settings.discord_votekicks_channel_id
     if not votekicks_channel_id:
@@ -299,6 +300,8 @@ async def post_vote_kick_log(
     embed.add_field(name="Target", value=target_value, inline=False)
     embed.add_field(name="Initiator", value=starter_value, inline=False)
     embed.add_field(name="Reason", value=safe_reason, inline=False)
+    if rolled_back is not None:
+        embed.add_field(name="Rolled back", value=f"{rolled_back} blocks", inline=False)
 
     yes_items = [_format_vote_kick_participant(item) for item in votes_for]
     no_items = [_format_vote_kick_participant(item) for item in votes_against]
@@ -323,6 +326,44 @@ async def post_vote_kick_log(
     else:
         embed.add_field(name="Against (0)", value="None", inline=False)
 
+    await channel.send(embed=embed)
+
+
+async def post_kick_log(
+    bot: XCoreDiscordBot,
+    *,
+    target_name: str,
+    target_pid: int | None,
+    admin_name: str,
+    admin_discord_id: str | None,
+    server: str | None,
+) -> None:
+    """A kick a staff member gave from the game's player list."""
+    channel_id = bot.settings.discord_votekicks_channel_id
+    if not channel_id:
+        return
+    channel = await bot.resolve_channel(channel_id, context="kick logs")
+    if channel is None:
+        return
+
+    safe_target_name = (
+        strip_mindustry_colors(str(target_name).replace("`", "")).strip() or "Unknown"
+    )
+    embed = discord.Embed(title="Player Kicked", color=discord.Color.orange())
+    embed.add_field(
+        name="Target",
+        value=format_vote_kick_party_value(name=safe_target_name, pid=target_pid),
+        inline=False,
+    )
+    embed.add_field(
+        name="Admin",
+        value=format_admin_value(
+            admin_name=admin_name, admin_discord_id=admin_discord_id
+        ),
+        inline=False,
+    )
+    if server:
+        embed.add_field(name="Server", value=clean(server, "Unknown"), inline=False)
     await channel.send(embed=embed)
 
 

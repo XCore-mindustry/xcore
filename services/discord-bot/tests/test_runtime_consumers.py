@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import dataclasses
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
@@ -8,15 +9,18 @@ from unittest.mock import AsyncMock
 import pytest
 from backends import consumed, emit, real_bot
 from bot_fakes import make_settings
+from xcore_protocol.generated import ModerationAuditAppendedV1EntryType
 from xcore_protocol.generated.shared import (
     ActorRefV1,
     ExpirationInfoV1,
+    ModerationTargetRefV1,
     PlayerRefV1,
     VoteKickParticipantV1,
 )
 
 from xcore_discord_bot.contracts import (
     ChatMessageV1,
+    ModerationAuditAppendedV1,
     ModerationBanCreatedV1,
     ModerationMuteCreatedV1,
     ModerationVoteKickCreatedV1,
@@ -29,6 +33,7 @@ from xcore_discord_bot.runtime_consumers import (
     consume_join_leave,
     consume_mutes,
     consume_server_actions,
+    consume_staff_kicks,
     consume_vote_kicks,
 )
 
@@ -54,6 +59,7 @@ SERVER_ACTION = "xcore:evt:server:action"
 BANS = "xcore:evt:moderation:ban"
 MUTES = "xcore:evt:moderation:mute"
 VOTE_KICKS = "xcore:evt:moderation:votekick"
+AUDIT = "xcore:evt:moderation:audit"
 BAN = ModerationBanCreatedV1(
     target=PlayerRefV1(playerUuid="uuid-1", playerName="Target"),
     actor=ActorRefV1(actorName="Admin", actorDiscordId="123"),
@@ -344,7 +350,9 @@ async def test_consume_vote_kicks_dispatches_vote_payload_to_log_handler(
         reason: str,
         votes_for,
         votes_against,
+        rolled_back=None,
     ):
+        captured["rolled_back"] = rolled_back
         captured.update(
             {
                 "bot": bot,
@@ -365,7 +373,8 @@ async def test_consume_vote_kicks_dispatches_vote_payload_to_log_handler(
     )
 
     bot = await _log_bot(discord_votekicks_channel_id=779)
-    await emit(bot.bus, VOTE_KICKS, _vote_kick(starter_discord_id="123456"))
+    event = dataclasses.replace(_vote_kick(starter_discord_id="123456"), rolledBack=37)
+    await emit(bot.bus, VOTE_KICKS, event)
 
     await consumed(bot.bus, consume_vote_kicks(bot), VOTE_KICKS)
 
@@ -377,6 +386,7 @@ async def test_consume_vote_kicks_dispatches_vote_payload_to_log_handler(
     assert captured["reason"] == "griefing"
     assert [item.playerName for item in captured["votes_for"]] == ["Starter"]
     assert [item.playerName for item in captured["votes_against"]] == ["Voter2"]
+    assert captured["rolled_back"] == 37
 
 
 @pytest.mark.asyncio
@@ -424,3 +434,46 @@ async def test_consume_vote_kicks_returns_early_when_logs_disabled(
     await consumed(bot.bus, consume_vote_kicks(bot), VOTE_KICKS)
 
     assert called is False
+
+
+@pytest.mark.asyncio
+async def test_consume_staff_kicks_logs_kicks_and_skips_other_audit_rows(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    posted: list[dict[str, Any]] = []
+
+    async def fake_post_kick_log(bot, **fields):
+        posted.append(fields)
+
+    monkeypatch.setattr(
+        "xcore_discord_bot.runtime_consumers.post_kick_log", fake_post_kick_log
+    )
+
+    def audit(
+        entry_type: ModerationAuditAppendedV1EntryType,
+    ) -> ModerationAuditAppendedV1:
+        return ModerationAuditAppendedV1(
+            entryType=entry_type,
+            target=ModerationTargetRefV1(
+                playerUuid="uuid-target", playerPid=42, playerName="Target"
+            ),
+            actor=ActorRefV1(actorName="Admin", actorDiscordId="769"),
+            reason="Not Specified",
+            server="mini-pvp",
+        )
+
+    bot = await _log_bot(discord_votekicks_channel_id=779)
+    await emit(bot.bus, AUDIT, audit(ModerationAuditAppendedV1EntryType.BAN))
+    await emit(bot.bus, AUDIT, audit(ModerationAuditAppendedV1EntryType.KICK))
+
+    await consumed(bot.bus, consume_staff_kicks(bot), AUDIT)
+
+    assert posted == [
+        {
+            "target_name": "Target",
+            "target_pid": 42,
+            "admin_name": "Admin",
+            "admin_discord_id": "769",
+            "server": "mini-pvp",
+        }
+    ]
