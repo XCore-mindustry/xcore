@@ -32,7 +32,8 @@ public class AnnouncementService {
             "announcement-hub",
             "announcement-discord",
             "announcement-help",
-            "announcement-report"
+            "announcement-report",
+            "announcement-friends"
     );
 
     @Inject

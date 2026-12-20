@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+- `/friends` has an Add tab: the players on this server who take requests, and a press sends one (refused while muted, as `/friend add` is). A player with no friends and no requests waiting opens the dialog on it.
+- A friends announcement joins the default rotation (`announcement-friends`).
+
 ## [5.14.0] - 2026-12-19
 
 ### Added

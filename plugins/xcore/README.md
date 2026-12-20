@@ -158,7 +158,7 @@ For local development, `./dev up xcore` at the repository root builds the plugin
 | `/inbox blocked` | Show blocked players. |
 | `/inbox block <id>` | Block a player. |
 | `/inbox unblock <id>` | Unblock a player. |
-| `/friends` `/f` | Open your friends: who is online and where, requests, and what friends see of you. |
+| `/friends` `/f` | Open your friends: who is online and where, players here to add, requests, and what friends see of you. |
 | `/friend add\|remove\|accept\|deny\|cancel <player>` | Send, answer or take back a friend request, or remove a friend. `<player>` is a name, `#id` or `@username`. |
 | `/join <player>` `/follow` | Move to the server a friend is playing on, if they show it. |
 | `/invite <player>` | Ask a friend on another server to come to yours (once a minute per friend). |
@@ -326,7 +326,7 @@ Configuration is split into two TOML files:
 | `announcements.interval_seconds` | `360` | Time between announcements. |
 | `announcements.first_delay_seconds` | `120` | Delay before the first announcement. |
 | `announcements.use_custom_list` | `false` | Use `announcements.messages` instead of the built-in rotation. |
-| `announcements.messages` | `["announcement-hub", "announcement-discord", "announcement-help", "announcement-report"]` | Localization keys of the announcements. |
+| `announcements.messages` | `["announcement-hub", "announcement-discord", "announcement-help", "announcement-report", "announcement-friends"]` | Localization keys of the announcements. |
 
 #### Translation settings (`[translation]`, `[translation.delivery]`, `[translation.limits]`, `[translation.prefilter]`, `[translation.channels]`, `[translation.cache]`, `[translation.metrics]`, `[translation.llm]`)
 

@@ -309,7 +309,7 @@ class ConfigTomlLoaderTest {
         assertThat(config.translation.pipeline).containsExactly("google");
         assertThat(config.translation.delivery.lateTranslationMillis).isEqualTo(10000);
         assertThat(config.translation.prefilter.skipWords).hasSize(21).contains("gg", "np");
-        assertThat(config.announcements.messages).hasSize(4);
+        assertThat(config.announcements.messages).containsExactlyElementsOf(new TomlXcoreConfig.AnnouncementConfig().messages);
         assertThat(config.permissions.trustNativeAdmins).isFalse();
     }
 

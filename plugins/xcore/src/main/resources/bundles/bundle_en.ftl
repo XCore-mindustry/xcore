@@ -1160,6 +1160,10 @@ announcement-report =
     [gold]★ [accent]XCore Reports [lightgray]» [white]Someone griefing or breaking the rules?
     [lightgray]Report them with [accent]/report[lightgray] — staff will take a look!
 
+announcement-friends =
+    [gold]★ [accent]XCore Friends [lightgray]» [white]Played a good round with someone?
+    [lightgray]Add them in [accent]/friends[lightgray] to see which server they're on and join in one tap.
+
 error-only-players = [scarlet]⚠ This command can only be used by a player.
 
 player-settings-username-editable = [gold]★ Username (Event Reward):[]
@@ -1361,9 +1365,12 @@ friend-notice-pending = [accent]You have { $count } friend requests. [white]/fri
 friends-menu-title = Friends
 friends-menu-online = { $online } online of { $total }
 friends-menu-tab-friends = Friends
+friends-menu-tab-add = Add
 friends-menu-tab-requests = Requests
 friends-menu-tab-settings = Privacy
-friends-menu-empty = No friends yet. Add one with /friend add <name>.
+friends-menu-empty = No friends yet. Find players to add on the Add tab.
+friends-menu-add-hint = Players on this server. Tap one to send a friend request. For someone elsewhere: /friend add <name>.
+friends-menu-add-empty = Nobody here to add. For someone on another server: /friend add <name>.
 friends-menu-here = On this server
 friends-menu-online-somewhere = Online
 friends-menu-offline = Offline

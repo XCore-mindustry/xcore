@@ -1129,6 +1129,10 @@ announcement-report =
     [gold]★ [accent]Nahlášení XCore [lightgray]» [white]Někdo griefuje nebo porušuje pravidla?
     [lightgray]Nahlas ho příkazem [accent]/report[lightgray] — tým se na to podívá!
 
+announcement-friends =
+    [gold]★ [accent]Přátelé XCore [lightgray]» [white]Zahráli jste si s někým dobrou hru?
+    [lightgray]Přidejte si ho v [accent]/friends[lightgray]: uvidíte, na kterém serveru hraje, a připojíte se jedním klepnutím.
+
 error-only-players = [scarlet]⚠ Tento příkaz mohou používat pouze hráči.
 
 player-settings-username-editable = [gold]★ Uživatelské jméno (odměna z události):[]

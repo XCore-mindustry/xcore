@@ -8,6 +8,7 @@ import org.xcore.plugin.database.repository.PlayerDataRepository;
 import org.xcore.plugin.model.PlayerData;
 import org.xcore.plugin.service.FindService;
 import org.xcore.plugin.service.NetworkService;
+import org.xcore.plugin.service.SecurityService;
 import org.xcore.plugin.service.ServerTransferService;
 import org.xcore.plugin.session.Session;
 import org.xcore.plugin.social.presence.Presence;
@@ -43,6 +44,7 @@ public class FriendActions {
     private final FindService find;
     private final PlayerDataRepository players;
     private final NetworkService network;
+    private final SecurityService security;
     private final Clock clock;
     private final Map<String, Long> lastInvites = new ConcurrentHashMap<>();
 
@@ -76,7 +78,15 @@ public class FriendActions {
         return find.resolvePlayerDataAsync(query.trim());
     }
 
+    /** A request names the sender to the other player, so a muted player cannot send one. */
     public CompletionStage<Outcome> request(Session actor, PlayerData target) {
+        var mute = security.checkMute(actor.player);
+        if (mute.muted()) {
+            return CompletableFuture.completedFuture(mute.muteData() == null
+                    ? Outcome.refused("error-processing-request", args())
+                    : Outcome.refused("you-are-muted", SecurityService.muteMessageArgs(
+                            mute.muteData().adminName, mute.muteData().reason, mute.remaining())));
+        }
         return friends.request(actor.data, actor.player.coloredName(), target).thenApply(Outcome::of);
     }
 
