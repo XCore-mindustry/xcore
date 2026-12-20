@@ -8,6 +8,7 @@ import org.xcore.ui.VSlot;
 import org.xcore.ui.VNodes;
 import mindustry.ui.builder.UiBuilder;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -222,10 +223,13 @@ public final class UiSession<Model, Event> {
         // A slot in neither the view nor what the client has belongs to another view, such as a
         // layout this one does not have. It goes before pruning, or it would take the slots under
         // its path with it.
-        List<SlotKey<Object>> minimal = SlotPruner.prune(dirty.stream()
-                .map(s -> new SlotKey<Object>(s.path()))
-                .filter(key -> slots.containsKey(key.path()) || shownSlots.containsKey(key.path()))
-                .toList());
+        List<SlotKey<Object>> visible = new ArrayList<>();
+        for (var slot : dirty) {
+            if (slots.containsKey(slot.path()) || shownSlots.containsKey(slot.path())) {
+                visible.add(SlotKey.of(slot.path()));
+            }
+        }
+        List<SlotKey<Object>> minimal = SlotPruner.prune(visible);
         if (minimal.isEmpty()) {
             return;
         }

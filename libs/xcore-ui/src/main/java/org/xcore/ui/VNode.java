@@ -71,7 +71,7 @@ public sealed interface VNode permits
     }
 
     static List<VNode> copyChildren(List<VNode> children) {
-        return children == null ? List.of() : List.copyOf(children.stream().map(Objects::requireNonNull).toList());
+        return children == null ? List.of() : List.copyOf(children);
     }
 
     /** Marker for nodes that act as partial-update boundaries. */

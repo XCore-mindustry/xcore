@@ -70,23 +70,22 @@ public final class VNodeCompiler {
     }
 
     private void compileNode(UiBuilder.ContainerBuilder<?> parent, VNode node) {
-        switch (node) {
-            case VTable t -> compileTable(parent, t);
-            case VPane p -> compilePane(parent, p);
-            case VStack s -> compileStack(parent, s);
-            case VLabel l -> parent.add(compileLabel(l));
-            case VImage i -> parent.add(compileImage(i));
-            case VButton b -> parent.add(compileButton(b));
-            case VImageButton ib -> parent.add(compileImageButton(ib));
-            case VField f -> parent.add(compileField(f));
-            case VCheck c -> parent.add(compileCheck(c));
-            case VSlider sl -> parent.add(compileSlider(sl));
-            case VSpace sp -> compileSpace(parent, sp);
-            case VSlot slot -> compileSlot(parent, slot);
-            case VButtonTable bt -> compileButtonTable(parent, bt);
-            case VComponentNode comp -> compileChildren(parent, comp.children());
-            case null -> throw new IllegalArgumentException("null node");
-        }
+        if (node == null) throw new IllegalArgumentException("null node");
+        if (node instanceof VTable t) compileTable(parent, t);
+        else if (node instanceof VPane p) compilePane(parent, p);
+        else if (node instanceof VStack s) compileStack(parent, s);
+        else if (node instanceof VLabel l) parent.add(compileLabel(l));
+        else if (node instanceof VImage i) parent.add(compileImage(i));
+        else if (node instanceof VButton b) parent.add(compileButton(b));
+        else if (node instanceof VImageButton ib) parent.add(compileImageButton(ib));
+        else if (node instanceof VField f) parent.add(compileField(f));
+        else if (node instanceof VCheck c) parent.add(compileCheck(c));
+        else if (node instanceof VSlider sl) parent.add(compileSlider(sl));
+        else if (node instanceof VSpace sp) compileSpace(parent, sp);
+        else if (node instanceof VSlot slot) compileSlot(parent, slot);
+        else if (node instanceof VButtonTable bt) compileButtonTable(parent, bt);
+        else if (node instanceof VComponentNode comp) compileChildren(parent, comp.children());
+        else throw new IllegalArgumentException("Unknown node: " + node.getClass());
     }
 
     // ------------------------------------------------------------------
@@ -290,16 +289,12 @@ public final class VNodeCompiler {
 
     /** Disables a node that can be disabled; the client has nothing to disable in tables, panes, labels or images. */
     private static void disable(UiBuilder.NodeBuilder<?> builder) {
-        switch (builder) {
-            case UiBuilder.ButtonBuilder b -> b.disabled(true);
-            case UiBuilder.ImageButtonBuilder b -> b.disabled(true);
-            case UiBuilder.ButtonTableBuilder b -> b.disabled(true);
-            case UiBuilder.FieldBuilder f -> f.disabled(true);
-            case UiBuilder.CheckBuilder c -> c.disabled(true);
-            case UiBuilder.SliderBuilder s -> s.disabled(true);
-            default -> {
-            }
-        }
+        if (builder instanceof UiBuilder.ButtonBuilder b) b.disabled(true);
+        else if (builder instanceof UiBuilder.ImageButtonBuilder b) b.disabled(true);
+        else if (builder instanceof UiBuilder.ButtonTableBuilder b) b.disabled(true);
+        else if (builder instanceof UiBuilder.FieldBuilder f) f.disabled(true);
+        else if (builder instanceof UiBuilder.CheckBuilder c) c.disabled(true);
+        else if (builder instanceof UiBuilder.SliderBuilder s) s.disabled(true);
     }
 
     private void attach(UiBuilder.ContainerBuilder<?> parent, UiBuilder.NodeBuilder<?> child) {

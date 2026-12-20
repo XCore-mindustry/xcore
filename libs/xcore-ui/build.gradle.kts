@@ -1,5 +1,6 @@
 plugins {
     `java-library`
+    id("xcore.java17")
     id("xcore.publish")
 }
 
@@ -7,9 +8,6 @@ group = "org.xcore"
 version = "0.4.0"
 
 java {
-    toolchain {
-        languageVersion.set(JavaLanguageVersion.of(25))
-    }
     withSourcesJar()
 }
 
@@ -30,7 +28,7 @@ publishing {
 
             pom {
                 name.set("xcore-ui")
-                description.set("Type-safe, reactive server-driven UI framework for Mindustry v160 servers.")
+                description.set("Type-safe reactive UI for Mindustry v160 servers and clients.")
                 url.set("https://github.com/XCore-mindustry/xcore/tree/main/libs/xcore-ui")
                 licenses {
                     license {

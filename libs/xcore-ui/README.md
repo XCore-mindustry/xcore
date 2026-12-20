@@ -1,10 +1,10 @@
 # XCore-UI (`xcore-ui`)
 
-> A type-safe, reactive, server-driven UI framework for Mindustry v160 servers running on Java 25.
+> A type-safe reactive UI framework for Mindustry v160. The library targets Java 17. Build and run the tests with JDK 25.
 
 [![License: MPL 2.0](https://img.shields.io/badge/License-MPL_2.0-brightgreen.svg)](LICENSE)
 [![Release](https://img.shields.io/badge/release-0.3.0-blue.svg)](https://github.com/XCore-mindustry/xcore/releases/tag/xcore-ui/v0.3.0)
-[![Java](https://img.shields.io/badge/Java-25-orange.svg)]()
+[![Java](https://img.shields.io/badge/Java-17-orange.svg)]()
 [![Mindustry](https://img.shields.io/badge/Mindustry-v160-green.svg)]()
 
 ---
