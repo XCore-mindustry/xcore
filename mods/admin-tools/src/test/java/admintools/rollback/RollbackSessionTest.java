@@ -110,6 +110,30 @@ class RollbackSessionTest {
         assertEquals("stale", state.view().status());
     }
 
+    @Test void previewLifetimeCountsFromTheRequestNotTheReply() {
+        var response = request();
+        time = 5_000;
+        assertTrue(state.receive(response));
+        time = PREVIEW_TTL_MILLIS - 1;
+        assertFalse(state.tick());
+        time = PREVIEW_TTL_MILLIS;
+        assertTrue(state.tick());
+        assertEquals("stale", state.view().status());
+    }
+
+    @Test void zeroAndNegativePidsAreSent() {
+        for (int pid : new int[]{0, -12}) {
+            state.reset("world");
+            state.draft("#" + pid, 3);
+            state.pick();
+            state.tap(4, 4);
+            state.tap(4, 4);
+            state.preview();
+            assertEquals(pid, ((Preview) sent.get(sent.size() - 1)).pid);
+        }
+        assertEquals(2, sent.size());
+    }
+
     @Test void timeoutAfterConfirmationNeverRetriesOrReportsFailureAsCertain() {
         var preview = request();
         time = 10_001;

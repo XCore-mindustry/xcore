@@ -13,6 +13,7 @@ import org.xcore.plugin.concurrent.Async;
 import org.xcore.plugin.concurrent.StorageExecutor;
 import org.xcore.plugin.database.repository.PlayerDataRepository;
 import org.xcore.plugin.model.PlayerData;
+import org.xcore.plugin.model.PlayerPids;
 import org.xcore.plugin.permission.PermissionNodes;
 import org.xcore.plugin.service.FindService;
 import org.xcore.plugin.session.Session;
@@ -84,7 +85,7 @@ class RollbackEndpointTest {
         var preview = new Preview();
         preview.session = TileLogger.sessionId();
         preview.id = ++serial;
-        preview.pid = 482;
+        preview.pid = target.pid;
         preview.x1 = preview.y1 = 1;
         preview.x2 = preview.y2 = 12;
         preview.minutes = 3;
@@ -124,6 +125,24 @@ class RollbackEndpointTest {
         apply(preview, "01");
         assertThat(last().status).isEqualTo("stale");
         assertThat(world.tile(preview.rows[STRIDE], 4).block()).isSameAs(Blocks.router);
+    }
+
+    @Test void zeroAndNegativePidsCanBePreviewedButAMissingPidCannot() {
+        for (int pid : new int[]{0, -12}) {
+            service.resetHistory("", true); // skips the half-second limit between previews
+            target.pid = pid;
+            when(repository.findByPidAsync(pid)).thenReturn(CompletableFuture.completedFuture(target));
+            request();
+            assertThat(last().status).isEqualTo("preview");
+        }
+        target.pid = new Preview().pid;
+        request();
+        assertThat(last().status).isEqualTo("invalid");
+    }
+
+    @Test void unknownPidIsNotPrintedAsANumber() {
+        assertThat(new PlayerDescriptor("Fake #482", "x", PlayerPids.NONE)).hasToString("Fake #482 [gray]#[white]?");
+        assertThat(new PlayerDescriptor("Event", "x", -1)).hasToString("Event [gray]#[white]-1");
     }
 
     @Test void restoresDemolishedBuildingAndRotationWithoutRemovingUnselectedBlocks(HeadlessWorld world) {

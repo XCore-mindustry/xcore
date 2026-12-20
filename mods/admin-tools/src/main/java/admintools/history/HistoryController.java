@@ -70,10 +70,11 @@ final class HistoryController implements UiController<HistoryModel, HistoryContr
         if (event == Action.COPY_PID || event == Action.ROLLBACK) {
             var stay = UpdateResult.of(model);
             int pid = model.visible().stream().filter(row -> row.id() == model.selected())
-                    .mapToInt(HistoryRow::pid).findFirst().orElse(-1);
-            if (event == Action.ROLLBACK) return pid > 0 && available.getAsBoolean()
+                    .mapToInt(HistoryRow::pid).findFirst().orElse(HistoryRow.NO_PID);
+            if (pid == HistoryRow.NO_PID) return stay;
+            if (event == Action.ROLLBACK) return available.getAsBoolean()
                     ? stay.effect(d -> rollback.accept(pid)) : stay;
-            return pid > 0 ? stay.effect(d -> copy.accept(pid)) : stay;
+            return stay.effect(d -> copy.accept(pid));
         }
         if (event instanceof Select select) return UpdateResult.patch(model.toggle(select.id()), ROWS);
         if (event == Action.PREVIOUS_PART) return UpdateResult.patch(model.detail(-1), ROWS);

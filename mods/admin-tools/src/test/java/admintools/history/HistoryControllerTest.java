@@ -76,6 +76,21 @@ final class HistoryControllerTest implements UiSession.DeliveryGateway, Controll
     }
 
     @Test
+    void zeroAndNegativePidsWorkButAnUnknownOneDoesNot() {
+        available = true;
+        // "#?" is TileLogger's mark for an unknown id; the number before it is part of the nickname.
+        var session = open(data(1, false, row(1, "Guest [gray]#[white]0", 1, ""), row(2, "Event [gray]#[white]-12", 2, ""),
+                row(3, "Fake #482 [gray]#[white]?", 3, "")));
+        for (int id = 1; id <= 3; id++) {
+            session.handle(new MenuResult("history.select." + id));
+            session.handle(new MenuResult("history.copy"));
+            session.handle(new MenuResult("history.rollback"));
+        }
+        assertEquals(List.of(0, -12), copied);
+        assertEquals(List.of(0, -12), rollback);
+    }
+
+    @Test
     void searchIgnoresCaseAndColorsAndOpensFirstPage() {
         var session = open(data(1, false, rows(20)));
         session.handle(new MenuResult("history.next"));

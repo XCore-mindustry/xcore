@@ -23,6 +23,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
+import org.xcore.plugin.model.PlayerPids;
 
 import static org.xcore.protocol.packet.rollback.RollbackPackets.*;
 
@@ -114,7 +115,7 @@ final class RollbackEndpoint {
     }
 
     private void request(Player player, Preview query, Result reply) {
-        if (query.pid <= 0 || query.minutes < 1 || query.minutes > MAX_MINUTES
+        if (!PlayerPids.isAssigned(query.pid) || query.minutes < 1 || query.minutes > MAX_MINUTES
                 || query.x1 > query.x2 || query.y1 > query.y2) {
             send(player, reply, "invalid");
             return;

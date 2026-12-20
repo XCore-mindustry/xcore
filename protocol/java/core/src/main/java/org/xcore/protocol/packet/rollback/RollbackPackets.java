@@ -25,7 +25,9 @@ public final class RollbackPackets {
     public static class Preview {
         public String session;
         public long id;
-        public int pid, minutes;
+        /** Zero and negative PIDs are valid, so a missing one needs its own value. */
+        public int pid = Integer.MIN_VALUE;
+        public int minutes;
         public int x1 = -1, y1 = -1, x2 = -1, y2 = -1;
     }
 

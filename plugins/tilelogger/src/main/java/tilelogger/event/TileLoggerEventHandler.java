@@ -14,6 +14,7 @@ import mindustry.game.EventType;
 import mindustry.gen.Player;
 import mindustry.world.blocks.power.PowerNode.PowerNodeBuild;
 import org.xcore.plugin.event.EventSubscriptions;
+import org.xcore.plugin.model.PlayerPids;
 import org.xcore.plugin.startup.ShutdownOrder;
 import org.xcore.plugin.vote.VoteKick;
 import tilelogger.*;
@@ -48,7 +49,7 @@ public class TileLoggerEventHandler {
                 return -1;
             // Identity is already known. Never resolve a vote target through synchronous storage.
             try {
-                return service.rollback(null, new PlayerDescriptor(player.plainName(), player.uuid(), -1), -1, -180,
+                return service.rollback(null, new PlayerDescriptor(player.plainName(), player.uuid(), PlayerPids.NONE), -1, -180,
                         new Rect(0, 0, Vars.world.width() - 1, Vars.world.height() - 1));
             } catch (RuntimeException error) {
                 Log.err("[TileLogger] Vote rollback failed", error);

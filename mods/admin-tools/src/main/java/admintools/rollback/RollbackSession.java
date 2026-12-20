@@ -1,5 +1,7 @@
 package admintools.rollback;
 
+import admintools.history.HistoryRow;
+
 import java.util.Set;
 import java.util.function.BiConsumer;
 import java.util.function.IntUnaryOperator;
@@ -23,7 +25,7 @@ final class RollbackSession {
     private final BiConsumer<String, Object> send;
     private final LongSupplier now;
     private final IntUnaryOperator blockSize;
-    private long serial, pending, deadline;
+    private long serial, pending, started, deadline;
     private String session, token;
     private String pid = "", name = "", status = "offline";
     private int minutes = 3, applied, requested;
@@ -111,7 +113,7 @@ final class RollbackSession {
             clear("invalid");
             return;
         }
-        if (area == null || query.pid <= 0 || minutes < 1 || minutes > MAX_MINUTES) {
+        if (area == null || query.pid == HistoryRow.NO_PID || minutes < 1 || minutes > MAX_MINUTES) {
             clear("invalid");
             return;
         }
@@ -139,7 +141,8 @@ final class RollbackSession {
 
     private long start(String next) {
         status = next;
-        deadline = now.getAsLong() + 10_000;
+        started = now.getAsLong();
+        deadline = started + 10_000;
         return pending = ++serial;
     }
 
@@ -162,7 +165,8 @@ final class RollbackSession {
             try {
                 selection = Selection.decode(result.rows, area, blockSize);
                 pending = 0;
-                deadline = now.getAsLong() + PREVIEW_TTL_MILLIS;
+                // The server's clock started before the reply arrived; counting from the request never outlives it.
+                deadline = started + PREVIEW_TTL_MILLIS;
                 name = result.name;
                 token = result.token;
                 status = "preview";

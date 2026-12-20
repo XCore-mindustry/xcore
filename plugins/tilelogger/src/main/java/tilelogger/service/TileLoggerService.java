@@ -40,6 +40,7 @@ import java.time.Duration;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import org.xcore.plugin.model.PlayerPids;
 
 import static tilelogger.service.WorldEdits.*;
 
@@ -325,7 +326,7 @@ public class TileLoggerService {
         var info = Vars.netServer.admins.getInfoOptional(uuid);
         if (info == null)
             return null;
-        var result = new PlayerDescriptor(info.lastName, uuid, -1);
+        var result = new PlayerDescriptor(info.lastName, uuid, PlayerPids.NONE);
         descriptors.put(uuid, result);
         return result;
     }
@@ -333,11 +334,11 @@ public class TileLoggerService {
         if (input == null || input.isBlank())
             return null;
         if (input.equalsIgnoreCase("all"))
-            return new PlayerDescriptor("all", "", -1);
+            return new PlayerDescriptor("all", "", PlayerPids.NONE);
         var player = find.playerByName(input);
         if (player != null) {
             var result = findPlayerUuidFast(player.uuid());
-            return result == null ? new PlayerDescriptor(player.name, player.uuid(), -1) : result;
+            return result == null ? new PlayerDescriptor(player.name, player.uuid(), PlayerPids.NONE) : result;
         }
         return findPlayerUuidFast(input);
     }
@@ -466,7 +467,7 @@ public class TileLoggerService {
         long captured = generation;
         if (input.equalsIgnoreCase("self") && sender.isPlayer()) {
             rollback(sender.player(),
-                    new PlayerDescriptor(sender.player().plainName(), sender.player().uuid(), -1), -1,
+                    new PlayerDescriptor(sender.player().plainName(), sender.player().uuid(), PlayerPids.NONE), -1,
                     seconds, rect, preview);
             return;
         }

@@ -103,7 +103,7 @@ final class HistoryView {
             card.add(Kit.text(TextWidth.breakWords(title, inner), inner)).row();
             String text = TextWidth.escape(model.detail(row));
             if (!text.isEmpty()) card.add(Kit.text(TextWidth.breakWords(text, inner), inner)).row();
-            if (row.pid() > 0) {
+            if (row.pid() != HistoryRow.NO_PID) {
                 var copy = new Kit.Action(Iconc.copy + " " + t(ctx, "copy_pid", row.pid()), "history.copy");
                 var preview = new Kit.Action(Iconc.undo + " " + ctx.t("admintools.rollback.title"), "history.rollback");
                 card.add(Kit.bar(inner, rollback ? List.of(copy, preview) : List.of(copy))).row();
