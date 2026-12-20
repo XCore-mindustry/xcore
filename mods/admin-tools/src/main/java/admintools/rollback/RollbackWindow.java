@@ -30,7 +30,8 @@ public final class RollbackWindow {
     private final WindowManager manager;
     private final PanelHost<RollbackSession.View, RollbackPanel.Event> panel;
     private String world;
-    private boolean supported, enabled, wasVisible, folded;
+    private boolean supported, enabled, wasVisible, folded, offered;
+    private Runnable listener = () -> {};
 
     public RollbackWindow(WindowManager manager, HistoryTransport history) {
         this.manager = manager;
@@ -49,6 +50,9 @@ public final class RollbackWindow {
     }
 
     public boolean available() { return enabled && !session.busy(); }
+
+    /** Runs when {@link #available()} changes. */
+    public void observe(Runnable listener) { this.listener = listener; }
 
     public void open(int pid) {
         if (!enabled || session.busy()) return;
@@ -106,6 +110,9 @@ public final class RollbackWindow {
 
     private void refresh() {
         panel.post(() -> new RollbackPanel.Refresh(session.view()));
+        if (offered == available()) return;
+        offered = !offered;
+        listener.run();
     }
 
     private void tapped() {

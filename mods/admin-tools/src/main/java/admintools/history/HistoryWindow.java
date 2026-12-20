@@ -23,6 +23,8 @@ public final class HistoryWindow {
             var search = (TextField) ui.find("history.search");
             search.changed(() -> ui.session().dispatch(new HistoryController.Search(search.getText())));
         });
-        transport.observe(() -> panel.post(() -> new HistoryController.Refresh(transport.snapshot())));
+        Runnable refresh = () -> panel.post(() -> new HistoryController.Refresh(transport.snapshot()));
+        transport.observe(refresh);
+        rollback.observe(refresh);
     }
 }
