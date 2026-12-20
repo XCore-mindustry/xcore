@@ -33,7 +33,6 @@ public class UIController {
     public static final Rect bounds = new Rect();
 
     public final WindowManager windowManager;
-    public final FloatingWindow karmaWindow;
     public final FloatingWindow historyWindow;
     public final FloatingWindow portalWindow;
 
@@ -70,26 +69,16 @@ public class UIController {
         windowManager = new WindowManager();
         ToastManager.install();
 
-        // 1. Karma Window
-        karmaWindow = windowManager.createWindow(
-            WindowSpec.of("karma", Core.bundle.get("admintools.window.karma"), Icon.hammer, 540f, 380f),
-            win -> win.content(body -> body.add(KarmaDetector.buildView()).grow())
-        );
-
-        // 2. History Window
         historyWindow = windowManager.createWindow(
             WindowSpec.of("history", Core.bundle.get("admintools.window.history"), Icon.book, 580f, 380f),
             win -> win.content(body -> body.add(HistoryFrame.buildView()).grow())
         );
 
-        // 3. Portal Window
         portalWindow = windowManager.createWindow(
             WindowSpec.of("portal", Core.bundle.get("admintools.window.portal"), Icon.host, 480f, 400f),
             win -> win.content(this::buildPortalContent)
         );
 
-        // Desktop hotkeys (Ctrl + K, Ctrl + H, Ctrl + P)
-        windowManager.bindHotkey(KeyCode.k, "karma");
         windowManager.bindHotkey(KeyCode.h, "history");
         windowManager.bindHotkey(KeyCode.p, "portal");
 

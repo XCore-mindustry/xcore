@@ -5,7 +5,6 @@ import admintools.HistoryEntry;
 import admintools.HistoryFrame;
 import admintools.HistoryPage;
 import admintools.HistoryTransport;
-import admintools.KarmaDetector;
 import admintools.UIController;
 import admintools.input.FreeCamController;
 import admintools.ui.auth.AuthDialog;
@@ -114,11 +113,6 @@ public class DevHarness {
                 ui.portalWindow.show();
                 ui.portalWindow.setPosition(40f, 100f);
             }
-            case "karma" -> {
-                mockKarmaData();
-                ui.karmaWindow.show();
-                ui.karmaWindow.setPosition(40f, 120f);
-            }
             case "history" -> {
                 mockHistoryData();
                 ui.historyWindow.show();
@@ -146,36 +140,15 @@ public class DevHarness {
                 FreeCamController.get().toggle();
             }
             case "all" -> {
-                mockKarmaData();
                 mockHistoryData();
                 ui.portalWindow.show();
                 ui.portalWindow.setPosition(20f, 40f);
-                ui.karmaWindow.show();
-                ui.karmaWindow.setPosition(380f, 40f);
                 ui.historyWindow.show();
-                ui.historyWindow.setPosition(740f, 40f);
+                ui.historyWindow.setPosition(20f + ui.portalWindow.getWidth() + 12f, 40f);
+                ui.historyWindow.clampToBounds();
             }
             default -> Log.warn("[DevHarness] Unknown screen: @", screen);
         }
-    }
-
-    public static void mockKarmaData() {
-        KarmaDetector.blocksBuild.clear();
-        KarmaDetector.blocksDestroy.clear();
-
-        KarmaDetector.blocksBuild.put("MegaBuilder2026", 450);
-        KarmaDetector.blocksDestroy.put("MegaBuilder2026", 4);
-
-        KarmaDetector.blocksBuild.put("Vova_Griefer", 12);
-        KarmaDetector.blocksDestroy.put("Vova_Griefer", 148);
-
-        KarmaDetector.blocksBuild.put("SuspiciousGuy", 30);
-        KarmaDetector.blocksDestroy.put("SuspiciousGuy", 25);
-
-        KarmaDetector.blocksBuild.put("NoobPlayer", 80);
-        KarmaDetector.blocksDestroy.put("NoobPlayer", 0);
-
-        KarmaDetector.update();
     }
 
     public static void mockHistoryData() {
@@ -262,7 +235,6 @@ public class DevHarness {
             t.defaults().size(220f, 40f).pad(4f);
 
             t.button("Portal Window", Icon.host, () -> applyScreen("portal")).row();
-            t.button("Karma Detector", Icon.hammer, () -> applyScreen("karma")).row();
             t.button("Tile History", Icon.book, () -> applyScreen("history")).row();
             t.button("Ban Dialog", Icon.cancel, () -> applyScreen("ban")).row();
             t.button("Auth Dialog", Icon.lock, () -> applyScreen("auth")).row();

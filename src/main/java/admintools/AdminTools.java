@@ -117,12 +117,6 @@ public class AdminTools extends Mod {
                                 .left()
                                 .row();
                         t.check("@admintools.settings.hide_all", ui.isHideAll(), ui::setHideAll).left().row();
-                        t.check("@admintools.settings.karma", ui.karmaWindow.visible, b -> {
-                             if (b)
-                                 ui.karmaWindow.show();
-                             else
-                                 ui.karmaWindow.hide();
-                         }).left().row();
                         t.check("@admintools.settings.history", ui.historyWindow.visible, b -> {
                              if (b)
                                  ui.historyWindow.show();
@@ -146,7 +140,6 @@ public class AdminTools extends Mod {
                     });
         });
 
-        KarmaDetector.init();
         FreeCamController.get().init();
     }
 }
