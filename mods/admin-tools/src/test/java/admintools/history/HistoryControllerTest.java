@@ -20,7 +20,10 @@ final class HistoryControllerTest implements UiSession.DeliveryGateway, Controll
     private final List<Integer> copied = new ArrayList<>();
     private final List<String> patches = new ArrayList<>();
     private int shows;
-    private final HistoryController controller = new HistoryController(() -> size, () -> loads++, copied::add);
+    private final List<Integer> rollback = new ArrayList<>();
+    private boolean available;
+    private final HistoryController controller = new HistoryController(
+            () -> size, () -> loads++, copied::add, () -> available, rollback::add);
 
     @Override public String playerId() { return "local"; }
     @Override public void close() {}
@@ -57,6 +60,19 @@ final class HistoryControllerTest implements UiSession.DeliveryGateway, Controll
         var session = UiSession.start(controller, HistoryModel.initial(data), this, this, LocalizerResolver.IDENTITY);
         session.open();
         return session;
+    }
+
+    @Test
+    void rollbackRequiresCapabilityAndASelectedPid() {
+        var session = open(data(1, false, row(1, "[gold]Quasar[] #482", 12, "")));
+        session.handle(new MenuResult("history.select.1"));
+        session.handle(new MenuResult("history.rollback"));
+        assertTrue(rollback.isEmpty());
+        available = true;
+        session.handle(new MenuResult("history.rollback"));
+        session.handle(new MenuResult("history.select.1"));
+        session.handle(new MenuResult("history.rollback"));
+        assertEquals(List.of(482), rollback);
     }
 
     @Test

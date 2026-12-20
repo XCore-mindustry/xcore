@@ -6,6 +6,7 @@ import admintools.history.HistoryWindow;
 import admintools.input.FreeCamController;
 import admintools.portal.PortalNetwork;
 import admintools.portal.PortalWindow;
+import admintools.rollback.RollbackWindow;
 import admintools.ui.components.ToastManager;
 import admintools.ui.window.FloatingWindow;
 import admintools.ui.window.WindowManager;
@@ -26,14 +27,16 @@ public class UIController {
         windowManager = new WindowManager(auth);
         ToastManager.install();
 
+        var rollback = new RollbackWindow(windowManager, history);
         historyWindow = windowManager.createWindow(
                 WindowSpec.of("history", Core.bundle.get("admintools.window.history"), Icon.book, Accent.TEAL, 580f, 380f),
-                win -> HistoryWindow.install(win.getContent(), win::hide, history));
+                win -> HistoryWindow.install(win.getContent(), win::hide, history, rollback));
         portalWindow = windowManager.createWindow(
                 WindowSpec.of("portal", Core.bundle.get("admintools.window.portal"), Icon.host, Accent.BLUE, 480f, 400f),
                 win -> PortalWindow.install(win.getContent(), win::hide, PortalNetwork.discovery()));
 
         windowManager.bindHotkey(KeyCode.h, "history");
+        windowManager.bindHotkey(KeyCode.r, "rollback");
         windowManager.bindHotkey(KeyCode.p, "portal");
         windowManager.install(Core.scene);
         FreeCamController.get().installHUD();

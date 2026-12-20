@@ -45,6 +45,8 @@ public final class HistoryTransport {
         this.listener = listener;
     }
 
+    public String sessionId() { return state.ready() ? state.session() : null; }
+
     public Snapshot snapshot() {
         return new Snapshot(selection, rows, received, state.busy(), state.failed(), state.more(), state.truncated());
     }

@@ -44,15 +44,15 @@ tasks.test { useJUnitPlatform() }
 
 tasks.jar {
     inputs.property("release", release)
-    if (release) exclude("admintools/dev/**")
+    if (release) exclude("admintools/dev/**", "admintools/rollback/RollbackDemo*.class")
     from("mod.json")
     from("bundles") { into("bundles") }
 
-    // Only the six shared auth DTOs travel with the client.
+    // Only the shared client packets travel with the client.
     val dependencies = configurations.runtimeClasspath.get()
     dependsOn(dependencies)
     from({ dependencies.map { zipTree(it) } }) {
-        include("org/xcore/protocol/packet/auth/**", "org/xcore/ui/**")
+        include("org/xcore/protocol/packet/auth/**", "org/xcore/protocol/packet/rollback/**", "org/xcore/ui/**")
     }
 }
 
