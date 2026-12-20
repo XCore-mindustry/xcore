@@ -1,5 +1,6 @@
 package admintools;
 
+import admintools.auth.AuthWindow;
 import admintools.input.FreeCamController;
 import admintools.ui.components.ToastManager;
 import admintools.ui.theme.LucidTheme;
@@ -65,8 +66,8 @@ public class UIController {
         ui.join.connect(IP, port);
     }
 
-    public UIController() {
-        windowManager = new WindowManager();
+    public UIController(AuthWindow auth) {
+        windowManager = new WindowManager(auth);
         ToastManager.install();
 
         historyWindow = windowManager.createWindow(

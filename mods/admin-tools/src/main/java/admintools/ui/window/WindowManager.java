@@ -1,5 +1,6 @@
 package admintools.ui.window;
 
+import admintools.auth.AuthWindow;
 import arc.Core;
 import arc.Events;
 import arc.func.Cons;
@@ -27,7 +28,7 @@ public class WindowManager extends InputListener {
     private QuickDock dock;
     private boolean hideAll = false;
 
-    public WindowManager() {
+    public WindowManager(AuthWindow auth) {
         root.setFillParent(true);
         root.touchable = Touchable.childrenOnly;
         root.visibility = () -> !hideAll;
@@ -44,7 +45,7 @@ public class WindowManager extends InputListener {
             }
         });
 
-        dock = new QuickDock(this);
+        dock = new QuickDock(this, auth);
         root.addChild(dock);
 
         Events.on(EventType.ResizeEvent.class, e -> {

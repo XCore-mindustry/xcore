@@ -8,7 +8,6 @@ import admintools.HistoryPage;
 import admintools.HistoryTransport;
 import admintools.UIController;
 import admintools.input.FreeCamController;
-import admintools.ui.auth.AuthDialog;
 import admintools.ui.theme.LucidTheme;
 import arc.Core;
 import arc.Events;
@@ -112,6 +111,7 @@ public class DevHarness {
         switch (screen.toLowerCase()) {
             case "local" -> {
                 BanChecks.run();
+                AuthChecks.run();
                 LocalUiChecks.run();
             }
             case "portal" -> {
@@ -127,9 +127,8 @@ public class DevHarness {
             case "ban" -> new BanManager(new BanTransport(() -> true,
                     (packet, payload) -> Log.info("[DevHarness] @", packet), command -> {}))
                     .receive("{\"name\":\"Griefer_Target\",\"pid\":42}");
-            case "auth" -> {
-                AuthDialog.showDialog();
-            }
+            case "auth", "auth_code", "auth_offline", "auth_wait", "auth_new", "auth_link", "auth_admin",
+                    "auth_no_role", "auth_pending", "auth_error" -> AuthScenes.show(screen);
             case "dock_collapsed" -> {
                 if (!ui.windowManager.getDock().isCollapsed()) {
                     ui.windowManager.getDock().toggleCollapse();

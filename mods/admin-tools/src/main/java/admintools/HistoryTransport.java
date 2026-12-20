@@ -47,8 +47,6 @@ public final class HistoryTransport {
         });
         Vars.netClient.addPacketHandler("tilelogger_history_tile", HistoryTransport::legacy);
         Vars.netClient.addPacketHandler("tilelogger_history_player", HistoryTransport::legacy);
-        Vars.netClient.addPacketHandler("adm_mod_begin", text -> hello());
-        Events.on(EventType.WorldLoadEvent.class, event -> hello());
         Events.on(EventType.ClientServerConnectEvent.class, event -> reset());
         Events.on(EventType.ResetEvent.class, event -> reset());
         Events.on(EventType.TapEvent.class, event -> {
@@ -79,10 +77,6 @@ public final class HistoryTransport {
         } catch (RuntimeException invalid) {
             Log.warn("[AdminTools] Invalid legacy history");
         }
-    }
-    private static void hello() {
-        if (Vars.net.active() && Vars.net.client())
-            Call.serverPacketReliable("tilelogger_hello", "2");
     }
     public static void reset() {
         if (queued != null)

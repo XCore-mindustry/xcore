@@ -1,9 +1,8 @@
 package admintools.ui.window;
 
 import admintools.input.FreeCamController;
-import admintools.ui.auth.AuthDialog;
-import admintools.ui.auth.AuthManager;
-import admintools.ui.components.ConfirmDialog;
+import admintools.auth.AuthSnapshot.Mode;
+import admintools.auth.AuthWindow;
 import admintools.ui.theme.LucidTheme;
 import arc.Core;
 import arc.input.KeyCode;
@@ -64,7 +63,7 @@ public class QuickDock extends Table {
         }
     };
 
-    public QuickDock(WindowManager manager) {
+    public QuickDock(WindowManager manager, AuthWindow auth) {
         this.manager = manager;
 
         touchable = Touchable.enabled;
@@ -72,7 +71,7 @@ public class QuickDock extends Table {
 
         // Setup item buttons in container
         itemsTable.left();
-        setupAuthButton();
+        setupAuthButton(auth);
         setupFreeCamButton();
 
         rebuildLayout();
@@ -152,37 +151,14 @@ public class QuickDock extends Table {
         clampToBounds();
     }
 
-    private void setupAuthButton() {
-        ImageButton authBtn = new ImageButton(Icon.lock, LucidTheme.glassImageButtonStyle());
-        authBtn.clicked(() -> {
-            if (AuthManager.get().getStatus() == AuthManager.Status.AUTHENTICATED) {
-                ConfirmDialog.show("@admintools.auth.title", "@admintools.auth.already_authed", () -> {
-                    AuthManager.get().logout();
-                });
-            } else {
-                AuthDialog.showDialog();
-            }
+    private void setupAuthButton(AuthWindow auth) {
+        ImageButton button = new ImageButton(Icon.lock, LucidTheme.glassImageButtonStyle());
+        button.clicked(auth::show);
+        button.update(() -> {
+            button.getStyle().imageUp = auth.mode() == Mode.ADMIN ? Icon.admin : Icon.lock;
+            button.getStyle().imageUpColor = auth.mode() == Mode.ADMIN ? Pal.accent : LucidTheme.textDim;
         });
-
-        authBtn.update(() -> {
-            AuthManager.Status s = AuthManager.get().getStatus();
-            if (s == AuthManager.Status.AUTHENTICATED) {
-                authBtn.getStyle().imageUp = Icon.admin;
-                authBtn.getStyle().imageUpColor = Pal.accent;
-            } else if (s == AuthManager.Status.AUTHENTICATING) {
-                authBtn.getStyle().imageUp = Icon.lock;
-                authBtn.getStyle().imageUpColor = Pal.accent;
-            } else if (s == AuthManager.Status.ERROR) {
-                authBtn.getStyle().imageUp = Icon.lock;
-                authBtn.getStyle().imageUpColor = Pal.remove;
-            } else {
-                authBtn.getStyle().imageUp = Icon.lock;
-                authBtn.getStyle().imageUpColor = LucidTheme.textDim;
-            }
-        });
-
-        var cell = itemsTable.add(authBtn).size(30f).pad(0f, 3f, 0f, 3f);
-        cell.visible(() -> AuthManager.get().isXCore() || AuthManager.get().getStatus() == AuthManager.Status.AUTHENTICATED);
+        itemsTable.add(button).size(30f).pad(0f, 3f, 0f, 3f).visible(() -> auth.mode() != Mode.OFFLINE);
     }
 
     private void setupFreeCamButton() {
