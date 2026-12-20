@@ -1,6 +1,7 @@
 package org.xcore.plugin.ui.menu.friends;
 
 import arc.util.Log;
+import arc.util.Strings;
 import jakarta.inject.Singleton;
 import lombok.RequiredArgsConstructor;
 import org.xcore.plugin.concurrent.Async;
@@ -8,6 +9,7 @@ import org.xcore.plugin.model.PlayerData;
 import org.xcore.plugin.service.ServerRegistryService;
 import org.xcore.plugin.service.ServerTransferService;
 import org.xcore.plugin.session.Session;
+import org.xcore.plugin.session.SessionService;
 import org.xcore.plugin.social.friends.FriendActions;
 import org.xcore.plugin.social.friends.FriendActions.Outcome;
 import org.xcore.plugin.social.friends.FriendList;
@@ -20,10 +22,15 @@ import org.xcore.plugin.ui.menu.friends.FriendsModel.Settings;
 import org.xcore.plugin.ui.menu.friends.FriendsModel.Tab;
 
 import java.time.Clock;
+import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CompletionStage;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import static org.xcore.plugin.ui.kit.Texts.t;
 
@@ -42,6 +49,7 @@ public class FriendsMenu {
     private final ServerRegistryService registry;
     private final ServerTransferService transfers;
     private final MenuService menuService;
+    private final SessionService sessions;
     private final Async async;
     private final Clock clock;
 
@@ -63,7 +71,10 @@ public class FriendsMenu {
                 session.locale().send("error-processing-request");
                 return;
             }
-            menuService.openUi(session, controller, model(session, snapshot, Tab.FRIENDS, null), true);
+            // Someone with nobody yet starts where they can add players.
+            FriendList list = snapshot.list();
+            Tab first = list.friends().isEmpty() && list.incoming().isEmpty() ? Tab.ADD : Tab.FRIENDS;
+            menuService.openUi(session, controller, model(session, snapshot, first, null), true);
         });
     }
 
@@ -108,7 +119,22 @@ public class FriendsMenu {
                 .toList();
         boolean stillThere = selected != null && rows.stream().anyMatch(row -> row.uuid().equals(selected));
         return new FriendsModel(tab, rows, requests(snapshot.list().incoming()), requests(snapshot.list().outgoing()),
-                Settings.of(viewer.data), stillThere ? selected : null, null, null, false);
+                nearby(viewer, snapshot.list()), Settings.of(viewer.data), stillThere ? selected : null, null, null, false);
+    }
+
+    /** Players here with no friendship or request with the viewer yet, who take requests and are not blocked. */
+    private List<PlayerData> nearby(Session viewer, FriendList list) {
+        Set<String> known = Stream.of(list.friends(), list.incoming(), list.outgoing())
+                .flatMap(List::stream).map(FriendList.Entry::uuid).collect(Collectors.toCollection(HashSet::new));
+        known.add(viewer.data.uuid);
+        if (viewer.data.blockedPrivateUuids != null) known.addAll(viewer.data.blockedPrivateUuids);
+        return sessions.streamCached()
+                .filter(s -> s != null && s.player != null && s.data != null)
+                .map(s -> s.data)
+                .filter(data -> !known.contains(data.uuid) && !Boolean.FALSE.equals(data.friendRequests))
+                .sorted(Comparator.comparing((PlayerData data) -> Strings.stripColors(data.nickname == null ? "" : data.nickname),
+                        String.CASE_INSENSITIVE_ORDER).thenComparingInt(data -> data.pid))
+                .toList();
     }
 
     private static List<Request> requests(List<FriendList.Entry> entries) {

@@ -58,6 +58,7 @@ public class FriendsView {
             Kit.body(window, screen, body -> {
                 switch (model.tab()) {
                     case FRIENDS -> friends(body, model, screen, local);
+                    case ADD -> add(body, model, screen, local);
                     case REQUESTS -> requests(body, model, screen, local);
                     case SETTINGS -> settings(body, model, screen, local);
                 }
@@ -146,6 +147,23 @@ public class FriendsView {
             block.layout(l -> l.padBottom(GAP));
             block.add(Kit.actions(width, buttons));
         });
+    }
+
+    // Add
+
+    /** Players on this server: a press sends them a request. */
+    private static void add(Ui.TableBuilder body, FriendsModel model, Screen screen, Localization local) {
+        float width = screen.cards();
+        if (model.nearby().isEmpty()) {
+            body.add(Kit.note(width, t(local, "friends-menu-add-empty"))).row();
+            return;
+        }
+        body.add(Kit.note(width, t(local, "friends-menu-add-hint"))).row();
+        for (PlayerData player : model.nearby()) {
+            body.add(Kit.row("action:add:" + player.uuid, width, false, true, (row, inner) ->
+                    row.add(Kit.text(TextWidth.fit("[#" + Accent.TEAL.color() + "]" + Iconc.add + "[] " + name(player), inner), inner))))
+                    .row();
+        }
     }
 
     // Requests

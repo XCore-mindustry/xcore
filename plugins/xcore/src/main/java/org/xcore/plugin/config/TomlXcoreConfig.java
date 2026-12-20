@@ -395,7 +395,8 @@ public class TomlXcoreConfig implements SelfNormalizing {
                 "announcement-hub",
                 "announcement-discord",
                 "announcement-help",
-                "announcement-report"
+                "announcement-report",
+                "announcement-friends"
         ));
 
         public void normalize() {

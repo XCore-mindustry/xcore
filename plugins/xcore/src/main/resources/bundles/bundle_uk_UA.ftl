@@ -1195,6 +1195,10 @@ announcement-report =
     [gold]★ [accent]Скарги XCore [lightgray]» [white]Хтось гриферить або порушує правила?
     [lightgray]Поскаржтеся командою [accent]/report[lightgray] — адміністрація розбереться!
 
+announcement-friends =
+    [gold]★ [accent]Друзі XCore [lightgray]» [white]Зіграли з кимось гарну катку?
+    [lightgray]Додайте його в [accent]/friends[lightgray]: буде видно, на якому він сервері, і можна зайти до нього в одне натискання.
+
 error-only-players = [scarlet]⚠ Цю команду можуть використовувати лише гравці.
 
 player-settings-username-editable = [gold]★ Ім'я користувача (Нагорода за подію):[]
@@ -1395,9 +1399,12 @@ friend-notice-pending = [accent]Заявок у друзі: { $count }. [white]/
 friends-menu-title = Друзі
 friends-menu-online = { $online } у мережі з { $total }
 friends-menu-tab-friends = Друзі
+friends-menu-tab-add = Додати
 friends-menu-tab-requests = Заявки
 friends-menu-tab-settings = Приватність
-friends-menu-empty = Друзів поки немає. Додайте: /friend add <нік>.
+friends-menu-empty = Друзів поки немає. Додати гравців можна на вкладці «Додати».
+friends-menu-add-hint = Гравці на цьому сервері. Натисніть на гравця, щоб надіслати заявку. Якщо людина на іншому сервері: /friend add <нік>.
+friends-menu-add-empty = Тут нікого додати. Якщо людина на іншому сервері: /friend add <нік>.
 friends-menu-here = На цьому сервері
 friends-menu-online-somewhere = У мережі
 friends-menu-offline = Не в мережі

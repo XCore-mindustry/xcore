@@ -14,16 +14,18 @@ import mindustry.gen.Iconc;
 /**
  * What the friends menu shows.
  *
+ * @param nearby        players on this server the viewer can send a request to
  * @param selected      the friend whose actions are open, or {@code null}
  * @param confirmRemove the friend the viewer pressed "remove" for once, or {@code null}
  * @param feedback      the answer to the last action, or {@code null}
  */
 public record FriendsModel(Tab tab, List<FriendRow> friends, List<Request> incoming, List<Request> outgoing,
-                           Settings settings, String selected, String confirmRemove, String feedback, boolean success) {
+                           List<PlayerData> nearby, Settings settings, String selected, String confirmRemove, String feedback, boolean success) {
 
     public enum Tab {
         FRIENDS(Iconc.players, Accent.GREEN),
-        REQUESTS(Iconc.add, Accent.GOLD),
+        ADD(Iconc.add, Accent.TEAL),
+        REQUESTS(Iconc.inbox, Accent.GOLD),
         SETTINGS(Iconc.settings, Accent.BLUE);
 
         final char glyph;
@@ -53,6 +55,7 @@ public record FriendsModel(Tab tab, List<FriendRow> friends, List<Request> incom
         friends = List.copyOf(friends);
         incoming = List.copyOf(incoming);
         outgoing = List.copyOf(outgoing);
+        nearby = List.copyOf(nearby);
     }
 
     public long onlineCount() {
@@ -61,29 +64,29 @@ public record FriendsModel(Tab tab, List<FriendRow> friends, List<Request> incom
 
     public Optional<PlayerData> player(String uuid) {
         return Stream.concat(friends.stream().map(FriendRow::player),
-                        Stream.concat(incoming.stream(), outgoing.stream()).map(Request::player))
+                        Stream.concat(Stream.concat(incoming.stream(), outgoing.stream()).map(Request::player), nearby.stream()))
                 .filter(player -> player.uuid.equals(uuid))
                 .findFirst();
     }
 
     public FriendsModel withTab(Tab tab) {
-        return new FriendsModel(tab, friends, incoming, outgoing, settings, null, null, null, false);
+        return new FriendsModel(tab, friends, incoming, outgoing, nearby, settings, null, null, null, false);
     }
 
     public FriendsModel withSelected(String uuid) {
         String next = uuid.equals(selected) ? null : uuid;
-        return new FriendsModel(tab, friends, incoming, outgoing, settings, next, null, null, false);
+        return new FriendsModel(tab, friends, incoming, outgoing, nearby, settings, next, null, null, false);
     }
 
     public FriendsModel withConfirmRemove(String uuid) {
-        return new FriendsModel(tab, friends, incoming, outgoing, settings, selected, uuid, null, false);
+        return new FriendsModel(tab, friends, incoming, outgoing, nearby, settings, selected, uuid, null, false);
     }
 
     public FriendsModel withSettings(Settings settings, String feedback) {
-        return new FriendsModel(tab, friends, incoming, outgoing, settings, selected, null, feedback, true);
+        return new FriendsModel(tab, friends, incoming, outgoing, nearby, settings, selected, null, feedback, true);
     }
 
     public FriendsModel withFeedback(String feedback, boolean success) {
-        return new FriendsModel(tab, friends, incoming, outgoing, settings, selected, confirmRemove, feedback, success);
+        return new FriendsModel(tab, friends, incoming, outgoing, nearby, settings, selected, confirmRemove, feedback, success);
     }
 }

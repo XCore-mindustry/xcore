@@ -93,6 +93,10 @@ class FriendServiceTest {
         // and their list does not show the request
         assertThat(friends.list(bob).toCompletableFuture().join().incoming()).isEmpty();
         assertThat(friends.pendingFor(bob).toCompletableFuture().join()).isZero();
+
+        // Asking back while the block holds does not accept the unseen request.
+        assertThat(result(friends.request(bob, "Bob", ann))).isInstanceOf(FriendResult.YouBlocked.class);
+        assertThat(store.all()).singleElement().satisfies(f -> assertThat(f.accepted()).isFalse());
     }
 
     @Test

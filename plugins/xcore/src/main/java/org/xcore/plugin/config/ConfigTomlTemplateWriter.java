@@ -175,6 +175,7 @@ public final class ConfigTomlTemplateWriter {
             "announcement-discord",
             "announcement-help",
             "announcement-report",
+            "announcement-friends",
         ]
 
         [pvp.balance]

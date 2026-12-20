@@ -35,6 +35,7 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
@@ -127,6 +128,9 @@ class FriendsMenuViewTest {
         List<String> requests = LayoutAssert.actions(view.window(model.withTab(Tab.REQUESTS), Screen.NARROW, session));
         assertThat(requests).contains("action:accept:uuid-cat", "action:decline:uuid-cat", "action:cancel:uuid-dan");
 
+        List<String> add = LayoutAssert.actions(view.window(model.withTab(Tab.ADD), Screen.NARROW, session));
+        assertThat(add).contains("action:add:uuid-fay", "action:add:uuid-gus");
+
         String offline = LayoutAssert.allText(view.window(model, Screen.NARROW, session));
         assertThat(offline).contains("Seen 2 h ago").contains("PvP Arena");
     }
@@ -143,6 +147,18 @@ class FriendsMenuViewTest {
 
         var removed = controller.update(asked, new FriendsEvent.Remove("uuid-ann"), context);
         assertThat(removed.effects()).isNotEmpty();
+    }
+
+    @Test
+    void addingAPlayerHereSendsARequest() {
+        when(actions.request(session, model().nearby().getFirst()))
+                .thenReturn(CompletableFuture.completedFuture(new Outcome(true, "friend-request-sent", Map.of())));
+        var added = controller.update(model().withTab(Tab.ADD), new FriendsEvent.Add("uuid-fay"), mock(ControllerContext.class));
+        assertThat(added.effects()).isNotEmpty();
+        assertThat(controller.parseEvent(new MenuResult("action:add:uuid-fay"))).isEqualTo(new FriendsEvent.Add("uuid-fay"));
+
+        // Someone the dialog does not show is not asked.
+        assertThat(controller.update(model(), new FriendsEvent.Add("uuid-nobody"), mock(ControllerContext.class)).effects()).isEmpty();
     }
 
     @Test
@@ -177,6 +193,7 @@ class FriendsMenuViewTest {
         return new FriendsModel(Tab.FRIENDS, List.of(annRow, eveRow, bobRow),
                 List.of(new Request(player("uuid-cat", 3, "Cat"), NOW - 60_000L)),
                 List.of(new Request(player("uuid-dan", 4, "Dan"), NOW - 86_400_000L * 3)),
+                List.of(player("uuid-fay", 6, "Fay"), player("uuid-gus", 7, "Gus with a rather long nickname that will not fit")),
                 new Settings(Visibility.SERVER, true, Notices.ALL), null, null, null, false);
     }
 

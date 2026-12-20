@@ -1131,6 +1131,10 @@ announcement-report =
     [gold]★ [accent]Denúncias XCore [lightgray]» [white]Alguém está fazendo griefing ou violando regras?
     [lightgray]Denuncie com [accent]/report[lightgray] e a equipe irá analisar!
 
+announcement-friends =
+    [gold]★ [accent]Amigos XCore [lightgray]» [white]Jogou uma boa partida com alguém?
+    [lightgray]Adicione em [accent]/friends[lightgray]: você vê em qual servidor a pessoa está e entra com um toque.
+
 error-only-players = [scarlet]⚠ Este comando só pode ser usado por jogadores.
 
 player-settings-username-editable = [gold]★ Nome de usuário (recompensa de evento):[]

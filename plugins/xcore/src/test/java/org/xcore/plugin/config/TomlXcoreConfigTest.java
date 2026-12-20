@@ -90,7 +90,8 @@ class TomlXcoreConfigTest {
         assertThat(toml.announcements.enabled).isTrue();
         assertThat(toml.announcements.intervalSeconds).isEqualTo(360);
         assertThat(toml.announcements.firstDelaySeconds).isEqualTo(120);
-        assertThat(toml.announcements.messages).containsExactly("announcement-hub", "announcement-discord", "announcement-help", "announcement-report");
+        assertThat(toml.announcements.messages).containsExactly("announcement-hub", "announcement-discord", "announcement-help", "announcement-report",
+                "announcement-friends");
     }
 
     @Test

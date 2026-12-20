@@ -56,9 +56,10 @@ public class FriendService {
                 Friendship friendship = existing.get();
                 if (friendship.accepted()) return new FriendResult.AlreadyFriends(target);
                 if (friendship.outgoingFor(actor.uuid)) return new FriendResult.AlreadyRequested(target);
-                return acceptNow(actor, actorName, target, pair, now);
             }
+            // Before accepting: a blocked player's request waits unseen and must not turn into a friendship.
             if (blocked(actor, target)) return new FriendResult.YouBlocked(target);
+            if (existing.isPresent()) return acceptNow(actor, actorName, target, pair, now);
             if (Boolean.FALSE.equals(target.friendRequests)) {
                 return new FriendResult.RequestsClosed(target);
             }

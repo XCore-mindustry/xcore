@@ -1138,6 +1138,10 @@ announcement-report =
     [gold]★ [accent]Скаргі XCore [lightgray]» [white]Нехта грыферыць ці парушае правілы?
     [lightgray]Паскардзіцеся камандай [accent]/report[lightgray] — адміністрацыя разбярэцца!
 
+announcement-friends =
+    [gold]★ [accent]Сябры XCore [lightgray]» [white]Добра згулялі з кімсьці?
+    [lightgray]Дадайце яго ў [accent]/friends[lightgray]: будзе відаць, на якім ён серверы, і можна зайсці да яго адным націскам.
+
 error-only-players = [scarlet]⚠ Гэтая каманда даступная толькі гульцам.
 
 player-settings-username-editable = [gold]★ Імя карыстальніка (узнагарода за падзею):[]

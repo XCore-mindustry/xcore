@@ -56,6 +56,8 @@ public class FriendsUiController implements UiController<FriendsModel, FriendsUi
         record Select(String uuid) implements FriendsEvent {}
         record Join(String uuid) implements FriendsEvent {}
         record Invite(String uuid) implements FriendsEvent {}
+        /** Sends a request to a player on this server. */
+        record Add(String uuid) implements FriendsEvent {}
         /** Pressed once it asks for confirmation; pressed again it removes the friend. */
         record Remove(String uuid) implements FriendsEvent {}
         record Accept(String uuid) implements FriendsEvent {}
@@ -79,6 +81,7 @@ public class FriendsUiController implements UiController<FriendsModel, FriendsUi
             case FriendsEvent.Select(String uuid) -> UpdateResult.rerender(model.withSelected(uuid));
             case FriendsEvent.Join(String uuid) -> join(model, uuid);
             case FriendsEvent.Invite(String uuid) -> answer(model, uuid, actions::invite);
+            case FriendsEvent.Add(String uuid) -> change(model, uuid, actions::request);
             case FriendsEvent.Remove(String uuid) -> uuid.equals(model.confirmRemove())
                     ? change(model, uuid, actions::remove)
                     : UpdateResult.rerender(model.withConfirmRemove(uuid));
@@ -159,6 +162,7 @@ public class FriendsUiController implements UiController<FriendsModel, FriendsUi
             .prefix("action:select:", FriendsEvent.Select::new)
             .prefix("action:join:", FriendsEvent.Join::new)
             .prefix("action:invite:", FriendsEvent.Invite::new)
+            .prefix("action:add:", FriendsEvent.Add::new)
             .prefix("action:remove:", FriendsEvent.Remove::new)
             .prefix("action:accept:", FriendsEvent.Accept::new)
             .prefix("action:decline:", FriendsEvent.Decline::new)
