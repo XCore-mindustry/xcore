@@ -163,10 +163,11 @@ public class QuickDock extends Table {
     }
 
     private void setupFreeCamButton() {
-        ImageButton camBtn = new ImageButton(Icon.eye, Skin.GLYPH);
+        ImageButton camBtn = new ImageButton(Icon.eye, new ImageButtonStyle(Skin.GLYPH));
         camBtn.clicked(() -> FreeCamController.get().toggle());
 
-        camBtn.update(() -> camBtn.setChecked(FreeCamController.get().isActive()));
+        camBtn.update(() -> camBtn.getStyle().imageUpColor =
+                FreeCamController.get().isActive() ? Pal.accent : Color.lightGray);
 
         var cell = itemsTable.add(camBtn).size(30f).pad(0f, 3f, 0f, 3f);
         cell.visible(() -> FreeCamController.get().isSupported());
@@ -174,7 +175,11 @@ public class QuickDock extends Table {
 
     public void registerWindow(WindowSpec spec) {
         ImageButton btn = new ImageButton(spec.icon() != null ? spec.icon() : Icon.admin, new ImageButtonStyle(Skin.GLYPH));
-        btn.getStyle().imageUpColor = Skin.color(spec.accent().color());
+        Color accent = Skin.color(spec.accent().color());
+        btn.update(() -> {
+            var window = manager.getWindow(spec.id());
+            btn.getStyle().imageUpColor = window != null && window.visible ? accent : Color.lightGray;
+        });
         btn.clicked(() -> manager.toggle(spec.id()));
 
         Table slot = new Table();

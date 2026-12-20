@@ -124,6 +124,11 @@ public class DevHarness {
                 ui.historyWindow.setPosition(40f, 120f);
                 ui.historyWindow.clampToBounds();
             }
+            case "history_empty" -> {
+                ui.historyWindow.show();
+                ui.historyWindow.setPosition(40f, 120f);
+                ui.historyWindow.clampToBounds();
+            }
             case "ban" -> new BanManager(new BanTransport(() -> true,
                     (packet, payload) -> Log.info("[DevHarness] @", packet), command -> {}))
                     .receive("{\"name\":\"Griefer_Target\",\"pid\":42}");
