@@ -3,7 +3,7 @@ package admintools.ui.window;
 import admintools.input.FreeCamController;
 import admintools.auth.AuthSnapshot.Mode;
 import admintools.auth.AuthWindow;
-import admintools.ui.theme.LucidTheme;
+import admintools.client.ui.Skin;
 import arc.Core;
 import arc.input.KeyCode;
 import arc.math.Mathf;
@@ -11,11 +11,13 @@ import arc.scene.event.InputEvent;
 import arc.scene.event.InputListener;
 import arc.scene.event.Touchable;
 import arc.scene.ui.ImageButton;
+import arc.scene.ui.ImageButton.ImageButtonStyle;
 import arc.scene.ui.Label;
 import arc.scene.ui.layout.Scl;
 import arc.scene.ui.layout.Table;
 import arc.struct.ObjectMap;
 import mindustry.gen.Icon;
+import arc.graphics.Color;
 import mindustry.graphics.Pal;
 import mindustry.ui.Styles;
 
@@ -67,7 +69,7 @@ public class QuickDock extends Table {
         this.manager = manager;
 
         touchable = Touchable.enabled;
-        background(LucidTheme.glass(LucidTheme.bgHeader, LucidTheme.borderIdle));
+        background(Skin.window());
 
         // Setup item buttons in container
         itemsTable.left();
@@ -100,11 +102,11 @@ public class QuickDock extends Table {
         if (isCollapsed) {
             margin(4f, 8f, 4f, 8f);
 
-            ImageButton dragHandle = new ImageButton(Icon.move, Styles.clearNonei);
-            dragHandle.getStyle().imageUpColor = LucidTheme.textDim;
+            ImageButton dragHandle = new ImageButton(Icon.move, new ImageButtonStyle(Styles.clearNonei));
+            dragHandle.getStyle().imageUpColor = Color.gray;
             dragHandle.addListener(dragListener);
 
-            ImageButton expandBtn = new ImageButton(Icon.rightOpen, LucidTheme.glassImageButtonStyle());
+            ImageButton expandBtn = new ImageButton(Icon.rightOpen, new ImageButtonStyle(Skin.GLYPH));
             expandBtn.getStyle().imageUpColor = Pal.accent;
             expandBtn.clicked(this::toggleCollapse);
 
@@ -133,12 +135,11 @@ public class QuickDock extends Table {
         } else {
             margin(4f, 8f, 4f, 8f);
 
-            ImageButton dragHandle = new ImageButton(Icon.move, Styles.clearNonei);
-            dragHandle.getStyle().imageUpColor = LucidTheme.textDim;
+            ImageButton dragHandle = new ImageButton(Icon.move, new ImageButtonStyle(Styles.clearNonei));
+            dragHandle.getStyle().imageUpColor = Color.gray;
             dragHandle.addListener(dragListener);
 
-            ImageButton collapseBtn = new ImageButton(Icon.leftOpen, LucidTheme.glassImageButtonStyle());
-            collapseBtn.getStyle().imageUpColor = LucidTheme.textDim;
+            ImageButton collapseBtn = new ImageButton(Icon.leftOpen, new ImageButtonStyle(Skin.GLYPH));
             collapseBtn.clicked(this::toggleCollapse);
 
             add(dragHandle).size(28f).padRight(6f);
@@ -152,31 +153,28 @@ public class QuickDock extends Table {
     }
 
     private void setupAuthButton(AuthWindow auth) {
-        ImageButton button = new ImageButton(Icon.lock, LucidTheme.glassImageButtonStyle());
+        ImageButton button = new ImageButton(Icon.lock, new ImageButtonStyle(Skin.GLYPH));
         button.clicked(auth::show);
         button.update(() -> {
             button.getStyle().imageUp = auth.mode() == Mode.ADMIN ? Icon.admin : Icon.lock;
-            button.getStyle().imageUpColor = auth.mode() == Mode.ADMIN ? Pal.accent : LucidTheme.textDim;
+            button.getStyle().imageUpColor = auth.mode() == Mode.ADMIN ? Pal.accent : Color.lightGray;
         });
         itemsTable.add(button).size(30f).pad(0f, 3f, 0f, 3f).visible(() -> auth.mode() != Mode.OFFLINE);
     }
 
     private void setupFreeCamButton() {
-        ImageButton camBtn = new ImageButton(Icon.eye, LucidTheme.glassImageButtonStyle());
+        ImageButton camBtn = new ImageButton(Icon.eye, Skin.GLYPH);
         camBtn.clicked(() -> FreeCamController.get().toggle());
 
-        camBtn.update(() -> {
-            boolean active = FreeCamController.get().isActive();
-            camBtn.getStyle().imageUpColor = active ? Pal.accent : LucidTheme.textDim;
-            camBtn.getStyle().up = active ? LucidTheme.glass(LucidTheme.bgActive, LucidTheme.accent) : LucidTheme.glass(LucidTheme.bgCard, LucidTheme.borderSubtle);
-        });
+        camBtn.update(() -> camBtn.setChecked(FreeCamController.get().isActive()));
 
         var cell = itemsTable.add(camBtn).size(30f).pad(0f, 3f, 0f, 3f);
         cell.visible(() -> FreeCamController.get().isSupported());
     }
 
     public void registerWindow(WindowSpec spec) {
-        ImageButton btn = new ImageButton(spec.icon() != null ? spec.icon() : Icon.admin, LucidTheme.glassImageButtonStyle());
+        ImageButton btn = new ImageButton(spec.icon() != null ? spec.icon() : Icon.admin, new ImageButtonStyle(Skin.GLYPH));
+        btn.getStyle().imageUpColor = Skin.color(spec.accent().color());
         btn.clicked(() -> manager.toggle(spec.id()));
 
         Table slot = new Table();

@@ -1,7 +1,6 @@
 package admintools.ui.window;
 
-import admintools.ui.core.UiScope;
-import admintools.ui.theme.LucidTheme;
+import admintools.client.ui.Skin;
 import arc.Core;
 import arc.func.Cons;
 import arc.graphics.g2d.Draw;
@@ -12,21 +11,22 @@ import arc.scene.Element;
 import arc.scene.event.InputEvent;
 import arc.scene.event.InputListener;
 import arc.scene.event.Touchable;
+import arc.graphics.Color;
+import arc.scene.ui.Image;
 import arc.scene.ui.ImageButton;
 import arc.scene.ui.Label;
 import arc.scene.ui.layout.Scl;
 import arc.scene.ui.layout.Table;
 import arc.util.Time;
 import mindustry.gen.Icon;
-import mindustry.graphics.Pal;
-import mindustry.ui.Styles;
+import mindustry.gen.Tex;
+import org.xcore.ui.kit.Kit;
 
 /**
  * A modern, draggable, resizable floating window for Arc UI with automatic position & size persistence.
  */
-public class FloatingWindow extends Table implements AutoCloseable {
+public class FloatingWindow extends Table {
     public final WindowSpec spec;
-    public final UiScope scope = new UiScope();
 
     protected final Table titleBar = new Table();
     protected final Table contentArea = new Table();
@@ -35,6 +35,8 @@ public class FloatingWindow extends Table implements AutoCloseable {
     protected final ImageButton collapseBtn;
     protected final ImageButton closeBtn;
     protected final Element resizeGrip;
+    private final Image line = new Image(Tex.whiteui);
+    private final Color accent;
 
     protected boolean collapsed = false;
     protected boolean focused = false;
@@ -49,31 +51,31 @@ public class FloatingWindow extends Table implements AutoCloseable {
         this.uncollapsedHeight = Scl.scl(spec.defaultHeight());
 
         // Base table settings
+        this.accent = Skin.color(spec.accent().color());
         touchable = Touchable.enabled;
-        background(LucidTheme.windowBg(false));
+        background(Skin.window());
 
-        // 1. Title bar setup - spacious and clear
-        titleBar.background(LucidTheme.headerBg(false));
-        titleBar.margin(7f, 12f, 7f, 8f);
+        // The same header as the plugin's menus: a band, the title in white, a line in the window's colour.
+        titleBar.background(Skin.header());
+        titleBar.margin(4f, 10f, 4f, 4f);
 
         if (spec.icon() != null) {
-            titleBar.image(spec.icon()).size(20f).padRight(8f);
+            titleBar.image(spec.icon()).size(20f).color(accent).padRight(8f);
         }
 
-        titleLabel = titleBar.add(spec.title()).color(Pal.accent).growX().left().get();
-        titleLabel.setFontScale(0.9f);
+        titleLabel = titleBar.add(spec.title()).color(Color.white).growX().left().get();
 
         if (spec.collapsible()) {
-            collapseBtn = new ImageButton(Icon.upOpen, Styles.clearNonei);
+            collapseBtn = new ImageButton(Icon.upOpen, Skin.GLYPH);
             collapseBtn.clicked(this::toggleCollapse);
-            titleBar.add(collapseBtn).size(26f).padRight(2f);
+            titleBar.add(collapseBtn).size(30f).padRight(Kit.TAB_GAP);
         } else {
             collapseBtn = null;
         }
 
-        closeBtn = new ImageButton(Icon.cancel, Styles.clearNonei);
+        closeBtn = new ImageButton(Icon.cancel, Skin.GLYPH);
         closeBtn.clicked(this::hide);
-        titleBar.add(closeBtn).size(26f);
+        titleBar.add(closeBtn).size(30f);
 
         // 2. Content area setup with clean padding
         contentArea.margin(10f, 10f, 4f, 10f);
@@ -85,7 +87,7 @@ public class FloatingWindow extends Table implements AutoCloseable {
             public void draw() {
                 if (!spec.resizable() || collapsed) return;
                 float parentAlpha = Draw.getColor().a;
-                Draw.color(Pal.accent.r, Pal.accent.g, Pal.accent.b, 0.6f * parentAlpha);
+                Draw.color(accent.r, accent.g, accent.b, 0.6f * parentAlpha);
                 Lines.stroke(Scl.scl(1.5f));
                 float right = x + width;
                 float bottom = y;
@@ -102,6 +104,8 @@ public class FloatingWindow extends Table implements AutoCloseable {
 
         // 4. Assemble layout
         add(titleBar).growX().height(38f).row();
+        add(line).growX().height(Kit.LINE).row();
+        setFocused(false);
         add(contentArea).grow().row();
         add(bottomBar).growX().height(8f);
 
@@ -218,8 +222,8 @@ public class FloatingWindow extends Table implements AutoCloseable {
 
     public void setFocused(boolean focused) {
         this.focused = focused;
-        background(LucidTheme.windowBg(focused));
-        titleBar.background(LucidTheme.headerBg(focused));
+        // The window in front keeps its full colour; the others fade to the colour's dark band.
+        line.setColor(focused ? accent : Skin.color(spec.accent().band()));
     }
 
     public void toggleCollapse() {
@@ -230,7 +234,7 @@ public class FloatingWindow extends Table implements AutoCloseable {
         contentArea.visible = !collapsed;
         bottomBar.visible = !collapsed;
 
-        float titleHeight = Scl.scl(36f);
+        float titleHeight = Scl.scl(38f + Kit.LINE);
 
         if (collapsed) {
             uncollapsedHeight = height;
@@ -354,10 +358,4 @@ public class FloatingWindow extends Table implements AutoCloseable {
         else show();
     }
 
-    @Override
-    public void close() {
-        hide();
-        scope.close();
-        remove();
-    }
 }

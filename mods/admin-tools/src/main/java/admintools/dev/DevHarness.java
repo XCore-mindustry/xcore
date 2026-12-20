@@ -7,7 +7,7 @@ import admintools.history.HistoryEntry;
 import admintools.history.HistoryPage;
 import admintools.history.HistoryWire;
 import admintools.input.FreeCamController;
-import admintools.ui.theme.LucidTheme;
+import admintools.ui.components.ToastManager;
 import arc.Core;
 import arc.Events;
 import arc.files.Fi;
@@ -143,6 +143,10 @@ public class DevHarness {
                 FreeCamController.get().toggle();
             }
             case "all" -> {
+                ToastManager.info("Info: logged out");
+                ToastManager.success("Success: logged in");
+                ToastManager.warn("Warning: slow server");
+                ToastManager.error("Error: request refused");
                 mockHistoryData();
                 ui.portalWindow.show();
                 ui.portalWindow.setPosition(20f, 40f);
@@ -218,7 +222,7 @@ public class DevHarness {
 
     public static void showDevMenu() {
         Dialog dialog = new Dialog("AdminTools Dev Menu");
-        dialog.title.setColor(LucidTheme.accent);
+        dialog.title.setColor(mindustry.graphics.Pal.accent);
 
         dialog.cont.table(t -> {
             t.defaults().size(220f, 40f).pad(4f);

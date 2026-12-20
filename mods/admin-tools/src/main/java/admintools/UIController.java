@@ -13,6 +13,7 @@ import admintools.ui.window.WindowSpec;
 import arc.Core;
 import arc.input.KeyCode;
 import mindustry.gen.Icon;
+import org.xcore.ui.kit.Accent;
 
 public class UIController {
     public final WindowManager windowManager;
@@ -26,10 +27,10 @@ public class UIController {
         ToastManager.install();
 
         historyWindow = windowManager.createWindow(
-                WindowSpec.of("history", Core.bundle.get("admintools.window.history"), Icon.book, 580f, 380f),
+                WindowSpec.of("history", Core.bundle.get("admintools.window.history"), Icon.book, Accent.TEAL, 580f, 380f),
                 win -> HistoryWindow.install(win.getContent(), win::hide, history));
         portalWindow = windowManager.createWindow(
-                WindowSpec.of("portal", Core.bundle.get("admintools.window.portal"), Icon.host, 480f, 400f),
+                WindowSpec.of("portal", Core.bundle.get("admintools.window.portal"), Icon.host, Accent.BLUE, 480f, 400f),
                 win -> PortalWindow.install(win.getContent(), win::hide, PortalNetwork.discovery()));
 
         windowManager.bindHotkey(KeyCode.h, "history");
