@@ -1,39 +1,25 @@
-# Mindustry Java Mod Template
-A Java Mindustry mod template that works on Android and PC. The Kotlin version of this mod can be seen [here](https://github.com/Anuken/MindustryKotlinModTemplate).
+# AdminTools
 
-## Building for Desktop Testing
+Client tools for XCore moderators on Mindustry v160. Install `AdminTools.jar` on Desktop or Android through **Mods → Import Mod**, then restart the game. When updating an older version, replace the existing mod. The mod ID remains `admintools-mod`.
 
-1. Install JDK **17**.
-2. Run `gradlew jar` [1].
-3. Your mod jar will be in the `build/libs` directory. **Only use this version for testing on desktop. It will not work with Android.**
-To build an Android-compatible version, you need the Android SDK. You can either let Github Actions handle this, or set it up yourself. See steps below.
+- **Ctrl+H** opens tile history. Tap a tile to inspect changes on a server running TileLogger.
+- **Ctrl+P** opens the server portal.
+- The dock also provides sign-in and camera controls on supported devices. The player list opens the ban form on an XCore server. The server checks permissions.
 
-## Building through Github Actions
+## Development
 
-This repository is set up with Github Actions CI to automatically build the mod for you every commit. This requires a Github repository, for obvious reasons.
-To get a jar file that works for every platform, do the following:
-1. Make a Github repository with your mod name, and upload the contents of this repo to it. Perform any modifications necessary, then commit and push. 
-2. Check the "Actions" tab on your repository page. Select the most recent commit in the list. If it completed successfully, there should be a download link under the "Artifacts" section. 
-3. Click the download link (should be the name of your repo). This will download a **zipped jar** - **not** the jar file itself [2]! Unzip this file and import the jar contained within in Mindustry. This version should work both on Android and Desktop.
+Run from the repository root with JDK 25. The mod and its bundled libraries target Java 17.
+The root build runs JVM checks. The separate release task also builds and verifies the Android DEX.
 
-## Building Locally
+```sh
+./gradlew :mods:admin-tools:check
+./gradlew :mods:admin-tools:runMindustryDesktop -Pdev=true
+./gradlew :mods:admin-tools:runMindustryDesktop -Pscreen=history -Pmobile=portrait -Pscreenshot=/tmp/history.png
+./gradlew :mods:admin-tools:releaseJar -Prelease
+```
 
-Building locally takes more time to set up, but shouldn't be a problem if you've done Android development before.
-1. Download the Android SDK, unzip it and set the `ANDROID_HOME` environment variable to its location.
-2. Make sure you have API level 30 installed, as well as any recent version of build tools (e.g. 30.0.1)
-3. Add a build-tools folder to your PATH. For admintools, if you have `30.0.1` installed, that would be `$ANDROID_HOME/build-tools/30.0.1`.
-4. Run `gradlew deploy`. If you did everything correctlly, this will create a jar file in the `build/libs` directory that can be run on both Android and desktop. 
+The development harness supports F8 and the scenes `history`, `portal`, `all`, `ban`, `auth`, `freecam`, `dock_collapsed` and `dock_expanded`. Use `-Pmobile=landscape` or `-Pwidth=1400 -Pheight=860` to check another size. Use only test data for captures.
 
-## Adding Dependencies
+Distribute only `mods/admin-tools/build/libs/AdminTools.jar`. Release tags use `admin-tools/vX.Y.Z` and must match the version in [mod.json](mod.json). The release excludes developer tools.
 
-Please note that all dependencies on Mindustry, Arc or its submodules **must be declared as compileOnly in Gradle**. Never use `implementation` for core Mindustry or Arc dependencies. 
-
-- `implementation` **places the entire dependency in the jar**, which is, in most mod dependencies, very undesirable. You do not want the entirety of the Mindustry API included with your mod.
-- `compileOnly` means that the dependency is only around at compile time, and not included in the jar.
-
-Only use `implementation` if you want to package another Java library *with your mod*, and that library is not present in Mindustry already.
-
---- 
-
-*[1]* *On Linux/Mac it's `./gradlew`, but if you're using Linux I assume you know how to run executables properly anyway.*  
-*[2]: Yes, I know this is stupid. It's a Github UI limitation - while the jar itself is uploaded unzipped, there is currently no way to download it as a single file.*
+[Design, migration and verification](../../docs/admin-tools/README.md) · [Original repository](https://github.com/XCore-mindustry/AdminTools)

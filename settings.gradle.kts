@@ -18,6 +18,7 @@ include(
     ":libs:mindustry-testkit:ui",
     ":libs:mindustry-testkit:fixtures",
     ":protocol",
+    ":mods:admin-tools",
     ":plugins:xcore",
     ":plugins:tilelogger",
     ":plugins:tilelogger:native",

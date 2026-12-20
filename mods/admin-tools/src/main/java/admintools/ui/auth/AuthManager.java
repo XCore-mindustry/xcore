@@ -6,8 +6,7 @@ import arc.Core;
 import arc.Events;
 import arc.util.Log;
 import arc.util.Time;
-import arc.util.serialization.Json;
-import arc.util.serialization.JsonWriter;
+import admintools.auth.AuthWire;
 import mindustry.Vars;
 import mindustry.game.EventType;
 import mindustry.gen.Call;
@@ -21,7 +20,6 @@ import org.xcore.protocol.packet.auth.DiscordLinkInfoPacket;
 
 public class AuthManager {
     private static final AuthManager instance = new AuthManager();
-    private static final Json strictJson = new Json(JsonWriter.OutputType.json);
 
     public static final int MIN_PASSWORD_LENGTH = 8;
 
@@ -84,7 +82,7 @@ public class AuthManager {
         // Handle authoritative status updates from server
         Vars.netClient.addPacketHandler("adm_auth_status", content -> {
             try {
-                AuthStatusPacket p = strictJson.fromJson(AuthStatusPacket.class, content);
+                AuthStatusPacket p = AuthWire.read(AuthStatusPacket.class, content);
                 if (p != null) {
                     Core.app.post(() -> onAuthStatus(p));
                 }
@@ -96,7 +94,7 @@ public class AuthManager {
         // Handle Discord link code information
         Vars.netClient.addPacketHandler("adm_discord_link_info", content -> {
             try {
-                DiscordLinkInfoPacket p = strictJson.fromJson(DiscordLinkInfoPacket.class, content);
+                DiscordLinkInfoPacket p = AuthWire.read(DiscordLinkInfoPacket.class, content);
                 if (p != null) {
                     Core.app.post(() -> onDiscordLinkInfo(p));
                 }
@@ -108,7 +106,7 @@ public class AuthManager {
         // Handle auth results
         Vars.netClient.addPacketHandler("adm_auth_result", content -> {
             try {
-                AuthResultPacket result = strictJson.fromJson(AuthResultPacket.class, content);
+                AuthResultPacket result = AuthWire.read(AuthResultPacket.class, content);
                 if (result != null) {
                     Core.app.post(() -> onAuthResult(result));
                 }
@@ -272,7 +270,7 @@ public class AuthManager {
         pendingRequestEpoch = connectionEpoch;
 
         AuthLoginPacket packet = new AuthLoginPacket(reqId, password, rememberDevice);
-        Call.serverPacketReliable("adm_auth_login", strictJson.toJson(packet));
+        Call.serverPacketReliable("adm_auth_login", AuthWire.write(packet));
 
         setupTimeoutGuard(reqId, connectionEpoch);
     }
@@ -291,7 +289,7 @@ public class AuthManager {
         pendingRequestEpoch = connectionEpoch;
 
         AuthTokenLoginPacket packet = new AuthTokenLoginPacket(reqId, token);
-        Call.serverPacketReliable("adm_auth_token_login", strictJson.toJson(packet));
+        Call.serverPacketReliable("adm_auth_token_login", AuthWire.write(packet));
 
         setupTimeoutGuard(reqId, connectionEpoch);
     }
@@ -313,7 +311,7 @@ public class AuthManager {
     public void logout() {
         String token = getSavedToken();
         AuthLogoutPacket packet = new AuthLogoutPacket(token);
-        Call.serverPacketReliable("adm_auth_logout", strictJson.toJson(packet));
+        Call.serverPacketReliable("adm_auth_logout", AuthWire.write(packet));
 
         // Purge stored credentials on explicit logout
         Core.settings.remove("admintools-auth-token");

@@ -4,7 +4,7 @@
 
 # XCore
 
-The plugins, libraries, services and website behind the XCore Mindustry servers.
+The plugins, client mod, libraries, services and website behind the XCore Mindustry servers.
 
 [![CI](https://github.com/XCore-mindustry/xcore/actions/workflows/ci.yml/badge.svg)](https://github.com/XCore-mindustry/xcore/actions/workflows/ci.yml)
 [![XCore release](https://img.shields.io/maven-metadata/v?metadataUrl=https%3A%2F%2Fmaven.x-core.org%2Freleases%2Forg%2Fxcore%2Fplugin%2FXCore-plugin%2Fmaven-metadata.xml&label=XCore)](https://github.com/XCore-mindustry/xcore/releases)
@@ -23,6 +23,10 @@ The plugins, libraries, services and website behind the XCore Mindustry servers.
 |---|---|
 | [**XCore**](plugins/xcore) | The main plugin: player profiles, statistics and rating seasons, cross-server chat, moderation and player reports, map voting, badges, staff roles, Discord linking and the in-game menus. |
 | [**TileLogger**](plugins/tilelogger) | Tile history, player activity evidence and rollback, backed by a native store. Runs alongside XCore. |
+
+### Client mod
+
+[**AdminTools**](mods/admin-tools) brings tile history, the server portal, moderator sign-in, ban forms and touch camera controls to Mindustry Desktop and Android.
 
 ### Libraries
 
@@ -83,6 +87,7 @@ Building directly:
 ./gradlew build                            # every JVM component, with tests
 ./gradlew :plugins:xcore:shadowJar         # plugins/xcore/build/libs/XCore-plugin-*.jar
 ./gradlew :plugins:tilelogger:jarRelease   # TileLogger for this platform
+./gradlew :mods:admin-tools:releaseJar -Prelease   # mods/admin-tools/build/libs/AdminTools.jar
 
 uv sync --locked --all-packages --all-groups --all-extras   # protocol, bot and gateway
 cd web && bun install && bun run dev
@@ -90,7 +95,7 @@ cd web && bun install && bun run dev
 
 Inside this repository everything builds against the code in the same commit: a change to a library is immediately what XCore uses.
 
-The [AdminTools migration design](docs/admin-tools/README.md) covers the planned client mod, shared UI components and compatibility checks.
+See the [AdminTools design and compatibility checks](docs/admin-tools/README.md).
 
 ## Repository layout
 
@@ -98,6 +103,8 @@ The [AdminTools migration design](docs/admin-tools/README.md) covers the planned
 plugins/
   xcore/              main server plugin
   tilelogger/         tile history plugin, with native/ code
+mods/
+  admin-tools/        client mod for Desktop and Android
 libs/
   flubundle/          localization
   cloud-mindustry/    commands
