@@ -122,11 +122,12 @@ public class FriendsMenu {
                 nearby(viewer, snapshot.list()), Settings.of(viewer.data), stillThere ? selected : null, null, null, false);
     }
 
-    /** Players here with no friendship or request with the viewer yet, who take requests. */
+    /** Players here with no friendship or request with the viewer yet, who take requests and are not blocked. */
     private List<PlayerData> nearby(Session viewer, FriendList list) {
         Set<String> known = Stream.of(list.friends(), list.incoming(), list.outgoing())
                 .flatMap(List::stream).map(FriendList.Entry::uuid).collect(Collectors.toCollection(HashSet::new));
         known.add(viewer.data.uuid);
+        if (viewer.data.blockedPrivateUuids != null) known.addAll(viewer.data.blockedPrivateUuids);
         return sessions.streamCached()
                 .filter(s -> s != null && s.player != null && s.data != null)
                 .map(s -> s.data)
