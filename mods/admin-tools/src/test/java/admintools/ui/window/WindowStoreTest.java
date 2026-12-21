@@ -1,5 +1,6 @@
 package admintools.ui.window;
 
+import admintools.ui.window.WindowLayout.Area;
 import arc.Settings;
 import org.junit.jupiter.api.Test;
 
@@ -17,7 +18,7 @@ class WindowStoreTest {
     @Test
     void nothingSavedMeansNoState() {
         assertNull(store.window(SPEC, SCREEN, HEADER));
-        assertNull(store.dock(SCREEN, 200f, 40f));
+        assertNull(store.dock(SCREEN, collapsed -> fail("no legacy dock to measure")));
     }
 
     @Test
@@ -53,8 +54,9 @@ class WindowStoreTest {
         settings.put("lucid_dock_x", 0.5f);
         settings.put("lucid_dock_y", 0.9f);
         settings.put("lucid_dock_collapsed", true);
-        var state = store.dock(SCREEN, 200f, 40f);
-        var layout = state.resolve(SCREEN, WindowSpec.of(QuickDock.ID, "", null, SPEC.accent(), 200f, 40f), 40f);
+        // The old corner was that of the collapsed dock, so its share is taken at the collapsed size.
+        var state = store.dock(SCREEN, collapsed -> new Area(collapsed ? 80f : 200f, 40f));
+        var layout = state.resolve(SCREEN, WindowSpec.of(QuickDock.ID, "", null, SPEC.accent(), 80f, 40f), 40f);
         assertEquals(600f, layout.left(), 0.01f);
         assertEquals(760f, layout.top(), 0.01f);
         assertTrue(state.collapsed());

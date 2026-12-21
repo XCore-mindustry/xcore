@@ -24,10 +24,12 @@ class AuthManagerTest {
     private final List<String> methods = new ArrayList<>();
     private final List<String> payloads = new ArrayList<>();
     private long now = 10_000;
+    /** How far the clock moves on each read, for a clock that runs while code executes. */
+    private long drift;
     private final ClientSession connection = new ClientSession("2.2", () -> true, (name, json) -> {
         methods.add(name);
         payloads.add(json);
-    }, Runnable::run, () -> now);
+    }, Runnable::run, () -> now += drift);
     private boolean admin;
     private final AuthManager auth = new AuthManager(connection, settings, () -> admin, key -> {});
     private final AuthStatusPacket linked = new AuthStatusPacket(true, "user", true, true, false, 2);
@@ -187,6 +189,22 @@ class AuthManagerTest {
         auth.status(linked);
         assertNull(auth.snapshot().linkCode());
         assertEquals(Mode.LOGIN, auth.mode());
+    }
+
+    @Test
+    void aCodeCannotBeCopiedPastItsExpiryEvenWhenTheClockRanWhileCountingDown() {
+        auth.status(unlinked);
+        auth.requestLink();
+        long expiresAt = now + 500;
+        // Each read moves the clock, so the countdown's last step lands after the expiry.
+        drift = 25;
+        auth.linkInfo(new DiscordLinkInfoPacket(true, "SAMPLE", expiresAt, ""));
+        drift = 0;
+        assertEquals("SAMPLE", auth.snapshot().linkCode());
+        now = expiresAt;
+        auth.catchUp();
+        assertNull(auth.snapshot().linkCode());
+        assertEquals("code_expired", auth.snapshot().error());
     }
 
     @Test

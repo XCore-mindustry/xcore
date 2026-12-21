@@ -3,6 +3,8 @@ package admintools.ui.window;
 import admintools.ui.window.WindowLayout.Area;
 import arc.Settings;
 
+import java.util.function.Function;
+
 /**
  * The only place that reads or writes window settings: one value per window and one for the dock. Older releases
  * kept six {@code lucid_win_<id>_*} keys per window and three {@code lucid_dock_*}; they are read once, converted
@@ -34,8 +36,12 @@ public final class WindowStore {
         return migrated(spec.id(), WindowState.of(layout, open, screen, header));
     }
 
-    /** The dock's saved state for a dock of this size, or null when there is none. */
-    public WindowState dock(Area screen, float width, float height) {
+    /**
+     * The dock's saved state, or null when there is none.
+     *
+     * @param shape the dock's size, collapsed or not, with all its buttons
+     */
+    public WindowState dock(Area screen, Function<Boolean, Area> shape) {
         var saved = WindowState.decode(settings.getString(PREFIX + QuickDock.ID, null));
         if (saved != null) return saved;
         // The old corner was that of whatever the dock showed.
@@ -44,8 +50,9 @@ public final class WindowStore {
         if (corner == null) return null;
         boolean collapsed = settings.getBool(key + "collapsed", false);
         removeLegacy(key);
-        var layout = new WindowLayout(corner[0], corner[1] + height, width, height, false);
-        return migrated(QuickDock.ID, WindowState.of(layout, true, screen, height).collapsed(collapsed));
+        var size = shape.apply(collapsed);
+        var layout = new WindowLayout(corner[0], corner[1] + size.height(), size.width(), size.height(), false);
+        return migrated(QuickDock.ID, WindowState.of(layout, true, screen, size.height()).collapsed(collapsed));
     }
 
     public void save(String id, WindowState state) {

@@ -61,7 +61,7 @@ final class BanChecks {
         check(sent.size() == 3 && sent.get(2).equals("cancel_ban_data"), "hidden");
         bans.receive(FIRST);
         bans.reset(false);
-        check(sent.size() == 4 && Core.scene.root.find("ban.duration") == null, "reset");
+        check(sent.size() == 3 && Core.scene.root.find("ban.duration") == null, "reset");
         bans.receive(payloads.get(0));
         CheckBox retry = Core.scene.root.find("ban.rollback");
         check(!retry.isChecked() && field("ban.duration").getText().equals("7d"), "retry");

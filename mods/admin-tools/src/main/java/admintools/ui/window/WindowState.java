@@ -13,7 +13,7 @@ public record WindowState(float x, float y, float width, float height, boolean o
     private static final String VERSION = "1";
 
     public static WindowState of(WindowLayout layout, boolean open, Area screen, float header) {
-        return new WindowState(0.5f, 0.5f, layout.width(), layout.height(), open, layout.collapsed())
+        return new WindowState(0.5f, 1f, layout.width(), layout.height(), open, layout.collapsed())
                 .at(layout, screen, header);
     }
 
@@ -26,11 +26,14 @@ public record WindowState(float x, float y, float width, float height, boolean o
         return new WindowLayout(left, bottom + visible, sized.width(), sized.height(), collapsed).fit(screen, spec, header);
     }
 
-    /** The same size and flags at the layout's position. */
+    /**
+     * The same size and flags at the layout's position. On an axis the window fills, the position says nothing, so
+     * the share it had stays for a larger screen.
+     */
     public WindowState at(WindowLayout layout, Area screen, float header) {
         float freeX = free(screen.width(), layout.width()), freeY = free(screen.height(), layout.visibleHeight(header));
-        float nx = freeX <= 0f ? 0.5f : share((layout.left() - MARGIN) / freeX);
-        float ny = freeY <= 0f ? 1f : share((layout.bottom(header) - MARGIN) / freeY);
+        float nx = freeX <= 0f ? x : share((layout.left() - MARGIN) / freeX);
+        float ny = freeY <= 0f ? y : share((layout.bottom(header) - MARGIN) / freeY);
         return new WindowState(nx, ny, width, height, open, collapsed);
     }
 

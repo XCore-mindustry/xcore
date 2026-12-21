@@ -241,9 +241,13 @@ public final class AuthManager implements ClientSession.Part {
         return delta <= 0 ? 0 : 1 + (delta - 1) / 1000;
     }
 
-    /** Expires a code whose time ran out since the last tick, so nothing copies a dead code. */
+    /**
+     * Expires a code whose time ran out since the last tick, so nothing copies a dead code. The code's own expiry
+     * decides: the countdown's next step can fall a moment after it.
+     */
     public void catchUp() {
-        if (countdown != null) countdown.over();
+        if (countdown == null || countdown.over()) return;
+        if (secondsLeft() == 0) count();
     }
 
     /** A visible countdown only redraws when its second changes. */

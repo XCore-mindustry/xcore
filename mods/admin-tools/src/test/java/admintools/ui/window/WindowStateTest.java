@@ -39,6 +39,17 @@ class WindowStateTest {
     }
 
     @Test
+    void anAxisTheWindowFillsKeepsItsShare() {
+        var right = new WindowLayout(SCREEN.width() - MARGIN - 400f, 700f, 400f, 300f, false);
+        var state = WindowState.of(right, true, SCREEN, HEADER);
+        var narrow = new Area(360f, 800f);
+        var fitted = state.resolve(narrow, SPEC, HEADER);
+        var moved = state.at(fitted.moved(0f, -20f), narrow, HEADER).collapsed(true).at(fitted, narrow, HEADER);
+        assertEquals(1f, moved.x(), "a full-width window says nothing about left or right");
+        assertEquals(SCREEN.width() - MARGIN, moved.resolve(SCREEN, SPEC, HEADER).right(), 0.01f);
+    }
+
+    @Test
     void collapsedAndOpenSurviveAFullCycle() {
         var layout = new WindowLayout(300f, 600f, 400f, 300f, true);
         var state = WindowState.of(layout, true, SCREEN, HEADER);

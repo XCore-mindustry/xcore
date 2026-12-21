@@ -42,10 +42,11 @@ public class WindowManager extends InputListener {
         root.update(this::track);
         dock = new QuickDock(this, auth);
         root.addChild(dock);
-        dock.restore(store);
     }
 
+    /** Once every window is created. */
     public void install(Scene scene) {
+        dock.restore(store);
         scene.addListener(this);
         scene.add(root);
     }

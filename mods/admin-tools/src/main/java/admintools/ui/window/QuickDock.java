@@ -4,6 +4,7 @@ import admintools.auth.AuthSnapshot.Mode;
 import admintools.auth.AuthWindow;
 import admintools.client.ui.Skin;
 import admintools.input.FreeCamController;
+import admintools.ui.window.WindowLayout.Area;
 import admintools.ui.window.WindowLayout.Box;
 import arc.Core;
 import arc.graphics.Color;
@@ -72,9 +73,10 @@ public class QuickDock extends Table {
         pack();
     }
 
+    /** After every window registered its button, so the dock has its final size. */
     void restore(WindowStore store) {
+        var saved = store.dock(manager.screen(), this::shape);
         pack();
-        var saved = store.dock(manager.screen(), prefWidth(), prefHeight());
         // By default the dock hangs from the middle of the top edge.
         state = saved != null ? saved : new WindowState(0.5f, 1f, prefWidth(), prefHeight(), true, false);
         if (state.collapsed() != collapsed) {
@@ -82,6 +84,15 @@ public class QuickDock extends Table {
             rebuild();
         }
         relayout();
+    }
+
+    private Area shape(boolean folded) {
+        if (collapsed != folded) {
+            collapsed = folded;
+            rebuild();
+        }
+        pack();
+        return new Area(prefWidth(), prefHeight());
     }
 
     /** Places the dock from its state, at its current size. */
