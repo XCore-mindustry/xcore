@@ -1,5 +1,6 @@
 package admintools.rollback;
 
+import admintools.client.ClientSession;
 import admintools.history.HistoryWire;
 import org.junit.jupiter.api.Test;
 
@@ -10,10 +11,23 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.xcore.protocol.packet.rollback.RollbackPackets.*;
 
 class RollbackSessionTest {
-    private final List<Object> sent = new ArrayList<>();
+    private final List<String> sent = new ArrayList<>();
     private long time;
-    private final RollbackSession state = new RollbackSession((type, packet) -> sent.add(packet),
-            () -> time, id -> id == 7 ? 3 : 1);
+    private int changes;
+    private final ClientSession connection = new ClientSession("2.2", () -> true,
+            (type, packet) -> sent.add(packet), Runnable::run, () -> time);
+    private final RollbackSession state = new RollbackSession(connection, id -> id == 7 ? 3 : 1, () -> changes++);
+
+    private <T> T sent(Class<T> type, int index) {
+        return HistoryWire.read(type, sent.get(index));
+    }
+
+    /** Runs the connection's deadlines and says whether any of them changed the view. */
+    private boolean tick() {
+        int before = changes;
+        connection.tick();
+        return changes != before;
+    }
 
     private Result request() {
         state.reset("world");
@@ -22,7 +36,7 @@ class RollbackSessionTest {
         state.tap(16, 14);
         state.tap(4, 5);
         state.preview();
-        var query = (Preview) sent.get(sent.size() - 1);
+        var query = sent(Preview.class, sent.size() - 1);
         assertEquals(482, query.pid);
         assertEquals(4, query.x1);
         assertEquals(5, query.y1);
@@ -70,7 +84,7 @@ class RollbackSessionTest {
         state.apply(selection());
         state.apply(selection());
         assertEquals(2, sent.size());
-        var apply = (Apply) sent.get(1);
+        var apply = sent(Apply.class, 1);
         assertEquals("ticket", apply.token);
         assertEquals("10010", apply.mask);
         var result = new Result();
@@ -115,9 +129,9 @@ class RollbackSessionTest {
         time = 5_000;
         assertTrue(state.receive(response));
         time = PREVIEW_TTL_MILLIS - 1;
-        assertFalse(state.tick());
+        assertFalse(tick());
         time = PREVIEW_TTL_MILLIS;
-        assertTrue(state.tick());
+        assertTrue(tick());
         assertEquals("stale", state.view().status());
     }
 
@@ -129,7 +143,7 @@ class RollbackSessionTest {
             state.tap(4, 4);
             state.tap(4, 4);
             state.preview();
-            assertEquals(pid, ((Preview) sent.get(sent.size() - 1)).pid);
+            assertEquals(pid, sent(Preview.class, sent.size() - 1).pid);
         }
         assertEquals(2, sent.size());
     }
@@ -137,14 +151,14 @@ class RollbackSessionTest {
     @Test void timeoutAfterConfirmationNeverRetriesOrReportsFailureAsCertain() {
         var preview = request();
         time = 10_001;
-        assertTrue(state.tick());
+        assertTrue(tick());
         assertFalse(state.receive(preview));
         assertEquals("timeout", state.view().status());
         state.receive(request());
         var old = selection();
         state.apply(old);
         time += 10_001;
-        assertTrue(state.tick());
+        assertTrue(tick());
         state.apply(old);
         assertEquals("unknown", state.view().status());
         assertEquals(3, sent.size());

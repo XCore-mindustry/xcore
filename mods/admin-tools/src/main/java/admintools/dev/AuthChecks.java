@@ -23,10 +23,10 @@ final class AuthChecks {
         var logins = new ArrayList<AuthLoginPacket>();
         var connection = new ClientSession("dev", () -> true, (name, body) -> {
             if ("adm_auth_login".equals(name)) logins.add(AuthWire.read(AuthLoginPacket.class, body));
-        }, Runnable::run);
+        }, Runnable::run, System::currentTimeMillis);
         connection.connect(ClientSession.HOST, 7000);
         connection.begin();
-        var auth = new AuthManager(connection, new Settings(), System::currentTimeMillis, () -> false, key -> {});
+        var auth = new AuthManager(connection, new Settings(), () -> false, key -> {});
         var window = new AuthWindow(auth);
         window.show();
         window.show();
@@ -45,7 +45,7 @@ final class AuthChecks {
         login.fireClick();
         check(logins.size() == 1 && "synthetic-input".equals(logins.get(0).password), "single submission");
         check(field.getText().isEmpty() && field.isPasswordMode(), "discard secret");
-        window.reset();
+        window.reset(false);
         for (String prefix : List.of("", "/t ", "/a ")) {
             for (String name : List.of("/login ", "/xl ", "login ", "xl ")) {
                 var chat = new TextField();

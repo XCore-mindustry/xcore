@@ -59,12 +59,12 @@ final class BanChecks {
         dialog().hide(null);
         check(sent.size() == 4 && sent.get(3).equals("cancel_ban_data"), "hidden");
         bans.receive(FIRST);
-        bans.reset();
+        bans.reset(false);
         check(sent.size() == 4 && Core.scene.root.find("ban.duration") == null, "reset");
         bans.receive(payloads.get(0));
         CheckBox retry = Core.scene.root.find("ban.rollback");
         check(!retry.isChecked() && field("ban.duration").getText().equals("7d"), "retry");
-        bans.reset();
+        bans.reset(false);
         Log.info("[AdminTools] Ban checks passed");
     }
 

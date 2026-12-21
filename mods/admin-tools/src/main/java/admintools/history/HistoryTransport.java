@@ -1,26 +1,24 @@
 package admintools.history;
 
+import admintools.client.ClientSession;
+import admintools.client.Deadline;
 import arc.util.Log;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.BooleanSupplier;
-import java.util.function.Consumer;
 import java.util.function.Function;
-import java.util.function.LongSupplier;
 
 /** Only the current attempt has a deadline. A follow-up page reuses the request id, never its timer. */
-public final class HistoryTransport {
+public final class HistoryTransport implements ClientSession.Part {
+    static final String REQUEST = "tilelogger_history_request";
+    static final long QUIET_MILLIS = 120, TIMEOUT_MILLIS = 5000;
     private static final int MAX_CHARS = 16_384;
     private final HistorySession state = new HistorySession();
-    private final LongSupplier now;
-    private final BooleanSupplier online;
-    private final Consumer<String> send;
+    private final ClientSession connection;
     private final Function<HistoryEntry, HistoryRow> present;
     private Runnable listener;
     private long nextRequest, selection;
-    private Request queued;
-    private long sendAt, deadline;
+    private Deadline queued, deadline;
     private List<HistoryRow> rows = List.of();
     private boolean received;
 
@@ -33,11 +31,8 @@ public final class HistoryTransport {
     public record Snapshot(long selection, List<HistoryRow> rows, boolean received, boolean busy,
                            boolean failed, boolean more, boolean truncated) {}
 
-    public HistoryTransport(LongSupplier now, BooleanSupplier online, Consumer<String> send,
-                            Function<HistoryEntry, HistoryRow> present) {
-        this.now = now;
-        this.online = online;
-        this.send = send;
+    public HistoryTransport(ClientSession connection, Function<HistoryEntry, HistoryRow> present) {
+        this.connection = connection;
         this.present = present;
     }
 
@@ -59,8 +54,13 @@ public final class HistoryTransport {
         selection++;
         rows = List.of();
         received = false;
-        queued = null;
-        deadline = 0;
+        queued = Deadline.cancel(queued);
+        deadline = Deadline.cancel(deadline);
+    }
+
+    @Override
+    public void reset(boolean server) {
+        reset();
     }
 
     public void reset() {
@@ -79,7 +79,7 @@ public final class HistoryTransport {
     }
 
     public void tile(int x, int y) {
-        if (!state.ready() || !online.getAsBoolean()) return;
+        if (!state.ready() || !connection.online()) return;
         clearSelection();
         var request = new Request();
         request.requestId = ++nextRequest;
@@ -90,7 +90,7 @@ public final class HistoryTransport {
     }
 
     public void more() {
-        if (!state.more() || !online.getAsBoolean()) return;
+        if (!state.more() || !connection.online()) return;
         var request = new Request();
         request.requestId = state.request();
         request.cursor = state.cursor();
@@ -98,36 +98,28 @@ public final class HistoryTransport {
         enqueue(request);
     }
 
+    /** Rapid taps replace the waiting request, so only the last one is sent once input is quiet. */
     private void enqueue(Request request) {
-        queued = request;
-        deadline = 0;
-        sendAt = now.getAsLong() + 120;
-        changed();
-    }
-
-    public void tick() {
-        if (queued == null && deadline == 0) return;
-        long time = now.getAsLong();
-        if (!online.getAsBoolean()) {
-            reset();
-        } else if (queued != null && time >= sendAt) {
-            var request = queued;
+        Deadline.cancel(queued);
+        deadline = Deadline.cancel(deadline);
+        queued = connection.after(QUIET_MILLIS, () -> {
             queued = null;
-            deadline = time + 5000;
-            send.accept(HistoryWire.write(request));
-        } else if (deadline != 0 && time >= deadline) {
-            deadline = 0;
-            state.timeout(state.request());
-            changed();
-        }
+            deadline = connection.after(TIMEOUT_MILLIS, () -> {
+                deadline = null;
+                state.timeout(state.request());
+                changed();
+            });
+            connection.sendAny(REQUEST, HistoryWire.write(request));
+        });
+        changed();
     }
 
     public void page(String text) {
         long previous = state.request();
         if (!state.accept(read(HistoryPage.class, text))) return;
         if (state.request() != previous) selection++;
-        queued = null;
-        deadline = 0;
+        queued = Deadline.cancel(queued);
+        deadline = Deadline.cancel(deadline);
         publish(state.entries());
     }
 

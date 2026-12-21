@@ -11,8 +11,9 @@ import org.xcore.protocol.packet.auth.DiscordLinkInfoPacket;
 /** Deterministic mock account. Network and credentials never leave this fixture. */
 final class AuthScenes {
     static void show(String screen) {
-        var connection = new ClientSession("dev", () -> true, (name, body) -> {}, Runnable::run);
-        var auth = new AuthManager(connection, new Settings(), System::currentTimeMillis, () -> false, key -> {});
+        var connection = new ClientSession("dev", () -> true, (name, body) -> {}, Runnable::run,
+                System::currentTimeMillis);
+        var auth = new AuthManager(connection, new Settings(), () -> false, key -> {});
         if (!screen.equals("auth_offline")) {
             connection.connect(ClientSession.HOST, ClientSession.FIRST_PORT);
             connection.begin();

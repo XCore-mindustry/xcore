@@ -1,5 +1,6 @@
 package admintools.rollback;
 
+import admintools.client.ClientSession;
 import admintools.client.ui.PanelHost;
 import admintools.ui.window.WindowManager;
 import arc.Core;
@@ -19,7 +20,9 @@ public final class RollbackDemo {
         if (!Vars.state.isMenu() || Vars.net.active()) return;
         var window = manager.getWindow("rollback");
         if (preview) map();
-        var session = new RollbackSession((type, packet) -> {}, () -> 0, id -> Vars.content.blocks().get(id).size);
+        // Offline, so the demo's requests go nowhere.
+        var offline = new ClientSession("demo", () -> false, (name, data) -> {}, Runnable::run, () -> 0);
+        var session = new RollbackSession(offline, id -> Vars.content.blocks().get(id).size, () -> {});
         session.reset("demo");
         session.draft("482", 3);
         session.pick();

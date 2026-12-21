@@ -1,6 +1,7 @@
 package admintools;
 
 import admintools.auth.AuthWindow;
+import admintools.client.ClientSession;
 import admintools.history.HistoryTransport;
 import admintools.history.HistoryWindow;
 import admintools.input.FreeCamController;
@@ -22,12 +23,13 @@ public class UIController {
     public final FloatingWindow portalWindow;
     public final HistoryTransport history;
 
-    public UIController(AuthWindow auth, HistoryTransport history) {
+    public UIController(AuthWindow auth, HistoryTransport history, ClientSession connection) {
         this.history = history;
         windowManager = new WindowManager(auth);
         ToastManager.install();
 
-        var rollback = new RollbackWindow(windowManager, history);
+        var rollback = new RollbackWindow(windowManager, history, connection);
+        connection.register(rollback);
         historyWindow = windowManager.createWindow(
                 WindowSpec.of("history", Core.bundle.get("admintools.window.history"), Icon.book, Accent.TEAL, 580f, 380f),
                 win -> HistoryWindow.install(win.getContent(), win::hide, history, rollback));

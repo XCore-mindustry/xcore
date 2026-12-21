@@ -1,19 +1,19 @@
 package admintools.input;
 
+import admintools.client.ClientSession;
 import admintools.ui.components.FreeCamHUD;
 import admintools.ui.components.ToastManager;
 import arc.Core;
-import arc.Events;
 import arc.scene.event.Touchable;
 import arc.util.Log;
 import mindustry.Vars;
-import mindustry.game.EventType;
 import mindustry.input.MobileInput;
 
 /**
  * Controller managing FreeCam lifecycle, input swapping, HUD overlays, and user preferences.
+ * Free camera ends with each world: the session tells it, in singleplayer too.
  */
-public class FreeCamController {
+public class FreeCamController implements ClientSession.Part {
     private static final String SETTING_KEY = "admintools-freecam";
     private static final FreeCamController instance = new FreeCamController();
 
@@ -32,9 +32,6 @@ public class FreeCamController {
         if (isEnabled() && isSupported()) {
             ensureInstalled();
         }
-
-        Events.on(EventType.WorldLoadEvent.class, e -> onWorldLoaded());
-        Events.on(EventType.ResetEvent.class, e -> onReset());
     }
 
     public boolean isSupported() {
@@ -136,7 +133,8 @@ public class FreeCamController {
         });
     }
 
-    public void onWorldLoaded() {
+    @Override
+    public void loaded() {
         if (isEnabled() && isSupported()) {
             ensureInstalled();
             if (activeHandler != null) {
@@ -145,7 +143,8 @@ public class FreeCamController {
         }
     }
 
-    public void onReset() {
+    @Override
+    public void reset(boolean server) {
         if (activeHandler != null) {
             activeHandler.setFreeCam(false);
         }
