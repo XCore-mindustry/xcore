@@ -4,6 +4,15 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [5.17.0] - 2026-12-21
+
+### Added
+- AdminTools and the server announce what they support right after the admin handshake (`adm_mod_features` / `adm_server_features`). Older clients and servers ignore the new packets.
+- A ban from AdminTools can roll the player back: the server announces `ban-rollback`, and XCore asks TileLogger to undo everything the player did on the map, only after the ban went through and only for a native admin. Nothing is rolled back if the map changed in between.
+
+### Changed
+- `PlayerRollbackRegistry` lets the plugin that keeps the history roll a player back. Install the TileLogger release made with this one: an older TileLogger does not use it, and TileLogger 2.4.0 does not start on an older XCore.
+
 ## [5.16.0] - 2026-12-20
 
 ### Added
