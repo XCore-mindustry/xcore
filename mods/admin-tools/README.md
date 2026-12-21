@@ -4,6 +4,7 @@ Client tools for XCore moderators on Mindustry v160. Install `AdminTools.jar` on
 
 - **Ctrl+H** opens tile history. Tap a tile to inspect changes on a server running TileLogger.
 - **Ctrl+P** opens the server portal.
+- **Ctrl+R** opens targeted rollback for administrators on a server running TileLogger.
 - The dock also provides sign-in and camera controls on supported devices. The player list opens the ban form on an XCore server. The server checks permissions.
 
 ## Development

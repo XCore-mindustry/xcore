@@ -27,6 +27,7 @@ public class FreeCamInputHandler extends MobileInput {
     public FreeCamInputHandler(MobileInput source) {
         super();
         if (source != null) {
+            this.block = source.block;
             this.mode = source.mode;
             this.rotation = source.rotation;
             this.down = source.down;

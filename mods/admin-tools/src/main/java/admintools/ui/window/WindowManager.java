@@ -81,7 +81,7 @@ public class WindowManager extends InputListener {
         dock.registerWindow(spec);
 
         // Schedule position restoration once scene layout is ready
-        Core.app.post(win::restoreState);
+        Core.app.post(win::ensureRestored);
 
         return win;
     }

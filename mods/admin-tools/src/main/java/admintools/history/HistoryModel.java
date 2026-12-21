@@ -43,7 +43,16 @@ record HistoryModel(Snapshot data, String query, Sort sort, boolean ascending, L
         if (same && data.rows() == next.rows()) {
             return new HistoryModel(next, query, sort, ascending, matches, page, selected, part);
         }
-        return filter(next, query, sort, ascending, same ? page : 0);
+        var model = filter(next, query, sort, ascending, same ? page : 0);
+        // A further page of the same tile keeps the open row when it is still on screen.
+        if (!same || selected == 0) return model;
+        for (var row : model.visible()) {
+            if (row.id() == selected) {
+                return new HistoryModel(next, query, sort, ascending, model.matches, model.page, selected,
+                        Math.min(part, parts(row) - 1));
+            }
+        }
+        return model;
     }
 
     private static HistoryModel filter(Snapshot data, String query, Sort sort, boolean ascending, int page) {
