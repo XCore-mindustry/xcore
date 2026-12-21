@@ -13,7 +13,10 @@ public class PlayerDescriptor {
         this.id = id;
     }
 
-    /** AdminTools reads the PID from this suffix. Unknown ids keep one too, so a nickname ending in #5 is not a PID. */
+    /**
+     * Released AdminTools clients read the PID from this suffix. Unknown ids keep one too, so a nickname ending in #5
+     * is not a PID. Clients with tolerant readers get the PID as a field instead.
+     */
     public String toString() {
         return name + " [gray]#[white]" + (PlayerPids.isAssigned(id) ? id : "?");
     }

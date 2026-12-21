@@ -46,7 +46,12 @@ final class HistoryControllerTest implements UiSession.DeliveryGateway, Controll
     @Override public void hide(String player) {}
 
     private static HistoryRow row(long id, String player, long seconds, String config) {
+        return row(id, player, HistoryRow.NO_PID, seconds, config);
+    }
+
+    private static HistoryRow row(long id, String player, int pid, long seconds, String config) {
         var entry = new HistoryEntry();
+        entry.pid = pid;
         entry.sequence = id;
         entry.name = player;
         entry.time = seconds;
@@ -72,7 +77,7 @@ final class HistoryControllerTest implements UiSession.DeliveryGateway, Controll
 
     @Test
     void rollbackRequiresCapabilityAndASelectedPid() {
-        var session = open(data(1, false, row(1, "[gold]Quasar[] #482", 12, "")));
+        var session = open(data(1, false, row(1, "[gold]Quasar[]", 482, 12, "")));
         session.handle(new MenuResult("history.select.1"));
         session.handle(new MenuResult("history.rollback"));
         assertTrue(rollback.isEmpty());
@@ -85,7 +90,7 @@ final class HistoryControllerTest implements UiSession.DeliveryGateway, Controll
 
     @Test
     void refreshShowsOrHidesTheRollbackButtonOfTheOpenRow() {
-        var data = data(1, false, row(1, "Quasar #482", 12, ""));
+        var data = data(1, false, row(1, "Quasar", 482, 12, ""));
         var session = open(data);
         session.handle(new MenuResult("history.select.1"));
         assertFalse(patch.contains("history.rollback"));
@@ -100,9 +105,9 @@ final class HistoryControllerTest implements UiSession.DeliveryGateway, Controll
     @Test
     void zeroAndNegativePidsWorkButAnUnknownOneDoesNot() {
         available = true;
-        // "#?" is TileLogger's mark for an unknown id; the number before it is part of the nickname.
-        var session = open(data(1, false, row(1, "Guest [gray]#[white]0", 1, ""), row(2, "Event [gray]#[white]-12", 2, ""),
-                row(3, "Fake #482 [gray]#[white]?", 3, "")));
+        // A number in the nickname is only part of the name: the id is a field of its own.
+        var session = open(data(1, false, row(1, "Guest", 0, 1, ""), row(2, "Event", -12, 2, ""),
+                row(3, "Fake #482", 3, "")));
         for (int id = 1; id <= 3; id++) {
             session.handle(new MenuResult("history.select." + id));
             session.handle(new MenuResult("history.copy"));
@@ -222,16 +227,21 @@ final class HistoryControllerTest implements UiSession.DeliveryGateway, Controll
     void theSelectedRowCopiesItsAuthorsPidOnlyWhenKnown() {
         var known = new HistoryEntry();
         known.sequence = 1;
-        // As TileLogger sends it: the server appends the id, so a number inside the nickname cannot pose as one.
-        known.name = "Alpha #7 [[gray]#[[white]42";
+        known.name = "Alpha #7";
+        known.pid = 42;
         var unknown = new HistoryEntry();
         unknown.sequence = 2;
-        unknown.name = "@sharded";
-        var cut = new HistoryEntry();
-        cut.sequence = 3;
-        cut.name = "x".repeat(125) + " #4";
+        // An older server: its id suffix is shown as part of the name and never parsed back out.
+        unknown.name = "Beta [[gray]#[[white]9";
+        var legacy = new HistoryEntry();
+        legacy.sequence = 3;
+        legacy.name = "Gamma";
+        legacy.pid = 5;
+        legacy.legacy = true;
         var session = open(data(1, false, HistoryRow.of(known, "block", "#", ""), HistoryRow.of(unknown, "block", "#", ""),
-                HistoryRow.of(cut, "block", "#", "")));
+                HistoryRow.of(legacy, "block", "#", "")));
+        assertEquals("Alpha #7 #42", HistoryRow.of(known, "block", "#", "").player());
+        assertEquals("Beta #9", HistoryRow.of(unknown, "block", "#", "").player());
 
         session.handle(new MenuResult("history.copy"));
         assertTrue(copied.isEmpty(), "nothing is selected yet");

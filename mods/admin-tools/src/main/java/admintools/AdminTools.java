@@ -24,6 +24,7 @@ import mindustry.game.EventType;
 import mindustry.gen.Call;
 import mindustry.gen.Icon;
 import mindustry.mod.Mod;
+import org.xcore.protocol.packet.mod.ModFeatures;
 import org.xcore.ui.kit.Kit;
 
 public class AdminTools extends Mod {
@@ -35,9 +36,11 @@ public class AdminTools extends Mod {
         var auth = new AuthManager(connection, Core.settings,
                 () -> Vars.player != null && Vars.player.admin, AdminTools::notifyAuth);
         var login = new AuthWindow(auth);
-        var bans = new BanManager(new BanTransport(connection::active, connection::send, Call::sendChatMessage));
+        var bans = new BanManager(new BanTransport(connection::active, connection::send, Call::sendChatMessage,
+                () -> BanTransport.Rollback.of(connection)));
 
         Vars.netClient.addPacketHandler("adm_mod_begin", ignored -> connection.begin());
+        Vars.netClient.addPacketHandler(ModFeatures.SERVER, connection::features);
         Vars.netClient.addPacketHandler("give_ban_data", bans::receive);
         Vars.netClient.addPacketHandler("adm_servers", list -> {
             if (connection.trusted()) Servers.remember(list, connection.host());

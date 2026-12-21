@@ -77,6 +77,7 @@ tilelogger-session-started = [accent]Начата живая история, н�
 tilelogger-read-only = [gray]Архив только для чтения. Старый формат имеет неоднозначное 16-битное время.[]
 tilelogger-rollback-preview = [accent]План: { $count } можно применить; { $protected } защищено; { $conflicts } конфликтов; { $unsupported } невосстановимых. Изменений нет.[]
 tilelogger-rollback-broadcast = [accent]{ $caller } откатил действия { $target }: { $count } применено; { $protected } защищено; { $conflicts } конфликтов; { $unsupported } невосстановимых; { $failed } ошибок.[]
+tilelogger-rollback-denied = [scarlet]Бан выдан, но для отката действий игрока нужны права администратора.[]
 commands-tl-file-description = Открыть архив для чтения или начать живую историю (только сервер)
 commands-tl-file-mode-description = r = архив для чтения; w = новый журнал (существующие файлы не заменяются)
 

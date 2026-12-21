@@ -67,6 +67,8 @@ On failure after a world mutation, the transient before-image restores the build
 
 The client advertises `tilelogger_hello: 2`; the server returns `tilelogger_session`. Requests use `tilelogger_history_request` and positive client request IDs. Responses on `tilelogger_history_v2` include explicit version 2, request/session identity, query, entries, truncation, and an opaque continuation cursor bound to the server's query. Server-initiated player-history requests use decreasing negative IDs. Cursor continuations preserve their request identity.
 
+The server reads requests tolerantly: unknown fields are ignored. A client that announced `tolerant-readers` to XCore ([feature handshake](../../docs/admin-tools/contracts.md#возможности)) gets each author's player id as an entry field, `pid`, and a plain name. Older clients read entries strictly, so they get no new fields; their names keep the `[gray]#[white]id` suffix (`#?` when unknown).
+
 Each reliable page is at most 32 rows and 8,192 serialized UTF-8 bytes. Clients coalesce taps, discard stale replies, clear on connection/map changes, and expose a button for earlier entries. The client retains at most 4,096 rows. Legacy clients receive at most 16 rows within the same byte budget, using the old packet names and explicitly narrowed display time. Old clients retain their original 16-bit display limitations.
 
 History queries return **display previews** of large configuration payloads (at most 1,028 bytes, or 16 points per row). `TileState.configBytes` and `configTruncated` identify them; `getConfig()` refuses a truncated value. `currentState()` and rollback plans return complete checked configurations. The archive always retains the original bytes.

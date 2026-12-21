@@ -30,14 +30,39 @@ class ClientSessionTest {
         assertFalse(session.active());
         session.begin();
         session.hello();
-        assertEquals(List.of("tilelogger_hello=2", "adm_mod_end=2.2", "tilelogger_hello=2", "tilelogger_hello=2"), sent);
+        assertEquals(List.of("tilelogger_hello=2", "adm_mod_end=2.2", "adm_mod_features=tolerant-readers",
+                "tilelogger_hello=2", "tilelogger_hello=2"), sent);
         assertTrue(session.trusted());
         online = false;
         session.reset();
         session.hello();
         session.begin();
         assertFalse(session.active());
-        assertEquals(4, sent.size());
+        assertEquals(5, sent.size());
+    }
+
+    @Test
+    void serverFeaturesCountOnlyAfterTheHandshakeAndOnlyForThatConnection() {
+        session.connect(ClientSession.HOST, 7002);
+        session.features("ban-rollback");
+        assertFalse(session.announcedFeatures(), "before the handshake");
+        session.begin();
+        assertFalse(session.announcedFeatures(), "an older plugin says nothing");
+        assertFalse(session.supports("ban-rollback"));
+        session.features("ban-rollback,later.thing");
+        session.features("");
+        assertTrue(session.supports("ban-rollback"), "only the first answer counts");
+        assertTrue(session.supports("later.thing"));
+        session.reset();
+        assertTrue(session.supports("ban-rollback"), "a new world on the same server keeps them");
+        session.connect(ClientSession.HOST, 7003);
+        session.begin();
+        assertFalse(session.announcedFeatures());
+        session.features("");
+        assertTrue(session.announcedFeatures());
+        assertFalse(session.supports("ban-rollback"));
+        online = false;
+        assertFalse(session.announcedFeatures());
     }
 
     @Test

@@ -39,7 +39,8 @@ class RollbackSafetyTest {
         service = new TileLoggerService(mock(PlayerDataRepository.class), mock(SessionService.class),
                 mock(FindService.class), Bundle.INSTANCE, mock(Async.class));
         Vars.state.set(GameState.State.menu);
-        handler = new TileLoggerEventHandler(service, Messenger.of(Bundle.INSTANCE));
+        handler = new TileLoggerEventHandler(service, Messenger.of(Bundle.INSTANCE),
+                new org.xcore.plugin.integration.rollback.PlayerRollbackRegistry());
         handler.init();
         Vars.state.set(GameState.State.playing);
         Vars.state.rules.unitCap = 100;

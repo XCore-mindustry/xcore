@@ -16,4 +16,6 @@ public class HistoryEntry {
     public int rotation;
     public int config_type;
     public String config;
+    /** The author's player id. Only servers that saw {@code tolerant-readers} send it; others leave it unknown. */
+    public int pid = HistoryRow.NO_PID;
 }

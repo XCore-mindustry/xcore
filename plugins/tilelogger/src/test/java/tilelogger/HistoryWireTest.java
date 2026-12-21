@@ -23,8 +23,14 @@ class HistoryWireTest {
     }
     @Test
     void untrustedRequestsCannotSelectAnArbitraryJavaType() {
-        assertThatThrownBy(
-                () -> HistoryWire.read(HistoryRequest.class, "{\"class\":\"java.lang.ProcessBuilder\"}"))
-                .isInstanceOf(RuntimeException.class);
+        var request = HistoryWire.read(HistoryRequest.class, "{\"class\":\"java.lang.ProcessBuilder\"}");
+        assertThat(request).isExactlyInstanceOf(HistoryRequest.class);
+        assertThat(request.requestId).isZero();
+    }
+    @Test
+    void aNewerClientMayAddFieldsWithoutBreakingRequests() {
+        var request = HistoryWire.read(HistoryRequest.class, "{\"requestId\":4,\"x\":1,\"y\":2,\"later\":[1]}");
+        assertThat(request.requestId).isEqualTo(4);
+        assertThat(request.x).isEqualTo(1);
     }
 }

@@ -32,6 +32,7 @@ import org.xcore.plugin.model.PlayerData;
 import org.xcore.plugin.service.FindService;
 import org.xcore.plugin.session.SessionService;
 import org.xcore.plugin.startup.ShutdownOrder;
+import org.xcore.protocol.packet.mod.ModFeatures;
 import org.xcore.protocol.packet.rollback.RollbackPackets;
 import tilelogger.*;
 
@@ -55,6 +56,7 @@ public class TileLoggerService {
     private final FindService find;
     private final Bundle bundle;
     private final Messenger messenger;
+    private final HistoryRows rows;
     private final Async async;
     private final ObjectMap<String, PlayerConfig> configs = new ObjectMap<>();
     private final Map<String, PlayerDescriptor> descriptors = new ConcurrentHashMap<>();
@@ -81,6 +83,7 @@ public class TileLoggerService {
         this.find = find;
         this.bundle = bundle;
         this.messenger = Messenger.of(bundle);
+        this.rows = new HistoryRows(this::findPlayerUuidFast, bundle);
         this.async = async;
     }
     public long generation() {
@@ -406,6 +409,12 @@ public class TileLoggerService {
                     });
         }
         return findPlayerUuidAsync(input);
+    }
+    /** Whether the player's AdminTools reads optional fields, so history rows can carry the PID as one. */
+    public boolean tolerantReader(Player player) {
+        var session = sessions.get(player.uuid());
+        return session != null && session.getData() != null
+                && session.getData().adminModFeatures.contains(ModFeatures.TOLERANT_READERS);
     }
     public boolean useAdminTools(Player player) {
         var session = sessions.get(player.uuid());
@@ -810,9 +819,10 @@ public class TileLoggerService {
             page.query = query.type;
             var entries = new ArrayList<TileStatePacket>();
             var locale = bundle.locale(player);
+            boolean tolerant = tolerantReader(player);
             long before = query.before;
             for (int i = states.length - 1; i >= 0 && entries.size() < PAGE_ROWS; i--) {
-                var packet = packet(states[i], locale, false);
+                var packet = rows.row(states[i], locale, false, tolerant);
                 entries.add(0, packet);
                 page.entries = entries.toArray(TileStatePacket[] ::new);
                 // Reserve room for the continuation token before deciding the byte budget.
@@ -836,22 +846,11 @@ public class TileLoggerService {
             Call.clientPacketReliable(player.con, "tilelogger_history_v2", HistoryWire.write(page));
         });
     }
-    private TileStatePacket packet(TileState state, Locale locale, boolean legacy) {
-        var descriptor = findPlayerUuidFast(state.uuid);
-        String name = descriptor == null ? (state.uuid.isBlank() ? "@" + state.team() : state.uuid)
-                                         : descriptor.toString();
-        if (name.codePointCount(0, name.length()) > 128)
-            name = name.substring(0, name.offsetByCodePoints(0, 128));
-        var packet = new TileStatePacket(
-                state, escape(name), bundle.format(locale, state.kind().messageKey()), legacy);
-        packet.config = escape(packet.config);
-        return packet;
-    }
     private void sendLegacy(Player player, String name, TileState[] states) {
         preloadAndRender(player, states, () -> {
             var packets = new ArrayList<TileStatePacket>();
             for (int i = states.length - 1; i >= 0 && packets.size() < 16; i--) {
-                packets.add(0, packet(states[i], bundle.locale(player), true));
+                packets.add(0, rows.row(states[i], bundle.locale(player), true, false));
                 if (HistoryWire.write(packets.toArray(TileStatePacket[] ::new))
                                 .getBytes(StandardCharsets.UTF_8)
                                 .length

@@ -15,6 +15,8 @@ import org.xcore.protocol.packet.auth.AuthLogoutPacket;
 import org.xcore.protocol.packet.auth.AuthResultPacket;
 import org.xcore.protocol.packet.auth.AuthTokenLoginPacket;
 import org.xcore.protocol.packet.auth.DiscordLinkInfoPacket;
+import org.xcore.protocol.packet.mod.ModFeatures;
+import org.xcore.plugin.integration.rollback.PlayerRollbackRegistry;
 import org.xcore.plugin.service.AdminAuthService;
 import org.xcore.plugin.service.DiscordLinkService;
 import org.xcore.plugin.service.ServerRegistryService;
@@ -31,6 +33,7 @@ import org.xcore.plugin.permission.PermissionNodes;
 import org.xcore.plugin.permission.PermissionService;
 import mindustry.gen.Player;
 
+import java.util.ArrayList;
 import java.util.concurrent.TimeUnit;
 
 import static com.ospx.flubundle.Bundle.args;
@@ -50,6 +53,7 @@ public class AdminModIntegration {
     private final PermissionService permissions;
     private final TargetHierarchy hierarchy;
     private final ServerRegistryService servers;
+    private final PlayerRollbackRegistry rollbacks;
     private final ObjectSet<String> pendingVanillaBanUuids = new ObjectSet<>();
 
     @Inject
@@ -63,7 +67,8 @@ public class AdminModIntegration {
                                Async async,
                                PermissionService permissions,
                                TargetHierarchy hierarchy,
-                               ServerRegistryService servers) {
+                               ServerRegistryService servers,
+                               PlayerRollbackRegistry rollbacks) {
         this.playerDataRepository = playerDataRepository;
         this.sessionService = sessionService;
         this.moderationService = moderationService;
@@ -75,6 +80,14 @@ public class AdminModIntegration {
         this.permissions = permissions;
         this.hierarchy = hierarchy;
         this.servers = servers;
+        this.rollbacks = rollbacks;
+    }
+
+    /** What this server announces in {@link ModFeatures#SERVER}. */
+    String serverFeatures() {
+        var features = new ArrayList<String>();
+        if (rollbacks.available()) features.add(ModFeatures.BAN_ROLLBACK);
+        return ModFeatures.encode(features);
     }
 
     @PostConstruct
@@ -131,6 +144,8 @@ public class AdminModIntegration {
                         }
 
                         clearPendingVanillaBan(targetData.uuid);
+                        // After the ban, so a refused ban never rolls anyone back.
+                        if (req.rollback) rollbacks.rollback(player, targetData.uuid, targetData.nickname, targetData.pid);
                         sessionService.broadcast("tempban-player-banned", args(
                                 "adminName", player.coloredName(),
                                 "playerName", req.name != null ? req.name : targetData.nickname
@@ -193,10 +208,19 @@ public class AdminModIntegration {
                 return;
             }
             data.adminModVersion = content;
+            Call.clientPacketReliable(player.con, ModFeatures.SERVER, serverFeatures());
             Call.clientPacketReliable(player.con, "adm_servers", serverList(servers.snapshot()));
 
             // Push updated auth & discord link status to AdminTools client
             adminAuthService.pushStatus(player);
+        });
+
+        // Once per connection, right after adm_mod_end. Releases before the handshake never send it.
+        netServer.addPacketHandler(ModFeatures.CLIENT, (player, content) -> {
+            var session = sessionService.get(player);
+            if (session == null || session.data == null || session.data.adminModVersion == null
+                    || !session.data.adminModFeatures.isEmpty()) return;
+            session.data.adminModFeatures = ModFeatures.decode(content);
         });
 
         netServer.addPacketHandler("adm_auth_status_req", (player, content) -> {

@@ -161,7 +161,8 @@ public class DevHarness {
                 ui.historyWindow.moveTo(40f, 120f);
             }
             case "ban" -> new BanManager(new BanTransport(() -> true,
-                    (packet, payload) -> Log.info("[DevHarness] @", packet), command -> {}))
+                    (packet, payload) -> Log.info("[DevHarness] @", packet), command -> {},
+                    () -> BanTransport.Rollback.PACKET))
                     .receive("{\"name\":\"Griefer_Target\",\"pid\":42,\"history\":["
                             + "{\"action\":\"BAN\",\"reason\":\"Griefing the core with plastanium conveyors\","
                             + "\"admin\":\"[scarlet]Moderator\",\"duration\":604800000,\"at\":1765000000000},"

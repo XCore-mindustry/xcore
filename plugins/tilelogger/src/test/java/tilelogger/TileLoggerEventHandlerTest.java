@@ -24,6 +24,8 @@ import tilelogger.service.TileLoggerService;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 @ExtendWith({HeadlessWorldExtension.class, MockitoExtension.class})
@@ -32,10 +34,12 @@ class TileLoggerEventHandlerTest {
     @Mock private TileLoggerService service;
 
     private TileLoggerEventHandler handler;
+    private final org.xcore.plugin.integration.rollback.PlayerRollbackRegistry rollbacks =
+            new org.xcore.plugin.integration.rollback.PlayerRollbackRegistry();
 
     @BeforeEach
     void setUp() {
-        handler = new TileLoggerEventHandler(service, Messenger.of(Bundle.INSTANCE));
+        handler = new TileLoggerEventHandler(service, Messenger.of(Bundle.INSTANCE), rollbacks);
         handler.init();
     }
 
@@ -109,5 +113,29 @@ class TileLoggerEventHandlerTest {
         clearInvocations(service);
         Events.fire(new EventType.TapEvent(player.player(), null));
         verify(service, never()).sendTileHistory(anyInt(), anyInt(), any());
+    }
+
+    @Test
+    @DisplayName("A ban rolls the target back by UUID over the whole map, only for a native admin")
+    void banRollbackUsesTheBannedUuidAndTheAdminRight(HeadlessWorld world) {
+        var admin = world.addPlayer("Admin", Team.sharded).player();
+        when(service.rollback(eq(admin), any(PlayerDescriptor.class), eq(-1), eq(0L), any(Rect.class))).thenReturn(3);
+
+        admin.admin = false;
+        org.assertj.core.api.Assertions.assertThat(rollbacks.rollback(admin, "target-uuid", "482", 482)).isNegative();
+        verify(service, never()).rollback(any(), any(PlayerDescriptor.class), anyInt(), anyLong(), any(Rect.class));
+
+        admin.admin = true;
+        org.assertj.core.api.Assertions.assertThat(rollbacks.rollback(admin, "target-uuid", "482", 482)).isEqualTo(3);
+        var target = org.mockito.ArgumentCaptor.forClass(PlayerDescriptor.class);
+        var area = org.mockito.ArgumentCaptor.forClass(Rect.class);
+        verify(service).rollback(eq(admin), target.capture(), eq(-1), eq(0L), area.capture());
+        org.assertj.core.api.Assertions.assertThat(target.getValue().uuid).isEqualTo("target-uuid");
+        org.assertj.core.api.Assertions.assertThat(target.getValue().id).isEqualTo(482);
+        org.assertj.core.api.Assertions.assertThat(new int[]{area.getValue().x1, area.getValue().y1,
+                area.getValue().x2, area.getValue().y2}).containsExactly(0, 0, 31, 31);
+
+        handler.stop();
+        org.assertj.core.api.Assertions.assertThat(rollbacks.available()).isFalse();
     }
 }

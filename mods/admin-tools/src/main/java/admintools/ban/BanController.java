@@ -39,8 +39,9 @@ public final class BanController implements UiController<BanModel, BanController
         if (result.is("ban.cancel")) return Cancel.INSTANCE;
         String text = result.getString("ban.reason");
         String time = result.getString("ban.duration");
-        var draft = text != null && time != null && result.values.get("ban.rollback") instanceof Boolean
-                ? new Draft(text, time, result.getBool("ban.rollback")) : null;
+        // The rollback box is absent when the server cannot roll back.
+        var draft = text != null && time != null
+                ? new Draft(text, time, Boolean.TRUE.equals(result.values.get("ban.rollback"))) : null;
         if (result.is("ban.submit")) return new Submit(draft);
         for (String id : BanModel.REASONS) {
             if (result.is("reason." + id)) return new Preset(draft, reason.apply(id), null);
@@ -57,7 +58,7 @@ public final class BanController implements UiController<BanModel, BanController
             return UpdateResult.close(model).effect(d -> transport.cancel(model.target()));
         }
         if (event instanceof Edit edit) {
-            var next = new BanModel(model.target(), edit.draft, model.message());
+            var next = model.with(edit.draft, model.message());
             if (BanModel.REASONS.stream().map(reason).anyMatch(v -> changed(v, model.draft().reason(), edit.draft.reason()))) {
                 return UpdateResult.patch(next, REASONS);
             }
@@ -71,15 +72,16 @@ public final class BanController implements UiController<BanModel, BanController
             Draft old = preset.draft == null ? model.draft() : preset.draft;
             var draft = new Draft(preset.reason == null ? old.reason() : preset.reason,
                     preset.duration == null ? old.duration() : preset.duration, old.rollback());
-            return UpdateResult.rerender(new BanModel(model.target(), draft, null));
+            return UpdateResult.rerender(model.with(draft, null));
         }
         Draft draft = ((Submit) event).draft;
         if (draft == null) return error(model, model.draft(), "admintools.ban.incomplete");
         String duration = draft.duration().trim().toLowerCase(Locale.ROOT);
         if (!BanDuration.valid(duration)) return error(model, draft, "admintools.ban.invalid_duration");
         String text = draft.reason().trim();
-        var valid = new Draft(text.isEmpty() ? reason.apply("1") : text, duration, draft.rollback());
-        return UpdateResult.close(new BanModel(model.target(), valid, null))
+        var valid = new Draft(text.isEmpty() ? reason.apply("1") : text, duration,
+                draft.rollback() && model.rollbackOffered());
+        return UpdateResult.close(model.with(valid, null))
                 .effect(d -> transport.submit(model.target(), valid));
     }
 
@@ -88,7 +90,7 @@ public final class BanController implements UiController<BanModel, BanController
     }
 
     private static UpdateResult<BanModel> error(BanModel model, Draft draft, String error) {
-        return UpdateResult.patch(new BanModel(model.target(), draft, error), FEEDBACK);
+        return UpdateResult.patch(model.with(draft, error), FEEDBACK);
     }
 
     @Override

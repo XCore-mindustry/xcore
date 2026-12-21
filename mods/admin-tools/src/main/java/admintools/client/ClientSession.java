@@ -1,7 +1,10 @@
 package admintools.client;
 
+import org.xcore.protocol.packet.mod.ModFeatures;
+
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.function.BiConsumer;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
@@ -13,6 +16,9 @@ import java.util.function.LongSupplier;
  * so no timer, request or draft from an earlier world outlives it.
  *
  * <p>Server identity comes from the connection event. A capability packet alone never unlocks credentials.
+ *
+ * <p>Right after the handshake both sides say what they support ({@link ModFeatures}), so either side can add a field
+ * or a packet without a new packet name: the other side uses it only once it was announced.
  */
 public final class ClientSession {
     public static final String HOST = Servers.FALLBACK_HOST;
@@ -41,6 +47,8 @@ public final class ClientSession {
     private boolean trusted;
     private String host;
     private boolean announced;
+    /** What the admin plugin announced; null until it does, and for releases that never do. */
+    private Set<String> features;
 
     /**
      * @param online whether the client is on a server. It is read on every call, never cached: when a server drops
@@ -63,6 +71,7 @@ public final class ClientSession {
     public void connect(String host, int port) {
         end();
         announced = false;
+        features = null;
         this.host = host;
         trusted = Servers.trusted(host, port);
         for (Part part : List.copyOf(parts)) part.reset(true);
@@ -89,6 +98,7 @@ public final class ClientSession {
         if (!online()) return;
         announced = true;
         network.accept("adm_mod_end", version);
+        network.accept(ModFeatures.CLIENT, ModFeatures.encode(List.of(ModFeatures.TOLERANT_READERS)));
         hello();
     }
 
@@ -126,6 +136,20 @@ public final class ClientSession {
     /** On a server whose admin plugin has answered the handshake. */
     public boolean active() {
         return announced && online();
+    }
+
+    /** The plugin's answer to the handshake. Only the first one on a connection counts. */
+    public void features(String announced) {
+        if (active() && features == null) features = ModFeatures.decode(announced);
+    }
+
+    /** Whether the admin plugin announced its features at all. Releases before {@link ModFeatures} never do. */
+    public boolean announcedFeatures() {
+        return active() && features != null;
+    }
+
+    public boolean supports(String feature) {
+        return announcedFeatures() && features.contains(feature);
     }
 
     public boolean trusted() {

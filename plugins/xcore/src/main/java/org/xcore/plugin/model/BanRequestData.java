@@ -6,6 +6,11 @@ public class BanRequestData {
     public int pid;
     public String name;
     public String reason = "Not Specified", duration = "0";
+    /**
+     * Client to server: roll the target back once the ban succeeds. Only clients told {@code ModFeatures.BAN_ROLLBACK}
+     * send it; older ones type {@code /rollback} instead.
+     */
+    public boolean rollback;
     /** The target's latest sanctions, newest first; only for admins who may read other players' audit. */
     public List<Past> history;
 

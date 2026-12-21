@@ -70,6 +70,7 @@ tilelogger-session-started = [accent]New live history started and the map baseli
 tilelogger-read-only = [gray]Read-only archive. Legacy archives have an ambiguous 16-bit clock.[]
 tilelogger-rollback-preview = [accent]Preview: { $count } applicable; { $protected } protected; { $conflicts } conflicts; { $unsupported } unrestorable. No changes made.[]
 tilelogger-rollback-broadcast = [accent]{ $caller } rolled back { $target }: { $count } applied; { $protected } protected; { $conflicts } conflicts; { $unsupported } unrestorable; { $failed } failed.[]
+tilelogger-rollback-denied = [scarlet]The ban went through, but rolling the player back needs admin rights.[]
 commands-tl-file-description = Open a read-only archive or start a new live history (server only)
 commands-tl-file-mode-description = r = read-only archive; w = new live journal (existing files are never replaced)
 
