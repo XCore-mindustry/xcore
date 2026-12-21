@@ -2,6 +2,7 @@ package admintools.ban;
 
 import admintools.ban.BanModel.Draft;
 import admintools.ban.BanModel.Target;
+import admintools.client.ClientSession;
 import admintools.client.ui.LocalGateway;
 import admintools.client.ui.LocalModal;
 import arc.Core;
@@ -12,7 +13,7 @@ import mindustry.Vars;
 import java.util.function.Function;
 
 /** Owns all pending targets on one connection. Only one modal can request a sanction at a time. */
-public final class BanManager {
+public final class BanManager implements ClientSession.Part {
     private final BanQueue queue = new BanQueue();
     private final BanTransport transport;
     private LocalModal<BanModel, BanController.Event> active;
@@ -58,7 +59,8 @@ public final class BanManager {
         rollback.changed(edit);
     }
 
-    public void reset() {
+    @Override
+    public void reset(boolean server) {
         queue.clear();
         if (active != null) active.gateway().detach();
     }

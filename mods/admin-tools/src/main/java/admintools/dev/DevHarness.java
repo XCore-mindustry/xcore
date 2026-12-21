@@ -5,6 +5,7 @@ import admintools.ban.BanTransport;
 import admintools.UIController;
 import admintools.history.HistoryEntry;
 import admintools.history.HistoryPage;
+import admintools.history.HistoryRow;
 import admintools.history.HistoryWire;
 import admintools.input.FreeCamController;
 import admintools.ui.components.ToastManager;
@@ -108,16 +109,16 @@ public class DevHarness {
 
     public static void applyScreen(String screen) {
         Log.info("[DevHarness] Applying mock screen: @", screen);
-        // Window state persists between runs; every scene starts from expanded windows.
-        for (var window : new admintools.ui.window.FloatingWindow[]{ui.historyWindow, ui.portalWindow}) {
-            window.ensureRestored();
-            if (window.isCollapsed()) window.toggleCollapse();
-        }
+        // "saved" shows the windows exactly as the last run left them, to check what is restored.
+        if (screen.equalsIgnoreCase("saved")) return;
+        // Window state persists between runs; every other scene starts from expanded windows.
+        ui.historyWindow.setCollapsed(false);
+        ui.portalWindow.setCollapsed(false);
         switch (screen.toLowerCase()) {
             case "rollback", "rollback-setup" -> {
                 ui.historyWindow.hide();
                 ui.portalWindow.hide();
-                admintools.rollback.RollbackDemo.show(ui.windowManager.getWindow("rollback"), screen.equals("rollback"));
+                admintools.rollback.RollbackDemo.show(ui.windowManager, screen.equals("rollback"));
             }
             case "local" -> {
                 BanChecks.run();
@@ -126,31 +127,26 @@ public class DevHarness {
             }
             case "portal" -> {
                 ui.portalWindow.show();
-                ui.portalWindow.setPosition(40f, 100f);
-                ui.portalWindow.clampToBounds();
+                ui.portalWindow.moveTo(40f, 100f);
             }
             case "history" -> {
                 mockHistoryData();
                 ui.historyWindow.show();
-                ui.historyWindow.setPosition(40f, 120f);
-                ui.historyWindow.clampToBounds();
+                ui.historyWindow.moveTo(40f, 120f);
             }
             case "collapsed" -> {
                 mockHistoryData();
                 ui.historyWindow.show();
-                ui.historyWindow.setPosition(40f, 40f);
-                ui.historyWindow.clampToBounds();
+                ui.historyWindow.moveTo(40f, 40f);
                 ui.portalWindow.show();
-                ui.portalWindow.setPosition(40f + ui.historyWindow.getWidth() + 12f, 300f);
-                ui.portalWindow.clampToBounds();
-                ui.portalWindow.toggleCollapse();
+                ui.portalWindow.moveTo(40f + ui.historyWindow.geometry().width() + 12f, 300f);
+                ui.portalWindow.setCollapsed(true);
             }
             case "history_detail" -> {
                 mockHistoryData();
                 ui.historyWindow.show();
-                ui.historyWindow.setSize(460f, 620f);
-                ui.historyWindow.setPosition(40f, 40f);
-                ui.historyWindow.clampToBounds();
+                ui.historyWindow.resizeTo(460f, 620f);
+                ui.historyWindow.moveTo(40f, 40f);
                 // Rows are built on the next frames; open the second one, whose author has a PID.
                 Time.runTask(60f, () -> {
                     var rows = new arc.struct.Seq<Element>();
@@ -163,11 +159,11 @@ public class DevHarness {
             }
             case "history_empty" -> {
                 ui.historyWindow.show();
-                ui.historyWindow.setPosition(40f, 120f);
-                ui.historyWindow.clampToBounds();
+                ui.historyWindow.moveTo(40f, 120f);
             }
             case "ban" -> new BanManager(new BanTransport(() -> true,
-                    (packet, payload) -> Log.info("[DevHarness] @", packet), command -> {}))
+                    (packet, payload) -> Log.info("[DevHarness] @", packet), command -> {},
+                    () -> BanTransport.Rollback.PACKET))
                     .receive("{\"name\":\"Griefer_Target\",\"pid\":42,\"history\":["
                             + "{\"action\":\"BAN\",\"reason\":\"Griefing the core with plastanium conveyors\","
                             + "\"admin\":\"[scarlet]Moderator\",\"duration\":604800000,\"at\":1765000000000},"
@@ -196,10 +192,9 @@ public class DevHarness {
                 ToastManager.error("Error: request refused");
                 mockHistoryData();
                 ui.portalWindow.show();
-                ui.portalWindow.setPosition(20f, 40f);
+                ui.portalWindow.moveTo(20f, 40f);
                 ui.historyWindow.show();
-                ui.historyWindow.setPosition(20f + ui.portalWindow.getWidth() + 12f, 40f);
-                ui.historyWindow.clampToBounds();
+                ui.historyWindow.moveTo(20f + ui.portalWindow.geometry().width() + 12f, 40f);
             }
             default -> Log.warn("[DevHarness] Unknown screen: @", screen);
         }
@@ -212,7 +207,8 @@ public class DevHarness {
         var entries = new HistoryEntry[12];
         for (int i = 0; i < entries.length; i++) {
             var entry = entries[i] = new HistoryEntry();
-            entry.name = players[i % 3] + (i % 3 == 2 ? "" : " [[gray]#[[white]" + (100 + i % 3));
+            entry.name = players[i % 3];
+            entry.pid = i % 3 == 2 ? HistoryRow.NO_PID : 100 + i % 3;
             entry.action = actions[i % 3];
             entry.action_kind = kinds[i % 3];
             entry.block = 1 + i % 4;

@@ -52,7 +52,8 @@ tasks.jar {
     val dependencies = configurations.runtimeClasspath.get()
     dependsOn(dependencies)
     from({ dependencies.map { zipTree(it) } }) {
-        include("org/xcore/protocol/packet/auth/**", "org/xcore/protocol/packet/rollback/**", "org/xcore/ui/**")
+        include("org/xcore/protocol/packet/auth/**", "org/xcore/protocol/packet/mod/**", "org/xcore/protocol/packet/rollback/**",
+            "org/xcore/ui/**")
     }
 }
 

@@ -113,6 +113,8 @@ public class PlayerData extends ModelData {
 
     @Builder.Default @BsonIgnore public transient Player player = null;
     @Builder.Default @BsonIgnore public String adminModVersion = null;
+    /** What this connection's AdminTools announced, from {@code ModFeatures}; empty for releases that announce nothing. */
+    @Builder.Default @BsonIgnore public Set<String> adminModFeatures = Set.of();
     @Builder.Default @BsonIgnore public long historySize = 0L;
 
     @Builder.Default @BsonIgnore public transient boolean exists = true;

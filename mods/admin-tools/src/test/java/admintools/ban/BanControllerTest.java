@@ -24,8 +24,9 @@ final class BanControllerTest implements UiSession.DeliveryGateway, ControllerCo
     private final Target target = BanTransport.decode("{\"pid\":42,\"name\":\"[red]one[]\"}");
     private final List<String> commands = new ArrayList<>();
     private boolean online = true;
+    private BanTransport.Rollback mode = BanTransport.Rollback.PACKET;
     private final BanTransport transport = new BanTransport(() -> online,
-            (type, text) -> commands.add(type + " " + text), commands::add);
+            (type, text) -> commands.add(type + " " + text), commands::add, () -> mode);
     private final BanController controller = new BanController(transport, id -> "reason" + id, () -> Screen.SMALL);
     private final UiSession<BanModel, Event> session = UiSession.start(controller, BanModel.open(target, "reason1"),
             this, this, LocalizerResolver.IDENTITY);
@@ -103,19 +104,19 @@ final class BanControllerTest implements UiSession.DeliveryGateway, ControllerCo
 
     @ParameterizedTest
     @ValueSource(strings = {"3", "1s", "1h30m", "2w3d6h20m1s", "1y"})
-    void oneRollbackThenOneSubmissionEvenAfterDoubleClickAndHidden(String duration) {
+    void oneSubmissionWithRollbackEvenAfterDoubleClickAndHidden(String duration) {
         session.open();
         var result = form("ban.submit", "   quote \" and \\   ", duration, true);
         result.values.put("pid", 90);
         session.handle(result);
         session.handle(result);
         assertEquals(1, hides);
-        assertEquals(2, commands.size());
-        assertEquals("/rollback 42", commands.get(0));
-        assertTrue(commands.get(1).startsWith("take_ban_data "));
-        String payload = commands.get(1).substring("take_ban_data ".length());
+        assertEquals(1, commands.size(), "the rollback travels in the ban, never as a chat command");
+        assertTrue(commands.get(0).startsWith("take_ban_data "));
+        String payload = commands.get(0).substring("take_ban_data ".length());
         var json = JsonParser.parseString(payload).getAsJsonObject();
-        assertEquals(4, json.size());
+        assertEquals(5, json.size());
+        assertTrue(json.get("rollback").getAsBoolean());
         assertEquals(target.pid(), json.get("pid").getAsInt());
         assertEquals(target.name(), json.get("name").getAsString());
         assertEquals("quote \" and \\", json.get("reason").getAsString());
@@ -125,6 +126,28 @@ final class BanControllerTest implements UiSession.DeliveryGateway, ControllerCo
         assertEquals(duration, retry.draft().duration());
         assertFalse(retry.draft().rollback());
         assertNotNull(retry.message());
+    }
+
+    @Test
+    void serversWithoutBanRollbackGetTheChatCommandFirst() {
+        mode = BanTransport.Rollback.CHAT;
+        session.open();
+        session.handle(form("ban.submit", "reason", "1d", true));
+        assertEquals(2, commands.size());
+        assertEquals("/rollback 42", commands.get(0));
+        assertTrue(commands.get(1).startsWith("take_ban_data "));
+        assertFalse(commands.get(1).contains("rollback"));
+    }
+
+    @Test
+    void noRollbackWasAskedForSoNoneIsSent() {
+        for (var server : BanTransport.Rollback.values()) {
+            commands.clear();
+            mode = server;
+            transport.submit(target, new Draft("reason", "1d", false));
+            assertEquals(1, commands.size(), server.name());
+            assertFalse(commands.get(0).contains("rollback"), server.name());
+        }
     }
 
     @Test

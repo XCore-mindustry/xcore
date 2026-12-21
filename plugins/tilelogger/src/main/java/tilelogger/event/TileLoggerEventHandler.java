@@ -13,7 +13,9 @@ import mindustry.Vars;
 import mindustry.game.EventType;
 import mindustry.gen.Player;
 import mindustry.world.blocks.power.PowerNode.PowerNodeBuild;
+import org.xcore.plugin.cloud.exception.XCoreCommandException;
 import org.xcore.plugin.event.EventSubscriptions;
+import org.xcore.plugin.integration.rollback.PlayerRollbackRegistry;
 import org.xcore.plugin.model.PlayerPids;
 import org.xcore.plugin.startup.ShutdownOrder;
 import org.xcore.plugin.vote.VoteKick;
@@ -24,13 +26,37 @@ import tilelogger.service.TileLoggerService;
 public class TileLoggerEventHandler {
     private final TileLoggerService service;
     private final Messenger messenger;
+    private final PlayerRollbackRegistry rollbacks;
+    private PlayerRollbackRegistry.Registration rollbackRegistration;
     private final EventSubscriptions subscriptions = new EventSubscriptions();
     private Intf<Player> previousOnKick, onKick;
     private volatile boolean stopped;
     @Inject
-    public TileLoggerEventHandler(TileLoggerService service, Messenger messenger) {
+    public TileLoggerEventHandler(TileLoggerService service, Messenger messenger, PlayerRollbackRegistry rollbacks) {
         this.service = service;
         this.messenger = messenger;
+        this.rollbacks = rollbacks;
+    }
+
+    /**
+     * A ban with rollback: everything the target did on this map, as {@code /rollback <target>} does, with the same
+     * native admin right. The target comes by UUID from the ban, never by a name.
+     */
+    int rollbackAfterBan(Player admin, String uuid, String name, int pid) {
+        if (stopped)
+            return -1;
+        if (!admin.admin) {
+            messenger.to(admin).send("tilelogger-rollback-denied");
+            return -1;
+        }
+        try {
+            return service.rollback(admin, new PlayerDescriptor(name, uuid, pid), -1, 0,
+                    new Rect(0, 0, Vars.world.width() - 1, Vars.world.height() - 1));
+        } catch (XCoreCommandException failure) {
+            if (!failure.isSilent())
+                messenger.to(admin).send(failure.getKey(), failure.getArgs());
+            return -1;
+        }
     }
     private <T> void on(Class<T> type, Cons<T> listener) {
         subscriptions.on(type, event -> {
@@ -57,6 +83,7 @@ public class TileLoggerEventHandler {
             }
         };
         VoteKick.setOnKick(onKick);
+        rollbackRegistration = rollbacks.register(this::rollbackAfterBan);
         service.registerPackets();
         on(EventType.BuildSelectEvent.class, event -> {
             if (event.builder == null)
@@ -144,5 +171,7 @@ public class TileLoggerEventHandler {
         service.unregisterPackets();
         if (VoteKick.onKick == onKick)
             VoteKick.setOnKick(previousOnKick);
+        if (rollbackRegistration != null)
+            rollbackRegistration.close();
     }
 }

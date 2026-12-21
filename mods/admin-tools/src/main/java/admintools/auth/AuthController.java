@@ -72,7 +72,7 @@ final class AuthController implements UiController<AuthSnapshot, AuthController.
         if (event == Action.CANCEL_LINK) return stay.effect(d -> auth.cancelLink());
         if (event == Action.COPY && state.mode() == Mode.CODE) {
             return stay.effect(d -> {
-                auth.tick();
+                auth.catchUp();
                 if (auth.mode() == Mode.CODE) copy.accept("/link " + state.linkCode());
             });
         }

@@ -1,5 +1,6 @@
 package admintools.rollback;
 
+import admintools.client.ClientSession;
 import admintools.client.ui.PanelHost;
 import admintools.history.HistoryTransport;
 import admintools.history.HistoryWire;
@@ -9,10 +10,8 @@ import admintools.ui.window.WindowManager;
 import admintools.ui.window.WindowSpec;
 import arc.Core;
 import arc.Events;
-import arc.util.Time;
 import mindustry.Vars;
 import mindustry.game.EventType;
-import mindustry.gen.Call;
 import mindustry.gen.Icon;
 import org.xcore.ui.kit.Accent;
 import org.xcore.ui.kit.TextWidth;
@@ -22,10 +21,10 @@ import java.util.Objects;
 import static admintools.rollback.RollbackPanel.t;
 import static org.xcore.protocol.packet.rollback.RollbackPackets.*;
 
-public final class RollbackWindow {
-    private final RollbackSession session = new RollbackSession(
-            (key, packet) -> Call.serverPacketReliable(key, HistoryWire.write(packet)), Time::millis,
-            id -> Vars.content.blocks().get(id).size);
+/** The caller registers it with the session, which resets it with every world. */
+public final class RollbackWindow implements ClientSession.Part {
+    private final ClientSession connection;
+    private final RollbackSession session;
     private final FloatingWindow window;
     private final WindowManager manager;
     private final PanelHost<RollbackSession.View, RollbackPanel.Event> panel;
@@ -33,20 +32,19 @@ public final class RollbackWindow {
     private boolean supported, enabled, wasVisible, folded, offered;
     private Runnable listener = () -> {};
 
-    public RollbackWindow(WindowManager manager, HistoryTransport history) {
+    public RollbackWindow(WindowManager manager, HistoryTransport history, ClientSession connection) {
         this.manager = manager;
+        this.connection = connection;
+        session = new RollbackSession(connection, id -> Vars.content.blocks().get(id).size, this::refresh);
         window = manager.createWindow(WindowSpec.of("rollback", t("title"), Icon.undo, Accent.GOLD, 390f, 600f),
                 win -> {});
         panel = new PanelHost<>(window.getContent(), window::hide, size -> new RollbackPanel(size, this::press), session.view());
-        window.parent.addChildAt(0, new RollbackOverlay(session, this::active, this::tapped));
+        manager.underlay(new RollbackOverlay(session, this::active, this::tapped));
         Vars.netClient.addPacketHandler(READY, id -> {
             if (id != null && id.equals(world)) supported = true;
         });
         Vars.netClient.addPacketHandler(RESULT, this::receive);
         Events.run(EventType.Trigger.update, () -> update(history.sessionId()));
-        Events.on(EventType.WorldLoadBeginEvent.class, e -> reset());
-        Events.on(EventType.ClientServerConnectEvent.class, e -> reset());
-        Events.on(EventType.ResetEvent.class, e -> reset());
     }
 
     public boolean available() { return enabled && !session.busy(); }
@@ -59,19 +57,24 @@ public final class RollbackWindow {
         session.reset(world);
         session.draft(String.valueOf(pid), 3);
         window.show();
-        if (window.isCollapsed()) window.toggleCollapse();
+        window.setCollapsed(false);
         refresh();
     }
 
     private boolean active() {
-        return enabled && window.visible && !manager.isHideAll() && Vars.state.isGame();
+        return enabled && window.isOpen() && !manager.isHideAll() && Vars.state.isGame();
+    }
+
+    @Override
+    public void reset(boolean server) {
+        reset();
     }
 
     private void reset() {
         world = null;
         enabled = supported = folded = false;
         session.reset(null);
-        if (window.visible) window.hide();
+        window.hide();
         refresh();
     }
 
@@ -79,22 +82,21 @@ public final class RollbackWindow {
         if (!Objects.equals(id, world)) {
             reset();
             world = id;
-            if (id != null && Vars.net.client()) Call.serverPacketReliable(HELLO, id);
+            if (id != null) connection.sendAny(HELLO, id);
         }
-        boolean allowed = supported && Vars.net.client() && Vars.player != null && Vars.player.admin;
+        boolean allowed = supported && connection.online() && Vars.player != null && Vars.player.admin;
         if (enabled != allowed) {
             enabled = allowed;
             session.reset(allowed ? world : null);
-            if (!enabled && window.visible) window.hide();
+            if (!enabled) window.hide();
             refresh();
         }
-        if (wasVisible && !window.visible && !session.applying()) {
+        if (wasVisible && !window.isOpen() && !session.applying()) {
             folded = false;
             session.reset(enabled ? world : null);
             refresh();
         }
-        wasVisible = window.visible;
-        if (session.tick()) refresh();
+        wasVisible = window.isOpen();
     }
 
     private void receive(String data) {
@@ -117,7 +119,7 @@ public final class RollbackWindow {
 
     private void tapped() {
         if (session.picking()) ToastManager.info(t("second"));
-        else if (folded && window.isCollapsed()) window.toggleCollapse();
+        else if (folded) window.setCollapsed(false);
         if (!session.picking()) folded = false;
         refresh();
     }
@@ -130,7 +132,7 @@ public final class RollbackWindow {
                 session.pick();
                 Core.scene.setKeyboardFocus(null);
                 folded = Vars.mobile && !window.isCollapsed();
-                if (folded) window.toggleCollapse();
+                if (folded) window.setCollapsed(true);
                 ToastManager.info(t("first"));
             }
             case "show" -> session.preview();

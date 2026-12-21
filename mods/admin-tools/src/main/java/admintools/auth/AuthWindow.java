@@ -1,12 +1,13 @@
 package admintools.auth;
 
+import admintools.client.ClientSession;
 import admintools.client.ui.LocalModal;
 import admintools.ui.components.ToastManager;
 import arc.Core;
 import arc.scene.ui.CheckBox;
 import arc.scene.ui.layout.Table;
 
-public final class AuthWindow {
+public final class AuthWindow implements ClientSession.Part {
     private final AuthManager auth;
     private LocalModal<AuthSnapshot, AuthController.Event> active;
 
@@ -55,7 +56,8 @@ public final class AuthWindow {
         box.getLabelCell().growX().minWidth(0);
     }
 
-    public void reset() {
+    @Override
+    public void reset(boolean server) {
         if (active != null) active.gateway().detach();
     }
 }

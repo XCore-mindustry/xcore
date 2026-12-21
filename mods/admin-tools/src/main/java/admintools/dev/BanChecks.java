@@ -27,7 +27,7 @@ final class BanChecks {
         var bans = new BanManager(new BanTransport(() -> true, (packet, json) -> {
             sent.add(packet);
             payloads.add(json);
-        }, sent::add));
+        }, sent::add, () -> BanTransport.Rollback.PACKET));
         bans.receive(FIRST);
         var reason = field("ban.reason");
         var duration = field("ban.duration");
@@ -49,22 +49,23 @@ final class BanChecks {
         submit.fireClick();
         submit.fireClick();
         modal.hide();
-        check(sent.equals(List.of("/rollback 42", "take_ban_data")), "duplicate or missing command");
+        check(sent.equals(List.of("take_ban_data")), "duplicate or missing command");
         var data = new JsonReader().parse(payloads.get(0));
-        check(data.getString("duration").equals("7d") && data.getString("reason").equals("Edited"), "wrong payload");
+        check(data.getString("duration").equals("7d") && data.getString("reason").equals("Edited")
+                && data.getBoolean("rollback", false), "wrong payload");
         Core.scene.keyDown(KeyCode.back);
-        check(sent.equals(List.of("/rollback 42", "take_ban_data", "cancel_ban_data"))
+        check(sent.equals(List.of("take_ban_data", "cancel_ban_data"))
                 && new JsonReader().parse(payloads.get(1)).getInt("pid") == 45, "Back");
         bans.receive(FIRST);
         dialog().hide(null);
-        check(sent.size() == 4 && sent.get(3).equals("cancel_ban_data"), "hidden");
+        check(sent.size() == 3 && sent.get(2).equals("cancel_ban_data"), "hidden");
         bans.receive(FIRST);
-        bans.reset();
-        check(sent.size() == 4 && Core.scene.root.find("ban.duration") == null, "reset");
+        bans.reset(false);
+        check(sent.size() == 3 && Core.scene.root.find("ban.duration") == null, "reset");
         bans.receive(payloads.get(0));
         CheckBox retry = Core.scene.root.find("ban.rollback");
         check(!retry.isChecked() && field("ban.duration").getText().equals("7d"), "retry");
-        bans.reset();
+        bans.reset(false);
         Log.info("[AdminTools] Ban checks passed");
     }
 

@@ -23,13 +23,15 @@ class AuthManagerTest {
     };
     private final List<String> methods = new ArrayList<>();
     private final List<String> payloads = new ArrayList<>();
+    private long now = 10_000;
+    /** How far the clock moves on each read, for a clock that runs while code executes. */
+    private long drift;
     private final ClientSession connection = new ClientSession("2.2", () -> true, (name, json) -> {
         methods.add(name);
         payloads.add(json);
-    }, Runnable::run);
-    private long now = 10_000;
+    }, Runnable::run, () -> now += drift);
     private boolean admin;
-    private final AuthManager auth = new AuthManager(connection, settings, () -> now, () -> admin, key -> {});
+    private final AuthManager auth = new AuthManager(connection, settings, () -> admin, key -> {});
     private final AuthStatusPacket linked = new AuthStatusPacket(true, "user", true, true, false, 2);
     private final AuthStatusPacket unlinked = new AuthStatusPacket(false, "", false, false, false, 1);
 
@@ -49,7 +51,7 @@ class AuthManagerTest {
         assertTrue(methods.isEmpty());
         auth.requestStatus();
         now += 10_000;
-        auth.tick();
+        connection.tick();
         assertEquals("timeout", auth.snapshot().error());
         auth.status(linked);
         auth.status(unlinked);
@@ -93,10 +95,10 @@ class AuthManagerTest {
         auth.login("another-password", false, false);
         assertEquals(List.of("adm_auth_login"), methods);
         now += 9999;
-        auth.tick();
+        connection.tick();
         assertEquals(Mode.SENDING, auth.mode());
         now++;
-        auth.tick();
+        connection.tick();
         assertEquals(Mode.LOGIN, auth.mode());
         assertEquals("timeout", auth.snapshot().error());
         auth.login("next-password", true, true);
@@ -163,7 +165,7 @@ class AuthManagerTest {
         auth.requestLink();
         assertEquals(List.of("adm_discord_link_req"), methods);
         now += 10_000;
-        auth.tick();
+        connection.tick();
         assertEquals(Mode.UNLINKED, auth.mode());
         var result = new DiscordLinkInfoPacket(true, "SAMPLE", now + 2500, "");
         auth.linkInfo(result);
@@ -172,10 +174,10 @@ class AuthManagerTest {
         auth.linkInfo(result);
         assertEquals(3, auth.snapshot().remainingSeconds());
         now += 1501;
-        auth.tick();
+        connection.tick();
         assertEquals(1, auth.snapshot().remainingSeconds());
         now += 999;
-        auth.tick();
+        connection.tick();
         assertEquals("code_expired", auth.snapshot().error());
         assertNull(auth.snapshot().linkCode());
         auth.requestLink();
@@ -187,6 +189,22 @@ class AuthManagerTest {
         auth.status(linked);
         assertNull(auth.snapshot().linkCode());
         assertEquals(Mode.LOGIN, auth.mode());
+    }
+
+    @Test
+    void aCodeCannotBeCopiedPastItsExpiryEvenWhenTheClockRanWhileCountingDown() {
+        auth.status(unlinked);
+        auth.requestLink();
+        long expiresAt = now + 500;
+        // Each read moves the clock, so the countdown's last step lands after the expiry.
+        drift = 25;
+        auth.linkInfo(new DiscordLinkInfoPacket(true, "SAMPLE", expiresAt, ""));
+        drift = 0;
+        assertEquals("SAMPLE", auth.snapshot().linkCode());
+        now = expiresAt;
+        auth.catchUp();
+        assertNull(auth.snapshot().linkCode());
+        assertEquals("code_expired", auth.snapshot().error());
     }
 
     @Test

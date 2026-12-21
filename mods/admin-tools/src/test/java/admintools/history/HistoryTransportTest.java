@@ -1,5 +1,6 @@
 package admintools.history;
 
+import admintools.client.ClientSession;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -11,8 +12,15 @@ final class HistoryTransportTest {
     private long now;
     private boolean online = true;
     private final List<String> sent = new ArrayList<>();
-    private final HistoryTransport history = new HistoryTransport(() -> now, () -> online, sent::add,
+    private final ClientSession connection = new ClientSession("2.2", () -> online, (name, data) -> {
+        if (name.equals(HistoryTransport.REQUEST)) sent.add(data);
+    }, Runnable::run, () -> now);
+    private final HistoryTransport history = new HistoryTransport(connection,
             entry -> HistoryRow.of(entry, "block", "#", entry.action));
+
+    {
+        connection.register(history);
+    }
 
     private static String hello(String session) {
         var page = new HistoryPage();
@@ -42,7 +50,7 @@ final class HistoryTransportTest {
 
     private void advance(long millis) {
         now += millis;
-        history.tick();
+        connection.tick();
     }
 
     @Test
@@ -143,10 +151,22 @@ final class HistoryTransportTest {
     }
 
     @Test
-    void disconnectCancelsPendingSend() {
+    void aNewWorldCancelsThePendingSendAndItsTimeout() {
         history.session(hello("s"));
         history.tile(0, 0);
+        connection.reset();
+        advance(10_000);
+        assertTrue(sent.isEmpty());
+        assertFalse(history.snapshot().busy());
+        assertFalse(history.snapshot().failed());
+        assertNull(history.sessionId(), "TileLogger names the new world's session again");
+    }
+
+    @Test
+    void offlineTapsAreIgnored() {
+        history.session(hello("s"));
         online = false;
+        history.tile(0, 0);
         advance(200);
         assertTrue(sent.isEmpty());
         assertFalse(history.snapshot().busy());

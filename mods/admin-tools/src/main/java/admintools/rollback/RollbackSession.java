@@ -1,15 +1,19 @@
 package admintools.rollback;
 
+import admintools.client.ClientSession;
+import admintools.client.Deadline;
 import admintools.history.HistoryRow;
+import admintools.history.HistoryWire;
 
 import java.util.Set;
-import java.util.function.BiConsumer;
 import java.util.function.IntUnaryOperator;
-import java.util.function.LongSupplier;
 
 import static org.xcore.protocol.packet.rollback.RollbackPackets.*;
 
-/** Owns a draft and at most one request. Neither the view nor the overlay can send a packet. */
+/**
+ * Owns a draft and at most one request. Neither the view nor the overlay can send a packet.
+ * Its one deadline belongs to the connection, so a new world cancels it with everything else.
+ */
 final class RollbackSession {
     record Area(int x1, int y1, int x2, int y2) {
         static Area between(int ax, int ay, int bx, int by) {
@@ -22,10 +26,11 @@ final class RollbackSession {
                 boolean compare, int applied, int requested) {}
 
     private static final Set<String> ERRORS = Set.of("error", "invalid", "limit", "missing", "stale", "busy", "payload");
-    private final BiConsumer<String, Object> send;
-    private final LongSupplier now;
+    private final ClientSession connection;
     private final IntUnaryOperator blockSize;
-    private long serial, pending, started, deadline;
+    private final Runnable changed;
+    private long serial, pending, started;
+    private Deadline expiry;
     private String session, token;
     private String pid = "", name = "", status = "offline";
     private int minutes = 3, applied, requested;
@@ -33,10 +38,11 @@ final class RollbackSession {
     private Selection selection;
     private boolean compare;
 
-    RollbackSession(BiConsumer<String, Object> send, LongSupplier now, IntUnaryOperator blockSize) {
-        this.send = send;
-        this.now = now;
+    /** @param changed runs when a deadline changes the view */
+    RollbackSession(ClientSession connection, IntUnaryOperator blockSize, Runnable changed) {
+        this.connection = connection;
         this.blockSize = blockSize;
+        this.changed = changed;
     }
 
     View view() { return new View(pid, minutes, area, status, selection, name, compare, applied, requested); }
@@ -55,6 +61,7 @@ final class RollbackSession {
     }
 
     private void clear(String next) {
+        expiry = Deadline.cancel(expiry);
         pending = 0;
         selection = null;
         compare = false;
@@ -124,11 +131,11 @@ final class RollbackSession {
         query.y2 = area.y2;
         query.minutes = minutes;
         query.id = start("loading");
-        send.accept(PREVIEW, query);
+        connection.sendAny(PREVIEW, HistoryWire.write(query));
     }
 
     void apply(Selection confirmed) {
-        if (confirmed == null || confirmed != selection || busy() || compare || tick()) return;
+        if (confirmed == null || confirmed != selection || busy() || compare || expiry.over()) return;
         requested = selection.selectedCount();
         if (requested == 0) return;
         Apply query = new Apply();
@@ -136,21 +143,22 @@ final class RollbackSession {
         query.token = token;
         query.mask = selection.mask();
         query.id = start("applying");
-        send.accept(APPLY, query);
+        connection.sendAny(APPLY, HistoryWire.write(query));
     }
 
     private long start(String next) {
         status = next;
-        started = now.getAsLong();
-        deadline = started + 10_000;
+        started = connection.now();
+        expire(10_000, applying() ? "unknown" : "timeout");
         return pending = ++serial;
     }
 
-    boolean tick() {
-        if ((!busy() && selection == null) || now.getAsLong() < deadline) return false;
-        if (!busy()) clear("stale");
-        else clear(applying() ? "unknown" : "timeout");
-        return true;
+    private void expire(long millis, String next) {
+        Deadline.cancel(expiry);
+        expiry = connection.after(millis, () -> {
+            clear(next);
+            changed.run();
+        });
     }
 
     boolean receive(Result result) {
@@ -166,7 +174,7 @@ final class RollbackSession {
                 selection = Selection.decode(result.rows, area, blockSize);
                 pending = 0;
                 // The server's clock started before the reply arrived; counting from the request never outlives it.
-                deadline = started + PREVIEW_TTL_MILLIS;
+                expire(started + PREVIEW_TTL_MILLIS - connection.now(), "stale");
                 name = result.name;
                 token = result.token;
                 status = "preview";

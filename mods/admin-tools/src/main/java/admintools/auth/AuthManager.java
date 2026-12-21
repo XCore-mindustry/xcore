@@ -2,6 +2,7 @@ package admintools.auth;
 
 import admintools.auth.AuthSnapshot.Mode;
 import admintools.client.ClientSession;
+import admintools.client.Deadline;
 import arc.Settings;
 import org.xcore.protocol.packet.auth.AuthLoginPacket;
 import org.xcore.protocol.packet.auth.AuthLogoutPacket;
@@ -12,15 +13,16 @@ import org.xcore.protocol.packet.auth.DiscordLinkInfoPacket;
 
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
-import java.util.function.LongSupplier;
 
-/** Game-thread authentication state. Requests live independently of the currently visible modal. */
-public final class AuthManager {
+/**
+ * Game-thread authentication state. Requests live independently of the currently visible modal.
+ * Every wait is a session deadline, so a reset cancels them all.
+ */
+public final class AuthManager implements ClientSession.Part {
     public static final int MIN_PASSWORD_LENGTH = 8;
     private static final long TIMEOUT_MS = 10_000;
     private final ClientSession connection;
     private final AuthPreferences preferences;
-    private final LongSupplier now;
     private final BooleanSupplier runtimeAdmin;
     private final Consumer<String> notice;
     private Consumer<AuthSnapshot> listener;
@@ -30,19 +32,17 @@ public final class AuthManager {
     private String error;
     private int requestId;
     private Login pending;
-    private long linkDeadline;
-    private long statusDeadline;
+    private Deadline loginTimer, linkTimer, statusTimer, countdown;
     private long expiresAt;
     private long remaining;
     private String code;
 
-    private record Login(int id, long deadline, boolean remember, boolean auto) {}
+    private record Login(int id, boolean remember, boolean auto) {}
 
-    public AuthManager(ClientSession connection, Settings settings, LongSupplier now,
+    public AuthManager(ClientSession connection, Settings settings,
                        BooleanSupplier runtimeAdmin, Consumer<String> notice) {
         this.connection = connection;
         this.preferences = new AuthPreferences(settings);
-        this.now = now;
         this.runtimeAdmin = runtimeAdmin;
         this.notice = notice;
     }
@@ -51,8 +51,9 @@ public final class AuthManager {
         this.listener = listener;
     }
 
-    public void reset(boolean newConnection) {
-        if (newConnection) {
+    @Override
+    public void reset(boolean server) {
+        if (server) {
             autoAttempted = false;
             revision = 0;
         }
@@ -60,9 +61,15 @@ public final class AuthManager {
         username = "";
         error = null;
         pending = null;
-        statusDeadline = 0;
+        loginTimer = Deadline.cancel(loginTimer);
+        statusTimer = Deadline.cancel(statusTimer);
         clearCode();
         changed();
+    }
+
+    @Override
+    public void loaded() {
+        requestStatus();
     }
 
     public boolean autoLogin() {
@@ -82,7 +89,7 @@ public final class AuthManager {
         if (mayLogin) return Mode.LOGIN;
         if (linked) return Mode.NO_ROLE;
         if (code != null) return Mode.CODE;
-        return linkDeadline == 0 ? Mode.UNLINKED : Mode.REQUESTING_CODE;
+        return linkTimer == null ? Mode.UNLINKED : Mode.REQUESTING_CODE;
     }
 
     public AuthSnapshot snapshot() {
@@ -97,7 +104,8 @@ public final class AuthManager {
     public void requestStatus() {
         if (!connection.active()) return;
         if (!known) {
-            statusDeadline = now.getAsLong() + TIMEOUT_MS;
+            Deadline.cancel(statusTimer);
+            statusTimer = connection.after(TIMEOUT_MS, this::timeout);
             error = null;
             changed();
         }
@@ -108,7 +116,7 @@ public final class AuthManager {
         if (!connection.active() || packet.revision < revision) return;
         if (!known || linked != packet.isDiscordLinked || mayLogin != packet.hasDiscordAdmin) error = null;
         known = true;
-        statusDeadline = 0;
+        statusTimer = Deadline.cancel(statusTimer);
         revision = packet.revision;
         linked = packet.isDiscordLinked;
         username = packet.discordUsername == null ? "" : packet.discordUsername;
@@ -145,7 +153,9 @@ public final class AuthManager {
     }
 
     private int beginLogin(boolean remember, boolean auto) {
-        pending = new Login(++requestId, now.getAsLong() + TIMEOUT_MS, remember, auto);
+        pending = new Login(++requestId, remember, auto);
+        Deadline.cancel(loginTimer);
+        loginTimer = connection.after(TIMEOUT_MS, this::timeout);
         error = null;
         changed();
         return requestId;
@@ -155,6 +165,7 @@ public final class AuthManager {
         if (!connection.active() || pending == null || pending.id != packet.requestId) return;
         Login request = pending;
         pending = null;
+        loginTimer = Deadline.cancel(loginTimer);
         String status = packet.status == null ? "" : packet.status;
         if (status.equals("SUCCESS") || status.equals("PASSWORD_CREATED")) {
             if (connection.trusted()) preferences.success(request.remember, request.auto, packet.token);
@@ -192,7 +203,7 @@ public final class AuthManager {
 
     public void requestLink() {
         if (mode() != Mode.UNLINKED) return;
-        linkDeadline = now.getAsLong() + TIMEOUT_MS;
+        linkTimer = connection.after(TIMEOUT_MS, this::timeout);
         error = null;
         changed();
         connection.send("adm_discord_link_req", "");
@@ -200,12 +211,13 @@ public final class AuthManager {
 
     public void linkInfo(DiscordLinkInfoPacket packet) {
         if (mode() != Mode.REQUESTING_CODE) return;
-        linkDeadline = 0;
+        linkTimer = Deadline.cancel(linkTimer);
         if (packet.success && packet.code != null && !packet.code.isEmpty() && packet.code.length() <= 128
-                && packet.expiresAt > now.getAsLong()) {
+                && packet.expiresAt > connection.now()) {
             code = packet.code;
             expiresAt = packet.expiresAt;
             remaining = secondsLeft();
+            schedule();
         } else {
             error = "link_failed";
         }
@@ -219,31 +231,48 @@ public final class AuthManager {
 
     private void clearCode() {
         code = null;
-        expiresAt = remaining = linkDeadline = 0;
+        expiresAt = remaining = 0;
+        linkTimer = Deadline.cancel(linkTimer);
+        countdown = Deadline.cancel(countdown);
     }
 
     private long secondsLeft() {
-        long delta = expiresAt - now.getAsLong();
+        long delta = expiresAt - connection.now();
         return delta <= 0 ? 0 : 1 + (delta - 1) / 1000;
     }
 
-    /** No scheduled callback survives reset. A visible countdown only redraws when its second changes. */
-    public void tick() {
-        if (pending == null && linkDeadline == 0 && statusDeadline == 0 && code == null) return;
-        long time = now.getAsLong();
-        if ((pending != null && time >= pending.deadline) || (linkDeadline != 0 && time >= linkDeadline)
-                || (statusDeadline != 0 && time >= statusDeadline)) {
-            pending = null;
-            statusDeadline = linkDeadline = 0;
-            error = "timeout";
-            changed();
-        } else if (code != null && remaining != secondsLeft()) {
-            remaining = secondsLeft();
-            if (remaining == 0) {
-                clearCode();
-                error = "code_expired";
-            }
-            changed();
+    /**
+     * Expires a code whose time ran out since the last tick, so nothing copies a dead code. The code's own expiry
+     * decides: the countdown's next step can fall a moment after it.
+     */
+    public void catchUp() {
+        if (countdown == null || countdown.over()) return;
+        if (secondsLeft() == 0) count();
+    }
+
+    /** A visible countdown only redraws when its second changes. */
+    private void schedule() {
+        countdown = connection.after(expiresAt - (remaining - 1) * 1000 - connection.now(), this::count);
+    }
+
+    private void count() {
+        remaining = secondsLeft();
+        if (remaining == 0) {
+            clearCode();
+            error = "code_expired";
+        } else {
+            schedule();
         }
+        changed();
+    }
+
+    /** Any unanswered request ends every wait, as the window shows one state at a time. */
+    private void timeout() {
+        pending = null;
+        loginTimer = Deadline.cancel(loginTimer);
+        linkTimer = Deadline.cancel(linkTimer);
+        statusTimer = Deadline.cancel(statusTimer);
+        error = "timeout";
+        changed();
     }
 }

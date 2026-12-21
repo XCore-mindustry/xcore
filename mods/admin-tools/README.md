@@ -19,7 +19,7 @@ The root build runs JVM checks. For the Android build, set `ANDROID_HOME` to an 
 ./gradlew :mods:admin-tools:releaseJar -Prelease
 ```
 
-The development harness supports F8 and the scenes `history`, `portal`, `all`, `ban`, `auth`, `freecam`, `dock_collapsed` and `dock_expanded`. Use `-Pmobile=landscape` or `-Pwidth=1400 -Pheight=860` to check another size. Use only test data for captures.
+The development harness supports F8 and the scenes `history`, `portal`, `all`, `ban`, `auth`, `freecam`, `dock_collapsed`, `dock_expanded` and `saved`, which shows the windows as the previous run left them. Use `-Pmobile=landscape` or `-Pwidth=1400 -Pheight=860` to check another size. Use only test data for captures.
 
 Distribute only `mods/admin-tools/build/libs/AdminTools.jar`. Release tags use `admin-tools/vX.Y.Z` and must match the version in [mod.json](mod.json). The release excludes developer tools.
 
