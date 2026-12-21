@@ -250,6 +250,7 @@ commands-logout-successful = [green]Admin rights revoked.
 # ==============================================================================
 commands-ban-description = Ban a player.
 commands-ban-success = { $nickname } [scarlet]banned
+ban-rollback-map-changed = [orange]The map changed while { $nickname } was being banned, so their actions were not rolled back.
 commands-unban-description = Unban a player.
 commands-unban-success = { $nickname }[accent] #{ $pid } [green]successfully unbanned.
 commands-unbanip-description = Lift only the IP of a ban; the banned account stays banned.

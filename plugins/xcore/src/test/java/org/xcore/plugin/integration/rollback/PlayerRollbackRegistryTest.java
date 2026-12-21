@@ -21,6 +21,17 @@ class PlayerRollbackRegistryTest {
     }
 
     @Test
+    void everyWorldLoadMovesTheWorldUntilShutdown() {
+        registry.init();
+        long first = registry.world();
+        arc.Events.fire(new mindustry.game.EventType.WorldLoadEvent());
+        assertThat(registry.world()).isEqualTo(first + 1);
+        registry.stop();
+        arc.Events.fire(new mindustry.game.EventType.WorldLoadEvent());
+        assertThat(registry.world()).isEqualTo(first + 1);
+    }
+
+    @Test
     void aFailingProviderReportsThatNothingRanAndShutdownClosesTheRegistry() {
         registry.register((admin, uuid, name, pid) -> { throw new IllegalStateException("read-only"); });
         assertThat(registry.rollback(null, "uuid", "name", 1)).isNegative();

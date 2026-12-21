@@ -1,13 +1,17 @@
 package org.xcore.plugin.integration.rollback;
 
 import arc.util.Log;
+import io.avaje.inject.PostConstruct;
 import io.avaje.inject.PreDestroy;
 import jakarta.inject.Singleton;
+import mindustry.game.EventType;
 import mindustry.gen.Player;
 import org.xcore.plugin.concurrent.GameThread;
+import org.xcore.plugin.event.EventSubscriptions;
 import org.xcore.plugin.startup.ShutdownOrder;
 
 import java.util.Objects;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
@@ -17,8 +21,23 @@ import java.util.concurrent.atomic.AtomicReference;
 @Singleton
 public class PlayerRollbackRegistry {
     private final AtomicReference<PlayerRollbackProvider> provider = new AtomicReference<>();
+    private final AtomicLong world = new AtomicLong();
+    private final EventSubscriptions subscriptions = new EventSubscriptions();
 
     private boolean stopped;
+
+    @PostConstruct
+    public void init() {
+        subscriptions.on(EventType.WorldLoadEvent.class, event -> world.incrementAndGet());
+    }
+
+    /**
+     * Moves on every world load. A request captures it when it arrives and rolls back only if it has not moved:
+     * a rollback asked for on one map must never run on the next.
+     */
+    public long world() {
+        return world.get();
+    }
 
     public synchronized Registration register(PlayerRollbackProvider value) {
         Objects.requireNonNull(value, "provider");
@@ -51,6 +70,7 @@ public class PlayerRollbackRegistry {
     public synchronized void stop() {
         stopped = true;
         provider.set(null);
+        subscriptions.close();
     }
 
     public interface Registration extends AutoCloseable {

@@ -41,6 +41,7 @@ class AdminModIntegrationTest {
     @AfterEach
     void tearDown() {
         Vars.netServer = previousNetServer;
+        rollbacks.stop();
     }
 
     @Test
@@ -207,6 +208,27 @@ class AdminModIntegrationTest {
         org.assertj.core.api.Assertions.assertThat(rolledBack).isEmpty();
         handler.get(player, "{\"pid\":482,\"name\":\"482\",\"reason\":\"x\",\"duration\":\"1d\",\"rollback\":true}");
         org.assertj.core.api.Assertions.assertThat(rolledBack).containsExactly("target 482");
+    }
+
+    @Test
+    @DisplayName("A ban asked for on one map rolls nobody back once another has loaded, and says so")
+    void aMapChangeDuringTheBanSkipsTheRollback() {
+        banFlow(true);
+        rollbacks.init();
+        var banned = java.util.concurrent.CompletableFuture.completedFuture(
+                org.xcore.plugin.service.moderation.ModerationResult.success(new org.xcore.plugin.model.BanData()));
+        when(moderation.ban(any(), any(), any(), any(), org.mockito.ArgumentMatchers.anyBoolean())).thenAnswer(call -> {
+            arc.Events.fire(new mindustry.game.EventType.WorldLoadEvent());
+            return banned;
+        });
+        var handler = handler(integration(), "take_ban_data");
+        var player = mock(mindustry.gen.Player.class);
+        var session = session(player);
+        when(permissions.has(player, org.xcore.plugin.permission.PermissionNodes.MODERATION_BAN)).thenReturn(true);
+        handler.get(player, "{\"pid\":482,\"name\":\"482\",\"reason\":\"x\",\"duration\":\"1d\",\"rollback\":true}");
+        org.assertj.core.api.Assertions.assertThat(rolledBack).isEmpty();
+        verify(session.locale()).send(eq("ban-rollback-map-changed"), any());
+        verify(session.locale()).send(eq("commands-ban-success"), any());
     }
 
     @Test

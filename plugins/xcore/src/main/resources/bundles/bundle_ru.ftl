@@ -254,6 +254,7 @@ commands-logout-successful = [green]Вы лишены прав админист�
 # ==============================================================================
 commands-ban-description = Забанить игрока.
 commands-ban-success = { $nickname } [scarlet]забанен
+ban-rollback-map-changed = [orange]Карта сменилась, пока { $nickname } получал бан, поэтому его действия не откачены.
 commands-unban-description = Разбанить игрока.
 commands-unban-success = { $nickname }[accent] #{ $pid } успешно разбанен
 commands-unbanip-description = Снять с бана только IP; забаненный аккаунт остаётся в бане.

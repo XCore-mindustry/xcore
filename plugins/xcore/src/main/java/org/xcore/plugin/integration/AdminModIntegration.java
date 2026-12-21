@@ -110,6 +110,7 @@ public class AdminModIntegration {
                 session.locale().send("error-processing-request", args());
                 return;
             }
+            long world = rollbacks.world();
 
             async.onMain(playerDataRepository.findByPidAsync(req.pid), (targetData, lookupError) -> {
                 if (sessionService.get(player) != session) return;
@@ -144,8 +145,12 @@ public class AdminModIntegration {
                         }
 
                         clearPendingVanillaBan(targetData.uuid);
-                        // After the ban, so a refused ban never rolls anyone back.
-                        if (req.rollback) rollbacks.rollback(player, targetData.uuid, targetData.nickname, targetData.pid);
+                        // After the ban, so a refused ban never rolls anyone back, and only on the map it was asked for.
+                        if (req.rollback && rollbacks.world() != world) {
+                            session.locale().send("ban-rollback-map-changed", args("nickname", targetData.nickname));
+                        } else if (req.rollback) {
+                            rollbacks.rollback(player, targetData.uuid, targetData.nickname, targetData.pid);
+                        }
                         sessionService.broadcast("tempban-player-banned", args(
                                 "adminName", player.coloredName(),
                                 "playerName", req.name != null ? req.name : targetData.nickname

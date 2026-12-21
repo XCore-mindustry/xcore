@@ -260,6 +260,7 @@ commands-logout-successful = [green]Права адміністратора ві
 # ==============================================================================
 commands-ban-description = Заблокувати гравця.
 commands-ban-success = { $nickname } [scarlet]заблокований
+ban-rollback-map-changed = [orange]Мапа змінилася, поки { $nickname } отримував бан, тому його дії не відкочено.
 commands-unban-description = Розблокувати гравця.
 commands-unban-success = { $nickname }[accent] #{ $pid } [green]успішно розблокований.
 commands-unbanip-description = Зняти з бану лише IP; заблокований акаунт лишається в бані.
