@@ -1,7 +1,7 @@
 package admintools.rollback;
 
 import admintools.client.ui.PanelHost;
-import admintools.ui.window.FloatingWindow;
+import admintools.ui.window.WindowManager;
 import arc.Core;
 import mindustry.Vars;
 import mindustry.content.Blocks;
@@ -15,8 +15,9 @@ import org.xcore.protocol.packet.rollback.RollbackPackets.Result;
 public final class RollbackDemo {
     private RollbackDemo() {}
 
-    public static void show(FloatingWindow window, boolean preview) {
+    public static void show(WindowManager manager, boolean preview) {
         if (!Vars.state.isMenu() || Vars.net.active()) return;
+        var window = manager.getWindow("rollback");
         if (preview) map();
         var session = new RollbackSession((type, packet) -> {}, () -> 0, id -> Vars.content.blocks().get(id).size);
         session.reset("demo");
@@ -45,16 +46,14 @@ public final class RollbackDemo {
             session.receive(result);
             session.tap(49, 40);
         }
-        window.ensureRestored();
-        if (window.isCollapsed()) window.toggleCollapse();
         window.getContent().clear();
         var panel = new PanelHost<>(window.getContent(), window::hide, size -> new RollbackPanel(size, p -> {}), session.view());
-        if (preview) window.parent.addChildAt(0, new RollbackOverlay(session, () -> window.visible,
+        if (preview) manager.underlay(new RollbackOverlay(session, window::isOpen,
                 () -> panel.post(() -> new RollbackPanel.Refresh(session.view()))));
-        window.setSize(390, 600);
         window.show();
-        window.setPosition(32, 60);
-        window.clampToBounds();
+        window.setCollapsed(false);
+        window.resizeTo(390f, 600f);
+        window.moveTo(32f, 60f);
     }
 
     private static void map() {

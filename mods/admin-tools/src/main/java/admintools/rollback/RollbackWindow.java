@@ -38,7 +38,7 @@ public final class RollbackWindow {
         window = manager.createWindow(WindowSpec.of("rollback", t("title"), Icon.undo, Accent.GOLD, 390f, 600f),
                 win -> {});
         panel = new PanelHost<>(window.getContent(), window::hide, size -> new RollbackPanel(size, this::press), session.view());
-        window.parent.addChildAt(0, new RollbackOverlay(session, this::active, this::tapped));
+        manager.underlay(new RollbackOverlay(session, this::active, this::tapped));
         Vars.netClient.addPacketHandler(READY, id -> {
             if (id != null && id.equals(world)) supported = true;
         });
@@ -59,19 +59,19 @@ public final class RollbackWindow {
         session.reset(world);
         session.draft(String.valueOf(pid), 3);
         window.show();
-        if (window.isCollapsed()) window.toggleCollapse();
+        window.setCollapsed(false);
         refresh();
     }
 
     private boolean active() {
-        return enabled && window.visible && !manager.isHideAll() && Vars.state.isGame();
+        return enabled && window.isOpen() && !manager.isHideAll() && Vars.state.isGame();
     }
 
     private void reset() {
         world = null;
         enabled = supported = folded = false;
         session.reset(null);
-        if (window.visible) window.hide();
+        window.hide();
         refresh();
     }
 
@@ -85,15 +85,15 @@ public final class RollbackWindow {
         if (enabled != allowed) {
             enabled = allowed;
             session.reset(allowed ? world : null);
-            if (!enabled && window.visible) window.hide();
+            if (!enabled) window.hide();
             refresh();
         }
-        if (wasVisible && !window.visible && !session.applying()) {
+        if (wasVisible && !window.isOpen() && !session.applying()) {
             folded = false;
             session.reset(enabled ? world : null);
             refresh();
         }
-        wasVisible = window.visible;
+        wasVisible = window.isOpen();
         if (session.tick()) refresh();
     }
 
@@ -117,7 +117,7 @@ public final class RollbackWindow {
 
     private void tapped() {
         if (session.picking()) ToastManager.info(t("second"));
-        else if (folded && window.isCollapsed()) window.toggleCollapse();
+        else if (folded) window.setCollapsed(false);
         if (!session.picking()) folded = false;
         refresh();
     }
@@ -130,7 +130,7 @@ public final class RollbackWindow {
                 session.pick();
                 Core.scene.setKeyboardFocus(null);
                 folded = Vars.mobile && !window.isCollapsed();
-                if (folded) window.toggleCollapse();
+                if (folded) window.setCollapsed(true);
                 ToastManager.info(t("first"));
             }
             case "show" -> session.preview();

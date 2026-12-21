@@ -115,9 +115,9 @@ public class AdminTools extends Mod {
     }
 
     private static void window(Table table, String text, FloatingWindow window) {
-        table.check(text, window.visible, value -> {
-            if (value != window.visible) window.toggle();
-        }).checked(box -> window.visible).left().row();
+        table.check(text, window.isOpen(), value -> {
+            if (value != window.isOpen()) window.toggle();
+        }).checked(box -> window.isOpen()).left().row();
     }
 
     /** Starts the developer harness when a run asks for it; such runs never update themselves. */

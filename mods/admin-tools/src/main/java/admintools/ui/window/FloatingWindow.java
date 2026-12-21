@@ -2,209 +2,317 @@ package admintools.ui.window;
 
 import admintools.client.ui.Skin;
 import arc.Core;
-import arc.func.Cons;
+import arc.graphics.Color;
 import arc.graphics.g2d.Draw;
 import arc.graphics.g2d.Fill;
 import arc.graphics.g2d.Lines;
 import arc.input.KeyCode;
-import arc.math.Mathf;
 import arc.scene.Element;
 import arc.scene.event.InputEvent;
 import arc.scene.event.InputListener;
 import arc.scene.event.Touchable;
-import arc.graphics.Color;
 import arc.scene.ui.Image;
 import arc.scene.ui.ImageButton;
-import arc.scene.ui.Label;
 import arc.scene.ui.layout.Scl;
 import arc.scene.ui.layout.Table;
 import arc.util.Time;
+import mindustry.Vars;
 import mindustry.gen.Icon;
 import mindustry.gen.Tex;
 import org.xcore.ui.kit.Kit;
 
 /**
- * A modern, draggable, resizable floating window for Arc UI with automatic position & size persistence.
+ * A draggable, resizable, collapsible window. It draws its {@link WindowLayout} and turns gestures into the
+ * layout's pure operations; {@link WindowManager} saves the result and decides focus. A window is open when its
+ * state says so, and only then is it visible.
  */
 public class FloatingWindow extends Table {
+    static final float TITLE = 38f;
+    private static final long DOUBLE_TAP_MS = 300;
+
     public final WindowSpec spec;
-
-    protected final Table titleBar = new Table();
-    protected final Table contentArea = new Table();
-    protected final Table bottomBar = new Table();
-    protected final Label titleLabel;
-    protected final ImageButton collapseBtn;
-    protected final ImageButton closeBtn;
-    protected final Element resizeGrip;
+    private final WindowManager manager;
+    private final Table titleBar = new Table(), contentArea = new Table(), bottomBar = new Table();
     private final Image line = new Image(Tex.whiteui);
+    private final ImageButton collapseButton, close;
+    private final Grip grip = new Grip();
     private final Color accent;
+    private WindowState state;
+    private WindowLayout layout;
+    private boolean rowsCollapsed, focused;
 
-    protected boolean collapsed = false;
-    protected boolean focused = false;
-    protected boolean stateRestored = false;
-    protected float uncollapsedHeight;
-    protected WindowManager manager;
-    private long lastTitleClickTime = 0;
-
-    public FloatingWindow(WindowSpec spec, WindowManager manager) {
+    FloatingWindow(WindowSpec spec, WindowManager manager) {
         this.spec = spec;
         this.manager = manager;
-        this.uncollapsedHeight = Scl.scl(spec.defaultHeight());
-
-        // Base table settings
-        this.accent = Skin.color(spec.accent().color());
+        accent = Skin.color(spec.accent().color());
         touchable = Touchable.enabled;
+        visible = false;
         background(Skin.window());
 
         // The same header as the plugin's menus: a band, the title in white, a line in the window's colour.
         titleBar.background(Skin.header());
         titleBar.margin(4f, 10f, 4f, 4f);
-
-        if (spec.icon() != null) {
-            titleBar.image(spec.icon()).size(20f).color(accent).padRight(8f);
-        }
-
-        titleLabel = titleBar.add(spec.title()).color(Color.white).growX().left().get();
-
+        if (spec.icon() != null) titleBar.image(spec.icon()).size(20f).color(accent).padRight(8f);
+        titleBar.add(spec.title()).color(Color.white).growX().left().minWidth(0f).ellipsis(true);
         if (spec.collapsible()) {
-            collapseBtn = new ImageButton(Icon.upOpen, Skin.GLYPH);
-            collapseBtn.clicked(this::toggleCollapse);
-            titleBar.add(collapseBtn).size(30f).padRight(Kit.TAB_GAP);
+            collapseButton = new ImageButton(Icon.upOpen, new ImageButton.ImageButtonStyle(Skin.GLYPH));
+            collapseButton.clicked(this::toggleCollapse);
+            titleBar.add(collapseButton).size(30f).padRight(Kit.TAB_GAP);
         } else {
-            collapseBtn = null;
+            collapseButton = null;
         }
+        close = new ImageButton(Icon.cancel, Skin.GLYPH);
+        close.clicked(this::hide);
+        titleBar.add(close).size(30f);
 
-        closeBtn = new ImageButton(Icon.cancel, Skin.GLYPH);
-        closeBtn.clicked(this::hide);
-        titleBar.add(closeBtn).size(30f);
-
-        // 2. Content area setup with clean padding
         contentArea.margin(10f, 10f, 4f, 10f);
         contentArea.top().left();
-
-        // 3. Bottom bar & Resize grip
-        resizeGrip = new Element() {
-            @Override
-            public void draw() {
-                if (!spec.resizable() || collapsed) return;
-                float parentAlpha = Draw.getColor().a;
-                Draw.color(accent.r, accent.g, accent.b, 0.6f * parentAlpha);
-                Lines.stroke(Scl.scl(1.5f));
-                float right = x + width;
-                float bottom = y;
-                Lines.line(right - Scl.scl(10f), bottom, right, bottom + Scl.scl(10f));
-                Lines.line(right - Scl.scl(6f), bottom, right, bottom + Scl.scl(6f));
-                Draw.color();
-            }
-        };
-        resizeGrip.setSize(Scl.scl(12f), Scl.scl(12f));
-
-        bottomBar.right().bottom();
-        bottomBar.margin(0f, 4f, 2f, 4f);
-        bottomBar.add(resizeGrip).size(12f);
-
-        // 4. Assemble layout
         rows();
         setFocused(false);
-
-        setSize(Scl.scl(spec.defaultWidth()), uncollapsedHeight);
-
-        // Auto-restore state when parent layout is ready
-        update(() -> {
-            if (!stateRestored && parent != null && parent.getWidth() > 0) {
-                ensureRestored();
-            }
-        });
-
-        // 5. Input Listeners
-        initInput();
+        listen();
     }
 
-    private void initInput() {
-        // Window click brings it to front without blocking children
+    public Table getContent() {
+        return contentArea;
+    }
+
+    public boolean isOpen() {
+        return state != null && state.open();
+    }
+
+    public boolean isCollapsed() {
+        return layout != null && layout.collapsed();
+    }
+
+    /** Where the window is now, in UI units. */
+    public WindowLayout geometry() {
+        return layout;
+    }
+
+    public void show() {
+        if (!isOpen()) {
+            state = state.opened(true);
+            layout = state.resolve(manager.screen(), spec, header());
+            apply();
+            manager.save(this);
+        }
+        manager.focus(this);
+    }
+
+    public void hide() {
+        if (!isOpen()) return;
+        state = state.opened(false);
+        apply();
+        manager.closed(this);
+        manager.save(this);
+    }
+
+    public void toggle() {
+        if (isOpen()) hide();
+        else show();
+    }
+
+    public void toggleCollapse() {
+        setCollapsed(!isCollapsed());
+    }
+
+    /** The title bar stays where it is; an expanded window that would leave the screen moves up. */
+    public void setCollapsed(boolean collapsed) {
+        if (!spec.collapsible() || collapsed == isCollapsed()) return;
+        commit(layout.collapsed(collapsed).fit(manager.screen(), spec, header()), false);
+    }
+
+    /** Puts the window's bottom left corner here, in UI units. */
+    public void moveTo(float left, float bottom) {
+        commit(layout.moved(left - layout.left(), bottom - layout.bottom(header())).fit(manager.screen(), spec, header()),
+                false);
+    }
+
+    /** Gives the window this expanded size, in UI units, keeping its title bar in place. */
+    public void resizeTo(float width, float height) {
+        var next = new WindowLayout(layout.left(), layout.top(), width, height, layout.collapsed());
+        commit(next.fit(manager.screen(), spec, header()), true);
+    }
+
+    /** The height of the title bar and its line, inside the pane's frame: all a collapsed window shows. */
+    float header() {
+        return TITLE + Kit.LINE + (getMarginTop() + getMarginBottom()) / Scl.scl(1f);
+    }
+
+    WindowState state() {
+        return state;
+    }
+
+    void restore(WindowState saved) {
+        state = saved;
+        relayout();
+    }
+
+    /** Places the window from its state, after a restore or when the screen changed. */
+    void relayout() {
+        layout = state.resolve(manager.screen(), spec, header());
+        apply();
+    }
+
+    void setFocused(boolean value) {
+        focused = value;
+        // The window in front keeps its full colour; the others fade to the colour's dark band.
+        line.setColor(value ? accent : Skin.color(spec.accent().band()));
+    }
+
+    private void commit(WindowLayout next, boolean sized) {
+        var screen = manager.screen();
+        layout = next;
+        state = (sized ? state.sized(next, screen, header()) : state.at(next, screen, header()))
+                .collapsed(next.collapsed());
+        apply();
+        manager.save(this);
+    }
+
+    private void apply() {
+        visible = isOpen();
+        if (layout == null) return;
+        if (rowsCollapsed != layout.collapsed()) rows();
+        float scale = Scl.scl(1f), header = header();
+        setBounds(layout.left() * scale, layout.bottom(header) * scale, layout.width() * scale,
+                layout.visibleHeight(header) * scale);
+        if (collapseButton != null) collapseButton.getStyle().imageUp = layout.collapsed() ? Icon.downOpen : Icon.upOpen;
+        invalidateHierarchy();
+    }
+
+    /** A collapsed window has only its header, so the pane's frame wraps the header and nothing else. */
+    private void rows() {
+        rowsCollapsed = layout != null && layout.collapsed();
+        clearChildren();
+        add(titleBar).growX().height(TITLE).row();
+        add(line).growX().height(Kit.LINE).row();
+        if (!rowsCollapsed) {
+            // The panel inside renders for the width it is given, so the cell may be narrower than the last render.
+            add(contentArea).grow().minSize(0f).row();
+            add(bottomBar).growX().height(8f);
+        }
+        if (spec.resizable()) addChild(grip);
+    }
+
+    @Override
+    public void layout() {
+        super.layout();
+        float size = Scl.scl(grip.touch), outside = Scl.scl(grip.outside);
+        grip.visible = !isCollapsed();
+        grip.setBounds(width - size + outside, -outside, size, size);
+        grip.toFront();
+    }
+
+    private void listen() {
+        // Any touch on the window brings it to the front without taking the touch from its children.
         addListener(new InputListener() {
             @Override
             public boolean touchDown(InputEvent event, float x, float y, int pointer, KeyCode button) {
-                if (manager != null) manager.bringToFront(FloatingWindow.this);
+                manager.focus(FloatingWindow.this);
                 return false;
             }
         });
-
-        // Title bar dragging & double-click collapse
-        titleBar.addListener(new InputListener() {
-            private float lastStageX, lastStageY;
+        titleBar.addListener(new Drag() {
+            long lastTap;
 
             @Override
             public boolean touchDown(InputEvent event, float x, float y, int pointer, KeyCode button) {
-                if (manager != null) manager.bringToFront(FloatingWindow.this);
-
+                // The title's buttons keep their own taps: no drag and no double tap through them.
+                if (inside(event.targetActor, close) || inside(event.targetActor, collapseButton)) return false;
+                if (!super.touchDown(event, x, y, pointer, button)) return false;
                 long now = Time.millis();
-                if (now - lastTitleClickTime < 300) {
+                if (now - lastTap < DOUBLE_TAP_MS) {
+                    lastTap = 0;
+                    start = null;
                     toggleCollapse();
-                    lastTitleClickTime = 0;
-                    return true;
+                } else {
+                    lastTap = now;
                 }
-                lastTitleClickTime = now;
-
-                lastStageX = event.stageX;
-                lastStageY = event.stageY;
                 return true;
             }
 
             @Override
-            public void touchDragged(InputEvent event, float x, float y, int pointer) {
-                float dx = event.stageX - lastStageX;
-                float dy = event.stageY - lastStageY;
-                moveBy(dx, dy);
-                lastStageX = event.stageX;
-                lastStageY = event.stageY;
-                clampToBounds();
+            WindowLayout dragged(WindowLayout from, float dx, float dy) {
+                var moved = from.moved(dx, dy);
+                // Shift places a window freely on a desktop.
+                if (!Core.input.shift()) moved = moved.snapped(manager.screen(), manager.neighbours(FloatingWindow.this),
+                        header());
+                return moved.fit(manager.screen(), spec, header());
             }
 
             @Override
-            public void touchUp(InputEvent event, float x, float y, int pointer, KeyCode button) {
-                clampToBounds();
-                saveState();
+            void released(WindowLayout last) {
+                commit(last, false);
             }
         });
+        grip.addListener(new Drag() {
+            @Override
+            WindowLayout dragged(WindowLayout from, float dx, float dy) {
+                return from.resized(dx, dy, spec).fit(manager.screen(), spec, header());
+            }
 
-        // Corner resizing
-        if (spec.resizable()) {
-            resizeGrip.addListener(new InputListener() {
-                private float lastStageX, lastStageY;
+            @Override
+            void released(WindowLayout last) {
+                commit(last, true);
+            }
+        });
+    }
 
-                @Override
-                public boolean touchDown(InputEvent event, float x, float y, int pointer, KeyCode button) {
-                    if (collapsed) return false;
-                    lastStageX = event.stageX;
-                    lastStageY = event.stageY;
-                    return true;
-                }
+    /** A drag in UI units from where the gesture started, so snapping never makes the window stick. */
+    private abstract class Drag extends InputListener {
+        WindowLayout start;
+        private float startX, startY;
 
-                @Override
-                public void touchDragged(InputEvent event, float x, float y, int pointer) {
-                    float dx = event.stageX - lastStageX;
-                    float dy = event.stageY - lastStageY;
-                    lastStageX = event.stageX;
-                    lastStageY = event.stageY;
+        @Override
+        public boolean touchDown(InputEvent event, float x, float y, int pointer, KeyCode button) {
+            if (pointer != 0 || layout == null) return false;
+            manager.focus(FloatingWindow.this);
+            start = layout;
+            startX = event.stageX;
+            startY = event.stageY;
+            return true;
+        }
 
-                    float newW = Math.max(Scl.scl(spec.minWidth()), width + dx);
-                    float newH = Math.max(Scl.scl(spec.minHeight()), height - dy);
+        @Override
+        public void touchDragged(InputEvent event, float x, float y, int pointer) {
+            if (start == null) return;
+            float scale = Scl.scl(1f);
+            layout = dragged(start, (event.stageX - startX) / scale, (event.stageY - startY) / scale);
+            apply();
+        }
 
-                    float actualDy = height - newH;
-                    y += actualDy;
-                    setSize(newW, newH);
-                    uncollapsedHeight = newH;
-                    invalidateHierarchy();
-                    clampToBounds();
-                }
+        @Override
+        public void touchUp(InputEvent event, float x, float y, int pointer, KeyCode button) {
+            if (start == null) return;
+            start = null;
+            released(layout);
+        }
 
-                @Override
-                public void touchUp(InputEvent event, float x, float y, int pointer, KeyCode button) {
-                    clampToBounds();
-                    saveState();
-                }
-            });
+        abstract WindowLayout dragged(WindowLayout from, float dx, float dy);
+
+        abstract void released(WindowLayout last);
+    }
+
+    /** The corner handle. Its touch area is larger than its mark and reaches past the frame, away from content. */
+    private final class Grip extends Element {
+        /** A finger needs a larger target than a mouse. */
+        final float touch = Vars.mobile ? 36f : 22f, outside = touch / 3f;
+
+        Grip() {
+            touchable = Touchable.enabled;
+        }
+
+        @Override
+        public void draw() {
+            float alpha = parentAlpha * (focused ? 0.8f : 0.5f);
+            Draw.color(accent.r, accent.g, accent.b, alpha);
+            Lines.stroke(Scl.scl(1.5f));
+            // The mark sits in the window's own corner, inside the frame.
+            float right = x + width - Scl.scl(outside), bottom = y + Scl.scl(outside);
+            for (float size : new float[]{10f, 6f}) {
+                Lines.line(right - Scl.scl(size), bottom, right, bottom + Scl.scl(size));
+            }
+            Draw.color();
         }
     }
 
@@ -230,161 +338,7 @@ public class FloatingWindow extends Table {
         super.drawBackground(x, y);
     }
 
-    public Table getContent() {
-        return contentArea;
+    private static boolean inside(Element target, Element button) {
+        return target != null && button != null && target.isDescendantOf(button);
     }
-
-    public FloatingWindow content(Cons<Table> builder) {
-        contentArea.clear();
-        builder.get(contentArea);
-        return this;
-    }
-
-    public void setFocused(boolean focused) {
-        this.focused = focused;
-        // The window in front keeps its full colour; the others fade to the colour's dark band.
-        line.setColor(focused ? accent : Skin.color(spec.accent().band()));
-    }
-
-    /** A collapsed window has only its header, so the pane's frame wraps the header and nothing else. */
-    private void rows() {
-        clearChildren();
-        add(titleBar).growX().height(38f).row();
-        add(line).growX().height(Kit.LINE).row();
-        if (collapsed) return;
-        add(contentArea).grow().row();
-        add(bottomBar).growX().height(8f);
-    }
-
-    public boolean isCollapsed() {
-        return collapsed;
-    }
-
-    public void toggleCollapse() {
-        if (!spec.collapsible()) return;
-
-        float topY = y + height;
-        collapsed = !collapsed;
-        rows();
-
-        if (collapsed) {
-            uncollapsedHeight = height;
-            float titleHeight = getPrefHeight();
-            y = topY - titleHeight;
-            setHeight(titleHeight);
-            if (collapseBtn != null) collapseBtn.getStyle().imageUp = Icon.downOpen;
-        } else {
-            y = topY - uncollapsedHeight;
-            setHeight(uncollapsedHeight);
-            if (collapseBtn != null) collapseBtn.getStyle().imageUp = Icon.upOpen;
-        }
-
-        invalidateHierarchy();
-        clampToBounds();
-        saveState();
-    }
-
-    public void clampToBounds() {
-        if (parent == null || parent.getWidth() <= 0) return;
-        float margin = Scl.scl(6f);
-
-        // Auto-adapt window size to fit within smaller parent screens (Mobile responsiveness)
-        float maxW = Math.max(Scl.scl(spec.minWidth()), parent.getWidth() - margin * 2f);
-        float maxH = Math.max(Scl.scl(spec.minHeight()), parent.getHeight() - margin * 2f);
-
-        if (width > maxW || (!collapsed && height > maxH)) {
-            float newW = Math.min(width, maxW);
-            float newH = collapsed ? height : Math.min(height, maxH);
-            setSize(newW, newH);
-            if (!collapsed) uncollapsedHeight = newH;
-            invalidateHierarchy();
-        }
-
-        float maxX = Math.max(margin, parent.getWidth() - width - margin);
-        float maxY = Math.max(margin, parent.getHeight() - height - margin);
-        setPosition(
-            Mathf.clamp(x, margin, maxX),
-            Mathf.clamp(y, margin, maxY)
-        );
-    }
-
-    /** Restores the saved state once. A second restore would give a collapsed window its full height. */
-    public void ensureRestored() {
-        if (stateRestored || parent == null || parent.getWidth() <= 0 || parent.getHeight() <= 0) return;
-        stateRestored = true;
-        restoreState();
-    }
-
-    private void restoreState() {
-        // Read everything first: toggleCollapse saves the current state, which would overwrite the saved "open".
-        boolean wasCollapsed = Core.settings.getBool("lucid_win_" + spec.id() + "_collapsed", false);
-        boolean wasOpen = Core.settings.getBool("lucid_win_" + spec.id() + "_open", false);
-        float savedW = Core.settings.getFloat("lucid_win_" + spec.id() + "_w", spec.defaultWidth());
-        float savedH = Core.settings.getFloat("lucid_win_" + spec.id() + "_h", spec.defaultHeight());
-
-        float w = Math.max(Scl.scl(spec.minWidth()), Math.min(Scl.scl(savedW), parent.getWidth()));
-        float h = Math.max(Scl.scl(spec.minHeight()), Math.min(Scl.scl(savedH), parent.getHeight()));
-
-        setSize(w, h);
-        uncollapsedHeight = h;
-
-        float defaultX = (parent.getWidth() - w) / 2f;
-        float defaultY = (parent.getHeight() - h) / 2f;
-
-        float normX = Core.settings.getFloat("lucid_win_" + spec.id() + "_x", defaultX / parent.getWidth());
-        float normY = Core.settings.getFloat("lucid_win_" + spec.id() + "_y", defaultY / parent.getHeight());
-
-        setPosition(normX * parent.getWidth(), normY * parent.getHeight());
-        if (wasOpen) visible = true;
-        clampToBounds();
-
-        if (wasCollapsed && !collapsed) {
-            toggleCollapse();
-        }
-
-        if (wasOpen && manager != null) manager.bringToFront(this);
-    }
-
-    public void saveState() {
-        if (parent == null || parent.getWidth() <= 0 || parent.getHeight() <= 0) return;
-
-        float fullY = collapsed ? (y + height - uncollapsedHeight) : y;
-
-        Core.settings.put("lucid_win_" + spec.id() + "_x", x / parent.getWidth());
-        Core.settings.put("lucid_win_" + spec.id() + "_y", fullY / parent.getHeight());
-        Core.settings.put("lucid_win_" + spec.id() + "_w", width / Scl.scl(1f));
-        Core.settings.put("lucid_win_" + spec.id() + "_h", uncollapsedHeight / Scl.scl(1f));
-        Core.settings.put("lucid_win_" + spec.id() + "_collapsed", collapsed);
-        Core.settings.put("lucid_win_" + spec.id() + "_open", visible);
-        Core.settings.saveValues();
-    }
-
-    public void hide() {
-        visible = false;
-        if (Core.scene != null) {
-            Element focus = Core.scene.getScrollFocus();
-            if (focus != null && focus.isDescendantOf(this)) {
-                Core.scene.setScrollFocus(null);
-            }
-            Element kb = Core.scene.getKeyboardFocus();
-            if (kb != null && kb.isDescendantOf(this)) {
-                Core.scene.setKeyboardFocus(null);
-            }
-        }
-        saveState();
-    }
-
-    public void show() {
-        ensureRestored();
-        visible = true;
-        if (manager != null) manager.bringToFront(this);
-        clampToBounds();
-        saveState();
-    }
-
-    public void toggle() {
-        if (visible) hide();
-        else show();
-    }
-
 }

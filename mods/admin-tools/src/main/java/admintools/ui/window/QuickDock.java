@@ -1,248 +1,199 @@
 package admintools.ui.window;
 
-import admintools.input.FreeCamController;
 import admintools.auth.AuthSnapshot.Mode;
 import admintools.auth.AuthWindow;
 import admintools.client.ui.Skin;
+import admintools.input.FreeCamController;
+import admintools.ui.window.WindowLayout.Box;
 import arc.Core;
+import arc.graphics.Color;
 import arc.input.KeyCode;
-import arc.math.Mathf;
 import arc.scene.event.InputEvent;
 import arc.scene.event.InputListener;
 import arc.scene.event.Touchable;
+import arc.scene.style.Drawable;
 import arc.scene.ui.ImageButton;
 import arc.scene.ui.ImageButton.ImageButtonStyle;
-import arc.scene.ui.Label;
 import arc.scene.ui.layout.Scl;
 import arc.scene.ui.layout.Table;
-import arc.struct.ObjectMap;
 import mindustry.gen.Icon;
-import arc.graphics.Color;
 import mindustry.graphics.Pal;
 import mindustry.ui.Styles;
+import org.xcore.ui.kit.Accent;
 
 /**
- * A sleek floating taskbar/dock for quickly toggling AdminTools windows on both Android and Desktop.
- * Truly collapses into a compact 34x34 pill button, and expands to full dock with drag handle.
+ * The bar of buttons for the windows, sign-in and the free camera. It folds into a handle and one button. It is
+ * placed like a window, by its share of the free space, so it keeps its corner or edge when the screen turns.
  */
 public class QuickDock extends Table {
+    static final String ID = "dock";
     private final WindowManager manager;
-    private final Table itemsTable = new Table();
-    private final ObjectMap<String, ImageButton> dockButtons = new ObjectMap<>();
-    private final ObjectMap<String, Label> badgeLabels = new ObjectMap<>();
-    private boolean isCollapsed = false;
-    private boolean dockRestored = false;
-    private boolean wasDragged = false;
+    private final Table items = new Table();
+    private WindowState state;
+    private WindowLayout layout;
+    private boolean collapsed;
 
-    private final InputListener dragListener = new InputListener() {
-        private float lastStageX, lastStageY;
+    QuickDock(WindowManager manager, AuthWindow auth) {
+        this.manager = manager;
+        touchable = Touchable.enabled;
+        background(Skin.window());
+        margin(4f, 8f, 4f, 8f);
+        items.left();
+        authButton(auth);
+        cameraButton();
+        rebuild();
+        // A button that appears or hides changes the size. The dock grows from its share of the free space, so one
+        // by an edge stays by it and a centered one stays centered.
+        update(() -> {
+            if (layout != null && (Math.abs(prefWidth() - layout.width()) > 0.5f
+                    || Math.abs(prefHeight() - layout.height()) > 0.5f)) relayout();
+        });
+    }
+
+    public boolean isCollapsed() {
+        return collapsed;
+    }
+
+    public void toggleCollapse() {
+        collapsed = !collapsed;
+        rebuild();
+        if (state == null) return;
+        state = state.collapsed(collapsed);
+        relayout();
+        manager.save(this);
+    }
+
+    void registerWindow(FloatingWindow window) {
+        var accent = Skin.color(window.spec.accent().color());
+        var button = glyph(window.spec.icon() != null ? window.spec.icon() : Icon.admin);
+        button.update(() -> button.getStyle().imageUpColor = window.isOpen() ? accent : Color.lightGray);
+        button.clicked(window::toggle);
+        items.add(button).size(30f).pad(0f, 3f, 0f, 3f);
+        pack();
+    }
+
+    void restore(WindowStore store) {
+        pack();
+        var saved = store.dock(manager.screen(), prefWidth(), prefHeight());
+        // By default the dock hangs from the middle of the top edge.
+        state = saved != null ? saved : new WindowState(0.5f, 1f, prefWidth(), prefHeight(), true, false);
+        if (state.collapsed() != collapsed) {
+            collapsed = state.collapsed();
+            rebuild();
+        }
+        relayout();
+    }
+
+    /** Places the dock from its state, at its current size. */
+    void relayout() {
+        if (state == null) return;
+        var sized = new WindowState(state.x(), state.y(), prefWidth(), prefHeight(), true, false);
+        place(sized.resolve(manager.screen(), spec(), prefHeight()));
+    }
+
+    WindowState state() {
+        return state;
+    }
+
+    /** Null until the dock is placed. */
+    Box box() {
+        return layout == null ? null : layout.box(layout.height());
+    }
+
+    private void place(WindowLayout next) {
+        layout = next.fit(manager.screen(), spec(), next.height());
+        float scale = Scl.scl(1f);
+        setBounds(layout.left() * scale, layout.bottom(layout.height()) * scale, layout.width() * scale,
+                layout.height() * scale);
+    }
+
+    /** The dock is exactly as large as its buttons. */
+    private WindowSpec spec() {
+        return new WindowSpec(ID, "", null, Accent.GRAY, prefWidth(), prefHeight(), prefWidth(), prefHeight(), false,
+                false);
+    }
+
+    private float prefWidth() {
+        return getPrefWidth() / Scl.scl(1f);
+    }
+
+    private float prefHeight() {
+        return getPrefHeight() / Scl.scl(1f);
+    }
+
+    private void rebuild() {
+        clearChildren();
+        var handle = new ImageButton(Icon.move, new ImageButtonStyle(Styles.clearNonei));
+        handle.getStyle().imageUpColor = Color.gray;
+        handle.addListener(new Drag());
+        add(handle).size(28f).padRight(6f);
+        if (collapsed) {
+            var expand = glyph(Icon.rightOpen);
+            expand.getStyle().imageUpColor = Pal.accent;
+            expand.clicked(this::toggleCollapse);
+            add(expand).size(28f);
+        } else {
+            var fold = glyph(Icon.leftOpen);
+            fold.clicked(this::toggleCollapse);
+            add(items);
+            add(fold).size(28f).padLeft(6f);
+        }
+        pack();
+    }
+
+    private void authButton(AuthWindow auth) {
+        var button = glyph(Icon.lock);
+        button.clicked(auth::show);
+        button.update(() -> {
+            boolean admin = auth.mode() == Mode.ADMIN;
+            button.getStyle().imageUp = admin ? Icon.admin : Icon.lock;
+            button.getStyle().imageUpColor = admin ? Pal.accent : Color.lightGray;
+        });
+        items.add(button).size(30f).pad(0f, 3f, 0f, 3f).visible(() -> auth.mode() != Mode.OFFLINE);
+    }
+
+    private void cameraButton() {
+        var camera = FreeCamController.get();
+        var button = glyph(Icon.eye);
+        button.clicked(camera::toggle);
+        button.update(() -> button.getStyle().imageUpColor = camera.isActive() ? Pal.accent : Color.lightGray);
+        items.add(button).size(30f).pad(0f, 3f, 0f, 3f).visible(camera::isSupported);
+    }
+
+    /** Every button has a style of its own, because each colours its glyph by its state. */
+    private static ImageButton glyph(Drawable icon) {
+        return new ImageButton(icon, new ImageButtonStyle(Skin.GLYPH));
+    }
+
+    /** Moves the dock from where the drag started; it snaps to the screen edges and to open windows. */
+    private final class Drag extends InputListener {
+        private WindowLayout start;
+        private float startX, startY;
 
         @Override
         public boolean touchDown(InputEvent event, float x, float y, int pointer, KeyCode button) {
-            lastStageX = event.stageX;
-            lastStageY = event.stageY;
-            wasDragged = false;
+            if (pointer != 0 || layout == null) return false;
+            start = layout;
+            startX = event.stageX;
+            startY = event.stageY;
             return true;
         }
 
         @Override
         public void touchDragged(InputEvent event, float x, float y, int pointer) {
-            float dx = event.stageX - lastStageX;
-            float dy = event.stageY - lastStageY;
-            if (Math.abs(dx) > 3f || Math.abs(dy) > 3f) {
-                wasDragged = true;
-            }
-            moveBy(dx, dy);
-            lastStageX = event.stageX;
-            lastStageY = event.stageY;
-            clampToBounds();
+            if (start == null) return;
+            float scale = Scl.scl(1f);
+            var moved = start.moved((event.stageX - startX) / scale, (event.stageY - startY) / scale);
+            if (!Core.input.shift()) moved = moved.snapped(manager.screen(), manager.openWindows(null), moved.height());
+            place(moved);
         }
 
         @Override
         public void touchUp(InputEvent event, float x, float y, int pointer, KeyCode button) {
-            clampToBounds();
-            saveState();
+            if (start == null) return;
+            start = null;
+            state = state.at(layout, manager.screen(), layout.height());
+            manager.save(QuickDock.this);
         }
-    };
-
-    public QuickDock(WindowManager manager, AuthWindow auth) {
-        this.manager = manager;
-
-        touchable = Touchable.enabled;
-        background(Skin.window());
-
-        // Setup item buttons in container
-        itemsTable.left();
-        setupAuthButton(auth);
-        setupFreeCamButton();
-
-        rebuildLayout();
-
-        // Auto-restore state when parent is laid out
-        update(() -> {
-            if (!dockRestored && parent != null && parent.getWidth() > 0) {
-                ensureRestored();
-            }
-        });
-    }
-
-    public boolean isCollapsed() {
-        return isCollapsed;
-    }
-
-    public void toggleCollapse() {
-        isCollapsed = !isCollapsed;
-        rebuildLayout();
-        saveState();
-    }
-
-    public void rebuildLayout() {
-        clear();
-
-        if (isCollapsed) {
-            margin(4f, 8f, 4f, 8f);
-
-            ImageButton dragHandle = new ImageButton(Icon.move, new ImageButtonStyle(Styles.clearNonei));
-            dragHandle.getStyle().imageUpColor = Color.gray;
-            dragHandle.addListener(dragListener);
-
-            ImageButton expandBtn = new ImageButton(Icon.rightOpen, new ImageButtonStyle(Skin.GLYPH));
-            expandBtn.getStyle().imageUpColor = Pal.accent;
-            expandBtn.clicked(this::toggleCollapse);
-
-            Table slot = new Table();
-            slot.stack(expandBtn, new Table(t -> {
-                t.top().right();
-                Label badge = new Label("");
-                badge.setColor(Pal.remove);
-                badge.setFontScale(0.7f);
-                badge.update(() -> {
-                    boolean hasBadge = false;
-                    for (Label l : badgeLabels.values()) {
-                        if (l.visible) {
-                            hasBadge = true;
-                            break;
-                        }
-                    }
-                    badge.setText(hasBadge ? "●" : "");
-                    badge.visible = hasBadge;
-                });
-                t.add(badge).padRight(-2f).padTop(-2f);
-            })).size(28f);
-
-            add(dragHandle).size(28f).padRight(6f);
-            add(slot).size(28f);
-        } else {
-            margin(4f, 8f, 4f, 8f);
-
-            ImageButton dragHandle = new ImageButton(Icon.move, new ImageButtonStyle(Styles.clearNonei));
-            dragHandle.getStyle().imageUpColor = Color.gray;
-            dragHandle.addListener(dragListener);
-
-            ImageButton collapseBtn = new ImageButton(Icon.leftOpen, new ImageButtonStyle(Skin.GLYPH));
-            collapseBtn.clicked(this::toggleCollapse);
-
-            add(dragHandle).size(28f).padRight(6f);
-            add(itemsTable);
-            add(collapseBtn).size(28f).padLeft(6f);
-        }
-
-        pack();
-        invalidateHierarchy();
-        clampToBounds();
-    }
-
-    private void setupAuthButton(AuthWindow auth) {
-        ImageButton button = new ImageButton(Icon.lock, new ImageButtonStyle(Skin.GLYPH));
-        button.clicked(auth::show);
-        button.update(() -> {
-            button.getStyle().imageUp = auth.mode() == Mode.ADMIN ? Icon.admin : Icon.lock;
-            button.getStyle().imageUpColor = auth.mode() == Mode.ADMIN ? Pal.accent : Color.lightGray;
-        });
-        itemsTable.add(button).size(30f).pad(0f, 3f, 0f, 3f).visible(() -> auth.mode() != Mode.OFFLINE);
-    }
-
-    private void setupFreeCamButton() {
-        ImageButton camBtn = new ImageButton(Icon.eye, new ImageButtonStyle(Skin.GLYPH));
-        camBtn.clicked(() -> FreeCamController.get().toggle());
-
-        camBtn.update(() -> camBtn.getStyle().imageUpColor =
-                FreeCamController.get().isActive() ? Pal.accent : Color.lightGray);
-
-        var cell = itemsTable.add(camBtn).size(30f).pad(0f, 3f, 0f, 3f);
-        cell.visible(() -> FreeCamController.get().isSupported());
-    }
-
-    public void registerWindow(WindowSpec spec) {
-        ImageButton btn = new ImageButton(spec.icon() != null ? spec.icon() : Icon.admin, new ImageButtonStyle(Skin.GLYPH));
-        Color accent = Skin.color(spec.accent().color());
-        btn.update(() -> {
-            var window = manager.getWindow(spec.id());
-            btn.getStyle().imageUpColor = window != null && window.visible ? accent : Color.lightGray;
-        });
-        btn.clicked(() -> manager.toggle(spec.id()));
-
-        Table slot = new Table();
-        slot.stack(btn, new Table(t -> {
-            t.top().right();
-            Label badge = new Label("");
-            badge.setColor(Pal.remove);
-            badge.setFontScale(0.75f);
-            badge.visible = false;
-            t.add(badge).padRight(-2f).padTop(-2f);
-            badgeLabels.put(spec.id(), badge);
-        })).size(30f);
-
-        dockButtons.put(spec.id(), btn);
-        itemsTable.add(slot).size(30f).pad(0f, 3f, 0f, 3f);
-        pack();
-        clampToBounds();
-    }
-
-    public void setBadge(String windowId, String text, boolean isVisible) {
-        Label label = badgeLabels.get(windowId);
-        if (label != null) {
-            label.setText(text);
-            label.visible = isVisible;
-        }
-    }
-
-    public void ensureRestored() {
-        if (dockRestored || parent == null || parent.getWidth() <= 0) return;
-        dockRestored = true;
-        pack();
-
-        float defaultX = (parent.getWidth() - getPrefWidth()) / 2f;
-        float defaultY = parent.getHeight() - getPrefHeight() - Scl.scl(12f);
-
-        float normX = Core.settings.getFloat("lucid_dock_x", defaultX / parent.getWidth());
-        float normY = Core.settings.getFloat("lucid_dock_y", defaultY / parent.getHeight());
-
-        setPosition(normX * parent.getWidth(), normY * parent.getHeight());
-        clampToBounds();
-
-        if (Core.settings.getBool("lucid_dock_collapsed", false) && !isCollapsed) {
-            isCollapsed = true;
-            rebuildLayout();
-        }
-    }
-
-    public void clampToBounds() {
-        if (parent == null || parent.getWidth() <= 0) return;
-        float safeMargin = Scl.scl(8f);
-        float maxX = Math.max(safeMargin, parent.getWidth() - width - safeMargin);
-        float maxY = Math.max(safeMargin, parent.getHeight() - height - safeMargin);
-        setPosition(
-            Mathf.clamp(x, safeMargin, maxX),
-            Mathf.clamp(y, safeMargin, maxY)
-        );
-    }
-
-    public void saveState() {
-        if (parent == null || parent.getWidth() <= 0 || parent.getHeight() <= 0) return;
-        Core.settings.put("lucid_dock_x", x / parent.getWidth());
-        Core.settings.put("lucid_dock_y", y / parent.getHeight());
-        Core.settings.put("lucid_dock_collapsed", isCollapsed);
-        Core.settings.saveValues();
     }
 }
