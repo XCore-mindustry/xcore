@@ -308,15 +308,17 @@ public class FloatingWindow extends Table {
         );
     }
 
+    /** Restores the saved state once. A second restore would give a collapsed window its full height. */
     public void ensureRestored() {
-        if (stateRestored || parent == null || parent.getWidth() <= 0) return;
+        if (stateRestored || parent == null || parent.getWidth() <= 0 || parent.getHeight() <= 0) return;
         stateRestored = true;
         restoreState();
     }
 
-    public void restoreState() {
-        if (parent == null || parent.getWidth() <= 0 || parent.getHeight() <= 0) return;
-
+    private void restoreState() {
+        // Read everything first: toggleCollapse saves the current state, which would overwrite the saved "open".
+        boolean wasCollapsed = Core.settings.getBool("lucid_win_" + spec.id() + "_collapsed", false);
+        boolean wasOpen = Core.settings.getBool("lucid_win_" + spec.id() + "_open", false);
         float savedW = Core.settings.getFloat("lucid_win_" + spec.id() + "_w", spec.defaultWidth());
         float savedH = Core.settings.getFloat("lucid_win_" + spec.id() + "_h", spec.defaultHeight());
 
@@ -333,19 +335,14 @@ public class FloatingWindow extends Table {
         float normY = Core.settings.getFloat("lucid_win_" + spec.id() + "_y", defaultY / parent.getHeight());
 
         setPosition(normX * parent.getWidth(), normY * parent.getHeight());
+        if (wasOpen) visible = true;
         clampToBounds();
 
-        boolean wasCollapsed = Core.settings.getBool("lucid_win_" + spec.id() + "_collapsed", false);
         if (wasCollapsed && !collapsed) {
             toggleCollapse();
         }
 
-        boolean wasOpen = Core.settings.getBool("lucid_win_" + spec.id() + "_open", false);
-        if (wasOpen) {
-            visible = true;
-            if (manager != null) manager.bringToFront(this);
-            clampToBounds();
-        }
+        if (wasOpen && manager != null) manager.bringToFront(this);
     }
 
     public void saveState() {

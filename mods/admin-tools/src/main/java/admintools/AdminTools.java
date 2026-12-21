@@ -12,9 +12,11 @@ import admintools.client.input.ChatGuard;
 import admintools.history.HistoryNetwork;
 import admintools.input.FreeCamController;
 import admintools.ui.components.ToastManager;
+import admintools.ui.window.FloatingWindow;
 import arc.Core;
 import arc.Events;
 import arc.scene.ui.TextField;
+import arc.scene.ui.layout.Table;
 import arc.util.Log;
 import arc.util.Reflect;
 import mindustry.Vars;
@@ -96,25 +98,26 @@ public class AdminTools extends Mod {
         }
     }
 
+    /** Mindustry builds a category once, so a box that something else can change follows its state every frame. */
     private static void settings(UIController ui, AuthManager auth, AuthWindow login) {
         Vars.ui.settings.addCategory("@admintools.category", Icon.admin, t -> {
             t.button("@admintools.settings.auth", Icon.lock, login::show)
                     .size(260f, Kit.FIELD_HEIGHT).pad(Kit.BAND_MARGIN).left().row();
-            t.check("@admintools.settings.autologin", auth.autoLogin(), auth::autoLogin).left().row();
+            t.check("@admintools.settings.autologin", auth.autoLogin(), value -> {
+                if (value != auth.autoLogin()) auth.autoLogin(value);
+            }).checked(box -> auth.autoLogin()).left().row();
             t.check("@admintools.settings.hide_all", ui.isHideAll(), ui::setHideAll).left().row();
-            t.check("@admintools.settings.history", ui.historyWindow.visible, value -> {
-                if (value) ui.historyWindow.show();
-                else ui.historyWindow.hide();
-            }).left().row();
-            t.check("@admintools.settings.portal", ui.portalWindow.visible, value -> {
-                if (value) ui.portalWindow.show();
-                else ui.portalWindow.hide();
-            }).left().row();
+            window(t, "@admintools.settings.history", ui.historyWindow);
+            window(t, "@admintools.settings.portal", ui.portalWindow);
             var camera = FreeCamController.get();
             t.check("@admintools.settings.freecam", camera.isEnabled(), camera::setEnabled).left().row();
-            t.check("@admintools.settings.notifications", Core.settings.getBool("admintools-notifications"),
-                    value -> Core.settings.put("admintools-notifications", value)).left().row();
         });
+    }
+
+    private static void window(Table table, String text, FloatingWindow window) {
+        table.check(text, window.visible, value -> {
+            if (value != window.visible) window.toggle();
+        }).checked(box -> window.visible).left().row();
     }
 
     /** Starts the developer harness when a run asks for it; such runs never update themselves. */

@@ -143,6 +143,16 @@ final class HistoryControllerTest implements UiSession.DeliveryGateway, Controll
     }
 
     @Test
+    void aFurtherPageKeepsTheOpenRowButANewTileClosesIt() {
+        var session = open(data(1, true, rows(5)));
+        session.handle(new MenuResult("history.select.3"));
+        session.dispatch(new HistoryController.Refresh(data(1, false, rows(6))));
+        assertEquals(3, session.model().selected(), "loading more keeps the open row");
+        session.dispatch(new HistoryController.Refresh(data(2, false, rows(6))));
+        assertEquals(0, session.model().selected(), "another tile starts closed");
+    }
+
+    @Test
     void timeSortComparesSecondsNotText() {
         var session = open(data(1, false, row(1, "a", 9, ""), row(2, "b", 10, ""), row(3, "c", 100, "")));
         session.handle(new MenuResult("history.sort.TIME"));
