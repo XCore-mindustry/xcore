@@ -45,10 +45,8 @@ class ClientSessionTest {
     void serverFeaturesCountOnlyAfterTheHandshakeAndOnlyForThatConnection() {
         session.connect(ClientSession.HOST, 7002);
         session.features("ban-rollback");
-        assertFalse(session.announcedFeatures(), "before the handshake");
         session.begin();
-        assertFalse(session.announcedFeatures(), "an older plugin says nothing");
-        assertFalse(session.supports("ban-rollback"));
+        assertFalse(session.supports("ban-rollback"), "announced before the handshake");
         session.features("ban-rollback,later.thing");
         session.features("");
         assertTrue(session.supports("ban-rollback"), "only the first answer counts");
@@ -57,12 +55,10 @@ class ClientSessionTest {
         assertTrue(session.supports("ban-rollback"), "a new world on the same server keeps them");
         session.connect(ClientSession.HOST, 7003);
         session.begin();
-        assertFalse(session.announcedFeatures());
-        session.features("");
-        assertTrue(session.announcedFeatures());
-        assertFalse(session.supports("ban-rollback"));
+        assertFalse(session.supports("ban-rollback"), "an older plugin says nothing");
+        session.features("ban-rollback");
         online = false;
-        assertFalse(session.announcedFeatures());
+        assertFalse(session.supports("ban-rollback"));
     }
 
     @Test

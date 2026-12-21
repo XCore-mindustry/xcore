@@ -90,7 +90,7 @@ final class BanView {
                     card.field("ban.duration", field -> field.value(draft.duration()).hint("1d, 1h30m").maxLength(64)
                             .layout(l -> l.width(inner).height(Kit.FIELD_HEIGHT)));
                 })).row();
-                if (model.rollbackOffered()) body.add(Kit.card(width, (card, inner) -> {
+                body.add(Kit.card(width, (card, inner) -> {
                     card.check(Text.t("admintools.ban.rollback"), check -> check.id("ban.rollback")
                             .checked(draft.rollback()).layout(l -> l.width(inner).height(Kit.FIELD_HEIGHT).align("left"))).row();
                     card.add(Kit.text("[lightgray]" + ctx.t("admintools.ban.rollback_note") + "[]", inner));

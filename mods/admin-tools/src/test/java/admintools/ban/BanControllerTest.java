@@ -3,7 +3,6 @@ package admintools.ban;
 import admintools.ban.BanController.Event;
 import admintools.ban.BanModel.Draft;
 import admintools.ban.BanModel.Target;
-import arc.util.io.Writes;
 import com.google.gson.JsonParser;
 import mindustry.ui.builder.MenuResult;
 import mindustry.ui.builder.UiBuilder;
@@ -16,9 +15,6 @@ import org.xcore.ui.kit.Screen;
 import org.xcore.ui.runtime.ControllerContext;
 import org.xcore.ui.runtime.UiSession;
 
-import java.io.ByteArrayOutputStream;
-import java.io.DataOutputStream;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -32,17 +28,15 @@ final class BanControllerTest implements UiSession.DeliveryGateway, ControllerCo
     private final BanTransport transport = new BanTransport(() -> online,
             (type, text) -> commands.add(type + " " + text), commands::add, () -> mode);
     private final BanController controller = new BanController(transport, id -> "reason" + id, () -> Screen.SMALL);
-    private final UiSession<BanModel, Event> session = UiSession.start(controller, BanModel.open(target, "reason1", true),
+    private final UiSession<BanModel, Event> session = UiSession.start(controller, BanModel.open(target, "reason1"),
             this, this, LocalizerResolver.IDENTITY);
     private int hides;
     private int feedback;
-    private String shown = "";
 
     @Override public String playerId() { return "local"; }
     @Override public void close() { session.close(); }
     @Override public void show(String player, long token, UiBuilder.NodeBuilder<?> tree) {
         assertTrue(UiPackets.fits(tree));
-        shown = text(tree);
     }
     @Override public void update(String player, long token, String id, UiBuilder.NodeBuilder<?> tree) {
         if (BanController.FEEDBACK.path().equals(id)) feedback++;
@@ -52,12 +46,6 @@ final class BanControllerTest implements UiSession.DeliveryGateway, ControllerCo
         assertFalse(session.isActive());
         assertTrue(commands.isEmpty());
         session.dispatch(BanController.Cancel.INSTANCE);
-    }
-
-    private static String text(UiBuilder.NodeBuilder<?> tree) {
-        var bytes = new ByteArrayOutputStream();
-        tree.write(new Writes(new DataOutputStream(bytes)));
-        return bytes.toString(StandardCharsets.UTF_8);
     }
 
     private static MenuResult form(String action, String reason, String duration, boolean rollback) {
@@ -71,11 +59,10 @@ final class BanControllerTest implements UiSession.DeliveryGateway, ControllerCo
     @Test
     void initialServerDefaultsAndMissingOptionalKeys() {
         session.open();
-        assertTrue(shown.contains("ban.rollback"));
         assertEquals(new Draft("reason1", "1d", false), session.model().draft());
         var server = BanTransport.decode("{\"pid\":42,\"duration\":\"0\",\"reason\":\"Not Specified\"}");
         assertEquals("", server.name());
-        assertEquals(session.model().draft(), BanModel.open(server, "reason1", true).draft());
+        assertEquals(session.model().draft(), BanModel.open(server, "reason1").draft());
         assertNull(controller.parseEvent(new MenuResult("duration.0")));
         assertNull(controller.parseEvent(new MenuResult("reason.99")));
     }
@@ -106,23 +93,13 @@ final class BanControllerTest implements UiSession.DeliveryGateway, ControllerCo
     @Test
     void missingFieldsPreventSubmission() {
         session.open();
-        for (String id : List.of("ban.reason", "ban.duration")) {
+        for (String id : List.of("ban.reason", "ban.duration", "ban.rollback")) {
             MenuResult result = form("ban.submit", "text", "1d", true);
             result.values.remove(id);
             session.handle(result);
         }
-        assertEquals(2, feedback);
+        assertEquals(3, feedback);
         assertTrue(commands.isEmpty());
-    }
-
-    @Test
-    void aFormWithoutTheRollbackBoxBansWithoutRollingBack() {
-        session.open();
-        MenuResult result = form("ban.submit", "text", "1d", true);
-        result.values.remove("ban.rollback");
-        session.handle(result);
-        assertEquals(1, commands.size());
-        assertFalse(commands.get(0).contains("rollback"));
     }
 
     @ParameterizedTest
@@ -144,7 +121,7 @@ final class BanControllerTest implements UiSession.DeliveryGateway, ControllerCo
         assertEquals(target.name(), json.get("name").getAsString());
         assertEquals("quote \" and \\", json.get("reason").getAsString());
         assertEquals(duration, json.get("duration").getAsString());
-        var retry = BanModel.open(BanTransport.decode(payload), "reason1", true);
+        var retry = BanModel.open(BanTransport.decode(payload), "reason1");
         assertEquals("quote \" and \\", retry.draft().reason());
         assertEquals(duration, retry.draft().duration());
         assertFalse(retry.draft().rollback());
@@ -152,35 +129,25 @@ final class BanControllerTest implements UiSession.DeliveryGateway, ControllerCo
     }
 
     @Test
-    void serversFromBeforeTheHandshakeGetTheChatCommandFirst() {
+    void serversWithoutBanRollbackGetTheChatCommandFirst() {
         mode = BanTransport.Rollback.CHAT;
         session.open();
         session.handle(form("ban.submit", "reason", "1d", true));
+        assertEquals(2, commands.size());
         assertEquals("/rollback 42", commands.get(0));
         assertTrue(commands.get(1).startsWith("take_ban_data "));
         assertFalse(commands.get(1).contains("rollback"));
     }
 
     @Test
-    void aServerThatCannotRollBackGetsNeitherTheOptionNorTheRequest() {
-        mode = BanTransport.Rollback.NONE;
-        assertFalse(transport.offersRollback());
-        var model = BanModel.open(target, "reason1", transport.offersRollback());
-        var trees = new ArrayList<String>();
-        var gateway = new UiSession.DeliveryGateway() {
-            @Override public void show(String player, long token, UiBuilder.NodeBuilder<?> tree) {
-                trees.add(text(tree));
-            }
-            @Override public void update(String player, long token, String id, UiBuilder.NodeBuilder<?> tree) {}
-            @Override public void hide(String player) {}
-        };
-        var hidden = UiSession.start(controller, model, this, gateway, LocalizerResolver.IDENTITY);
-        hidden.open();
-        assertFalse(trees.get(0).contains("ban.rollback"));
-        // A stale or forged form value cannot ask for it either.
-        hidden.handle(form("ban.submit", "reason", "1d", true));
-        assertEquals(1, commands.size());
-        assertFalse(commands.get(0).contains("rollback"));
+    void noRollbackWasAskedForSoNoneIsSent() {
+        for (var server : BanTransport.Rollback.values()) {
+            commands.clear();
+            mode = server;
+            transport.submit(target, new Draft("reason", "1d", false));
+            assertEquals(1, commands.size(), server.name());
+            assertFalse(commands.get(0).contains("rollback"), server.name());
+        }
     }
 
     @Test

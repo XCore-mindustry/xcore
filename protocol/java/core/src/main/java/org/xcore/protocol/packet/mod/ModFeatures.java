@@ -31,8 +31,8 @@ public final class ModFeatures {
     public static final String TOLERANT_READERS = "tolerant-readers";
     /**
      * Server only: {@code take_ban_data} honours {@code "rollback": true} and rolls the target back after the ban
-     * succeeds. A server that announced features without it cannot roll back, so the client does not offer it; only a
-     * server that announced nothing gets the legacy {@code /rollback} chat command.
+     * succeeds. Without it the client sends TileLogger's legacy {@code /rollback} chat command: the server may still
+     * run a TileLogger that has the command but no rollback provider.
      */
     public static final String BAN_ROLLBACK = "ban-rollback";
 

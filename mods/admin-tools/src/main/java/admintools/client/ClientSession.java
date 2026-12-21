@@ -143,13 +143,9 @@ public final class ClientSession {
         if (active() && features == null) features = ModFeatures.decode(announced);
     }
 
-    /** Whether the admin plugin announced its features at all. Releases before {@link ModFeatures} never do. */
-    public boolean announcedFeatures() {
-        return active() && features != null;
-    }
-
+    /** Whether the admin plugin announced {@code feature}. Releases before {@link ModFeatures} announce nothing. */
     public boolean supports(String feature) {
-        return announcedFeatures() && features.contains(feature);
+        return active() && features != null && features.contains(feature);
     }
 
     public boolean trusted() {

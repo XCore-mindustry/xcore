@@ -5,6 +5,7 @@ import admintools.ban.BanTransport;
 import admintools.UIController;
 import admintools.history.HistoryEntry;
 import admintools.history.HistoryPage;
+import admintools.history.HistoryRow;
 import admintools.history.HistoryWire;
 import admintools.input.FreeCamController;
 import admintools.ui.components.ToastManager;
@@ -206,7 +207,8 @@ public class DevHarness {
         var entries = new HistoryEntry[12];
         for (int i = 0; i < entries.length; i++) {
             var entry = entries[i] = new HistoryEntry();
-            entry.name = players[i % 3] + (i % 3 == 2 ? "" : " [[gray]#[[white]" + (100 + i % 3));
+            entry.name = players[i % 3];
+            entry.pid = i % 3 == 2 ? HistoryRow.NO_PID : 100 + i % 3;
             entry.action = actions[i % 3];
             entry.action_kind = kinds[i % 3];
             entry.block = 1 + i % 4;

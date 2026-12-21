@@ -20,7 +20,7 @@ import java.util.function.Supplier;
 /**
  * Only the original target can be submitted.
  *
- * @param rollback how the current server rolls a banned player back, read when the form opens and when it is sent
+ * @param rollback how the current server rolls a banned player back, read when the form is sent
  */
 public record BanTransport(BooleanSupplier connected, BiConsumer<String, String> packet, Consumer<String> chat,
                            Supplier<Rollback> rollback) {
@@ -33,16 +33,14 @@ public record BanTransport(BooleanSupplier connected, BiConsumer<String, String>
          */
         PACKET,
         /**
-         * Servers from before the feature handshake: TileLogger's {@code /rollback <pid>} in chat. The command looks
-         * the player up by name first, so a nickname that is that number wins.
+         * Any other server: TileLogger's {@code /rollback <pid>} in chat, before the ban. The command looks the player
+         * up by name first, so a nickname that is that number wins. An XCore that does not announce
+         * {@code ban-rollback} may still run a TileLogger with the command, so the form keeps offering it.
          */
-        CHAT,
-        /** The server announced its features and cannot roll back. */
-        NONE;
+        CHAT;
 
         public static Rollback of(ClientSession session) {
-            if (session.supports(ModFeatures.BAN_ROLLBACK)) return PACKET;
-            return session.announcedFeatures() ? NONE : CHAT;
+            return session.supports(ModFeatures.BAN_ROLLBACK) ? PACKET : CHAT;
         }
     }
 
@@ -106,13 +104,9 @@ public record BanTransport(BooleanSupplier connected, BiConsumer<String, String>
 
     void submit(Target target, Draft draft) {
         if (!connected.getAsBoolean()) return;
-        var mode = draft.rollback() ? rollback.get() : Rollback.NONE;
-        String payload = encode(target, draft.reason(), draft.duration(), mode == Rollback.PACKET);
-        if (mode == Rollback.CHAT) chat.accept("/rollback " + target.pid());
+        var mode = rollback.get();
+        String payload = encode(target, draft.reason(), draft.duration(), draft.rollback() && mode == Rollback.PACKET);
+        if (draft.rollback() && mode == Rollback.CHAT) chat.accept("/rollback " + target.pid());
         if (connected.getAsBoolean()) packet.accept("take_ban_data", payload);
-    }
-
-    boolean offersRollback() {
-        return rollback.get() != Rollback.NONE;
     }
 }

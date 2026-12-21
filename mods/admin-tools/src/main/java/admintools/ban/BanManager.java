@@ -38,7 +38,7 @@ public final class BanManager implements ClientSession.Part {
     private void open(Target target) {
         Function<String, String> reason = id -> Core.bundle.get("admintools.ban.reason." + id);
         var controller = new BanController(transport, reason, LocalModal::screen);
-        var initial = BanModel.open(target, reason.apply("1"), transport.offersRollback());
+        var initial = BanModel.open(target, reason.apply("1"));
         active = new LocalModal<>(controller, initial, BanController.Cancel.INSTANCE, () -> {
             active = null;
             Target next = queue.finish(target);
@@ -53,10 +53,10 @@ public final class BanManager implements ClientSession.Part {
         var duration = (TextField) gateway.find("ban.duration");
         var rollback = (CheckBox) gateway.find("ban.rollback");
         Runnable edit = () -> gateway.session().dispatch(new BanController.Edit(
-                new Draft(reason.getText(), duration.getText(), rollback != null && rollback.isChecked())));
+                new Draft(reason.getText(), duration.getText(), rollback.isChecked())));
         reason.changed(edit);
         duration.changed(edit);
-        if (rollback != null) rollback.changed(edit);
+        rollback.changed(edit);
     }
 
     @Override

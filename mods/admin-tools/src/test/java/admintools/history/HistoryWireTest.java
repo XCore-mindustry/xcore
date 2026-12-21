@@ -28,6 +28,6 @@ class HistoryWireTest {
         var page = HistoryWire.read(HistoryPage.class,
                 "{\"version\":2,\"later\":{\"a\":[1]},\"entries\":[{\"name\":\"Builder 7\",\"pid\":482,\"extra\":1}]}");
         assertEquals(482, page.entries[0].pid);
-        assertEquals(HistoryRow.NO_PID, HistoryWire.read(HistoryEntry.class, "{\"name\":\"x\"}").pid);
+        assertNull(HistoryWire.read(HistoryEntry.class, "{\"name\":\"x\"}").pid, "an older server sends no pid");
     }
 }

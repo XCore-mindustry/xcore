@@ -223,34 +223,39 @@ final class HistoryControllerTest implements UiSession.DeliveryGateway, Controll
         assertNull(HistoryRow.actionKey(entry), "old packets have no kind, so 0 is not a baseline");
     }
 
+    private static HistoryRow author(long id, String name, Integer pid, boolean legacy) {
+        var entry = new HistoryEntry();
+        entry.sequence = id;
+        entry.name = name;
+        entry.pid = pid;
+        entry.legacy = legacy;
+        return HistoryRow.of(entry, "block", "#", "");
+    }
+
     @Test
     void theSelectedRowCopiesItsAuthorsPidOnlyWhenKnown() {
-        var known = new HistoryEntry();
-        known.sequence = 1;
-        known.name = "Alpha #7";
-        known.pid = 42;
-        var unknown = new HistoryEntry();
-        unknown.sequence = 2;
-        // An older server: its id suffix is shown as part of the name and never parsed back out.
-        unknown.name = "Beta [[gray]#[[white]9";
-        var legacy = new HistoryEntry();
-        legacy.sequence = 3;
-        legacy.name = "Gamma";
-        legacy.pid = 5;
-        legacy.legacy = true;
-        var session = open(data(1, false, HistoryRow.of(known, "block", "#", ""), HistoryRow.of(unknown, "block", "#", ""),
-                HistoryRow.of(legacy, "block", "#", "")));
-        assertEquals("Alpha #7 #42", HistoryRow.of(known, "block", "#", "").player());
-        assertEquals("Beta #9", HistoryRow.of(unknown, "block", "#", "").player());
+        var rows = new HistoryRow[]{
+                author(1, "Alpha #7", 42, false),
+                // Without the field the server is older and ends every name with "#id", or "#?" when unknown.
+                author(2, "Beta [[gray]#[[white]9", null, false),
+                author(3, "Fake #482 [[gray]#[[white]?", null, false),
+                // With the field the name is the bare nickname, so its number is never read as an id.
+                author(4, "Fake #482", HistoryRow.NO_PID, false),
+                // A row from a read-only archive keeps the id the server sent.
+                author(5, "Gamma", 5, true),
+                author(6, "x".repeat(125) + " #4", null, false)};
+        assertEquals("Alpha #7 #42", rows[0].player());
+        assertEquals("Beta #9", rows[1].player());
+        assertEquals("Fake #482", rows[3].player());
+        assertEquals("Gamma #5", rows[4].player());
+        var session = open(data(1, false, rows));
 
         session.handle(new MenuResult("history.copy"));
         assertTrue(copied.isEmpty(), "nothing is selected yet");
-        session.handle(new MenuResult("history.select.1"));
-        session.handle(new MenuResult("history.copy"));
-        session.handle(new MenuResult("history.select.2"));
-        session.handle(new MenuResult("history.copy"));
-        session.handle(new MenuResult("history.select.3"));
-        session.handle(new MenuResult("history.copy"));
-        assertEquals(List.of(42), copied);
+        for (int id = 1; id <= rows.length; id++) {
+            session.handle(new MenuResult("history.select." + id));
+            session.handle(new MenuResult("history.copy"));
+        }
+        assertEquals(List.of(42, 9, 5), copied);
     }
 }

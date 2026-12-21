@@ -16,6 +16,9 @@ public class HistoryEntry {
     public int rotation;
     public int config_type;
     public String config;
-    /** The author's player id. Only servers that saw {@code tolerant-readers} send it; others leave it unknown. */
-    public int pid = HistoryRow.NO_PID;
+    /**
+     * The author's player id, {@link HistoryRow#NO_PID} when the server does not know it. Null when the server sent no
+     * such field: a TileLogger from before it, which ends the name with the id instead.
+     */
+    public Integer pid;
 }
