@@ -17,25 +17,26 @@ import java.util.List;
  * @param blockedPage   the page of {@code blocked} on screen, from 1
  * @param to            whom the new message is for, as typed
  * @param text          what has been typed and not sent
+ * @param sending       a message is on its way, and another waits until it is known what came of it
  * @param confirmDelete the next press on delete deletes
  * @param feedback      what the last action came to; {@code null} for nothing to say
  * @param success       whether {@code feedback} is good news
  */
 @With
 record MessagesModel(View view, InboxPage inbox, @Nullable PrivateMessage opened, List<PlayerData> blocked,
-                     int blockedPage, String to, String text, boolean confirmDelete,
+                     int blockedPage, String to, String text, boolean sending, boolean confirmDelete,
                      @Nullable String feedback, boolean success) {
 
     enum View {INBOX, BLOCKED, MESSAGE, COMPOSE}
 
     static MessagesModel of(InboxPage inbox) {
-        return new MessagesModel(View.INBOX, inbox, null, List.of(), 1, "", "", false, null, false);
+        return new MessagesModel(View.INBOX, inbox, null, List.of(), 1, "", "", false, false, null, false);
     }
 
     /** {@code view} with nothing left over from the one before: no answer, no draft, no question. */
     MessagesModel open(View view) {
         return new MessagesModel(view, inbox, view == View.MESSAGE ? opened : null, blocked, blockedPage, "", "",
-                false, null, false);
+                sending, false, null, false);
     }
 
     MessagesModel answer(@Nullable String feedback, boolean success) {

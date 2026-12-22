@@ -6,6 +6,7 @@ import org.bson.types.ObjectId;
 import org.xcore.plugin.model.PlayerData;
 import org.xcore.plugin.model.PrivateMessage;
 import org.xcore.plugin.service.PrivateMessageService;
+import org.xcore.plugin.service.PrivateMessageService.InboxPage;
 import org.xcore.plugin.session.Session;
 import org.xcore.plugin.ui.menu.messages.MessagesModel.View;
 import org.xcore.ui.VNode;
@@ -33,7 +34,7 @@ import static org.xcore.plugin.ui.kit.Texts.t;
 @RequiredArgsConstructor
 final class MessagesUiController implements UiController<MessagesModel, MessagesUiController.MessagesEvent> {
 
-    /** The key of every storage round trip: a newer one supersedes the one before. */
+    /** The key of every storage round trip but a sent message: a newer one supersedes the one before. */
     private static final String LOAD = "load";
 
     private final MessageMenu menu;
@@ -67,15 +68,16 @@ final class MessagesUiController implements UiController<MessagesModel, Messages
             case MessagesEvent.BlockedPage(int page) -> UpdateResult.rerender(model.withBlockedPage(page).answer(null, false));
             case MessagesEvent.Read(ObjectId id) -> read(model, id);
             case MessagesEvent.Reply(String text) -> model.opened() == null ? UpdateResult.of(model)
-                    : load(model.withText(text), () -> messages.send(session, model.opened().fromPid, text),
-                    sent -> now -> sent(now, sent));
+                    : send(model.withText(text), () -> messages.send(session, model.opened().fromPid, text));
             case MessagesEvent.Delete(String text) -> delete(model, text);
             case MessagesEvent.ToggleBlock(String text) -> toggleBlock(model, text);
             case MessagesEvent.Unblock(int pid) -> load(model, () -> messages.unblock(session, pid)
                             .thenCompose(ignored -> messages.listBlocked(session)),
                     players -> now -> now.withBlocked(players).withBlockedPage(Math.min(now.blockedPage(), view.pages(players))));
             case MessagesEvent.Compose() -> UpdateResult.rerender(model.open(View.COMPOSE)
-                    .withTo(session.lastPrivateTargetPid == null ? "" : "#" + session.lastPrivateTargetPid));
+                    .withTo(session.lastPrivateTargetPid == null ? "" : "#" + session.lastPrivateTargetPid))
+                    // What was still loading must not take the place of the new message.
+                    .effect(LOAD, dialog -> { });
             case MessagesEvent.Address(int pid, String text) ->
                     UpdateResult.rerender(model.withTo("#" + pid).withText(text).answer(null, false));
             case MessagesEvent.Send(String to, String text) -> send(model.withTo(to).withText(text));
@@ -88,14 +90,20 @@ final class MessagesUiController implements UiController<MessagesModel, Messages
                 inbox -> now -> now.withInbox(inbox).open(View.INBOX));
     }
 
+    /** A message and, when opening it marked it read, the inbox as it is since. */
+    private record Opened(PrivateMessage message, InboxPage inbox) {}
+
     /** Opens a message, which marks it read. */
     private UpdateResult<MessagesModel> read(MessagesModel model, ObjectId id) {
         String uuid = session.data.uuid;
         return load(model, () -> messages.getMessage(id, uuid).thenCompose(message ->
-                        message == null || message.readAt > 0 ? CompletableFuture.completedFuture(message)
-                                : messages.markRead(message, uuid)),
-                message -> now -> message == null ? now.answer(t(session, "error-private-message-not-found"), false)
-                        : now.withOpened(message).open(View.MESSAGE));
+                        message == null || message.readAt > 0
+                                ? CompletableFuture.completedFuture(new Opened(message, model.inbox()))
+                                : messages.markRead(message, uuid).thenCompose(read ->
+                                messages.inbox(uuid, model.inbox().page()).thenApply(inbox -> new Opened(read, inbox)))),
+                opened -> now -> opened.message() == null
+                        ? now.answer(t(session, "error-private-message-not-found"), false)
+                        : now.withInbox(opened.inbox()).withOpened(opened.message()).open(View.MESSAGE));
     }
 
     private UpdateResult<MessagesModel> delete(MessagesModel model, String text) {
@@ -106,8 +114,10 @@ final class MessagesUiController implements UiController<MessagesModel, Messages
         }
         String uuid = session.data.uuid;
         return load(model, () -> messages.softDelete(message.id, uuid)
-                        .thenCompose(ignored -> messages.inbox(uuid, model.inbox().page())),
-                inbox -> now -> now.withInbox(inbox).open(View.INBOX).answer(t(session, "private-message-deleted"), true));
+                        .thenCompose(deleted -> deleted ? messages.inbox(uuid, model.inbox().page())
+                                : CompletableFuture.<InboxPage>completedFuture(null)),
+                inbox -> now -> inbox == null ? failed(now)
+                        : now.withInbox(inbox).open(View.INBOX).answer(t(session, "private-message-deleted"), true));
     }
 
     private UpdateResult<MessagesModel> toggleBlock(MessagesModel model, String text) {
@@ -120,9 +130,15 @@ final class MessagesUiController implements UiController<MessagesModel, Messages
 
     private UpdateResult<MessagesModel> send(MessagesModel model) {
         Integer pid = messages.parseMenuPid(model.to());
-        return load(model, () -> pid != null ? messages.send(session, pid, model.text())
-                        : messages.sendByTarget(session, model.to().trim(), model.text()),
-                sent -> now -> sent(now, sent));
+        return send(model, () -> pid != null ? messages.send(session, pid, model.text())
+                : messages.sendByTarget(session, model.to().trim(), model.text()));
+    }
+
+    /** One message at a time, and what came of it is said wherever the player is in the dialog by then. */
+    private UpdateResult<MessagesModel> send(MessagesModel model, Supplier<? extends CompletionStage<Boolean>> work) {
+        if (model.sending()) return UpdateResult.of(model);
+        return UpdateResult.of(model.withSending(true)).effect((Dispatcher<MessagesEvent> dialog) ->
+                await(dialog, work, sent -> now -> sent(now.withSending(false), sent), now -> failed(now.withSending(false))));
     }
 
     /** A message that went out leaves the field empty for the next; one that did not keeps what was typed. */
@@ -134,12 +150,19 @@ final class MessagesUiController implements UiController<MessagesModel, Messages
         return model.answer(t(session, "private-message-refused"), false);
     }
 
+    private MessagesModel failed(MessagesModel model) {
+        return model.answer(t(session, "error-processing-request"), false);
+    }
+
     private <T> UpdateResult<MessagesModel> load(MessagesModel model, Supplier<? extends CompletionStage<T>> work,
                                                  Function<T, UnaryOperator<MessagesModel>> then) {
-        return UpdateResult.of(model).effect(LOAD, (Dispatcher<MessagesEvent> dialog) -> menu.await(session, work.get(),
-                value -> dialog.dispatch(new MessagesEvent.Answered(then.apply(value))),
-                () -> dialog.dispatch(new MessagesEvent.Answered(now ->
-                        now.answer(t(session, "error-processing-request"), false)))));
+        return UpdateResult.of(model).effect(LOAD, (Dispatcher<MessagesEvent> dialog) -> await(dialog, work, then, this::failed));
+    }
+
+    private <T> void await(Dispatcher<MessagesEvent> dialog, Supplier<? extends CompletionStage<T>> work,
+                           Function<T, UnaryOperator<MessagesModel>> then, UnaryOperator<MessagesModel> failed) {
+        menu.await(session, work.get(), value -> dialog.dispatch(new MessagesEvent.Answered(then.apply(value))),
+                () -> dialog.dispatch(new MessagesEvent.Answered(failed)));
     }
 
     private static final ActionRouter<MessagesEvent> ACTIONS = ActionRouter.<MessagesEvent>create()

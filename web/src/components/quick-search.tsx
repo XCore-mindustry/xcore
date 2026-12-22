@@ -119,7 +119,7 @@ export function QuickSearch({ lang }: { lang: Locale }) {
 
   return (
     <>
-      <button type="button" className="cx-find" aria-haspopup="dialog" onClick={() => dialog.current?.showModal()}>
+      <button type="button" className="cx-find" aria-label={u.quickOpen} aria-haspopup="dialog" onClick={() => dialog.current?.showModal()}>
         <Glyph c={glyph.zoom} />
         <span className="cx-find-label">{u.quickOpen}</span>
         <kbd aria-hidden>/</kbd>

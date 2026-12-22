@@ -28,6 +28,14 @@ describe("match days", () => {
     ]);
   });
 
+  test("a day is named once, though matches come by their start and overlap at midnight", () => {
+    const at = ["2026-12-22T00:10:00Z", "2026-12-21T23:59:00Z", "2026-12-22T00:05:00Z"];
+    expect(groupByDay(at, (value) => value)).toEqual([
+      { day: "2026-12-22", items: [at[0]!, at[2]!] },
+      { day: "2026-12-21", items: [at[1]!] },
+    ]);
+  });
+
   test("a missing time is a dash", () => {
     expect(formatTime(null, "en")).toBe("—");
     expect(formatTime("nonsense", "en")).toBe("—");

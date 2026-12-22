@@ -13,7 +13,7 @@ enum Destination {
     SERVERS(Section.PLAY, Iconc.host, "servers", "main-menu-servers"),
     MAPS(Section.PLAY, Iconc.map, "maps", "map-maps"),
     PLAYERS(Section.PLAY, Iconc.players, "players", "player-menu-players"),
-    EVENTS(Section.PLAY, Iconc.play, "events", "event-events"),
+    EVENTS(Section.PLAY, Iconc.play, "event", "event-events"),
     PVP_GUIDE(Section.PLAY, Iconc.modePvp, "pvp", "pvp-guide-menu-button"),
     TOP(Section.RATING, Iconc.chartBar, "top", "main-menu-top"),
     SEASON(Section.RATING, Iconc.star, "season", "season-menu-title"),

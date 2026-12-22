@@ -108,7 +108,7 @@ public class MainMenu {
     }
 
     private boolean offered(Destination destination) {
-        return !cloud.isCommandDisabled(destination.command) && switch (destination) {
+        return !cloud.isClientCommandDisabled(destination.command) && switch (destination) {
             case EVENTS -> "event".equals(config.server.name);
             case PVP_GUIDE -> pvpGuide.hostsMode();
             default -> true;

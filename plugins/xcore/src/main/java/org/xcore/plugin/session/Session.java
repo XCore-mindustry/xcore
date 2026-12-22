@@ -207,10 +207,11 @@ public class Session {
     /**
      * Reopens the menu the current one was reached from; {@code null} when there is none. The
      * client may not say that the player left the menus, so without a press for a while they
-     * count as left, and a menu a command then opens is on its own.
+     * count as left, and a menu a command then opens is on its own, whatever is pressed in it.
      */
     public Runnable home() {
-        return clock.getAsLong() - lastUiPressAt < UNREPORTED_MENU_TIMEOUT_MILLIS ? home : null;
+        if (clock.getAsLong() - lastUiPressAt >= UNREPORTED_MENU_TIMEOUT_MILLIS) home = null;
+        return home;
     }
 
     /**

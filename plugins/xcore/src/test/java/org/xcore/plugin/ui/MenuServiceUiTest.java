@@ -126,6 +126,10 @@ class MenuServiceUiTest {
         menuService.openFrom(session, () -> { }, () -> { });
         assertThat(session.home()).isNotNull();
         now.addAndGet(Session.UNREPORTED_MENU_TIMEOUT_MILLIS);
+
+        // A press in the menu a command opened since does not bring it back.
+        menuService.openUi(session, new StaticController(), "model", true);
+        press("action:any");
         assertThat(session.home()).isNull();
     }
 

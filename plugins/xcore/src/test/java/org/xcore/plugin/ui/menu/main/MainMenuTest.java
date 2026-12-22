@@ -56,7 +56,7 @@ class MainMenuTest {
 
         fixture.config.server.name = "event";
         when(fixture.guide.hostsMode()).thenReturn(true);
-        when(fixture.cloud.isCommandDisabled("season")).thenReturn(true);
+        when(fixture.cloud.isClientCommandDisabled("season")).thenReturn(true);
         fixture.build().open(session);
         assertThat(model().destinations()).contains(Destination.EVENTS, Destination.PVP_GUIDE)
                 .doesNotContain(Destination.SEASON);

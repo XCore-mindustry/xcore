@@ -36,15 +36,15 @@ export function formatDay(day: string, lang: Locale, now = Date.now()): { near: 
   return { near: near.charAt(0).toLocaleUpperCase(lang) + near.slice(1), date };
 }
 
-/** Consecutive items that fall on the same UTC day, in the order given. Items without a date form their own group. */
+/** Items under their UTC day, both in the order they first come. Items without a date form their own group. */
 export function groupByDay<T>(items: readonly T[], when: (item: T) => string | null): { day: string | null; items: T[] }[] {
-  const groups: { day: string | null; items: T[] }[] = [];
+  const groups = new Map<string | null, T[]>();
   for (const item of items) {
     const value = when(item);
     const day = value && !Number.isNaN(Date.parse(value)) ? new Date(value).toISOString().slice(0, 10) : null;
-    const last = groups.at(-1);
-    if (last && last.day === day) last.items.push(item);
-    else groups.push({ day, items: [item] });
+    const group = groups.get(day);
+    if (group) group.push(item);
+    else groups.set(day, [item]);
   }
-  return groups;
+  return Array.from(groups, ([day, items]) => ({ day, items }));
 }

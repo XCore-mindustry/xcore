@@ -83,6 +83,62 @@ class MessageMenuTest {
     }
 
     @Test
+    void theUnreadCountIsTakenAfterTheMessageIsMarkedRead() {
+        var marking = new CompletableFuture<PrivateMessage>();
+        when(service.markRead(message, "viewer")).thenReturn(marking);
+        menu.inbox(session);
+        press("action:read:" + message.id.toHexString());
+
+        inbox(1, new InboxPage(1, 1, 0, List.of(message)));
+        marking.complete(message);
+        assertThat(model().view()).isEqualTo(View.MESSAGE);
+        assertThat(model().inbox().unread()).isZero();
+    }
+
+    @Test
+    void aMessageStillLoadingDoesNotReplaceTheNewOne() {
+        var pending = new CompletableFuture<PrivateMessage>();
+        when(service.getMessage(message.id, "viewer")).thenReturn(pending);
+        menu.inbox(session);
+        press("action:read:" + message.id.toHexString());
+        press("action:compose");
+        pending.complete(message);
+        assertThat(model().view()).isEqualTo(View.COMPOSE);
+    }
+
+    @Test
+    void aSecondPressOnSendWaitsForTheFirstAndTheAnswerIsNotLost() {
+        menu.inbox(session);
+        press("action:read:" + message.id.toHexString());
+        var pending = new CompletableFuture<Boolean>();
+        when(service.send(session, 42, "hi")).thenReturn(pending);
+        press("action:reply", Map.of("field_text", "hi"));
+        press("action:reply", Map.of("field_text", "hi"));
+        verify(service).send(session, 42, "hi");
+
+        // Neither does moving on, nor a load that fails meanwhile.
+        when(service.listBlocked(session)).thenReturn(CompletableFuture.failedFuture(new IllegalStateException("storage failed")));
+        press("action:blocked");
+        assertThat(model().sending()).isTrue();
+        pending.complete(true);
+        assertThat(model().sending()).isFalse();
+        assertThat(model().success()).isTrue();
+        assertThat(texts()).contains("Message sent");
+    }
+
+    @Test
+    void aMessageThatWasNotDeletedIsNotSaidToBe() {
+        menu.inbox(session);
+        press("action:read:" + message.id.toHexString());
+        when(service.softDelete(message.id, "viewer")).thenReturn(completedFuture(false));
+        press("action:delete");
+        press("action:delete");
+        assertThat(model().view()).isEqualTo(View.MESSAGE);
+        assertThat(model().success()).isFalse();
+        assertThat(texts()).doesNotContain("Message deleted");
+    }
+
+    @Test
     void aMessageGoneMeanwhileIsSaidToBe() {
         when(service.getMessage(message.id, "viewer")).thenReturn(completedFuture(null));
         menu.inbox(session);
@@ -111,6 +167,7 @@ class MessageMenuTest {
 
     @Test
     void deleteAsksOnceKeepsTheDraftAndReturnsToThePageItCameFrom() {
+        message.readAt = 1;
         inbox(1, new InboxPage(2, 2, 1, List.of(message)));
         menu.inbox(session);
         press("action:read:" + message.id.toHexString());
