@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [5.18.0] - 2026-12-22
+
 ### Changed
 - `/main` leads to every menu of the server, with a line on what each is for and how many messages and friend requests are new. A place whose command is disabled on the server is not listed. A menu opened from it has a "Main menu" button above it.
 - `/information` is a page of the main menu and says what each link is.
