@@ -6,9 +6,42 @@
 # General & Help
 # ==============================================================================
 commands-main-description = Ouvre le menu principal interactif.
-menu-main-title = [orange]{ -xcore } — Menu principal
-menu-main-content = Menu principal du serveur
-help-menu = Menu d'aide
+main-menu-title = Menu principal
+main-menu-online = { $online } en ligne
+main-menu-new = nouveau : { $count }
+main-menu-section-play = Jouer
+main-menu-section-rating = Classement
+main-menu-section-you = Vous
+main-menu-section-help = Aide
+main-menu-servers = Serveurs
+main-menu-servers-hint = Jouer sur un autre serveur
+main-menu-maps-hint = Voir, noter et voter
+main-menu-players-hint = Qui est ici en ce moment
+main-menu-events-hint = En cours et à venir
+main-menu-pvp-guide-hint = Règles, équipes et ligues
+main-menu-top = Tableau des scores
+main-menu-top-hint = Les meilleurs et vous
+main-menu-season-hint = Votre ligue et les prix
+main-menu-profile = Profil
+main-menu-profile-hint = Statistiques et matchs
+main-menu-friends = Amis
+main-menu-friends-hint = Où ils jouent
+main-menu-messages = Messages
+main-menu-messages-hint = Lire, répondre, écrire
+main-menu-settings-hint = Nom, chat et langue
+main-menu-commands = Commandes
+main-menu-commands-hint = Que taper dans le chat
+main-menu-discord-hint = Lier votre compte
+main-menu-about = À propos du serveur
+main-menu-about-hint = Version et liens
+main-menu-community = Communauté
+main-menu-project = Projet
+main-menu-site-link = Joueurs et matchs
+main-menu-discord-link = Parler avec les joueurs
+main-menu-discord-red-vs-blue-link = Le serveur Discord
+main-menu-github-link = Code source
+main-menu-weblate-link = Aider à traduire XCore
+main-menu-donatello-link = Soutenir les serveurs
 commands-help-description = Ouvre le menu d'aide interactif.
 help-no-arg-description = Aucune description.
 help-no-description = Aucune description pour cette commande.
@@ -88,9 +121,7 @@ commands-events-page-description = Numéro de page.
 # General & Help (continued)
 # ==============================================================================
 commands-information-description = Affiche des informations sur le serveur.
-commands-info = Informations
-commands-info-title = [orange]{ -xcore } — Nom du serveur : [orange]{ $server-name }
-commands-info-text =
+main-menu-about-text =
     [accent]XCore[white] est un serveur [cyan]gratuit[white] pour jouer à [accent]Mindustry[white].
     { "" }
     Version de XCore — [accent]{ $version }[white]
@@ -170,37 +201,29 @@ private-message-block-already = [lightgray]Les messages privés de [white]{ $tar
 private-message-unblock-success = [accent]Les messages privés de [white]{ $target } [gray]#{ $pid }[accent] ne sont plus bloqués.
 private-message-unblock-missing = [lightgray][white]{ $target } [gray]#{ $pid }[lightgray] n'est pas bloqué.
 private-message-menu-title = [orange]{ -xcore } — Messages privés
-private-message-menu-content =
-    [white]Page [green]{ $page }[] sur [green]{ $total }[]
-    [white]Non lus : [accent]{ $unread }[]
 private-message-menu-empty = [lightgray]Votre boîte de réception est vide.
-private-message-menu-entry-unread = [accent]Non lu[][white] { $author }[gray] #{ $pid }[][lightgray] ({ $time }):[white] { $message }
-private-message-menu-entry-read = [gray]Lu[][white] { $author }[gray] #{ $pid }[][lightgray] ({ $time }):[white] { $message }
-private-message-details-title = [orange]{ -xcore } — Message
-private-message-details-content =
-    [white]De : [accent]{ $author } [gray]#{ $pid }[]
-    [white]Heure : [accent]{ $time }[]
-    [white]Statut : [accent]{ $status }[]
-    { "" }
-    [white]{ $message }
-private-message-status-unread = non lu
-private-message-status-read = lu
-private-message-blocked-title = [orange]{ -xcore } — Joueurs bloqués
-private-message-blocked-content =
-    [white]Page [green]{ $page }[] sur [green]{ $total }[]
-    [white]Bloqués : [accent]{ $count }[]
 private-message-blocked-empty = [lightgray]Vous n'avez bloqué aucun joueur.
-private-message-blocked-entry = [white]{ $target } [gray]#{ $pid }[]
-private-message-compose = Nouveau message
+private-message-inbox = Reçus
+private-message-write = Écrire
+private-message-unread = Non lus : { $count }
+private-message-no-unread = Aucun message non lu
+private-message-to = À
+private-message-to-hint = #123 ou @username
+private-message-text-hint = Votre message
+private-message-send = Envoyer
+private-message-here = Joueurs sur ce serveur
+private-message-delete = Supprimer
+private-message-delete-confirm = Appuyez encore
+private-message-deleted = Message supprimé
+private-message-sent-short = Message envoyé
+private-message-refused = Cela n'a pas marché. La raison est dans le chat.
+private-message-unblock-short = Débloquer
+private-message-blocked-hint = Ces joueurs ne peuvent pas vous écrire. Appuyez sur un joueur pour le débloquer.
 private-message-blocked = Bloqués
 private-message-block = Bloquer l'expéditeur
 private-message-unblock = Débloquer l'expéditeur
 private-message-reply-title = Répondre
-private-message-reply-message = Saisissez un message pour [accent]#{ $pid }[]
-private-message-compose-target-title = Nouveau message
-private-message-compose-target-message = Saisissez l'ID du joueur au format [accent]#123[]
 private-message-compose-body-title = Texte du message
-private-message-compose-body-message = Saisissez un message privé pour [accent]{ $pid }[]
 # ==============================================================================
 # Authentication & Admin Access
 # ==============================================================================
@@ -987,7 +1010,6 @@ error-internal = [scarlet]Erreur interne.
 error-processing-request = [scarlet]Une erreur s'est produite lors du traitement de la requête.
 error-no-access = [scarlet]⚠ Pas d'accès.
 error-nickname-too-long = [scarlet]⚠ Pseudo trop long. { $max } caractères visibles au maximum.
-error-private-message-invalid-pid = [scarlet]⚠ PID de message privé invalide. Format : [lightgray]#123[].
 error-private-message-self = [scarlet]⚠ Vous ne pouvez pas vous envoyer un message privé.
 error-private-message-empty = [scarlet]⚠ Le message ne peut pas être vide.
 error-private-message-too-long = [scarlet]⚠ Message trop long. { $max } caractères au maximum.

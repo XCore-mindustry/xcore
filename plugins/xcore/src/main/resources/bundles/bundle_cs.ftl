@@ -6,9 +6,42 @@
 # General & Help
 # ==============================================================================
 commands-main-description = Otevře interaktivní hlavní menu.
-menu-main-title = [orange]{ -xcore } — Hlavní menu
-menu-main-content = Hlavní menu serveru
-help-menu = Menu nápovědy
+main-menu-title = Hlavní menu
+main-menu-online = { $online } online
+main-menu-new = nové: { $count }
+main-menu-section-play = Hrát
+main-menu-section-rating = Hodnocení
+main-menu-section-you = Ty
+main-menu-section-help = Nápověda
+main-menu-servers = Servery
+main-menu-servers-hint = Hrát na jiném serveru
+main-menu-maps-hint = Prohlížet, hodnotit, volit
+main-menu-players-hint = Kdo je právě tady
+main-menu-events-hint = Probíhající a chystané
+main-menu-pvp-guide-hint = Pravidla, týmy a ligy
+main-menu-top = Žebříček
+main-menu-top-hint = Nejlepší a tvoje místo
+main-menu-season-hint = Tvoje liga a ceny
+main-menu-profile = Profil
+main-menu-profile-hint = Statistiky a zápasy
+main-menu-friends = Přátelé
+main-menu-friends-hint = Kde právě hrají
+main-menu-messages = Zprávy
+main-menu-messages-hint = Číst, odpovídat, psát
+main-menu-settings-hint = Jméno, chat a jazyk
+main-menu-commands = Příkazy
+main-menu-commands-hint = Co lze psát do chatu
+main-menu-discord-hint = Propojit účet
+main-menu-about = O serveru
+main-menu-about-hint = Verze a odkazy
+main-menu-community = Komunita
+main-menu-project = Projekt
+main-menu-site-link = Hráči, zápasy, žebříčky
+main-menu-discord-link = Chat s hráči a týmem
+main-menu-discord-red-vs-blue-link = Discord server
+main-menu-github-link = Zdrojový kód
+main-menu-weblate-link = Pomoz s překladem XCore
+main-menu-donatello-link = Podpoř servery
 commands-help-description = Otevře interaktivní menu nápovědy.
 help-no-arg-description = Bez popisu.
 help-no-description = Tento příkaz nemá popis.
@@ -88,9 +121,7 @@ commands-events-page-description = Číslo strany.
 # General & Help (continued)
 # ==============================================================================
 commands-information-description = Zobrazí informace o serveru.
-commands-info = Informace
-commands-info-title = [orange]{ -xcore } — Název serveru: [orange]{ $server-name }
-commands-info-text =
+main-menu-about-text =
     [accent]XCore[white] je [cyan]bezplatný[white] server pro hraní [accent]Mindustry[white].
     { "" }
     Verze XCore — [accent]{ $version }[white]
@@ -172,37 +203,29 @@ private-message-block-already = [lightgray]Soukromé zprávy od [white]{ $target
 private-message-unblock-success = [accent]Soukromé zprávy od [white]{ $target } [gray]#{ $pid }[accent] už nejsou blokované.
 private-message-unblock-missing = [lightgray][white]{ $target } [gray]#{ $pid }[lightgray] není blokován.
 private-message-menu-title = [orange]{ -xcore } — Soukromé zprávy
-private-message-menu-content =
-    [white]Strana [green]{ $page }[] z [green]{ $total }[]
-    [white]Nepřečtené: [accent]{ $unread }[]
 private-message-menu-empty = [lightgray]Tvoje schránka je prázdná.
-private-message-menu-entry-unread = [accent]Nepřečtená[][white] { $author }[gray] #{ $pid }[][lightgray] ({ $time }):[white] { $message }
-private-message-menu-entry-read = [gray]Přečtená[][white] { $author }[gray] #{ $pid }[][lightgray] ({ $time }):[white] { $message }
-private-message-details-title = [orange]{ -xcore } — Zpráva
-private-message-details-content =
-    [white]Od: [accent]{ $author } [gray]#{ $pid }[]
-    [white]Čas: [accent]{ $time }[]
-    [white]Stav: [accent]{ $status }[]
-    { "" }
-    [white]{ $message }
-private-message-status-unread = nepřečtená
-private-message-status-read = přečtená
-private-message-blocked-title = [orange]{ -xcore } — Blokovaní hráči
-private-message-blocked-content =
-    [white]Strana [green]{ $page }[] z [green]{ $total }[]
-    [white]Blokováno: [accent]{ $count }[]
 private-message-blocked-empty = [lightgray]Nemáš žádné blokované hráče.
-private-message-blocked-entry = [white]{ $target } [gray]#{ $pid }[]
-private-message-compose = Nová zpráva
+private-message-inbox = Přijaté
+private-message-write = Napsat
+private-message-unread = Nepřečtené: { $count }
+private-message-no-unread = Nic nepřečteného
+private-message-to = Komu
+private-message-to-hint = #123 nebo @username
+private-message-text-hint = Tvoje zpráva
+private-message-send = Odeslat
+private-message-here = Hráči na tomto serveru
+private-message-delete = Smazat
+private-message-delete-confirm = Stiskni znovu
+private-message-deleted = Zpráva smazána
+private-message-sent-short = Zpráva odeslána
+private-message-refused = Nepovedlo se. Důvod je v chatu.
+private-message-unblock-short = Odblokovat
+private-message-blocked-hint = Tito hráči ti nemohou psát. Stisknutím hráče odblokuješ.
 private-message-blocked = Blokovaní
 private-message-block = Blokovat odesílatele
 private-message-unblock = Odblokovat odesílatele
 private-message-reply-title = Odpovědět
-private-message-reply-message = Zadej zprávu pro [accent]#{ $pid }[]
-private-message-compose-target-title = Nová zpráva
-private-message-compose-target-message = Zadej ID hráče ve formátu [accent]#123[]
 private-message-compose-body-title = Text zprávy
-private-message-compose-body-message = Zadej soukromou zprávu pro [accent]{ $pid }[]
 # ==============================================================================
 # Authentication & Admin Access
 # ==============================================================================
@@ -998,7 +1021,6 @@ error-internal = [scarlet]Interní chyba.
 error-processing-request = [scarlet]Při zpracování požadavku došlo k chybě.
 error-no-access = [scarlet]⚠ Bez přístupu.
 error-nickname-too-long = [scarlet]⚠ Jméno je příliš dlouhé. Nejvýše { $max } viditelných znaků.
-error-private-message-invalid-pid = [scarlet]⚠ Neplatné PID soukromé zprávy. Formát: [lightgray]#123[].
 error-private-message-self = [scarlet]⚠ Nemůžeš poslat soukromou zprávu sám sobě.
 error-private-message-empty = [scarlet]⚠ Zpráva nemůže být prázdná.
 error-private-message-too-long = [scarlet]⚠ Zpráva je příliš dlouhá. Nejvýše { $max } znaků.

@@ -6,9 +6,42 @@
 # General & Help
 # ==============================================================================
 commands-main-description = Открыть интерактивное главное меню.
-menu-main-title = [orange]{ -xcore } — Главное меню
-menu-main-content = Главное меню сервера
-help-menu = Меню помощи
+main-menu-title = Главное меню
+main-menu-online = { $online } в сети
+main-menu-new = новых: { $count }
+main-menu-section-play = Играть
+main-menu-section-rating = Рейтинг
+main-menu-section-you = Вы
+main-menu-section-help = Помощь
+main-menu-servers = Серверы
+main-menu-servers-hint = Играть на другом сервере
+main-menu-maps-hint = Смотреть, оценивать, голосовать
+main-menu-players-hint = Кто сейчас здесь
+main-menu-events-hint = Текущие и будущие
+main-menu-pvp-guide-hint = Правила, команды и лиги
+main-menu-top = Таблица лидеров
+main-menu-top-hint = Лучшие и ваше место
+main-menu-season-hint = Ваша лига и призы
+main-menu-profile = Профиль
+main-menu-profile-hint = Статистика и матчи
+main-menu-friends = Друзья
+main-menu-friends-hint = Где они играют
+main-menu-messages = Сообщения
+main-menu-messages-hint = Читать, отвечать, писать
+main-menu-settings-hint = Имя, чат и язык
+main-menu-commands = Команды
+main-menu-commands-hint = Что можно писать в чате
+main-menu-discord-hint = Привязать аккаунт
+main-menu-about = О сервере
+main-menu-about-hint = Версия и ссылки
+main-menu-community = Сообщество
+main-menu-project = Проект
+main-menu-site-link = Игроки, матчи, топы
+main-menu-discord-link = Общение с игроками
+main-menu-discord-red-vs-blue-link = Сервер в Discord
+main-menu-github-link = Исходный код
+main-menu-weblate-link = Помочь с переводом XCore
+main-menu-donatello-link = Поддержать серверы
 commands-help-description = Открыть интерактивное меню помощи.
 help-no-arg-description = Нет описания.
 help-no-description = Описание для этой команды не предоставлено.
@@ -91,9 +124,7 @@ commands-events-page-description = Номер страницы
 # General & Help (continued)
 # ==============================================================================
 commands-information-description = Показать информацию о сервере
-commands-info = Информация
-commands-info-title = [orange]{ -xcore } — Название сервера: [orange]{ $server-name }
-commands-info-text =
+main-menu-about-text =
     [accent]XCore[white] — это [cyan]бесплатный[white] сервер для игры в [accent]Mindustry[white].
     { "" }
     Версия XCore — [accent]{ $version }[white]
@@ -183,38 +214,30 @@ private-message-block-success = [accent]Личные сообщения от [wh
 private-message-block-already = [lightgray]Личные сообщения от [white]{ $target } [gray]#{ $pid }[lightgray] уже заблокированы.
 private-message-unblock-success = [accent]Личные сообщения от [white]{ $target } [gray]#{ $pid }[accent] снова разрешены.
 private-message-unblock-missing = [lightgray]Игрок [white]{ $target } [gray]#{ $pid }[lightgray] не находится в блок-листе.
-private-message-menu-title = [orange]{ -xcore } — Входящие
-private-message-menu-content =
-    [white]Страница [green]{ $page }[] из [green]{ $total }[]
-    [white]Непрочитано: [accent]{ $unread }[]
+private-message-menu-title = [orange]{ -xcore } — Личные сообщения
 private-message-menu-empty = [lightgray]У вас пока нет личных сообщений.
-private-message-menu-entry-unread = [accent]Непрочитано[][white] { $author }[gray] #{ $pid }[][lightgray] ({ $time }):[white] { $message }
-private-message-menu-entry-read = [gray]Прочитано[][white] { $author }[gray] #{ $pid }[][lightgray] ({ $time }):[white] { $message }
-private-message-details-title = [orange]{ -xcore } — Сообщение
-private-message-details-content =
-    [white]От: [accent]{ $author } [gray]#{ $pid }[]
-    [white]Время: [accent]{ $time }[]
-    [white]Статус: [accent]{ $status }[]
-    { "" }
-    [white]{ $message }
-private-message-status-unread = непрочитано
-private-message-status-read = прочитано
-private-message-blocked-title = [orange]{ -xcore } — Заблокированные игроки
-private-message-blocked-content =
-    [white]Страница [green]{ $page }[] из [green]{ $total }[]
-    [white]Заблокировано: [accent]{ $count }[]
 private-message-blocked-empty = [lightgray]У вас нет заблокированных игроков.
-private-message-blocked-entry = [white]{ $target } [gray]#{ $pid }[]
-private-message-compose = Написать
+private-message-inbox = Входящие
+private-message-write = Написать
+private-message-unread = Не прочитано: { $count }
+private-message-no-unread = Непрочитанных нет
+private-message-to = Кому
+private-message-to-hint = #123 или @username
+private-message-text-hint = Ваше сообщение
+private-message-send = Отправить
+private-message-here = Игроки на этом сервере
+private-message-delete = Удалить
+private-message-delete-confirm = Нажмите ещё раз
+private-message-deleted = Сообщение удалено
+private-message-sent-short = Сообщение отправлено
+private-message-refused = Не получилось. Причина написана в чате.
+private-message-unblock-short = Разблокировать
+private-message-blocked-hint = Эти игроки не могут вам писать. Нажмите на игрока, чтобы разблокировать.
 private-message-blocked = Заблокированные
 private-message-block = Блокировать отправителя
 private-message-unblock = Разблокировать отправителя
 private-message-reply-title = Ответ
-private-message-reply-message = Введите сообщение для [accent]#{ $pid }[]
-private-message-compose-target-title = Новое сообщение
-private-message-compose-target-message = Введите ID игрока в формате [accent]#123[]
 private-message-compose-body-title = Текст сообщения
-private-message-compose-body-message = Введите личное сообщение для [accent]{ $pid }[]
 # ==============================================================================
 # Authentication & Admin Access
 # ==============================================================================
@@ -1008,7 +1031,6 @@ error-internal = [scarlet]Внутренняя ошибка сервера
 error-processing-request = [scarlet]Произошла ошибка при обработке запроса.
 error-no-access = [scarlet]⚠ Нет доступа.
 error-nickname-too-long = [scarlet]⚠ Никнейм слишком длинный. Максимум { $max } видимых символов.
-error-private-message-invalid-pid = [scarlet]⚠ Неверный ID игрока. Используйте формат [lightgray]#123[].
 error-private-message-self = [scarlet]⚠ Нельзя отправить личное сообщение самому себе.
 error-private-message-empty = [scarlet]⚠ Сообщение не может быть пустым.
 error-private-message-too-long = [scarlet]⚠ Сообщение слишком длинное. Максимум { $max } символов.

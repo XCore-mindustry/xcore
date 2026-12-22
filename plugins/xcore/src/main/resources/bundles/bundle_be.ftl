@@ -6,9 +6,42 @@
 # General & Help
 # ==============================================================================
 commands-main-description = Адкрыццё інтэрактыўнага галоўнага меню
-menu-main-title = [orange]{ -xcore } — Галоўнае меню
-menu-main-content = Галоўнае меню сервера
-help-menu = Меню дапамогі
+main-menu-title = Галоўнае меню
+main-menu-online = { $online } анлайн
+main-menu-new = новых: { $count }
+main-menu-section-play = Гуляць
+main-menu-section-rating = Рэйтынг
+main-menu-section-you = Вы
+main-menu-section-help = Дапамога
+main-menu-servers = Серверы
+main-menu-servers-hint = Гуляць на іншым серверы
+main-menu-maps-hint = Глядзець, ацэньваць, выбіраць
+main-menu-players-hint = Хто зараз тут
+main-menu-events-hint = Бягучыя і будучыя
+main-menu-pvp-guide-hint = Правілы, каманды і лігі
+main-menu-top = Табліца лідараў
+main-menu-top-hint = Найлепшыя і ваша месца
+main-menu-season-hint = Ваша ліга і прызы
+main-menu-profile = Профіль
+main-menu-profile-hint = Статыстыка і матчы
+main-menu-friends = Сябры
+main-menu-friends-hint = Дзе яны гуляюць
+main-menu-messages = Паведамленні
+main-menu-messages-hint = Чытаць, адказваць, пісаць
+main-menu-settings-hint = Імя, чат і мова
+main-menu-commands = Каманды
+main-menu-commands-hint = Што можна пісаць у чаце
+main-menu-discord-hint = Прывязаць акаўнт
+main-menu-about = Пра сервер
+main-menu-about-hint = Версія і спасылкі
+main-menu-community = Супольнасць
+main-menu-project = Праект
+main-menu-site-link = Гульцы, матчы, топы
+main-menu-discord-link = Зносіны з гульцамі
+main-menu-discord-red-vs-blue-link = Сервер у Discord
+main-menu-github-link = Зыходны код
+main-menu-weblate-link = Дапамагчы з перакладам XCore
+main-menu-donatello-link = Падтрымаць серверы
 commands-help-description = Адкрыццё інтэрактыўнага меню дапамогі
 help-no-arg-description = Не мае апісання.
 help-no-description = Апісанне гэтай каманды адсутнічае.
@@ -88,10 +121,8 @@ commands-events-page-description = Нумар старонкі
 # General & Help (continued)
 # ==============================================================================
 commands-information-description = Паказаць інфармацыю аб серверы
-commands-info = Інфармацыя
-commands-info-title = [orange]{ -xcore } — { $server-name }
-commands-info-text =
-    [accent]XCore[white] гэта [cyan]бязмежны[white] сервер для гульні ў [accent]Mindustry[white].
+main-menu-about-text =
+    [accent]XCore[white] гэта [cyan]бясплатны[white] сервер для гульні ў [accent]Mindustry[white].
     { "" }
     Версія XCore — [accent]{ $version }[white]
 commands-sync-description = Сінхранізуйце гульню з серверам. Выканайце гэта для выпраўлення памылак (напрыклад прывідныя юніты).
@@ -174,37 +205,29 @@ private-message-block-already = [lightgray]Асабістыя паведамле
 private-message-unblock-success = [accent]Асабістыя паведамленні ад [white]{ $target } [gray]#{ $pid }[accent] больш не заблакаваны.
 private-message-unblock-missing = [lightgray][white]{ $target } [gray]#{ $pid }[lightgray] не заблакаваны.
 private-message-menu-title = [orange]{ -xcore } — Асабістыя паведамленні
-private-message-menu-content =
-    [white]Старонка [green]{ $page }[] з [green]{ $total }[]
-    [white]Непрачытаных: [accent]{ $unread }[]
 private-message-menu-empty = [lightgray]Вашая скрынка пустая.
-private-message-menu-entry-unread = [accent]Непрачытанае[][white] { $author }[gray] #{ $pid }[][lightgray] ({ $time }):[white] { $message }
-private-message-menu-entry-read = [gray]Прачытанае[][white] { $author }[gray] #{ $pid }[][lightgray] ({ $time }):[white] { $message }
-private-message-details-title = [orange]{ -xcore } — Паведамленне
-private-message-details-content =
-    [white]Ад: [accent]{ $author } [gray]#{ $pid }[]
-    [white]Час: [accent]{ $time }[]
-    [white]Статус: [accent]{ $status }[]
-    { "" }
-    [white]{ $message }
-private-message-status-unread = непрачытанае
-private-message-status-read = прачытанае
-private-message-blocked-title = [orange]{ -xcore } — Заблакаваныя гульцы
-private-message-blocked-content =
-    [white]Старонка [green]{ $page }[] з [green]{ $total }[]
-    [white]Заблакавана: [accent]{ $count }[]
 private-message-blocked-empty = [lightgray]У вас няма заблакаваных гульцоў.
-private-message-blocked-entry = [white]{ $target } [gray]#{ $pid }[]
-private-message-compose = Новае паведамленне
+private-message-inbox = Уваходныя
+private-message-write = Напісаць
+private-message-unread = Не прачытана: { $count }
+private-message-no-unread = Непрачытаных няма
+private-message-to = Каму
+private-message-to-hint = #123 або @username
+private-message-text-hint = Ваша паведамленне
+private-message-send = Адправіць
+private-message-here = Гульцы на гэтым серверы
+private-message-delete = Выдаліць
+private-message-delete-confirm = Націсніце яшчэ раз
+private-message-deleted = Паведамленне выдалена
+private-message-sent-short = Паведамленне адпраўлена
+private-message-refused = Не атрымалася. Прычына напісана ў чаце.
+private-message-unblock-short = Разблакаваць
+private-message-blocked-hint = Гэтыя гульцы не могуць вам пісаць. Націсніце на гульца, каб разблакаваць.
 private-message-blocked = Заблакаваныя
 private-message-block = Заблакаваць адпраўніка
 private-message-unblock = Разблакаваць адпраўніка
 private-message-reply-title = Адказаць
-private-message-reply-message = Увядзіце паведамленне для [accent]#{ $pid }[]
-private-message-compose-target-title = Новае паведамленне
-private-message-compose-target-message = Увядзіце ID гульца ў фармаце [accent]#123[]
 private-message-compose-body-title = Тэкст паведамлення
-private-message-compose-body-message = Увядзіце асабістае паведамленне для [accent]{ $pid }[]
 # ==============================================================================
 # Authentication & Admin Access
 # ==============================================================================
@@ -1007,7 +1030,6 @@ error-internal = [scarlet]Унутраная памылка.
 error-processing-request = [scarlet]Адбылася памылка пры апрацоўцы запыту.
 error-no-access = [scarlet]⚠ Няма доступу.
 error-nickname-too-long = [scarlet]⚠ Імя занадта доўгае. Максімум { $max } бачных сімвалаў.
-error-private-message-invalid-pid = [scarlet]⚠ Няправільны PID асабістага паведамлення. Фармат: [lightgray]#123[].
 error-private-message-self = [scarlet]⚠ Нельга адправіць асабістае паведамленне самому сабе.
 error-private-message-empty = [scarlet]⚠ Паведамленне не можа быць пустым.
 error-private-message-too-long = [scarlet]⚠ Паведамленне занадта доўгае. Максімум { $max } сімвалаў.

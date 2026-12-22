@@ -55,14 +55,14 @@ The refactoring MUST be executed in phases to ensure the application remains sta
 
 ### Phase 2: Stateless Menus (Low Risk)
 Refactor the following flows to extend `BaseMenuFlow<NoState>` and use `MenuGrid`. Delete their custom empty state classes.
-- [ ] `InformationMenu.java` (`MainFlow`, `InformationFlow`).
+- [x] `InformationMenu.java` — removed: the main menu is an `xcore-ui` dialog now (`ui/menu/main/MainUiController`).
 - [ ] `DiscordFlows.java` (`MainFlow`). Note: `LinkingFlow` has state, keep it as `BaseMenuFlow<LinkingState>`.
 - [ ] `HelpFlows.java` (`HelpListFlow` - change to `NoState` but use `route.intParam` inside render; `HelpDetailsFlow`).
 
 ### Phase 3: Dynamic ID Menus (Medium Risk)
 Refactor flows that use dynamic action IDs (e.g., `select:1`, `details:audit-123`). Use `actionPrefix()` to handle the string parsing automatically.
 - [ ] `AuditHistoryFlows.java` (`HistoryFlow`, `DetailsFlow`). Use `actionPrefix("details:", ...)`
-- [ ] `MessageFlows.java` (`InboxFlow`, `BlockedFlow`, `DetailsFlow`). Refactor `PROMPT_REPLY`, `PROMPT_COMPOSE_TARGET`, etc. using `onPrompt()`.
+- [x] `MessageFlows.java` — removed: private messages are an `xcore-ui` dialog now (`ui/menu/messages/MessagesUiController`).
 - [ ] `PlayerProfileFlows.java` (`PlayersFlow`, `PlayerFlow`).
 
 ### Phase 4: Complex Stateful Menus & Prompts (High Risk)

@@ -158,7 +158,7 @@ public class ProfileOverviewView {
     }
 
     /** "today 14:05", "06.11 19:40" or "11.10.25"; the short form keeps the time alone for today and the day alone for later. */
-    static String matchDate(long endedAt, long now, Localization local, boolean full) {
+    public static String matchDate(long endedAt, long now, Localization local, boolean full) {
         if (endedAt <= 0) return "-";
         // The server's zone, as every other date in the profile; the client's zone is not known here.
         ZoneId zone = ZoneId.systemDefault();

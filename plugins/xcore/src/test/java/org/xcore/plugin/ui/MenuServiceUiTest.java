@@ -22,6 +22,8 @@ import org.xcore.ui.runtime.UpdateResult;
 
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.*;
@@ -91,6 +93,47 @@ class MenuServiceUiTest {
         menuService.openUi(session, new StaticController(), "model", true);
         verify(gateway).menuBuilder(eq(session.player), eq(menuService.getMenuBuilderId()), anyLong(), isNull(),
                 eq(false), eq(true), eq(true), any());
+    }
+
+    @Test
+    @DisplayName("a menu reached from the main one leads back to it, and so do the menus behind it")
+    void openFrom_leadsBackFromAnyDepth() {
+        AtomicInteger returned = new AtomicInteger();
+        session.pushHistory(() -> { });
+        menuService.openFrom(session, returned::incrementAndGet,
+                () -> menuService.openUi(session, new StaticController(), "model", true));
+        assertThat(session.hasHistory()).isFalse();
+        press(HomeStrip.ACTION);
+        assertThat(returned).hasValue(1);
+
+        // A dialog behind it, then a flow's screen: the same way back.
+        menuService.openUi(session, new StaticController(), "deeper", true);
+        press(HomeStrip.ACTION);
+        assertThat(returned).hasValue(2);
+
+        // The player leaves the menus: what a command opens next is on its own.
+        press(null);
+        menuService.openUi(session, new StaticController(), "model", true);
+        press(HomeStrip.ACTION);
+        assertThat(returned).hasValue(2);
+    }
+
+    @Test
+    @DisplayName("the way back lapses when nothing has been pressed for a while")
+    void openFrom_lapses() {
+        AtomicLong now = new AtomicLong(1_000_000L);
+        session.useClock(now::get);
+        menuService.openFrom(session, () -> { }, () -> { });
+        assertThat(session.home()).isNotNull();
+        now.addAndGet(Session.UNREPORTED_MENU_TIMEOUT_MILLIS);
+        assertThat(session.home()).isNull();
+    }
+
+    private void press(String action) {
+        MenuResult result = new MenuResult();
+        result.token = session.activeUiSession().token();
+        result.result = action;
+        menuService.onMenuBuilderResult(session, result);
     }
 
     @Test

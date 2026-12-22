@@ -7,9 +7,42 @@
 # General & Help
 # ==============================================================================
 commands-main-description = Відкрийте інтерактивне головне меню.
-menu-main-title = [orange]{ -xcore } — Головне меню
-menu-main-content = Головне меню сервера
-help-menu = Меню довідки
+main-menu-title = Головне меню
+main-menu-online = { $online } у мережі
+main-menu-new = нових: { $count }
+main-menu-section-play = Грати
+main-menu-section-rating = Рейтинг
+main-menu-section-you = Ви
+main-menu-section-help = Допомога
+main-menu-servers = Сервери
+main-menu-servers-hint = Грати на іншому сервері
+main-menu-maps-hint = Переглянути, оцінити, обрати
+main-menu-players-hint = Хто зараз тут
+main-menu-events-hint = Поточні та майбутні
+main-menu-pvp-guide-hint = Правила, команди та ліги
+main-menu-top = Таблиця лідерів
+main-menu-top-hint = Найкращі та ваше місце
+main-menu-season-hint = Ваша ліга та призи
+main-menu-profile = Профіль
+main-menu-profile-hint = Статистика та матчі
+main-menu-friends = Друзі
+main-menu-friends-hint = Де вони грають
+main-menu-messages = Повідомлення
+main-menu-messages-hint = Читати, відповідати, писати
+main-menu-settings-hint = Імʼя, чат і мова
+main-menu-commands = Команди
+main-menu-commands-hint = Що можна писати в чаті
+main-menu-discord-hint = Привʼязати акаунт
+main-menu-about = Про сервер
+main-menu-about-hint = Версія та посилання
+main-menu-community = Спільнота
+main-menu-project = Проєкт
+main-menu-site-link = Гравці, матчі, топи
+main-menu-discord-link = Спілкування з гравцями
+main-menu-discord-red-vs-blue-link = Сервер у Discord
+main-menu-github-link = Вихідний код
+main-menu-weblate-link = Допомогти з перекладом XCore
+main-menu-donatello-link = Підтримати сервери
 commands-help-description = Відкрийте інтерактивне меню довідки.
 help-no-arg-description = Немає опису.
 help-no-description = Опис для цієї команди не надано.
@@ -94,9 +127,7 @@ commands-events-page-description = Номер сторінки.
 # General & Help (continued)
 # ==============================================================================
 commands-information-description = Показати інформацію про сервер.
-commands-info = Інформація
-commands-info-title = [orange]{ -xcore } — Назва сервера: [orange]{ $server-name }
-commands-info-text =
+main-menu-about-text =
     [accent]XCore[white] це [cyan]безкоштовний[white] сервер для гри у [accent]Mindustry[white].
     { "" }
     Версія XCore — [accent]{ $version }[white]
@@ -188,37 +219,29 @@ private-message-block-already = [lightgray]Приватні повідомлен
 private-message-unblock-success = [accent]Приватні повідомлення від [white]{ $target } [gray]#{ $pid }[accent] знову дозволені.
 private-message-unblock-missing = [lightgray]Гравця [white]{ $target } [gray]#{ $pid }[lightgray] немає у списку заблокованих.
 private-message-menu-title = [orange]{ -xcore } — Приватні повідомлення
-private-message-menu-content =
-    [white]Сторінка [green]{ $page }[] з [green]{ $total }[]
-    [white]Непрочитано: [accent]{ $unread }[]
 private-message-menu-empty = [lightgray]У вас поки немає приватних повідомлень.
-private-message-menu-entry-unread = [accent]Непрочитано[][white] { $author }[gray] #{ $pid }[][lightgray] ({ $time }):[white] { $message }
-private-message-menu-entry-read = [gray]Прочитано[][white] { $author }[gray] #{ $pid }[][lightgray] ({ $time }):[white] { $message }
-private-message-details-title = [orange]{ -xcore } — Повідомлення
-private-message-details-content =
-    [white]Від: [accent]{ $author } [gray]#{ $pid }[]
-    [white]Час: [accent]{ $time }[]
-    [white]Статус: [accent]{ $status }[]
-    { "" }
-    [white]{ $message }
-private-message-status-unread = непрочитано
-private-message-status-read = прочитано
-private-message-blocked-title = [orange]{ -xcore } — Заблоковані гравці
-private-message-blocked-content =
-    [white]Сторінка [green]{ $page }[] з [green]{ $total }[]
-    [white]Заблоковано: [accent]{ $count }[]
 private-message-blocked-empty = [lightgray]У вас немає заблокованих гравців.
-private-message-blocked-entry = [white]{ $target } [gray]#{ $pid }[]
-private-message-compose = Написати
+private-message-inbox = Вхідні
+private-message-write = Написати
+private-message-unread = Не прочитано: { $count }
+private-message-no-unread = Непрочитаних немає
+private-message-to = Кому
+private-message-to-hint = #123 або @username
+private-message-text-hint = Ваше повідомлення
+private-message-send = Надіслати
+private-message-here = Гравці на цьому сервері
+private-message-delete = Видалити
+private-message-delete-confirm = Натисніть ще раз
+private-message-deleted = Повідомлення видалено
+private-message-sent-short = Повідомлення надіслано
+private-message-refused = Не вийшло. Причину написано в чаті.
+private-message-unblock-short = Розблокувати
+private-message-blocked-hint = Ці гравці не можуть вам писати. Натисніть на гравця, щоб розблокувати.
 private-message-blocked = Заблоковані
 private-message-block = Заблокувати відправника
 private-message-unblock = Розблокувати відправника
 private-message-reply-title = Відповідь
-private-message-reply-message = Введіть повідомлення для [accent]#{ $pid }[]
-private-message-compose-target-title = Нове повідомлення
-private-message-compose-target-message = Введіть ID гравця у форматі [accent]#123[]
 private-message-compose-body-title = Текст повідомлення
-private-message-compose-body-message = Введіть приватне повідомлення для [accent]{ $pid }[]
 
 # ==============================================================================
 # Authentication & Admin Access
@@ -1064,7 +1087,6 @@ error-internal = [scarlet]Внутрішня помилка сервера.
 error-processing-request = [scarlet]Виникла помилка під час обробки запиту.
 error-no-access = [scarlet]⚠ Немає доступу.
 error-nickname-too-long = [scarlet]⚠ Ім'я користувача надто довге. Максимум { $max } видимих символів.
-error-private-message-invalid-pid = [scarlet]⚠ Невірний ID гравця. Використовуйте формат [lightgray]#123[].
 error-private-message-self = [scarlet]⚠ Не можна надсилати приватне повідомлення самому собі.
 error-private-message-empty = [scarlet]⚠ Повідомлення не може бути порожнім.
 error-private-message-too-long = [scarlet]⚠ Повідомлення надто довге. Максимум { $max } символів.

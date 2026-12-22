@@ -52,6 +52,7 @@ final class MenuBuilderDialogs {
                 // Whether the client still reports a close is the UI session's to know; the time of
                 // the press is what keeps its dialog counted as open once it no longer does.
                 session.markUiPressed();
+                if (goHome(session, result)) return;
             }
             // A close the client reports ends the session, which clears it here through its gateway.
             uiSession.handle(result);
@@ -63,8 +64,11 @@ final class MenuBuilderDialogs {
             // A dialog that was replaced reports it as a cancel, under its own token.
             if (result.token != screen.token()) return;
             if (result.wasCancelled()) {
+                session.setHome(null);
                 menus.onMenuOption(session, -1);
             } else {
+                session.markUiPressed();
+                if (goHome(session, result)) return;
                 onBuiltOption(session, screen, optionOf(screen, result.result));
             }
             return;
@@ -81,6 +85,14 @@ final class MenuBuilderDialogs {
         if (option >= 0) {
             menus.onMenuOption(session, option);
         }
+    }
+
+    /** Whether the press was on the {@link HomeStrip}; it leads out of any menu alike. */
+    private static boolean goHome(Session session, MenuResult result) {
+        Runnable home = session.home();
+        if (home == null || !HomeStrip.ACTION.equals(result.result)) return false;
+        home.run();
+        return true;
     }
 
     /** The button {@code result} names, by its number or by its action; -1 when it names none. */
