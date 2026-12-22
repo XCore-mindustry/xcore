@@ -30,7 +30,6 @@ import org.xcore.plugin.ui.menu.main.MainUiController.MainEvent;
 import org.xcore.plugin.ui.menu.messages.MessageMenu;
 
 import java.util.Arrays;
-import java.util.List;
 import java.util.stream.Stream;
 
 /**
