@@ -1,5 +1,6 @@
 package org.xcore.plugin.command.controller.server;
 
+import org.xcore.plugin.session.ObserverService;
 import arc.files.Fi;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -169,7 +170,8 @@ class MaintainControllerTest {
                 serverLocalConfig,
                 tomlStore,
                 async,
-                mock(GameLifecycleHandler.class)
+                mock(GameLifecycleHandler.class),
+                mock(ObserverService.class)
         );
 
         controller.deleteBots(sender);
@@ -192,7 +194,8 @@ class MaintainControllerTest {
                 serverLocalConfig,
                 new ServerLocalConfigTomlStore(configFile),
                 mock(Async.class),
-                mock(GameLifecycleHandler.class)
+                mock(GameLifecycleHandler.class),
+                mock(ObserverService.class)
         );
     }
 }
