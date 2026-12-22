@@ -4,6 +4,15 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Changed
+- `/main` leads to every menu of the server, with a line on what each is for and how many messages and friend requests are new. A place whose command is disabled on the server is not listed. A menu opened from it has a "Main menu" button above it.
+- `/information` is a page of the main menu and says what each link is.
+- `/inbox` is one dialog: the inbox, a message with its reply field, a new message and the blocked players. The players on the server can be picked as the recipient, and deleting asks once more.
+
+### Fixed
+- The reply and delete buttons of a private message had no text in any language.
+- The events menu no longer shows a "Back" that leads to a main menu closed long before.
+
 ## [5.17.0] - 2026-12-21
 
 ### Added

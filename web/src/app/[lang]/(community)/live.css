@@ -1,4 +1,4 @@
-/* Rating charts, the season race and the live server list. Same kit: square, flat, one accent per card. */
+/* Rating charts and the season race. Same kit: square, flat, one accent per card. */
 
 /* ------------------------------------------------------------ chart */
 
@@ -162,6 +162,24 @@
   overflow-y: auto;
 }
 
+/* A player's own line draws itself once; the race keeps still, its lines change under the pointer. */
+@media (prefers-reduced-motion: no-preference) {
+  .cx-chart-line[data-draw] {
+    animation: cx-draw 1.1s var(--ease-out);
+  }
+}
+
+@keyframes cx-draw {
+  from {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 0;
+  }
+}
+
 /* ------------------------------------------------------------ profile history */
 
 .cx-history {
@@ -252,6 +270,12 @@
   gap: 16px;
 }
 
+.cx-race-plot {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
 .cx-race-legend {
   display: grid;
   gap: 2px;
@@ -335,112 +359,6 @@
   justify-self: start;
 }
 
-/* ------------------------------------------------------------ live servers */
-
-.cx-head-aside {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-
-.cx-loud-figure {
-  display: grid;
-  justify-items: start;
-  gap: 4px;
-}
-
-.cx-loud-num {
-  font-family: var(--display);
-  font-size: clamp(3rem, 2.2rem + 3vw, 4.5rem);
-  font-weight: 800;
-  line-height: 0.85;
-  letter-spacing: -0.02em;
-  color: var(--ac);
-}
-
-.cx-loud-label {
-  font-size: 0.875rem;
-  color: var(--muted);
-}
-
-.cx-servers {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
-  gap: var(--gap);
-}
-
-.cx-server {
-  display: grid;
-  grid-template-rows: auto 1fr;
-}
-
-.cx-server .band-title {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.cx-server-body {
-  display: grid;
-  align-content: start;
-  gap: 10px;
-  padding: var(--pad);
-}
-
-.cx-server-players {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-}
-
-.cx-server-count {
-  font-family: var(--display);
-  font-size: 2.5rem;
-  font-weight: 800;
-  line-height: 0.9;
-  color: var(--ac);
-}
-
-.cx-server-max {
-  font-family: var(--display);
-  font-weight: 600;
-  color: var(--muted);
-}
-
-.cx-server-full {
-  color: var(--text);
-}
-
-/* Meter: the band as the track, the accent as the fill, so the state reads across the whole bar. */
-.cx-meter {
-  height: 8px;
-  background: var(--band);
-}
-
-.cx-meter > span {
-  display: block;
-  height: 100%;
-  background: var(--ac);
-}
-
-.cx-server-about {
-  font-size: 0.9375rem;
-  color: var(--muted);
-}
-
-.cx-server .cx-facts dd {
-  font-size: 1rem;
-}
-
-.cx-server-heard {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 4px 12px;
-  font-size: 0.8125rem;
-  color: var(--muted);
-}
-
 /* ------------------------------------------------------------ narrower screens */
 
 @media (max-width: 1099px) {
@@ -454,11 +372,6 @@
 }
 
 @media (max-width: 639px) {
-  .cx-head-aside {
-    width: 100%;
-    justify-content: space-between;
-  }
-
   /* On a phone the readout sits under the chart instead of covering half of it. */
   .cx-chart-tip {
     position: static;

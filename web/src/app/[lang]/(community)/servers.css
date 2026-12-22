@@ -1,0 +1,279 @@
+/* The live server list: the strip that counts to the next refresh, numbers that move, seats that fill. */
+
+/* ------------------------------------------------------------ live numbers */
+
+/* The wait until the next refresh runs along the strip's lower edge. */
+.cx-live {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 47px;
+  padding: 0 4px 3px 12px;
+  font-size: 0.9375rem;
+  color: var(--muted);
+  background: var(--card);
+}
+
+.cx-live-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.cx-live-now {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 10px;
+  color: var(--ac);
+  cursor: pointer;
+}
+
+.cx-live-now:hover {
+  color: var(--text);
+}
+
+.cx-live-wait {
+  position: absolute;
+  inset: auto 0 0;
+  height: 3px;
+  background: var(--ac);
+  transform: scaleX(0);
+  transform-origin: left;
+}
+
+.cx-live-num {
+  position: relative;
+  font-variant-numeric: tabular-nums;
+}
+
+/* By how much it moved: rises beside the number and leaves. Without motion it never shows. */
+.cx-live-change {
+  position: absolute;
+  top: 0;
+  left: calc(100% + 6px);
+  font-family: var(--display);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--muted);
+  letter-spacing: 0;
+  opacity: 0;
+}
+
+.cx-live-change[data-sign="1"] {
+  color: #98d982;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .cx-live-wait {
+    animation: cx-fill linear both;
+  }
+
+  .cx-live .cx-dot {
+    animation: cx-beat 2s steps(2, jump-none) infinite;
+  }
+
+  .cx-live-now[aria-busy="true"] .glyph {
+    animation: cx-turn 0.8s linear infinite;
+  }
+
+  .cx-live-change {
+    animation: cx-change 1.8s var(--ease-out);
+  }
+}
+
+@keyframes cx-fill {
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes cx-beat {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@keyframes cx-turn {
+  to {
+    rotate: 1turn;
+  }
+}
+
+@keyframes cx-change {
+  0% {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  15%,
+  70% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+/* ------------------------------------------------------------ live servers */
+
+.cx-head-aside {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.cx-loud-figure {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+}
+
+.cx-loud-num {
+  font-family: var(--display);
+  font-size: clamp(3rem, 2.2rem + 3vw, 4.5rem);
+  font-weight: 800;
+  line-height: 0.85;
+  letter-spacing: -0.02em;
+  color: var(--ac);
+}
+
+.cx-loud-label {
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+.cx-servers {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+  gap: var(--gap);
+}
+
+.cx-server {
+  display: grid;
+  grid-template-rows: auto 1fr;
+}
+
+.cx-server .band-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cx-server-body {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  padding: var(--pad);
+}
+
+.cx-server-players {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.cx-server-count {
+  font-family: var(--display);
+  font-size: 2.5rem;
+  font-weight: 800;
+  line-height: 0.9;
+  color: var(--ac);
+}
+
+.cx-server-max {
+  font-family: var(--display);
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.cx-server-full {
+  color: var(--text);
+}
+
+/* Meter: the band as the track, the accent as the fill, so the state reads across the whole bar. */
+.cx-meter {
+  height: 8px;
+  background: var(--band);
+}
+
+.cx-meter > span {
+  display: block;
+  height: 100%;
+  background: var(--ac);
+  transition: width 0.6s var(--ease-out);
+}
+
+/* One cell per seat: taken seats are lit, free ones keep the band. */
+.cx-meter[data-seats] {
+  height: 14px;
+  mask: linear-gradient(90deg, #000 calc(100% - 2px), transparent 0) 0 0 / calc((100% + 2px) / var(--seats)) 100%;
+}
+
+/* Nobody on it yet: the server is there, its colour waits for the first player. */
+.cx-server[data-empty] .cx-server-count {
+  color: var(--ghost);
+}
+
+.cx-server-about {
+  font-size: 0.9375rem;
+  color: var(--muted);
+}
+
+.cx-server .cx-facts dd {
+  font-size: 1rem;
+}
+
+/* The map is what a player chooses by, so it gets the first row; the short facts share the next. */
+.cx-server-facts > div {
+  flex: 1 1 auto;
+}
+
+.cx-server-facts > div:first-child {
+  flex-basis: 100%;
+}
+
+.cx-server-heard {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+
+@media (max-width: 639px) {
+  .cx-head-aside {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  /* One column of servers is a long way down: the map's label moves beside its name. */
+  .cx-server-body {
+    padding-block: 14px;
+  }
+
+  .cx-server-facts > div:first-child {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+  }
+}
+
+@media (max-width: 359px) {
+  .cx-live {
+    gap: 4px;
+    padding-inline: 8px 0;
+    font-size: 0.875rem;
+  }
+
+  .cx-live-now {
+    padding: 0 6px;
+  }
+}

@@ -156,7 +156,7 @@ export default async function Page({
   const { lang, id } = await params;
   if (!hasLocale(lang) || id.length > 128 || /[\x00-\x1f]/.test(id)) notFound();
   return (
-    <Suspense fallback={<WindowLoading label={communityCopy(lang).loading} />}>
+    <Suspense fallback={<WindowLoading label={communityCopy(lang).loading} tone="orange" shape="table" />}>
       <Match lang={lang} id={id} searchParams={searchParams} />
     </Suspense>
   );

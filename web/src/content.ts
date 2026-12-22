@@ -55,6 +55,10 @@ export const glyph = {
   defense: "",
   crafting: "",
   download: "",
+  left: "",
+  cancel: "",
+  zoom: "",
+  refresh: "",
 } as const;
 
 export type BadgeId =

@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { hasLocale, type Locale } from "@/i18n/config";
 import { communityCopy } from "@/i18n/community";
 import { ratingCopy } from "@/i18n/rating";
+import { uiCopy } from "@/i18n/ui";
 import {
   CommunityWindow,
   DataUnavailable,
@@ -14,10 +15,14 @@ import {
   WindowLoading,
 } from "@/components/community";
 import { accent, Glyph } from "@/components/kit";
+import { LinkWait, TabMark } from "@/components/marks";
+import { Podium } from "@/components/podium";
+import { SeasonPicker } from "@/components/season-picker";
 import { glyph, type Accent } from "@/content";
+import { getSeasons } from "@/lib/server/ratings";
 import { getLeaderboard } from "@/lib/server/stats";
 import { pageNumber } from "@/lib/server/security";
-import type { LeaderboardCategory } from "@/lib/server/stats-types";
+import type { LeaderboardCategory, LeaderboardEntry } from "@/lib/server/stats-types";
 import { GameText } from "@/components/game-text";
 
 export const metadata = { title: "XCore — Top players" };
@@ -52,11 +57,12 @@ async function Top({
     Number(query.season) > 0
       ? Number(query.season)
       : undefined;
-  const result = await getLeaderboard(
-    category,
-    pageNumber(query.page),
-    season,
-  ).catch(() => null);
+  const ladder = category === "pvp" ? "minipvp" : "hexed";
+  const [result, seasons] = await Promise.all([
+    getLeaderboard(category, pageNumber(query.page), season).catch(() => null),
+    // Without the list the board still stands; only the picker is left out.
+    seasonal ? getSeasons(ladder).catch(() => []) : [],
+  ]);
   const board = boards.find((b) => b.id === category)!;
   const label = {
     pvp: [t.pvp, t.catPvp, t.aboutPvp],
@@ -66,9 +72,34 @@ async function Top({
   } satisfies Record<LeaderboardCategory, string[]>;
   const valueName =
     category === "playtime" ? t.playtime : category === "hexed" ? t.points : t.rating;
+  const show = (value: number) => (category === "playtime" ? hours(value, lang, t) : value.toLocaleString(lang));
+  const rate = (entry: LeaderboardEntry) =>
+    entry.matches ? `${Math.round(((entry.wins ?? 0) * 100) / entry.matches)}%` : "—";
+  // A page of one or two players is a short table, not a podium with an empty step.
+  const podium = result?.page === 1 && result.items.length >= 3 ? result.items.slice(0, 3) : [];
+  const rows = result?.items.slice(podium.length) ?? [];
   const content = result ? (
     <>
-      {result.items.length ? (
+      {podium.length ? (
+        <Podium
+          entries={podium}
+          lang={lang}
+          label={uiCopy(lang).podium}
+          seasonal={seasonal}
+          value={(entry) => show(entry.value)}
+          note={(entry) =>
+            seasonal ? (
+              <>
+                <span>{`${t.matches}: ${entry.matches ?? 0}`}</span>
+                <span>{`${t.winRate}: ${rate(entry)}`}</span>
+              </>
+            ) : (
+              `PID ${entry.pid}`
+            )
+          }
+        />
+      ) : null}
+      {!rows.length && podium.length ? null : rows.length ? (
         <div className="cx-table-wrap">
           <table className="cx-table cx-top">
             <caption className="sr-only">
@@ -85,15 +116,20 @@ async function Top({
                   {valueName}
                 </th>
                 {seasonal ? (
-                  <th scope="col" className="number cx-hide-sm">
-                    {t.matches}
-                  </th>
+                  <>
+                    <th scope="col" className="number cx-hide-sm">
+                      {t.matches}
+                    </th>
+                    <th scope="col" className="number cx-hide-sm">
+                      {t.winRate}
+                    </th>
+                  </>
                 ) : null}
               </tr>
             </thead>
             <tbody>
-              {result.items.map((entry, index) => (
-                <tr key={`${entry.pid ?? "unknown"}-${index}`} data-podium={entry.rank <= 3 || undefined}>
+              {rows.map((entry) => (
+                <tr key={entry.rank} className={entry.pid !== null ? "cx-row-link" : undefined}>
                   <td className="cx-rank">{entry.rank}</td>
                   <td className="cx-top-name">
                     {entry.pid !== null ? (
@@ -109,12 +145,13 @@ async function Top({
                   </td>
                   <td className="number cx-value">
                     {seasonal ? <LeagueMark rating={entry.value} lang={lang} /> : null}
-                    {category === "playtime"
-                      ? hours(entry.value, lang, t)
-                      : entry.value.toLocaleString(lang)}
+                    {show(entry.value)}
                   </td>
                   {seasonal ? (
-                    <td className="number cx-hide-sm">{entry.matches ?? 0}</td>
+                    <>
+                      <td className="number cx-hide-sm">{entry.matches ?? 0}</td>
+                      <td className="number cx-hide-sm">{rate(entry)}</td>
+                    </>
                   ) : null}
                 </tr>
               ))}
@@ -148,6 +185,8 @@ async function Top({
             <Glyph c={item.glyph} />
             <span className="cx-board-name">{label[item.id][0]}</span>
             <span className="cx-board-kind">{label[item.id][1]}</span>
+            {item.id === category ? <TabMark set="boards" /> : null}
+            <LinkWait />
           </Link>
         ))}
       </nav>
@@ -160,24 +199,13 @@ async function Top({
           ) : null}
           {label[category][2]}
         </p>
-        {seasonal ? (
-          <form className="cx-season" method="get">
-            <input type="hidden" name="category" value={category} />
-            <label htmlFor="top-season">{t.season}</label>
-            <input
-              id="top-season"
-              name="season"
-              type="number"
-              inputMode="numeric"
-              min={1}
-              max={999999}
-              defaultValue={season}
-              placeholder={result?.season ? String(result.season) : undefined}
-            />
-            <button className="btn" type="submit">
-              {t.show}
-            </button>
-          </form>
+        {result?.season && seasons.length ? (
+          <SeasonPicker
+            lang={lang}
+            seasons={seasons}
+            current={result.season}
+            base={`/${lang}/top?category=${category}&season=`}
+          />
         ) : null}
         {seasonal ? (
           <Link
@@ -201,7 +229,7 @@ export default async function Page({
   const { lang } = await params;
   if (!hasLocale(lang)) notFound();
   return (
-    <Suspense fallback={<WindowLoading label={communityCopy(lang).loading} />}>
+    <Suspense fallback={<WindowLoading label={communityCopy(lang).loading} title={communityCopy(lang).top} tone="red" shape="table" />}>
       <Top lang={lang} searchParams={searchParams} />
     </Suspense>
   );

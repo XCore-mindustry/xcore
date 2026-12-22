@@ -1,7 +1,11 @@
 package org.xcore.plugin.cloud.config;
 
+import org.incendo.cloud.CommandManager;
+import org.incendo.cloud.execution.ExecutionCoordinator;
+import org.incendo.cloud.internal.CommandRegistrationHandler;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.xcore.plugin.cloud.XCoreSender;
 import org.xcore.plugin.config.TomlXcoreConfig;
 
 import java.util.Set;
@@ -44,5 +48,28 @@ class DisabledCommandPolicyTest {
         assertThat(policy.disabledCommandKey("map next")).isEqualTo("map");
         assertThat(policy.disabledCommandKey("map stats detail")).isIn("map", "map stats");
         assertThat(policy.disabledCommandKey("mapping")).isNull();
+    }
+
+    @Test
+    @DisplayName("a command disabled by an alias is disabled under its name, one of its subcommands is not enough")
+    void isRootDisabled_followsAliases() {
+        CommandManager<XCoreSender> manager = new CommandManager<>(ExecutionCoordinator.simpleCoordinator(),
+                CommandRegistrationHandler.nullCommandRegistrationHandler()) {
+            @Override
+            public boolean hasPermission(XCoreSender sender, String permission) {
+                return true;
+            }
+        };
+        manager.command(manager.commandBuilder("friends", "f"));
+        manager.command(manager.commandBuilder("friends", "f").literal("add"));
+        manager.command(manager.commandBuilder("maps"));
+        TomlXcoreConfig config = new TomlXcoreConfig();
+        DisabledCommandPolicy policy = new DisabledCommandPolicy(config);
+
+        config.runtime.disabledCommands = Set.of("/F");
+        assertThat(policy.isRootDisabled(manager.commands(), "friends")).isTrue();
+        assertThat(policy.isRootDisabled(manager.commands(), "maps")).isFalse();
+        config.runtime.disabledCommands = Set.of("friends add");
+        assertThat(policy.isRootDisabled(manager.commands(), "friends")).isFalse();
     }
 }

@@ -8,6 +8,7 @@ import mindustry.core.GameState;
 import mindustry.gen.MenuBuilderCallPacket;
 import mindustry.gen.Player;
 import mindustry.net.NetConnection;
+import mindustry.ui.builder.MenuResult;
 import org.bson.types.ObjectId;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -32,7 +33,6 @@ import org.xcore.plugin.model.PlayerStatsOverview;
 import org.xcore.plugin.model.PrivateMessage;
 import org.xcore.plugin.permission.RolesWorld;
 import org.xcore.plugin.service.PrivateMessageService;
-import org.xcore.plugin.ui.menu.MessageMenu;
 import org.xcore.plugin.session.Session;
 import org.xcore.plugin.session.SessionFixture;
 import org.xcore.plugin.session.SessionService;
@@ -44,6 +44,8 @@ import org.xcore.plugin.ui.menu.ProfileDetails;
 import org.xcore.plugin.ui.menu.TopMenu;
 import org.xcore.plugin.ui.menu.TopUiController;
 import org.xcore.plugin.ui.menu.TopView;
+import org.xcore.plugin.ui.menu.main.MainMenuFixture;
+import org.xcore.plugin.ui.menu.messages.MessageMenu;
 import org.xcore.testkit.ui.MenuFixtures;
 import org.xcore.plugin.ui.menu.PlayerMenuFixture;
 
@@ -128,7 +130,6 @@ class MenuRenderFixtureTest {
         var config = new TomlSecretsConfig();
         var menu = new MessageMenu(config, sessions, service, menus,
                 new Async(InlineStorageExecutor.create(), Runnable::run));
-        menu.init();
         var messages = new ArrayList<PrivateMessage>();
         var blocked = new ArrayList<PlayerData>();
         for (int i = 0; i < config.pagination.privateMessagesPerPage; i++) {
@@ -138,18 +139,53 @@ class MenuRenderFixtureTest {
             blocked.add(PlayerData.builder().nickname("Player" + i).pid(1234 + i).build());
         }
         String uuid = session.data.uuid;
-        when(service.inbox(uuid, 2)).thenReturn(completedFuture(new PrivateMessageService.InboxPage(2, 3, 5, messages)));
+        when(service.inbox(uuid, 1)).thenReturn(completedFuture(new PrivateMessageService.InboxPage(1, 3, 5, messages)));
         when(service.getMessage(messages.get(1).id, uuid)).thenReturn(completedFuture(messages.get(1)));
         when(service.listBlocked(session)).thenReturn(completedFuture(blocked));
+        when(sessions.streamCached()).thenAnswer(ignored -> blocked.stream().limit(4)
+                .map(player -> SessionFixture.create(session.player, player, menus)));
         fixture = "messages-" + language + "-inbox";
-        menu.inbox(uuid, 2);
+        menu.inbox(session);
         assertThat(output.resolve(fixture + ".packet")).isNotEmptyFile();
-        fixture = "messages-" + language + "-details";
-        menus.onMenuOption(session, 3);
+        press("messages-" + language + "-details", "action:read:" + messages.get(1).id.toHexString());
+        press("messages-" + language + "-compose", "action:compose");
+        press("messages-" + language + "-blocked", "action:blocked");
+    }
+
+    @ParameterizedTest
+    @FieldSource("org.xcore.plugin.ui.kit.LayoutAssert#LANGUAGES")
+    void exportMainMenu(String language) {
+        session.localization = LayoutAssert.localization(language);
+        var main = new MainMenuFixture();
+        main.config.server.displayName = "Mini-PvP";
+        main.sessions = sessions;
+        main.menus = menus;
+        when(sessions.getCachedCount()).thenReturn(14);
+        when(main.guide.hostsMode()).thenReturn(true);
+        // The counts reach an open menu as a patch, which is no packet of its own: opened with them in place.
+        main.news(3, 1);
+        fixture = "main-" + language + "-menu";
+        main.build().open(session);
         assertThat(output.resolve(fixture + ".packet")).isNotEmptyFile();
-        fixture = "messages-" + language + "-blocked";
-        menu.blocked(uuid, 1);
+        session.activeUiSession().open();
+        press("main-" + language + "-about", "action:open:ABOUT");
+
+        // Any menu reached from the main one has the way back above it.
+        var playerMenu = new PlayerMenuFixture();
+        playerMenu.sessions = sessions;
+        playerMenu.menus = menus;
+        fixture = "main-" + language + "-reached";
+        menus.openFrom(session, () -> { }, () -> playerMenu.build().openSettingsUi(session, session.data));
         assertThat(output.resolve(fixture + ".packet")).isNotEmptyFile();
+    }
+
+    private void press(String name, String action) {
+        fixture = name;
+        var result = new MenuResult();
+        result.token = session.activeUiSession().token();
+        result.result = action;
+        menus.onMenuBuilderResult(session, result);
+        assertThat(output.resolve(name + ".packet")).isNotEmptyFile();
     }
 
     @ParameterizedTest

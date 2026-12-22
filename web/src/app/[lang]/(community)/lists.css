@@ -1,0 +1,421 @@
+/* What the community pages list: match days, the podium, the regulars, modes and form. */
+
+/* ------------------------------------------------------------ match days */
+
+.cx-day {
+  display: grid;
+  gap: 4px;
+}
+
+.cx-day + .cx-day {
+  margin-top: 8px;
+}
+
+.cx-day-head {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px calc(var(--pad) - var(--gap));
+  font-size: 0.875rem;
+  color: var(--muted);
+  background: var(--window);
+}
+
+.card .cx-day-head {
+  background: var(--card);
+}
+
+.cx-day-head strong {
+  margin-right: 4px;
+  font-family: var(--display);
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.cx-day-head span {
+  font-family: var(--code);
+  font-size: 0.8125rem;
+}
+
+.cx-row.cx-match {
+  grid-template-columns: 44px minmax(0, 1fr) auto 20px;
+  column-gap: 16px;
+  padding-left: 10px;
+}
+
+.cx-match-mode {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  font-size: 1.25rem;
+  color: var(--ac);
+  background: var(--band);
+}
+
+.cx-match-stats {
+  display: flex;
+  gap: 0 16px;
+}
+
+.cx-match .cx-row-stat {
+  min-width: 6rem;
+}
+
+/* ------------------------------------------------------------ the podium */
+
+.cx-podium {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 4fr) minmax(0, 4fr);
+  gap: 4px;
+}
+
+.cx-podium li > * {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "who rank" "value rank";
+  align-items: end;
+  gap: 18px 12px;
+  height: 100%;
+  min-height: 148px;
+  padding: var(--pad);
+  color: var(--text);
+  text-decoration: none;
+  background: var(--card);
+  border-top: 3px solid var(--edge);
+  transition: background-color 0.2s, border-color 0.2s;
+}
+
+.cx-podium li:first-child > * {
+  background: var(--band);
+  border-top-color: var(--ac);
+}
+
+.cx-podium a:hover {
+  background: var(--head);
+  border-top-color: var(--ac);
+}
+
+.cx-podium li:first-child a:hover {
+  background: color-mix(in srgb, var(--ac) 12%, var(--band));
+}
+
+.cx-podium-rank {
+  grid-area: rank;
+  align-self: center;
+  font-family: var(--display);
+  font-size: clamp(3.5rem, 2.6rem + 3vw, 5rem);
+  font-weight: 800;
+  line-height: 0.8;
+  color: color-mix(in srgb, var(--ac) 55%, var(--card));
+}
+
+.cx-podium li:first-child .cx-podium-rank {
+  font-size: clamp(5rem, 3.4rem + 5vw, 7.5rem);
+  color: var(--ac);
+}
+
+.cx-podium-who {
+  grid-area: who;
+  display: grid;
+  gap: 4px;
+  align-self: start;
+  min-width: 0;
+}
+
+.cx-podium-name {
+  overflow: hidden;
+  font-family: var(--display);
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cx-podium li:first-child .cx-podium-name {
+  font-size: clamp(1.25rem, 1rem + 1vw, 1.625rem);
+}
+
+.cx-podium-note {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 14px;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+.cx-podium li:first-child .cx-podium-note {
+  color: color-mix(in srgb, var(--ac) 45%, var(--text));
+}
+
+.cx-podium-value {
+  grid-area: value;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--display);
+  font-size: 1.5rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* The rest of the board: the whole row opens the player, the name stays the one real link. */
+.cx-row-link {
+  position: relative;
+  cursor: pointer;
+}
+
+.cx-row-link .cx-top-name a {
+  text-decoration: none;
+}
+
+.cx-row-link .cx-top-name a::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+}
+
+.cx-row-link .cx-top-name a:focus-visible {
+  outline: none;
+}
+
+.cx-row-link .cx-top-name a:focus-visible::after {
+  outline: 2px solid var(--gold);
+  outline-offset: -2px;
+}
+
+.cx-row-link:hover .cx-top-name a,
+.cx-row-link:hover .cx-rank {
+  color: var(--ac);
+}
+
+/* ------------------------------------------------------------ the regulars */
+
+.cx-regulars {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  padding: var(--gap) var(--gap) 0;
+}
+
+.cx-regulars a {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0 12px;
+  padding: 8px;
+  color: var(--text);
+  text-decoration: none;
+  background: var(--inset);
+  border: 1px solid transparent;
+  transition: background-color 0.2s, border-color 0.2s;
+}
+
+.cx-regulars a:hover {
+  background: var(--band);
+  border-color: var(--ac);
+}
+
+.cx-regulars .cx-avatar {
+  grid-row: 1 / span 2;
+}
+
+.cx-regular-name {
+  align-self: end;
+  overflow: hidden;
+  font-family: var(--display);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cx-regulars .cx-num {
+  align-self: start;
+  font-size: 0.9375rem;
+  color: var(--ac);
+}
+
+/* ------------------------------------------------------------ a player's modes and form */
+
+.cx-modes {
+  display: grid;
+  gap: 4px;
+  padding: var(--gap);
+}
+
+.cx-modes > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 6px 12px;
+  padding: 10px 12px;
+  background: var(--inset);
+}
+
+.cx-modes dt {
+  font-family: var(--display);
+  font-weight: 600;
+  color: var(--ac);
+}
+
+.cx-modes dd {
+  font-size: 1.125rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.cx-modes dd .muted {
+  margin-right: 6px;
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
+.cx-modes .cx-meter,
+.cx-modes .cx-fact-note {
+  grid-column: 1 / -1;
+}
+
+.cx-modes .cx-fact-note {
+  font-size: 0.8125rem;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.cx-form-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 16px;
+  padding: 0 4px;
+  font-size: 0.9375rem;
+  color: var(--muted);
+}
+
+.cx-form-strip ol {
+  display: flex;
+  gap: 4px;
+}
+
+.cx-form-strip a {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: var(--ghost);
+  text-decoration: none;
+  border: 1px dashed var(--ghost);
+  transition: color 0.2s, border-color 0.2s;
+}
+
+.cx-form-strip a:hover {
+  color: var(--text);
+  border-color: var(--ac);
+}
+
+.cx-form-strip a[data-win] {
+  color: var(--ac);
+  background: var(--band);
+  border: 1px solid var(--ac);
+}
+
+/* ------------------------------------------------------------ narrower screens */
+
+/* The bar sticks to the top on wide screens; a day's heading stops under it. */
+@media (min-width: 1080px) {
+  .cx-day-head {
+    top: 67px;
+  }
+}
+
+@media (max-width: 899px) {
+  .cx-regulars {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 639px) {
+  .cx-podium {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .cx-podium li:first-child {
+    grid-column: 1 / -1;
+  }
+
+  .cx-podium li > * {
+    min-height: 0;
+    padding: 14px;
+  }
+
+  .cx-podium li:not(:first-child) > * {
+    grid-template-areas: "rank" "who" "value";
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .cx-podium li:not(:first-child) .cx-podium-rank {
+    font-size: 2.5rem;
+  }
+
+  .cx-row.cx-match {
+    grid-template-columns: 44px minmax(0, 1fr) 20px;
+    gap: 6px 14px;
+  }
+
+  .cx-match-mode {
+    grid-row: 1 / span 2;
+    align-self: start;
+  }
+
+  .cx-match-stats {
+    flex-wrap: wrap;
+    grid-area: 2 / 2;
+  }
+
+  .cx-match .cx-row-go {
+    grid-area: 1 / -2 / span 2;
+  }
+
+  .cx-match .cx-row-stat {
+    display: flex;
+    gap: 6px;
+    align-items: baseline;
+    min-width: 0;
+  }
+
+  /* "Win +20" says what it is; the word before it only pushes it to a second line. */
+  .cx-result-label {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+
+  /* A phone's row has room for one way to name a player; the profile has the other. */
+  .cx-player .cx-username {
+    display: none;
+  }
+
+  .cx-form-strip ol {
+    flex: 1 0 100%;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+  }
+
+  .cx-form-strip a {
+    width: 100%;
+  }
+}
+
+@media (max-width: 419px) {
+  .cx-regulars {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -4,7 +4,9 @@ import type { Locale } from "@/i18n/config";
 import { getDictionary } from "@/i18n";
 import { communityCopy, type CommunityCopy } from "@/i18n/community";
 import { accent, Cmd, Glyph, Sprite } from "./kit";
+import { LinkWait } from "./marks";
 import { glyph, leagues, type Accent } from "@/content";
+import { serverMode } from "@/lib/server-mode";
 
 /** A page's window: head in the topic accent, the 3px accent line, then a body of cards. */
 export function CommunityWindow({
@@ -107,6 +109,7 @@ export function Pagination({
         <Link className="btn" href={url(page - 1)} rel="prev">
           <Glyph c={glyph.right} className="cx-flip" />
           {t.previous}
+          <LinkWait />
         </Link>
       ) : (
         <span />
@@ -118,6 +121,7 @@ export function Pagination({
         <Link className="btn" href={url(page + 1)} rel="next">
           {t.next}
           <Glyph c={glyph.right} />
+          <LinkWait />
         </Link>
       ) : (
         <span />
@@ -130,33 +134,62 @@ export function DataUnavailable({ lang }: { lang: Locale }) {
   return <Notice error>{communityCopy(lang).unavailable}</Notice>;
 }
 
-/** The window's outline while its data loads, so the page does not jump when it arrives. */
-export function WindowLoading({ label }: { label: string }) {
+/** How many blocks a waiting window draws for each kind of page, close to what will replace them. */
+const waiting = { rows: 9, table: 12, cards: 6, pass: 4 } as const;
+
+/**
+ * The window's outline while its data loads, so the page does not jump when it arrives. A page
+ * that knows its heading passes it, and only the data is left to wait for.
+ */
+export function WindowLoading({
+  label,
+  title,
+  description,
+  tone = "gold",
+  shape = "rows",
+}: {
+  label: string;
+  title?: string;
+  description?: string;
+  tone?: Accent;
+  shape?: keyof typeof waiting;
+}) {
   return (
-    <section className="cx-window window cx-loading" role="status" aria-busy="true">
+    <section className="cx-window window cx-loading" role="status" aria-busy="true" style={accent(tone)}>
       <header className="cx-head">
-        <span className="cx-loading-bar" />
+        {title ? (
+          <div className="cx-head-text">
+            <h1>{title}</h1>
+            {description ? <p className="cx-lede">{description}</p> : null}
+          </div>
+        ) : (
+          <span className="cx-loading-bar" />
+        )}
       </header>
       <div className="line" />
       <div className="cx-body">
         <span className="sr-only">{label}</span>
-        <span className="cx-loading-bar" />
-        <span className="cx-loading-bar" />
-        <span className="cx-loading-bar" />
+        <div className="cx-loading-body" data-shape={shape} aria-hidden>
+          {Array.from({ length: waiting[shape] }, (_, i) => (
+            <span key={i} className="cx-loading-bar" />
+          ))}
+        </div>
       </div>
     </section>
   );
 }
 
-/** A ladder's name and topic colour, as the landing's mode board paints them. */
+/** A match's mode: its name, topic colour and glyph, as the landing's mode board paints them. */
 export function ladderOf(
   ladder: string | null,
   gameMode: string | null,
   t: CommunityCopy,
-): { label: string; tone: Accent } {
-  if (ladder === "hexed") return { label: t.hexed, tone: "purple" };
-  if (ladder === "pvp" || ladder === "minipvp") return { label: t.pvp, tone: "red" };
-  return { label: gameMode ?? t.unknown, tone: "gray" };
+): { label: string; tone: Accent; glyph: string } {
+  if (ladder === "hexed") return { label: t.hexed, tone: "purple", glyph: glyph.admin };
+  if (ladder === "pvp" || ladder === "minipvp") return { label: t.pvp, tone: "red", glyph: glyph.modePvp };
+  // Unrated games name their mode in words; the ones the network runs keep their colour here too.
+  const mode = serverMode("", gameMode);
+  return { label: gameMode ?? t.unknown, tone: mode?.accent ?? "gray", glyph: mode?.glyph ?? glyph.map };
 }
 
 /** The league a rating has reached (rating/RatingLeague.java), as its item sprite and name. */
@@ -183,7 +216,7 @@ export function LeagueMark({
 export function Avatar({ scale = 1 }: { scale?: 1 | 2 }) {
   return (
     <span className="cx-avatar" data-scale={scale}>
-      <Sprite src="/sprites/alpha.png" size={48} scale={scale} />
+      <Sprite src="/sprites/alpha.png" size={48} scale={scale} eager={scale > 1} />
     </span>
   );
 }

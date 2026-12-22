@@ -160,7 +160,9 @@ public class MenuService {
                 .flatMap(row -> row.stream().map(MenuButton::actionId))
                 .toList();
         var active = ActiveMenuScreen.create(version, screen.mode(), actions, flow, state, actionIds, route);
-        if (hasMenuBuilder() && dialogs.showBuilt(session, active, MenuScreenToUiAdapter.toVNode(screen))) {
+        VNode window = MenuScreenToUiAdapter.toVNode(screen);
+        if (hasMenuBuilder() && dialogs.showBuilt(session, active,
+                session.home() == null ? window : HomeStrip.over(window, session))) {
             return;
         }
         // Not built: the client's own dialog shows it, and what the builder has on the screen
@@ -231,8 +233,20 @@ public class MenuService {
         }
         notifyMenuOpened(session);
 
+        UiController<M, E> shown = session.home() == null ? controller : new HomeStrip<>(controller, session);
         return new MenuUiDelivery(session, gateway, this::getMenuBuilderId, fillScreen, this::notifyMenuClosed)
-                .open(controller, initialModel, resolverFor(session));
+                .open(shown, initialModel, resolverFor(session));
+    }
+
+    /**
+     * Runs {@code open}, which opens a menu out of the main one. That menu, and any reached from
+     * it, has a way back on top that runs {@code home}, however deep the player went.
+     */
+    public void openFrom(Session session, Runnable home, Runnable open) {
+        session.clearHistory();
+        session.clearRouteHistory();
+        session.setHome(home);
+        open.run();
     }
 
     public LocalizerResolver resolverFor(Session session) {

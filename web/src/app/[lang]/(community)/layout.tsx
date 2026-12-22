@@ -5,9 +5,15 @@ import { hasLocale } from "@/i18n/config";
 import { communityCopy } from "@/i18n/community";
 import { CommunityNav, CommunityNavLinks } from "@/components/community-nav";
 import { Glyph, Sprite } from "@/components/kit";
+import { QuickSearch } from "@/components/quick-search";
 import { glyph, links } from "@/content";
 import "./community.css";
+import "./controls.css";
+import "./quick-search.css";
+import "./lists.css";
+import "./loading.css";
 import "./live.css";
+import "./servers.css";
 
 export default async function CommunityLayout({
   children,
@@ -32,6 +38,7 @@ export default async function CommunityLayout({
         <Suspense fallback={<CommunityNavLinks lang={lang} />}>
           <CommunityNav lang={lang} />
         </Suspense>
+        <QuickSearch lang={lang} />
       </header>
       <main id="community-main" className="cx-main">
         {children}

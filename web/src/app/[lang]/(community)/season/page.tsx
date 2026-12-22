@@ -1,4 +1,4 @@
-import { Suspense, type ReactNode } from "react";
+import { Fragment, Suspense, type ReactNode } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { hasLocale, type Locale } from "@/i18n/config";
@@ -14,10 +14,12 @@ import {
 } from "@/components/community";
 import { accent, Glyph } from "@/components/kit";
 import { GameText } from "@/components/game-text";
+import { LinkWait, TabMark } from "@/components/marks";
 import { RaceBoard } from "@/components/race-board";
+import { SeasonPicker } from "@/components/season-picker";
 import { glyph, type Accent } from "@/content";
 import { plainGameText } from "@/lib/game-text";
-import { getSeasonRace, isRaceLadder, type RaceLadder, type SeasonRace } from "@/lib/server/ratings";
+import { getSeasonRace, getSeasons, isRaceLadder, type RaceLadder, type SeasonRace } from "@/lib/server/ratings";
 
 export const metadata = { title: "XCore — Season race" };
 
@@ -74,7 +76,15 @@ async function Race({
   const board = ladders.find((item) => item.id === ladder)!;
   const name = { minipvp: t.pvp, hexed: t.hexed } satisfies Record<RaceLadder, string>;
   // undefined: the database could not be read; null: the ladder has no such season.
-  const race = await getSeasonRace(ladder, season).catch(() => undefined);
+  const [race, seasons] = await Promise.all([
+    getSeasonRace(ladder, season).catch(() => undefined),
+    // Without the list the race still stands; only the picker is left out.
+    getSeasons(ladder).catch(() => []),
+  ]);
+  const picker = (current: number) =>
+    seasons.length ? (
+      <SeasonPicker lang={lang} seasons={seasons} current={current} base={`/${lang}/season?ladder=${ladder}&season=`} />
+    ) : null;
   if (race === undefined)
     return (
       <RaceWindow lang={lang} ladder={ladder} tone={board.tone}>
@@ -84,6 +94,7 @@ async function Race({
   if (!race)
     return (
       <RaceWindow lang={lang} ladder={ladder} tone={board.tone}>
+        {season ? <div className="cx-board-head">{picker(season)}</div> : null}
         <Ghost>{season ? r.raceNone : r.raceEmpty}</Ghost>
       </RaceWindow>
     );
@@ -98,7 +109,7 @@ async function Race({
     points: line.points,
   }));
   const rows = race.lines.map((line) => (
-    <>
+    <Fragment key={line.rank}>
       <span className="cx-race-rank">{line.rank}</span>
       <span className="cx-race-name">
         {line.pid !== null ? (
@@ -116,7 +127,7 @@ async function Race({
       <span className="cx-race-matches muted">
         {t.matches}: {line.matches}
       </span>
-    </>
+    </Fragment>
   ));
 
   return (
@@ -127,23 +138,7 @@ async function Race({
           {race.startsAt !== null && race.endsAt !== null ? ` · ${days.formatRange(race.startsAt, race.endsAt)}` : ""}
           {` · ${race.participants.toLocaleString(lang)} ${r.inSeason}`}
         </p>
-        <form className="cx-season" method="get">
-          <input type="hidden" name="ladder" value={ladder} />
-          <label htmlFor="race-season">{t.season}</label>
-          <input
-            id="race-season"
-            name="season"
-            type="number"
-            inputMode="numeric"
-            min={1}
-            max={999999}
-            defaultValue={season}
-            placeholder={String(race.season)}
-          />
-          <button className="btn" type="submit">
-            {t.show}
-          </button>
-        </form>
+        {picker(race.season)}
       </div>
       <section className="card cx-race-card">
         <div className="cx-race-top">
@@ -155,6 +150,7 @@ async function Race({
         </div>
         {lines.length ? (
           <RaceBoard
+            key={`${ladder}:${race.season}`}
             lines={lines}
             rows={rows}
             lang={lang}
@@ -199,6 +195,8 @@ function RaceWindow({
             <Glyph c={item.glyph} />
             <span className="cx-board-name">{name[item.id]}</span>
             <span className="cx-board-kind">{r.raceKind}</span>
+            {item.id === ladder ? <TabMark set="boards" /> : null}
+            <LinkWait />
           </Link>
         ))}
       </nav>
@@ -211,7 +209,12 @@ export default async function Page({ params, searchParams }: PageProps<"/[lang]/
   const { lang } = await params;
   if (!hasLocale(lang)) notFound();
   return (
-    <Suspense fallback={<WindowLoading label={communityCopy(lang).loading} />}>
+    <Suspense fallback={<WindowLoading
+          label={communityCopy(lang).loading}
+          title={ratingCopy(lang).race}
+          description={ratingCopy(lang).raceAbout}
+          tone="red"
+        />}>
       <Race lang={lang} searchParams={searchParams} />
     </Suspense>
   );

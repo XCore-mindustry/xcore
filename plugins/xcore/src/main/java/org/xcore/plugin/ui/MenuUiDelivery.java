@@ -63,6 +63,7 @@ final class MenuUiDelivery implements ControllerContext, UiSession.DeliveryGatew
 
     @Override
     public void closed(String playerId) {
+        session.setHome(null);
         finish(false);
     }
 

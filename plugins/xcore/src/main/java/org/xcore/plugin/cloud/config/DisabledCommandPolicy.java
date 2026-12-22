@@ -7,6 +7,7 @@ import org.incendo.cloud.component.CommandComponent;
 import org.xcore.plugin.cloud.XCoreSender;
 import org.xcore.plugin.config.TomlXcoreConfig;
 
+import java.util.Collection;
 import java.util.Locale;
 import java.util.stream.Collectors;
 
@@ -27,6 +28,15 @@ public class DisabledCommandPolicy {
     public boolean isCommandDisabled(String commandName) {
         String normalized = normalizeCommandName(commandName);
         return normalized != null && isExplicitlyDisabled(normalized);
+    }
+
+    /** Whether {@code rootName} is disabled; a command disabled by one of its aliases is disabled whole. */
+    public boolean isRootDisabled(Collection<Command<XCoreSender>> commands, String rootName) {
+        return isCommandDisabled(rootName) || commands.stream()
+                .map(Command::rootComponent)
+                .filter(root -> root.name().equalsIgnoreCase(rootName))
+                .flatMap(root -> root.aliases().stream())
+                .anyMatch(this::isCommandDisabled);
     }
 
     public String disabledCommandKeyFromCommand(Command<XCoreSender> command) {

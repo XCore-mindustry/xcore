@@ -84,6 +84,11 @@ public class CloudService {
         return disabledCommandPolicy.isCommandDisabled(commandName);
     }
 
+    /** Whether players cannot run {@code rootName}, by that name or by an alias of it. */
+    public boolean isClientCommandDisabled(String rootName) {
+        return disabledCommandPolicy.isRootDisabled(clientManager.commands(), rootName);
+    }
+
     private void throwDisabledCommandException(String commandName) {
         throw new XCoreCommandException(
                 ERROR_COMMAND_DISABLED,

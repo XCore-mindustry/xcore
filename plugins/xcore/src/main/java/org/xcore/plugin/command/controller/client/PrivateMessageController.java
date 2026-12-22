@@ -13,7 +13,7 @@ import org.xcore.plugin.database.repository.PrivateMessageRepository;
 import org.xcore.plugin.service.PrivateMessageService;
 import org.xcore.plugin.session.Session;
 import org.xcore.plugin.session.SessionService;
-import org.xcore.plugin.ui.menu.MessageMenu;
+import org.xcore.plugin.ui.menu.messages.MessageMenu;
 
 import static com.ospx.flubundle.Bundle.args;
 
@@ -63,7 +63,7 @@ public class PrivateMessageController implements CloudClientController {
 
     @Command("inbox")
     public void inbox(XCoreSender sender) {
-        messageMenu.inbox(sender.player().uuid(), 1);
+        messageMenu.inbox(resolveSession(sender, sessionService));
     }
 
     @Command("inbox unread")
@@ -79,7 +79,7 @@ public class PrivateMessageController implements CloudClientController {
 
     @Command("inbox blocked")
     public void blocked(XCoreSender sender) {
-        messageMenu.blocked(sender.player().uuid(), 1);
+        messageMenu.blocked(resolveSession(sender, sessionService));
     }
 
     @Command("inbox block <id>")
@@ -89,9 +89,8 @@ public class PrivateMessageController implements CloudClientController {
             return;
         }
 
-        String uuid = sender.player().uuid();
         privateMessageService.block(session, id).thenAccept(changed -> {
-            if (changed) messageMenu.blocked(uuid, 1);
+            if (changed) messageMenu.blocked(session);
         });
     }
 
@@ -102,9 +101,8 @@ public class PrivateMessageController implements CloudClientController {
             return;
         }
 
-        String uuid = sender.player().uuid();
         privateMessageService.unblock(session, id).thenAccept(changed -> {
-            if (changed) messageMenu.blocked(uuid, 1);
+            if (changed) messageMenu.blocked(session);
         });
     }
 }

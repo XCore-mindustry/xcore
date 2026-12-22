@@ -143,6 +143,7 @@ public class Session {
 
     private org.xcore.ui.runtime.UiSession<?, ?> activeUiSession;
     private long lastUiPressAt;
+    private Runnable home;
 
     public void useClock(java.util.function.LongSupplier clock) {
         this.clock = clock;
@@ -195,6 +196,22 @@ public class Session {
      */
     public void markUiPressed() {
         this.lastUiPressAt = clock.getAsLong();
+    }
+
+    /** The menu that the ones opened from now on lead back to; {@code null} for none. */
+    public void setHome(Runnable home) {
+        this.home = home;
+        if (home != null) markUiPressed();
+    }
+
+    /**
+     * Reopens the menu the current one was reached from; {@code null} when there is none. The
+     * client may not say that the player left the menus, so without a press for a while they
+     * count as left, and a menu a command then opens is on its own, whatever is pressed in it.
+     */
+    public Runnable home() {
+        if (clock.getAsLong() - lastUiPressAt >= UNREPORTED_MENU_TIMEOUT_MILLIS) home = null;
+        return home;
     }
 
     /**

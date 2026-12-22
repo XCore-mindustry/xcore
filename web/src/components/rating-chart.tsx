@@ -33,7 +33,7 @@ export function RatingChart({
   now = null,
   active = null,
   onActive,
-  height = 200,
+  height: tall = 200,
   label,
 }: {
   lines: ChartLine[];
@@ -45,7 +45,8 @@ export function RatingChart({
   /** The lit line; the first line when unset. */
   active?: string | null;
   onActive?: (id: string | null) => void;
-  height?: number;
+  /** In pixels, or worked out from the width the chart was given. */
+  height?: number | ((width: number) => number);
   label: string;
 }) {
   const t = communityCopy(lang);
@@ -66,6 +67,7 @@ export function RatingChart({
     return () => observer.disconnect();
   }, []);
 
+  const height = typeof tall === "function" ? tall(width) : tall;
   const single = lines.length === 1;
   const frame: Frame = { width, height, left: 48, right: single ? 56 : 20, top: 18, bottom: 28 };
   const points = useMemo(() => lines.map((line) => line.points), [lines]);
@@ -192,7 +194,9 @@ export function RatingChart({
           .map((line) => (
             <path key={line.id} className="cx-chart-line" data-context="" d={stepPath(line.points, s)} />
           ))}
-        {litLine ? <path className="cx-chart-line" d={stepPath(litLine.points, s)} /> : null}
+        {litLine ? (
+          <path className="cx-chart-line" data-draw={single || undefined} pathLength={1} d={stepPath(litLine.points, s)} />
+        ) : null}
         {end ? (
           <g className="cx-chart-end">
             <circle cx={s.x(end.at)} cy={s.y(end.rating)} r={4} />

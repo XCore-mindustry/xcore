@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { hasLocale, type Locale } from "@/i18n/config";
 import { getDictionary } from "@/i18n";
 import { communityCopy } from "@/i18n/community";
+import { uiCopy } from "@/i18n/ui";
 import {
   Avatar,
   CommunityWindow,
@@ -16,9 +17,11 @@ import {
   WindowLoading,
 } from "@/components/community";
 import { accent, Band, BadgeMark, Cmd, Glyph } from "@/components/kit";
-import { MatchList } from "@/components/match-list";
+import { CopyChip } from "@/components/copy-chip";
+import { FormStrip, MatchList } from "@/components/match-list";
+import { RememberPlayer } from "@/components/recent-players";
 import { RatingHistory } from "@/components/rating-history";
-import { badges, glyph } from "@/content";
+import { badges, glyph, type Accent } from "@/content";
 import { getPlayerProfile, listMatches } from "@/lib/server/stats";
 import type {
   PlayerProfile,
@@ -31,6 +34,7 @@ export const metadata = { title: "XCore — Player profile" };
 
 async function Player({ lang, pid }: { lang: Locale; pid: number }) {
   const t = communityCopy(lang),
+    u = uiCopy(lang),
     names = getDictionary(lang);
   let profile: PlayerProfile | null, matches: PublicMatchSummary[];
   try {
@@ -77,25 +81,27 @@ async function Player({ lang, pid }: { lang: Locale; pid: number }) {
   const otherGames = Math.max(0, named.reduce((left, mode) => left - mode.gamesPlayed, overview.gamesPlayed));
   const otherWins = Math.max(0, named.reduce((left, mode) => left - mode.gamesWon, overview.gamesWon));
   const modes = [
-    { label: t.modePvp, games: pvp.gamesPlayed, wins: pvp.gamesWon, win: t.winPvp },
+    { label: t.modePvp, tone: "red" as Accent, games: pvp.gamesPlayed, wins: pvp.gamesWon, win: t.winPvp },
     {
       label: t.modeSurvival,
+      tone: "green" as Accent,
       games: survival.gamesPlayed,
       wins: survival.gamesWon,
       ...(survival.left !== undefined ? { denominator: survival.gamesPlayed - survival.left } : {}),
       win: survival.bestWave ? `${t.winSurvival} · ${t.bestWave} ${count(survival.bestWave)}` : t.winSurvival,
     },
-    { label: t.modeHexed, games: hexed.gamesPlayed, wins: hexed.gamesWon, win: t.winHexed },
+    { label: t.modeHexed, tone: "purple" as Accent, games: hexed.gamesPlayed, wins: hexed.gamesWon, win: t.winHexed },
     // Tower defence is endless: nobody wins, so the waves held stand where the rate would.
     {
       label: t.modeTowerDefense,
+      tone: "orange" as Accent,
       games: towerDefense.gamesPlayed,
       wins: 0,
       value: `${t.bestWave} ${count(towerDefense.bestWave)}`,
       win: `${t.averageWave} ${count(towerDefense.averageWave)} · ${t.games}: ${count(towerDefense.gamesPlayed)}`,
     },
-    { label: t.modeRvsb, games: rvsb.gamesPlayed, wins: rvsb.gamesWon, win: t.winPvp },
-    { label: t.modeOther, games: otherGames, wins: otherWins, win: t.winOther },
+    { label: t.modeRvsb, tone: "blue" as Accent, games: rvsb.gamesPlayed, wins: rvsb.gamesWon, win: t.winPvp },
+    { label: t.modeOther, tone: "gray" as Accent, games: otherGames, wins: otherWins, win: t.winOther },
   ].filter((mode) => mode.games > 0);
   const since =
     profile.createdAt && !Number.isNaN(Date.parse(profile.createdAt))
@@ -109,7 +115,9 @@ async function Player({ lang, pid }: { lang: Locale; pid: number }) {
       title={<GameText text={profile.nickname} />}
       description={
         <span className="cx-meta">
-          <span className="cx-code">PID {profile.pid}</span>
+          <CopyChip value={String(profile.pid)} label={u.copyPid} copied={u.copied} failed={u.copyFailed}>
+            {`PID ${profile.pid}`}
+          </CopyChip>
           {profile.username ? <span className="cx-code">@{profile.username}</span> : null}
           {profile.online ? (
             <OnlineMark
@@ -120,6 +128,7 @@ async function Player({ lang, pid }: { lang: Locale; pid: number }) {
       }
       command="/stats"
     >
+      <RememberPlayer pid={profile.pid} nickname={profile.nickname} />
       <div className="cx-pass">
         <div className="cx-col">
           <div className="card cx-id">
@@ -161,24 +170,68 @@ async function Player({ lang, pid }: { lang: Locale; pid: number }) {
           {modes.length ? (
             <section className="card" style={accent("gray")}>
               <Band as="h2" title={t.byMode} />
-              <dl className="cx-facts cx-facts-modes">
-                {modes.map((mode) => (
-                  <div key={mode.label}>
-                    <dt>{mode.label}</dt>
-                    {"value" in mode ? <dd>{mode.value}</dd> : <dd>
-                      {percent(mode.wins, "denominator" in mode ? mode.denominator ?? mode.games : mode.games)}
-                      <span className="muted">
-                        {" "}
-                        {count(mode.wins)} {t.ofPlayers} {count("denominator" in mode ? mode.denominator ?? mode.games : mode.games)}
-                      </span>
-                    </dd>}
-                    <dd className="cx-fact-note">{mode.win}{"denominator" in mode ? ` · ${t.completed}: ${count(mode.denominator ?? mode.games)} ${t.ofPlayers} ${count(mode.games)}` : ""}</dd>
-                  </div>
-                ))}
+              <dl className="cx-modes">
+                {modes.map((mode) => {
+                  const played = "denominator" in mode ? mode.denominator ?? mode.games : mode.games;
+                  return (
+                    <div key={mode.label} style={accent(mode.tone)}>
+                      <dt>{mode.label}</dt>
+                      {"value" in mode ? (
+                        <dd>{mode.value}</dd>
+                      ) : (
+                        <dd>
+                          <span className="muted">
+                            {count(mode.wins)} {t.ofPlayers} {count(played)}
+                          </span>{" "}
+                          {percent(mode.wins, played)}
+                        </dd>
+                      )}
+                      {"value" in mode ? null : (
+                        <dd className="cx-meter" aria-hidden>
+                          <span style={{ width: `${played ? (mode.wins * 100) / played : 0}%` }} />
+                        </dd>
+                      )}
+                      <dd className="cx-fact-note">
+                        {mode.win}
+                        {"denominator" in mode ? ` · ${t.completed}: ${count(played)} ${t.ofPlayers} ${count(mode.games)}` : ""}
+                      </dd>
+                    </div>
+                  );
+                })}
               </dl>
               <p className="cx-facts-note">{t.byModeNote}</p>
             </section>
           ) : null}
+          <section className="card" style={accent("gray")}>
+            <Band as="h2" title={t.badges} cmds={["/badge"]} />
+            <ul className="badge-cells">
+              {badges.map((b) => (
+                <li
+                  key={b.id}
+                  className="badge-cell"
+                  data-on={profile.unlockedBadges.includes(b.id)}
+                  aria-current={profile.activeBadge === b.id ? "true" : undefined}
+                  style={{ "--bc": b.color } as CSSProperties}
+                >
+                  <span className="badge-mark">
+                    <BadgeMark badge={b} />
+                  </span>
+                  <span className="badge-name">{names.badges[b.id]}</span>
+                  {profile.unlockedBadges.includes(b.id) ? null : (
+                    <span className="sr-only">{names.locked}</span>
+                  )}
+                </li>
+              ))}
+              {other.map((id) => (
+                <li key={id} className="badge-cell" data-on="true" style={{ "--bc": "var(--muted)" } as CSSProperties}>
+                  <span className="badge-mark">
+                    <Glyph c={glyph.star} />
+                  </span>
+                  <span className="badge-name">{id}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
         </div>
         <div className="cx-col">
           {profile.standings.length ? (
@@ -270,41 +323,12 @@ async function Player({ lang, pid }: { lang: Locale; pid: number }) {
               </div>
             </section>
           )}
-          <section className="card" style={accent("gray")}>
-            <Band as="h2" title={t.badges} cmds={["/badge"]} />
-            <ul className="badge-cells">
-              {badges.map((b) => (
-                <li
-                  key={b.id}
-                  className="badge-cell"
-                  data-on={profile.unlockedBadges.includes(b.id)}
-                  aria-current={profile.activeBadge === b.id ? "true" : undefined}
-                  style={{ "--bc": b.color } as CSSProperties}
-                >
-                  <span className="badge-mark">
-                    <BadgeMark badge={b} />
-                  </span>
-                  <span className="badge-name">{names.badges[b.id]}</span>
-                  {profile.unlockedBadges.includes(b.id) ? null : (
-                    <span className="sr-only">{names.locked}</span>
-                  )}
-                </li>
-              ))}
-              {other.map((id) => (
-                <li key={id} className="badge-cell" data-on="true" style={{ "--bc": "var(--muted)" } as CSSProperties}>
-                  <span className="badge-mark">
-                    <Glyph c={glyph.star} />
-                  </span>
-                  <span className="badge-name">{id}</span>
-                </li>
-              ))}
-            </ul>
-          </section>
         </div>
         <section className="card cx-pass-wide" style={accent("orange")}>
           <Band as="h2" title={t.playerMatches} cmds={["/matches"]} />
           <div className="cx-card-body">
-            <MatchList lang={lang} matches={matches} personal />
+            <FormStrip lang={lang} matches={matches} label={u.form} />
+            <MatchList lang={lang} matches={matches} personal as="h3" />
             {matches.length ? (
               <Link className="text-link" href={`/${lang}/matches?pid=${pid}`}>
                 {t.allMatches}
@@ -329,7 +353,7 @@ export default async function Page({
   const number = parsePid(pid);
   if (!hasLocale(lang) || number === null) notFound();
   return (
-    <Suspense fallback={<WindowLoading label={communityCopy(lang).loading} />}>
+    <Suspense fallback={<WindowLoading label={communityCopy(lang).loading} shape="pass" />}>
       <Player lang={lang} pid={number} />
     </Suspense>
   );
