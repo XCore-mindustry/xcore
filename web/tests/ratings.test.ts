@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import type { Db } from "mongodb";
 
-const { getRatingHistory, getSeasonRace } = await import("../src/lib/server/ratings");
+const { getRatingHistory, getSeasonRace, getSeasons } = await import("../src/lib/server/ratings");
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Doc = Record<string, any>;
@@ -141,6 +141,25 @@ describe("getRatingHistory", () => {
   it("stops at the end of a season that is over", async () => {
     const points = await getRatingHistory(7, "minipvp", 2, database(data()));
     expect(points?.at(-1)).toEqual({ at: day(2).getTime(), rating: 900 });
+  });
+});
+
+describe("getSeasons", () => {
+  it("lists one ladder's seasons newest first with their status, and skips broken numbers", async () => {
+    const db = database({
+      rating_seasons: [
+        { ladder: "minipvp", number: 1, status: "ARCHIVED" },
+        { ladder: "minipvp", number: 3, status: "ACTIVE" },
+        { ladder: "minipvp", number: 2, status: "CLOSING" },
+        { ladder: "minipvp", number: "x", status: "ACTIVE" },
+        { ladder: "hexed", number: 9, status: "ACTIVE" },
+      ],
+    });
+    expect(await getSeasons("minipvp", db)).toEqual([
+      { number: 3, status: "ACTIVE" },
+      { number: 2, status: "CLOSING" },
+      { number: 1, status: "ARCHIVED" },
+    ]);
   });
 });
 

@@ -1,4 +1,4 @@
-import { Suspense, type ReactNode } from "react";
+import { Suspense, type CSSProperties, type ReactNode } from "react";
 import { notFound } from "next/navigation";
 import { hasLocale, type Locale } from "@/i18n/config";
 import { communityCopy } from "@/i18n/community";
@@ -6,12 +6,16 @@ import { ratingCopy } from "@/i18n/rating";
 import { CommunityWindow, DataUnavailable, Ghost, WindowLoading } from "@/components/community";
 import { accent, Band, Cmd, Glyph } from "@/components/kit";
 import { GameText } from "@/components/game-text";
+import { HeardAgo, LiveNumber } from "@/components/live-number";
 import { LiveRefresh } from "@/components/live-refresh";
 import { glyph } from "@/content";
 import { serverMode } from "@/lib/server-mode";
 import { getLiveServers, type LiveServer } from "@/lib/server/servers";
 
 export const metadata = { title: "XCore — Live servers" };
+
+/** Above this a seat is thinner than its own gap. */
+const MAX_SEATS = 40;
 
 function ServerCard({ server, now, lang }: { server: LiveServer; now: number; lang: Locale }) {
   const t = communityCopy(lang),
@@ -27,7 +31,7 @@ function ServerCard({ server, now, lang }: { server: LiveServer; now: number; la
   if (server.wave) facts.push([r.wave, server.wave.toLocaleString(lang)]);
   if (server.tps !== null) facts.push([r.tps, server.tps]);
   return (
-    <section className="card cx-server" style={accent(mode?.accent ?? "gray")}>
+    <section className="card cx-server" style={accent(mode?.accent ?? "gray")} data-empty={server.players === 0 || undefined}>
       <Band
         as="h2"
         title={
@@ -39,7 +43,9 @@ function ServerCard({ server, now, lang }: { server: LiveServer; now: number; la
       />
       <div className="cx-server-body">
         <p className="cx-server-players">
-          <span className="cx-server-count">{server.players.toLocaleString(lang)}</span>
+          <span className="cx-server-count">
+            <LiveNumber value={server.players} lang={lang} />
+          </span>
           <span className="cx-server-max">
             {limited ? `/ ${server.maxPlayers.toLocaleString(lang)}` : r.unlimited}
             {full ? <span className="cx-server-full"> · {r.full}</span> : null}
@@ -53,6 +59,9 @@ function ServerCard({ server, now, lang }: { server: LiveServer; now: number; la
             aria-valuemax={server.maxPlayers}
             aria-valuenow={server.players}
             aria-label={t.participants}
+            // One cell per seat while they are wide enough to count; a big server gets a plain bar.
+            data-seats={server.maxPlayers <= MAX_SEATS || undefined}
+            style={{ "--seats": server.maxPlayers } as CSSProperties}
           >
             <span style={{ width: `${fill * 100}%` }} />
           </div>
@@ -63,7 +72,7 @@ function ServerCard({ server, now, lang }: { server: LiveServer; now: number; la
           </p>
         ) : null}
         {facts.length ? (
-          <dl className="cx-facts cx-facts-wide">
+          <dl className="cx-facts cx-facts-wide cx-server-facts">
             {facts.map(([label, value]) => (
               <div key={label}>
                 <dt>{label}</dt>
@@ -73,7 +82,11 @@ function ServerCard({ server, now, lang }: { server: LiveServer; now: number; la
           </dl>
         ) : null}
         <p className="cx-server-heard">
-          <span>{r.heard(Math.max(0, Math.round((now - server.heardAt) / 1000)))}</span>
+          <HeardAgo
+            key={server.heardAt}
+            age={Math.max(0, Math.round((now - server.heardAt) / 1000))}
+            lang={lang}
+          />
           <span>
             {r.version} {server.version}
           </span>
@@ -96,7 +109,9 @@ async function Servers({ lang }: { lang: Locale }) {
         live ? (
           <div className="cx-head-aside">
             <p className="cx-loud-figure">
-              <span className="cx-loud-num">{total.toLocaleString(lang)}</span>
+              <span className="cx-loud-num">
+                <LiveNumber value={total} lang={lang} />
+              </span>
               <span className="cx-loud-label">{r.playersNow}</span>
             </p>
             <Cmd>/servers</Cmd>
@@ -106,7 +121,7 @@ async function Servers({ lang }: { lang: Locale }) {
         )
       }
     >
-      <LiveRefresh />
+      <LiveRefresh lang={lang} />
       {!live ? (
         <DataUnavailable lang={lang} />
       ) : live.servers.length ? (
@@ -126,7 +141,13 @@ export default async function Page({ params }: PageProps<"/[lang]/servers">) {
   const { lang } = await params;
   if (!hasLocale(lang)) notFound();
   return (
-    <Suspense fallback={<WindowLoading label={communityCopy(lang).loading} />}>
+    <Suspense fallback={<WindowLoading
+          label={communityCopy(lang).loading}
+          title={ratingCopy(lang).serversTitle}
+          description={ratingCopy(lang).serversAbout}
+          tone="blue"
+          shape="cards"
+        />}>
       <Servers lang={lang} />
     </Suspense>
   );

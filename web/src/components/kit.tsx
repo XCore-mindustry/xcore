@@ -13,8 +13,8 @@ export const Glyph = ({ c, className = "" }: { c: string; className?: string }) 
 );
 
 /** A game sprite at a whole-pixel scale. */
-export const Sprite = ({ src, size, scale = 1, alt = "", className = "" }: { src: string; size: number; scale?: number; alt?: string; className?: string }) => (
-  <Image src={src} width={size * scale} height={size * scale} alt={alt} unoptimized className={`sprite ${className}`} />
+export const Sprite = ({ src, size, scale = 1, alt = "", className = "", eager = false }: { src: string; size: number; scale?: number; alt?: string; className?: string; eager?: boolean }) => (
+  <Image loading={eager ? "eager" : "lazy"} src={src} width={size * scale} height={size * scale} alt={alt} unoptimized className={`sprite ${className}`} />
 );
 
 /** An in-game command, as the player types it. */

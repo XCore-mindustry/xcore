@@ -24,6 +24,8 @@ export type RaceLadder = (typeof RACE_LADDERS)[number];
 export const RACE_SIZE = 10;
 /** The newest matches a single line reads; older ones are rarely visible at chart width anyway. */
 const MAX_MATCHES_PER_LINE = 1_000;
+/** More seasons than the picker will hold for years. */
+const MAX_SEASONS = 100;
 const QUERY_TIMEOUT_MS = 3_000;
 
 export type SeasonStatus = "ACTIVE" | "CLOSING" | "ARCHIVED";
@@ -68,6 +70,22 @@ function epoch(value: unknown): number | null {
 
 function seasonStatus(value: unknown): SeasonStatus {
   return value === "CLOSING" || value === "ARCHIVED" ? value : "ACTIVE";
+}
+
+export type SeasonRef = { number: number; status: SeasonStatus };
+
+/** Every season of a ladder, newest first, for the season picker. */
+export async function getSeasons(ladder: RaceLadder, db?: Db): Promise<SeasonRef[]> {
+  const database = db ?? (await getGameDb());
+  const docs = await database
+    .collection("rating_seasons")
+    .find({ ladder }, { projection: { number: 1, status: 1, _id: 0 }, maxTimeMS: QUERY_TIMEOUT_MS })
+    .sort({ number: -1 })
+    .limit(MAX_SEASONS)
+    .toArray();
+  return docs
+    .map((doc) => ({ number: safeInt(doc.number), status: seasonStatus(doc.status) }))
+    .filter((season) => season.number > 0);
 }
 
 /** The newest counted, rated matches of one player in one season, as rows for the series builder. */

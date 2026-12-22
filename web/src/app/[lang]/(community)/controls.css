@@ -1,0 +1,461 @@
+/* Controls of the community pages: live search, pickers, toggles, and the marks that
+   say a press was heard. Same kit: square, flat, one accent per scope, 44px for a finger. */
+
+/* ------------------------------------------------------------ marks */
+
+/* The pressed-tab line. As one named element it slides from the last tab to the current one. */
+.cx-tab-mark {
+  position: absolute;
+  inset: auto 0 0;
+  height: 3px;
+  background: var(--mark, var(--ac));
+}
+
+::view-transition-group(.tab-mark) {
+  animation-duration: 0.32s;
+  animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* The page under the mark swaps at once: only the mark has somewhere to go. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+
+/* A running line inside a pressed link. The delay keeps it away from answers that come at once. */
+.cx-wait,
+.cx-search[data-pending]::after,
+.cx-quick-field[data-pending]::after,
+.cx-season[data-pending]::after {
+  position: absolute;
+  inset: auto 0 0;
+  height: 3px;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, var(--mark, var(--ac)), transparent) no-repeat;
+  background-size: 40% 100%;
+  opacity: 0;
+}
+
+.cx-search[data-pending]::after,
+.cx-quick-field[data-pending]::after,
+.cx-season[data-pending]::after {
+  content: "";
+}
+
+.cx-wait[data-on],
+.cx-search[data-pending]::after,
+.cx-quick-field[data-pending]::after,
+.cx-season[data-pending]::after {
+  animation: cx-run 0.9s linear 0.12s infinite;
+}
+
+@keyframes cx-run {
+  from {
+    background-position: -70% 0;
+    opacity: 1;
+  }
+  to {
+    background-position: 170% 0;
+    opacity: 1;
+  }
+}
+
+.cx kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 5px;
+  font-family: var(--code);
+  font-size: 0.75rem;
+  line-height: 1;
+  color: var(--muted);
+  background: var(--window);
+  border: 1px solid var(--edge);
+}
+
+.cx-icon-btn {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: var(--muted);
+  cursor: pointer;
+  transition: color 0.2s, background-color 0.2s;
+}
+
+.cx-icon-btn:hover {
+  color: var(--text);
+  background: var(--head);
+}
+
+/* ------------------------------------------------------------ live search */
+
+.cx-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  background: var(--inset);
+  border: 1px solid var(--edge);
+  transition: border-color 0.2s;
+}
+
+.cx-search:hover {
+  border-color: var(--ghost);
+}
+
+.cx-search:focus-within {
+  border-color: var(--ac);
+}
+
+.cx-search > .glyph {
+  padding-left: 18px;
+  font-size: 1.125rem;
+  color: var(--ac);
+}
+
+.cx-search input {
+  flex: 1;
+  min-width: 0;
+  height: 56px;
+  padding: 0 14px;
+  font-size: 1.125rem;
+  color: var(--text);
+  caret-color: var(--gold);
+  background: none;
+  outline: none;
+}
+
+.cx-search input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.cx-search input::placeholder {
+  color: var(--muted);
+  opacity: 0.8;
+}
+
+.cx-search .btn-primary {
+  align-self: stretch;
+  min-height: 56px;
+  padding: 0 28px;
+}
+
+.cx-results {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--gap);
+  transition: opacity 0.2s;
+}
+
+/* The old list stays readable while the new one is on the way. */
+.cx-search[data-pending] + .cx-results {
+  opacity: 0.55;
+}
+
+.cx-found {
+  padding: 4px calc(var(--pad) - var(--gap)) 0;
+  font-size: 0.9375rem;
+  color: var(--muted);
+}
+
+/* ------------------------------------------------------------ season picker */
+
+.cx-season {
+  position: relative;
+  display: flex;
+  gap: 4px;
+}
+
+.cx-season-step {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: var(--ac);
+  text-decoration: none;
+  background: var(--head);
+  border: 1px solid var(--edge);
+  transition: border-color 0.2s, background-color 0.2s;
+}
+
+a.cx-season-step:hover {
+  background: #30364a;
+  border-color: var(--ac);
+}
+
+span.cx-season-step {
+  color: var(--ghost);
+  background: none;
+  border-style: dashed;
+}
+
+.cx-select {
+  position: relative;
+  display: grid;
+}
+
+.cx-select select {
+  height: 44px;
+  padding: 0 40px 0 14px;
+  font-family: var(--display);
+  font-weight: 600;
+  color: var(--text);
+  appearance: none;
+  background: var(--inset);
+  border: 1px solid var(--edge);
+  cursor: pointer;
+  transition: border-color 0.2s;
+}
+
+.cx-select select:disabled {
+  cursor: default;
+  opacity: 1;
+}
+
+.cx-select select:not(:disabled):hover {
+  border-color: var(--ac);
+}
+
+.cx-select .glyph {
+  position: absolute;
+  top: 50%;
+  right: 14px;
+  font-size: 0.875rem;
+  color: var(--ac);
+  pointer-events: none;
+  translate: 0 -50%;
+}
+
+.cx-select select:disabled + .glyph {
+  color: var(--ghost);
+}
+
+/* ------------------------------------------------------------ segments, toggles, filters */
+
+.cx-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gap);
+}
+
+.cx-segments,
+.cx-toggle,
+.cx-filter-on {
+  display: flex;
+  gap: 4px;
+}
+
+.cx-segments a,
+.cx-toggle button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 16px;
+  font-family: var(--display);
+  font-weight: 600;
+  color: var(--muted);
+  text-decoration: none;
+  background: var(--inset);
+  cursor: pointer;
+  transition: color 0.2s, background-color 0.2s;
+}
+
+.cx-toggle button {
+  min-height: 44px;
+  font-size: 0.9375rem;
+  border-bottom: 3px solid transparent;
+}
+
+.cx-segments .glyph {
+  color: var(--ghost);
+  transition: color 0.2s;
+}
+
+.cx-segments a:hover,
+.cx-toggle button:hover {
+  color: var(--text);
+  background: #30364a;
+}
+
+.cx-segments a[aria-current],
+.cx-toggle button[aria-pressed="true"] {
+  color: var(--text);
+  background: var(--card);
+}
+
+.cx-toggle button[aria-pressed="true"] {
+  background: var(--head);
+  border-bottom-color: var(--ac);
+}
+
+.cx-segments a[aria-current] .glyph,
+.cx-segments a:hover .glyph {
+  color: var(--ac);
+}
+
+.cx-filter-on .btn {
+  position: relative;
+  min-height: 48px;
+}
+
+.cx-filter-pid {
+  display: flex;
+  align-items: center;
+  background: var(--inset);
+  border: 1px solid var(--edge);
+  transition: border-color 0.2s;
+}
+
+.cx-filter-pid:focus-within {
+  border-color: var(--ac);
+}
+
+.cx-filter-pid label {
+  padding-left: 14px;
+  font-size: 0.9375rem;
+  color: var(--muted);
+}
+
+.cx-filter-pid input {
+  width: 8.5rem;
+  height: 46px;
+  padding: 0 12px;
+  font-family: var(--code);
+  color: var(--text);
+  caret-color: var(--gold);
+  appearance: textfield;
+  background: none;
+  outline: none;
+}
+
+.cx-filter-pid input::-webkit-inner-spin-button {
+  display: none;
+}
+
+.cx-filter-pid .cx-icon-btn {
+  color: var(--ac);
+}
+
+/* ------------------------------------------------------------ copy chip */
+
+.cx-copy {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  padding: 0 8px;
+  font-family: var(--code);
+  font-size: 0.875rem;
+  color: var(--text);
+  background: var(--inset);
+  border: 1px solid var(--edge);
+  cursor: pointer;
+  transition: border-color 0.2s, background-color 0.2s;
+}
+
+/* The chip stays small in the line of text; the finger gets its 44px around it. */
+.cx-copy::after {
+  position: absolute;
+  inset: -8px -4px;
+  content: "";
+}
+
+.cx-copy:hover {
+  border-color: var(--ac);
+}
+
+.cx-copy .glyph {
+  color: var(--ac);
+}
+
+.cx-copy[data-state="ok"] {
+  background: var(--success);
+  border-color: #98d982;
+}
+
+.cx-copy[data-state="ok"] .glyph {
+  color: #98d982;
+  animation: stamp 0.4s var(--ease-out);
+}
+
+.cx-copy[data-state="fail"] {
+  background: var(--error);
+  border-color: #ff8f8f;
+}
+
+.cx-copy[data-state="fail"] .glyph {
+  color: #ff8f8f;
+}
+
+.cx-copy-said:empty {
+  display: none;
+}
+
+/* ------------------------------------------------------------ narrower screens */
+
+@media (max-width: 639px) {
+  .cx-search .btn-primary {
+    padding: 0 16px;
+  }
+
+  .cx-segments,
+  .cx-filter-on,
+  .cx-filter-pid,
+  .cx-toggle {
+    width: 100%;
+  }
+
+  .cx-segments a,
+  .cx-toggle button,
+  .cx-filter-on .btn {
+    flex: 1 1 auto;
+    justify-content: center;
+    padding: 0 10px;
+    font-size: 0.9375rem;
+  }
+
+  .cx-segments a {
+    white-space: nowrap;
+  }
+
+  .cx-segments .glyph {
+    display: none;
+  }
+
+  .cx-filter-pid input {
+    flex: 1;
+    width: 0;
+  }
+
+  .cx-season {
+    width: 100%;
+  }
+
+  .cx-season .cx-select {
+    flex: 1;
+  }
+}
+
+@media (max-width: 359px) {
+  .cx-segments a {
+    padding: 0 6px;
+    font-size: 0.875rem;
+  }
+}

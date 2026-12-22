@@ -7,6 +7,7 @@ import { applyCopy } from "@/i18n/apply";
 import { ratingCopy } from "@/i18n/rating";
 import { glyph } from "@/content";
 import { Glyph } from "./kit";
+import { LinkWait, TabMark } from "./marks";
 
 const items = [
   { id: "players", glyph: glyph.players },
@@ -17,15 +18,10 @@ const items = [
   { id: "apply", glyph: glyph.admin },
 ] as const;
 
-export function CommunityNav({ lang }: { lang: Locale }) {
-  const path = usePathname();
-  const query = useSearchParams().toString();
-  return <CommunityNavLinks lang={lang} path={path} query={query} />;
-}
-
-export function CommunityNavLinks({ lang, path = "", query = "" }: { lang: Locale; path?: string; query?: string }) {
+/** The sections of the community pages, as the bar and the quick search list them. */
+export function communitySections(lang: Locale) {
   const t = communityCopy(lang);
-  const short = {
+  const names = {
     players: t.players,
     top: t.navTop,
     matches: t.matches,
@@ -33,6 +29,16 @@ export function CommunityNavLinks({ lang, path = "", query = "" }: { lang: Local
     me: t.navMe,
     apply: applyCopy(lang).nav,
   };
+  return items.map((item) => ({ ...item, name: names[item.id], href: `/${lang}/${item.id}` }));
+}
+
+export function CommunityNav({ lang }: { lang: Locale }) {
+  const path = usePathname();
+  const query = useSearchParams().toString();
+  return <CommunityNavLinks lang={lang} path={path} query={query} />;
+}
+
+export function CommunityNavLinks({ lang, path = "", query = "" }: { lang: Locale; path?: string; query?: string }) {
   // Keep link codes and filters when changing language.
   const here = (locale: Locale) => {
     const pathname = path ? path.replace(/^\/[a-z]{2}(?=\/|$)/, `/${locale}`) : `/${locale}/players`;
@@ -41,8 +47,8 @@ export function CommunityNavLinks({ lang, path = "", query = "" }: { lang: Local
   return (
     <>
     <nav className="cx-nav" aria-label="XCore">
-      {items.map((item) => {
-        const base = `/${lang}/${item.id}`;
+      {communitySections(lang).map((item) => {
+        const base = item.href;
         const on =
           path === base ||
           path.startsWith(`${base}/`) ||
@@ -52,7 +58,9 @@ export function CommunityNavLinks({ lang, path = "", query = "" }: { lang: Local
         return (
           <Link key={item.id} href={base} aria-current={on ? "page" : undefined}>
             <Glyph c={item.glyph} />
-            <span>{short[item.id]}</span>
+            <span>{item.name}</span>
+            {on ? <TabMark set="nav" /> : null}
+            <LinkWait />
           </Link>
         );
       })}

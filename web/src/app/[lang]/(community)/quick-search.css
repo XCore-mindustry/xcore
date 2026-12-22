@@ -1,0 +1,249 @@
+/* The search in the bar and its window: players, pages and recent profiles, one lit option at a time. */
+
+.cx-find {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 44px;
+  height: 44px;
+  padding: 0 10px 0 14px;
+  color: var(--muted);
+  white-space: nowrap;
+  background: var(--inset);
+  border: 1px solid var(--edge);
+  cursor: pointer;
+  transition: color 0.2s, border-color 0.2s;
+}
+
+.cx-find .glyph {
+  color: var(--gold);
+}
+
+.cx-find:hover {
+  color: var(--text);
+  border-color: var(--gold);
+}
+
+.cx-quick {
+  width: min(640px, 100vw - 2 * var(--gutter));
+  max-width: none;
+  max-height: min(620px, 100dvh - 2 * var(--gutter));
+  margin: clamp(var(--gutter), 12vh, 120px) auto auto;
+  padding: 0;
+  overflow: hidden;
+  color: var(--text);
+}
+
+.cx-quick::backdrop {
+  background: color-mix(in srgb, var(--ground) 82%, transparent);
+}
+
+.cx-quick[open] {
+  animation: cx-drop 0.22s var(--ease-out);
+}
+
+.cx-quick[open]::backdrop {
+  animation: cx-fade 0.16s ease-out;
+}
+
+@keyframes cx-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+}
+
+@keyframes cx-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+html:has(.cx) {
+  scrollbar-gutter: stable;
+}
+
+html:has(.cx-quick[open]) {
+  overflow: hidden;
+}
+
+.cx-quick-box {
+  display: flex;
+  flex-direction: column;
+  max-height: inherit;
+}
+
+.cx-quick-field {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 6px 6px 18px;
+  background: var(--head);
+  border-bottom: 3px solid var(--gold);
+}
+
+.cx-quick-field[data-pending]::after {
+  --mark: var(--inset);
+  bottom: -3px;
+}
+
+.cx-quick-field > .glyph {
+  font-size: 1.25rem;
+  color: var(--gold);
+}
+
+.cx-quick-field input {
+  flex: 1;
+  min-width: 0;
+  height: 52px;
+  font-size: 1.125rem;
+  color: var(--text);
+  caret-color: var(--gold);
+  background: none;
+  outline: none;
+}
+
+.cx-quick-field input::placeholder {
+  color: var(--muted);
+  opacity: 0.8;
+}
+
+.cx-quick-list {
+  flex: 1;
+  min-height: 0;
+  padding: 0 var(--gap) var(--gap);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.cx-quick-title {
+  padding: 14px 10px 6px;
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+
+.cx-quick-none {
+  padding: 20px 18px 4px;
+  color: var(--muted);
+}
+
+.cx-quick-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 6px 12px 6px 9px;
+  color: var(--text);
+  text-decoration: none;
+  border-left: 3px solid transparent;
+  scroll-margin-block: 40px 8px;
+}
+
+.cx-quick-item > .glyph:first-child {
+  width: 1.25em;
+  color: var(--ghost);
+  text-align: center;
+}
+
+.cx-quick-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--display);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cx-quick-item .cx-code {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cx-quick-go {
+  color: transparent;
+}
+
+/* The option Enter opens, whether a key or the pointer chose it: there is only ever one. */
+.cx-quick-item[aria-selected="true"] {
+  background: var(--gold-band);
+  border-left-color: var(--gold);
+}
+
+.cx-quick-item[aria-selected="true"] > .glyph {
+  color: var(--gold);
+}
+
+.cx-quick-foot {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  padding: 0 18px;
+  font-size: 0.8125rem;
+  color: var(--muted);
+  background: var(--inset);
+}
+
+.cx-quick-clear {
+  min-height: 44px;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.cx-quick-clear:hover {
+  color: var(--text);
+}
+
+/* ------------------------------------------------------------ narrower screens */
+
+/* Between the tabs and the languages there is room for the label only on a wide bar. */
+@media (max-width: 1259px) {
+  .cx-find-label,
+  .cx-find kbd {
+    display: none;
+  }
+
+  .cx-find {
+    justify-content: center;
+    width: 48px;
+    padding: 0;
+  }
+}
+
+@media (max-width: 639px) {
+  .cx-quick {
+    width: 100vw;
+    max-height: 100dvh;
+    margin: 0;
+    border-width: 0 0 3px;
+  }
+
+  .cx-quick-keys {
+    display: none;
+  }
+
+  .cx-quick-foot:not(:has(.cx-quick-clear)) {
+    display: none;
+  }
+
+  .cx-quick-item {
+    flex-wrap: wrap;
+    gap: 0 12px;
+  }
+
+  .cx-quick-item .cx-code {
+    flex-basis: 100%;
+    padding-left: calc(1.25rem + 12px);
+    font-size: 0.8125rem;
+  }
+
+  .cx-quick-go {
+    display: none;
+  }
+}

@@ -34,7 +34,7 @@ export default async function RootLayout({ children, params }: LayoutProps<"/[la
   if (!hasLocale(lang)) notFound();
 
   return (
-    <html lang={lang} className={`${display.variable} ${body.variable} ${code.variable} ${icons.variable}`}>
+    <html lang={lang} data-scroll-behavior="smooth" className={`${display.variable} ${body.variable} ${code.variable} ${icons.variable}`}>
       <body>{children}</body>
     </html>
   );

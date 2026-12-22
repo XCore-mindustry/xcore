@@ -1,0 +1,93 @@
+/* How a window appears: the outline that waits in its place, then the page settling in. */
+
+/* ------------------------------------------------------------ arriving */
+
+@media (prefers-reduced-motion: no-preference) {
+  .cx-window:not(.cx-loading) > .cx-body > * {
+    animation: cx-arrive 0.4s var(--ease-out);
+  }
+}
+
+@keyframes cx-arrive {
+  from {
+    opacity: 0.2;
+    transform: translateY(8px);
+  }
+}
+
+/* ------------------------------------------------------------ waiting */
+
+.cx-loading .cx-head {
+  min-height: 92px;
+}
+
+.cx-loading-bar {
+  display: block;
+  width: min(100%, 22rem);
+  height: 28px;
+  background: var(--inset);
+}
+
+.cx-loading-body {
+  display: grid;
+  gap: 4px;
+}
+
+.cx-loading-body .cx-loading-bar {
+  width: 100%;
+  height: 64px;
+  background: var(--card);
+}
+
+.cx-loading-body[data-shape="table"] {
+  gap: 1px;
+}
+
+.cx-loading-body[data-shape="table"] .cx-loading-bar {
+  height: 60px;
+}
+
+.cx-loading-body[data-shape="cards"] {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+  gap: var(--gap);
+}
+
+.cx-loading-body[data-shape="cards"] .cx-loading-bar {
+  height: 248px;
+}
+
+.cx-loading-body[data-shape="pass"] {
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: var(--gap);
+}
+
+.cx-loading-body[data-shape="pass"] .cx-loading-bar {
+  height: 300px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .cx-loading-bar {
+    animation: cx-pulse 1.1s ease-in-out infinite alternate;
+  }
+
+  /* The pulse walks down the list, so a long wait reads as work and not as a frozen page. */
+  .cx-loading-bar:nth-child(3n + 2) {
+    animation-delay: 0.15s;
+  }
+
+  .cx-loading-bar:nth-child(3n) {
+    animation-delay: 0.3s;
+  }
+}
+
+@keyframes cx-pulse {
+  to {
+    opacity: 0.45;
+  }
+}
+
+@media (max-width: 899px) {
+  .cx-loading-body[data-shape="pass"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

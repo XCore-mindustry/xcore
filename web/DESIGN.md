@@ -271,7 +271,7 @@ The kit's signature card header. A strip at least 42px tall in the band shade, t
 - **Text link:** accent text, 40%-accent underline that goes solid on hover, 44px hit area.
 
 ### Tabs
-Flat toggles that stay pressed, as in the kit. Unpressed: inset fill, Dust label. Pressed: Card fill, Paper White label and a 3px accent line underneath. Used for the language switch.
+Flat toggles that stay pressed, as in the kit. Unpressed: inset fill, Dust label. Pressed: Card fill, Paper White label and a 3px accent line underneath. Used for the language switch, the community bar, the boards of the top page and the match filters. When the pressed tab changes on a page move, the line slides to the new one (`<TabMark set>` in `marks.tsx`, a shared view transition); one set of tabs, one line.
 
 ### Cells
 The shared grid unit for badges, leagues, modes, languages and dock sections.
@@ -292,6 +292,27 @@ A rail and a panel. All eight modes stand as rows in a 20rem rail, in the order 
 
 ### Log Rows
 TileLogger history: inset rows with a Fira Code timestamp, a bold player name and the action; the resolving line (rollback) takes the Success fill.
+
+### Match Days
+Community match lists are log rows grouped under their UTC day: "Today" and "Yesterday" by name, older days by date, with the heading stuck to the top while its day scrolls. A square cell at the left carries the mode's glyph and accent; the whole row is the link.
+
+### Podium
+The first three places of a board's first page, ahead of the table: the leader in the band shade with an accent top line and the widest cell, second and third on Card. The place is the loud number. On a phone the leader takes the full width and the other two share a row.
+
+### Quick Search
+A field in the community bar, also on `/` and Ctrl/⌘+K: a native `<dialog>` with a Head Band field, a gold line and one list of players, pages and recently viewed profiles. Exactly one row is always current (gold band, 3px gold bar), so Enter always has something to open; arrows move it and the pointer takes it over. Key hints are hidden where there is no keyboard.
+
+### Season Picker
+Previous, a native select, next. A step that leads nowhere stays as a ghost cell, so the control does not change width.
+
+### Meters
+The band is the track and the accent is the fill. A server's meter has one cell per seat; a mode's win rate is a plain bar with the count beside it, because a rate without its count says little.
+
+### Waiting
+- **A new page** shows its window's outline at once, in the shape of what is coming (rows, table, cards, pass) and with its real heading when it is known before the data.
+- **The same page with new data** (a filter, a page, a season, typing in the search) keeps the old content readable. A thin line runs along the control that was used; the list dims to 55%.
+- **Live data** counts to its next refresh with a line along the strip. A number that changed shows by how much for under two seconds.
+- **Nothing found or not answering** says so in a sentence, in a ghost cell.
 
 ### Example Marker
 A dashed gold chip that marks synthetic data as an example. It is reserved for that honesty label; it is never a section label or a heading decoration.
@@ -319,7 +340,7 @@ A dashed gold chip that marks synthetic data as an example. It is reserved for t
 - **Don't** composite sprites from raw `core/assets-raw` layers: they lack outlines, weapons, legs and the team cell, and read as old versions of the game. Run the game's packer (`./gradlew tools:pack`) and take the `*-full` icons; recolour a team only by swapping the cell colours as the game tints them.
 - **Don't** substitute emoji or another icon set for the game's icons.
 - **Don't** clear a stamp or a lit cell within a visit.
-- **Don't** show live player counts, uptime or other figures the plugins cannot back up, even as a loud number.
+- **Don't** show live player counts, uptime or other figures the plugins cannot back up, even as a loud number. (The servers page may: its counts come from the servers' own heartbeats.)
 
 ## Known Gaps
 
