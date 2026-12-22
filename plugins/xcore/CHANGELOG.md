@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [5.18.1] - 2026-12-22
+
+### Fixed
+- A player who used `/observer` is no longer left on a regular team with no unit after the map changes. The console `set-team` command also ends observing first.
+
 ## [5.18.0] - 2026-12-22
 
 ### Changed
