@@ -26,6 +26,7 @@ import org.xcore.protocol.generated.messages.server.ServerMessages.ServerCommand
 import org.xcore.plugin.service.MapIdentityAuditService;
 import org.xcore.plugin.service.NetworkService;
 import org.xcore.plugin.service.TopMenuCacheService;
+import org.xcore.plugin.session.ObserverService;
 import org.xcore.plugin.session.Session;
 import org.xcore.plugin.service.FindService;
 
@@ -54,6 +55,7 @@ public class MaintainController implements CloudServerController {
     private final TopMenuCacheService topMenuCacheService;
     private final Async async;
     private final GameLifecycleHandler gameLifecycle;
+    private final ObserverService observerService;
 
     @Inject
     public MaintainController(NetworkService network,
@@ -65,7 +67,9 @@ public class MaintainController implements CloudServerController {
                               TomlXcoreConfig serverLocalConfig,
                               ServerLocalConfigTomlStore tomlStore,
                               Async async,
-                              GameLifecycleHandler gameLifecycle) {
+                              GameLifecycleHandler gameLifecycle,
+                              ObserverService observerService) {
+        this.observerService = observerService;
         this.network = network;
         this.playerDataRepository = playerDataRepository;
         this.pluginState = pluginState;
@@ -97,7 +101,7 @@ public class MaintainController implements CloudServerController {
             return;
         }
 
-        targetSession.player.team(team);
+        observerService.changeTeam(targetSession.player, team);
 
         PLog.info("&gPlayer '@' team changed to &w@&g.", targetSession.player.name(), team.name);
     }

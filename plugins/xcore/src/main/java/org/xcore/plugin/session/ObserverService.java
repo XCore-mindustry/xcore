@@ -53,6 +53,8 @@ public class ObserverService {
             if (Groups.player == null || Groups.player.isEmpty()) return;
             Groups.player.each(player -> {
                 if (player != null && isObserving(player)) {
+                    // a map change (WorldReloader.end) resets the team after PlayEvent, so re-apply it here
+                    if (player.team() != OBSERVER_TEAM) player.team(OBSERVER_TEAM);
                     player.deathTimer = 0f;
                     if (player.unit() != null && player.unit().isValid()) {
                         player.clearUnit();
