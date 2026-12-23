@@ -175,15 +175,21 @@ export async function searchPlayers(
     _id: 0,
   };
 
-  const total = await playersCol.countDocuments(filter, { timeoutMS: PUBLIC_QUERY_TIMEOUT_MS });
-  const totalPages = Math.ceil(total / clampedSize);
-
+  const skipped = (clampedPage - 1) * clampedSize;
   const docs = await playersCol
     .find(filter, { projection, timeoutMS: PUBLIC_QUERY_TIMEOUT_MS })
     .sort({ total_play_time: -1, pid: 1 })
-    .skip((clampedPage - 1) * clampedSize)
+    .skip(skipped)
     .limit(clampedSize)
     .toArray();
+
+  // A page that is not full ends the results, so it already tells the total. An empty later page may
+  // lie past the end and does not. Counting repeats the regex scan over every player.
+  const endsResults = docs.length < clampedSize && (docs.length > 0 || skipped === 0);
+  const total = endsResults
+    ? skipped + docs.length
+    : await playersCol.countDocuments(filter, { timeoutMS: PUBLIC_QUERY_TIMEOUT_MS });
+  const totalPages = Math.ceil(total / clampedSize);
 
   const items: PlayerSearchResult[] = docs.map((doc) => ({
     pid: safeInt(doc.pid),
