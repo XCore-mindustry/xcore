@@ -93,6 +93,8 @@ public class GameDataRepository extends DataRepository<GameData> {
         collection.createIndex(new Document("event", 1));
         collection.createIndex(new Document("server_name", 1));
         collection.createIndex(new Document("created_at", -1));
+        // The website lists all matches from the newest start.
+        collection.createIndex(new Document("started_at", -1));
         collection.createIndex(new Document("player_stats.uuid", 1));
         collection.createIndex(new Document("match_id", 1), new IndexOptions().unique(true).sparse(true));
     }

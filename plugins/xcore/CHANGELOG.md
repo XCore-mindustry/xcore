@@ -6,6 +6,7 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 - `mutes.uuid`, `moderation_audit.audit_id`, `rating_matches.match_id` and `rating_matches.participants.uuid` are indexed, so the mute refresh of online players, opening an audit record, the website's match pages and an account merge no longer scan the whole collection. The first server to start on this version builds the indexes.
+- `games_v2.started_at` and `rating_matches.started_at` are indexed, so the website's list of all matches no longer reads the whole history. Update the servers before the website.
 
 ## [5.18.1] - 2026-12-22
 

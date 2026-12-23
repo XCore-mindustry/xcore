@@ -54,6 +54,8 @@ public class MongoMatchStore implements MatchStore {
             // and an account merge rewrites them in every ladder: the indexes above start with the ladder.
             collection.createIndex(new Document("match_id", 1));
             collection.createIndex(new Document("participants.uuid", 1));
+            // The website lists all matches from the newest start, next to the games of games_v2.
+            collection.createIndex(new Document("started_at", -1));
         }
     }
 

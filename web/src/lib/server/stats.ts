@@ -2,6 +2,7 @@ import "server-only";
 import { overviewFromTotals, readTotals } from "./player-totals";
 import { ObjectId, type Db, type Document } from "mongodb";
 import { getGameDb } from "./db";
+import { filteredFeed, PLAYED, wholeFeed } from "./match-feed";
 import type {
   LeaderboardCategory,
   LeaderboardEntry,
@@ -785,9 +786,7 @@ export async function listMatches(
     };
   }
 
-  // Deduplicate the full history before pagination; time out rather than return partial results.
-  // A server with nobody online can still cycle through games; those are not matches anyone played.
-  const gameQuery: Record<string, unknown> = { "player_stats.0": { $exists: true } };
+  const gameQuery: Record<string, unknown> = { ...PLAYED };
   if (targetUuid) {
     gameQuery["player_stats.uuid"] = targetUuid;
   }
@@ -799,35 +798,18 @@ export async function listMatches(
   if (filters.season) ratingQuery.season = filters.season;
   const categoryLadder = filters.category === "PVP" ? "minipvp" : filters.category === "HEXED" ? "hexed" : null;
   if (categoryLadder) ratingQuery.ladder = categoryLadder;
-  const indexProjection = {
-    _id: 0,
-    matchId: { $ifNull: ["$match_id", { $toString: "$_id" }] },
-    sortTime: { $convert: {
-      input: { $ifNull: ["$started_at", { $ifNull: ["$created_at", "$ended_at"] }] },
-      to: "date", onError: null, onNull: null,
-    } },
-  };
-  const pipeline: Document[] = [
-    { $match: filters.season ? { _id: { $exists: false } } : gameQuery },
-    { $project: indexProjection },
-  ];
-  if (!filters.category || categoryLadder) pipeline.push({ $unionWith: {
-    coll: "rating_matches", pipeline: [{ $match: ratingQuery }, { $project: indexProjection }],
-  } });
-  pipeline.push(
-    { $group: { _id: "$matchId", sortTime: { $max: "$sortTime" } } },
-    { $sort: { sortTime: -1, _id: 1 } },
-    { $facet: {
-      items: [{ $skip: (clampedPage - 1) * clampedSize }, { $limit: clampedSize }],
-      total: [{ $count: "value" }],
-    } },
-  );
-  const [selected] = await gamesCol.aggregate<{
-    items: { _id: string }[]; total: { value: number }[];
-  }>(pipeline, { allowDiskUse: true, timeoutMS: PUBLIC_QUERY_TIMEOUT_MS }).toArray();
-  const total = selected?.total[0]?.value ?? 0;
+
+  const skipped = (clampedPage - 1) * clampedSize;
+  const { matchIds, total } = targetUuid || filters.category || filters.season
+    ? await filteredFeed(
+        database,
+        filters.season ? null : gameQuery,
+        !filters.category || categoryLadder ? ratingQuery : null,
+        skipped,
+        clampedSize,
+      )
+    : await wholeFeed(database, skipped, clampedSize);
   const totalPages = Math.ceil(total / clampedSize);
-  const matchIds = selected?.items.map(row => row._id) ?? [];
   const storedGames = matchIds.length ? await gamesCol.find({ $or: [
     { match_id: { $in: matchIds } },
     { _id: { $in: matchIds.filter(isObjectIdHex).map(id => new ObjectId(id)) } },
