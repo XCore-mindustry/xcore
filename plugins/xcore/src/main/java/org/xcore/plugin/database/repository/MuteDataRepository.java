@@ -6,6 +6,7 @@ import com.mongodb.client.MongoDatabase;
 import com.mongodb.client.model.ReplaceOptions;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
+import org.bson.Document;
 import org.jspecify.annotations.Nullable;
 import org.xcore.plugin.config.TomlSecretsConfig;
 import org.xcore.plugin.database.MongoAsync;
@@ -23,6 +24,10 @@ public class MuteDataRepository extends DataRepository<MuteData> {
     @Inject
     public MuteDataRepository(MongoDatabase database, ReactiveMongoStore reactiveMongoStore, TomlSecretsConfig secretsConfig) {
         super(database, reactiveMongoStore, "mutes", MuteData.class, secretsConfig);
+        if (!isReadOnly()) {
+            // SecurityService reloads the mute of every online player about every 20 seconds, by uuid.
+            collection.createIndex(new Document("uuid", 1));
+        }
     }
 
     /** The account merge's copy of a mute (see {@link #transferPunishment}). Returns whether a mute was copied. */
