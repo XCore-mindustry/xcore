@@ -665,15 +665,16 @@ export async function listMatches(
       ratingQuery["participants.uuid"] = targetUuid;
     }
 
-    const total = await ratingCol.countDocuments(ratingQuery);
+    const [total, ratingDocs] = await Promise.all([
+      ratingCol.countDocuments(ratingQuery),
+      ratingCol
+        .find(ratingQuery)
+        .sort({ ended_at: -1, _id: -1 })
+        .skip((clampedPage - 1) * clampedSize)
+        .limit(clampedSize)
+        .toArray(),
+    ]);
     const totalPages = Math.ceil(total / clampedSize);
-
-    const ratingDocs = await ratingCol
-      .find(ratingQuery)
-      .sort({ ended_at: -1, _id: -1 })
-      .skip((clampedPage - 1) * clampedSize)
-      .limit(clampedSize)
-      .toArray();
 
     const matchIds = ratingDocs.map((r) => String(r.match_id ?? r.matchId ?? "")).filter(Boolean);
     const gameDocs =
