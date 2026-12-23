@@ -97,12 +97,12 @@ async function recentTotal(db: Db): Promise<number> {
   const total = totalOf(db);
   if (!total.pending && (total.value === undefined || Date.now() - total.readAt >= TOTAL_FRESH_MS)) {
     total.pending = countMatches(db)
-      .then((value) => (total.value = value))
-      .finally(() => {
+      .then((value) => {
         total.readAt = Date.now();
-        total.pending = undefined;
-      });
-    // A failed refresh keeps the last total; a visit that has none awaits the same promise and sees the error.
+        return (total.value = value);
+      })
+      .finally(() => (total.pending = undefined));
+    // A failed refresh keeps the last total and the next visit tries again; a visit that has none awaits the same promise and sees the error.
     total.pending.catch(() => {});
   }
   return total.value ?? total.pending!;

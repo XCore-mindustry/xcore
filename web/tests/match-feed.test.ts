@@ -47,7 +47,7 @@ describe("total of the whole match feed", () => {
     expect((await wholeFeed(feedDb([], async () => 25).db, 500, 25)).total).toBe(25);
   });
 
-  it("keeps the last total when a refresh fails, and counts again when there is none", async () => {
+  it("keeps the last total when a refresh fails, and counts again on the next visit", async () => {
     let answer: () => Promise<number> = async () => { throw new Error("down"); };
     const { db } = feedDb(["a"], () => answer());
     setSystemTime(new Date("2026-01-01T00:00:00Z"));
@@ -59,6 +59,10 @@ describe("total of the whole match feed", () => {
     setSystemTime(new Date("2026-01-01T00:05:00Z"));
     expect((await wholeFeed(db, 0, 1)).total).toBe(7);
     await Bun.sleep(1);
+
+    answer = async () => 8;
     expect((await wholeFeed(db, 0, 1)).total).toBe(7);
+    await Bun.sleep(1);
+    expect((await wholeFeed(db, 0, 1)).total).toBe(8);
   });
 });
