@@ -380,12 +380,13 @@ export async function getPlayerProfile(pid: number, db?: Db): Promise<PlayerProf
     const discoveredLadders = await seasonsCol.distinct("ladder");
     const activeLadders = Array.from(new Set([...discoveredLadders, "pvp", "minipvp", "hexed"])).filter(Boolean);
 
-    for (const ladder of activeLadders) {
+    // Ladders are independent; the results keep the order of activeLadders.
+    const standings = await Promise.all(activeLadders.map(async (ladder) => {
       // Find current active season or latest season (properly awaited fallback)
       const activeSeason = await seasonsCol.findOne({ ladder, status: "ACTIVE" }, { sort: { number: -1 } });
       const season = activeSeason ?? (await seasonsCol.findOne({ ladder }, { sort: { number: -1 } }));
 
-      if (!season) continue;
+      if (!season) return null;
 
       const seasonNumber = safeInt(season.number, 1);
       const standing = await standingsCol.findOne({
@@ -394,27 +395,25 @@ export async function getPlayerProfile(pid: number, db?: Db): Promise<PlayerProf
         player_uuid: playerUuid,
       });
 
-      if (!standing) continue;
+      if (!standing) return null;
 
       const rating = safeInt(standing.rating);
       const peakRating = Math.max(rating, safeInt(standing.peak_rating));
 
       // Tie-breaking rank calculation: rating DESC, player_uuid ASC
-      const ahead = await standingsCol.countDocuments({
-        ladder,
-        season: seasonNumber,
-        $or: [
-          { rating: { $gt: rating } },
-          { rating, player_uuid: { $lt: playerUuid } },
-        ],
-      });
+      const [ahead, participants] = await Promise.all([
+        standingsCol.countDocuments({
+          ladder,
+          season: seasonNumber,
+          $or: [
+            { rating: { $gt: rating } },
+            { rating, player_uuid: { $lt: playerUuid } },
+          ],
+        }),
+        standingsCol.countDocuments({ ladder, season: seasonNumber }),
+      ]);
 
-      const participants = await standingsCol.countDocuments({
-        ladder,
-        season: seasonNumber,
-      });
-
-      ladderStandings.push({
+      return {
         ladder,
         seasonNumber,
         seasonName: String(season.name ?? `Season ${seasonNumber}`),
@@ -425,8 +424,9 @@ export async function getPlayerProfile(pid: number, db?: Db): Promise<PlayerProf
         top3: standing.stats?.top3 == null ? null : safeInt(standing.stats.top3),
         rank: ahead + 1,
         participants,
-      });
-    }
+      };
+    }));
+    ladderStandings.push(...standings.filter((standing) => standing !== null));
   }
 
   const badges = Array.isArray(playerDoc.unlocked_badges)
