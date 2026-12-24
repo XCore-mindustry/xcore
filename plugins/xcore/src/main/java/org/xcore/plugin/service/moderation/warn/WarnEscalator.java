@@ -35,20 +35,44 @@ public class WarnEscalator {
     CompletableFuture<@Nullable WarnEscalation> escalate(PlayerData player, IssuedWarn issued, ModerationActor actor) {
         var step = ladder.stepFor(issued.activeWarns()).orElse(null);
         if (step == null) return CompletableFuture.completedFuture(null);
-        return async.supply(() -> standing(player.uuid, step)).future()
-                .thenCompose(standing -> standing != null
-                        ? CompletableFuture.completedFuture(new WarnEscalation(step.punishment(), Outcome.KEPT, standing.expireDate))
-                        : punish(player, step, actor, reason(issued)))
+        return async.supply(() -> plan(player, step)).future()
+                .thenCompose(plan -> plan.standing() != null
+                        ? CompletableFuture.completedFuture(new WarnEscalation(step.punishment(), Outcome.KEPT, plan.standing().expireDate))
+                        : punish(player, plan.banIp(), step, actor, reason(issued)))
                 .exceptionally(error -> {
                     PLog.err("Could not give the punishment for warn " + issued.warn().warnId, error);
                     return new WarnEscalation(step.punishment(), Outcome.FAILED, null);
                 });
     }
 
-    private CompletableFuture<WarnEscalation> punish(PlayerData player, WarnLadder.Step step, ModerationActor actor, String reason) {
+    /**
+     * @param standing the punishment the player already has, if the step would not make it longer
+     * @param banIp    the address a ban takes along, or null for a ban of the account alone
+     */
+    private record Plan(@Nullable Punishment standing, @Nullable String banIp) {
+    }
+
+    /** Storage thread. */
+    private Plan plan(PlayerData player, WarnLadder.Step step) {
+        return new Plan(standing(player.uuid, step), step.punishment() == WarnLadder.Punishment.BAN ? banIp(player) : null);
+    }
+
+    /**
+     * The player's last address on any server, unless somebody else's ban holds it: saving a ban
+     * replaces the one on the same address, so it would lift theirs. The address stays banned.
+     */
+    private @Nullable String banIp(PlayerData player) {
+        boolean usable = player.ip != null && !player.ip.isBlank() && !bans.isIpBannedForAnother(player.ip, player.uuid);
+        return usable ? player.ip : null;
+    }
+
+    private CompletableFuture<WarnEscalation> punish(PlayerData player, @Nullable String banIp, WarnLadder.Step step,
+                                                     ModerationActor actor, String reason) {
         return switch (step.punishment()) {
             case MUTE -> moderation.mute(() -> player, actor, reason, step.duration()).thenApply(result -> outcome(step, result));
-            case BAN -> moderation.ban(() -> player, actor, reason, step.duration(), true).thenApply(result -> outcome(step, result));
+            // Not ban(): it prefers the last address this server saw, and any server may answer the bot.
+            case BAN -> moderation.banUuidOrIp(player.uuid, banIp, player.nickname, actor, reason, step.duration())
+                    .thenApply(result -> outcome(step, result));
         };
     }
 

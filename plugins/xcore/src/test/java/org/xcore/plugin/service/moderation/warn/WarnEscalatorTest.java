@@ -22,7 +22,6 @@ import static java.util.concurrent.CompletableFuture.completedFuture;
 import static java.util.concurrent.CompletableFuture.failedFuture;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
@@ -36,7 +35,7 @@ class WarnEscalatorTest {
     private final ModerationService moderation = mock(ModerationService.class);
     private final MuteDataRepository mutes = mock(MuteDataRepository.class);
     private final BanDataRepository bans = mock(BanDataRepository.class);
-    private final PlayerData player = PlayerData.builder().uuid("player").pid(7).nickname("Player").build();
+    private final PlayerData player = PlayerData.builder().uuid("player").pid(7).nickname("Player").ip("192.0.2.1").build();
 
     @Test
     void belowTheFirstStepNothingHappens() {
@@ -55,11 +54,24 @@ class WarnEscalatorTest {
 
     @Test
     void aBanStepKicksAndCanBePermanent() {
-        when(moderation.ban(any(), any(), any(), any(), anyBoolean()))
-                .thenReturn(completedFuture(ModerationResult.success(BanData.builder().build())));
+        banSucceeds();
 
         assertThat(escalate(5, "5", "ban", "permanent")).isEqualTo(new WarnEscalation(Punishment.BAN, Outcome.APPLIED, null));
-        verify(moderation).ban(any(), any(), any(), isNull(), eq(true));
+        verify(moderation).banUuidOrIp(eq("player"), eq("192.0.2.1"), eq("Player"), eq(ModerationActor.CONSOLE), any(), isNull());
+    }
+
+    @Test
+    void anAddressSomebodyElseIsBannedOnIsLeftToTheirBan() {
+        banSucceeds();
+        when(bans.isIpBannedForAnother("192.0.2.1", "player")).thenReturn(true);
+
+        assertThat(escalate(5, "5", "ban", "7d").outcome()).isEqualTo(Outcome.APPLIED);
+        verify(moderation).banUuidOrIp(eq("player"), isNull(), any(), any(), any(), eq(Duration.ofDays(7)));
+    }
+
+    private void banSucceeds() {
+        when(moderation.banUuidOrIp(any(), any(), any(), any(), any(), any()))
+                .thenReturn(completedFuture(ModerationResult.success(BanData.builder().build())));
     }
 
     @Test

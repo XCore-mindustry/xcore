@@ -89,6 +89,27 @@ async def test_a_warn_whose_answer_was_lost_closes_the_case_on_the_repair_pass()
     assert closed.resolution.audit_id == "audit-warn-1"
 
 
+async def test_a_warn_stored_for_the_first_of_two_lost_presses_closes_the_case():
+    service, _, _, server = await warn_core()
+    case = await open_report(service)
+    for _ in range(2):
+        server.error = TimeoutError()
+        with pytest.raises(ActionFailed):
+            await sanction(service, await service.get(case.number), "warn")
+    first, second = server.requests
+    assert first.caseActionToken != second.caseActionToken
+    # The server was slow, not dead: it carries out the first request now.
+    await server.rpc_warn(first, timeout_ms=0)
+
+    service.now = lambda: NOW + timedelta(minutes=30)
+    await reconcile_cases(service)
+
+    closed = await service.get(case.number)
+    assert closed.status == CaseStatus.RESOLVED
+    assert closed.resolution.code == "warned"
+    assert closed.resolution.audit_id == "audit-warn-1"
+
+
 async def test_the_events_of_the_cards_own_warn_are_not_external():
     service, _, _, server = await warn_core()
     case = await open_report(service)

@@ -284,9 +284,12 @@ class CaseActions:
         # Guards predating token-bearing events can still have untokened completion rows.
         # New attempts must supply their token; never fall back to an older legacy row.
         legacy_guard = bool(pending) and started is None
-        audits = await self._cases.store.audits_for(
-            case, action_token=token, since=threshold
-        )
+        if verb == "warn":
+            audits = await self._warn_audits(case, recent_events)
+        else:
+            audits = await self._cases.store.audits_for(
+                case, action_token=token, since=threshold
+            )
         if legacy_guard:
             audits += [
                 audit
@@ -333,6 +336,23 @@ class CaseActions:
                 return not (await self._cases.get(number)).actionable
             return True
         return False
+
+    async def _warn_audits(
+        self, case: Case, events: list[dict[str, Any]]
+    ) -> list[dict[str, Any]]:
+        """The audits of every press of Warn among ``events``, newest press first.
+
+        They all ask for one warn, so a game server can carry out an earlier press after the
+        latest one started, and the audit then has the earlier token.
+        """
+        audits: list[dict[str, Any]] = []
+        for entry in reversed(events):
+            data = entry.get("data", {})
+            if entry["type"] == "action_started" and data.get("verb") == "warn":
+                audits += await self._cases.store.audits_for(
+                    case, action_token=data["token"]
+                )
+        return audits
 
     @staticmethod
     def completion_code(  # noqa: C901

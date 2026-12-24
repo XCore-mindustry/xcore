@@ -1,6 +1,7 @@
 package org.xcore.plugin.database.repository;
 
 import com.mongodb.ErrorCategory;
+import com.mongodb.MongoException;
 import com.mongodb.MongoWriteException;
 import com.mongodb.client.ClientSession;
 import com.mongodb.client.MongoDatabase;
@@ -11,6 +12,7 @@ import jakarta.inject.Singleton;
 import org.bson.Document;
 import org.bson.conversions.Bson;
 import org.jspecify.annotations.Nullable;
+import org.xcore.plugin.common.PLog;
 import org.xcore.plugin.config.TomlSecretsConfig;
 import org.xcore.plugin.database.ReactiveMongoStore;
 import org.xcore.plugin.model.WarnData;
@@ -85,15 +87,22 @@ public class WarnDataRepository extends DataRepository<WarnData> {
 
     /**
      * The player's active warns they have not been shown yet, marked as shown now. A warn is
-     * returned to one caller only, whichever server it is on.
+     * returned to one caller only, whichever server it is on. If the store fails halfway, those
+     * marked so far are returned: the caller shows them, and the rest stay unseen.
      */
     public List<WarnData> claimUnseen(String uuid) {
         if (isReadOnly()) return List.of();
         var claimed = new ArrayList<WarnData>();
         var unseen = collection.find(and(eq("uuid", uuid), eq("seen_at", null), active())).sort(ascending("warn_id"));
         for (var warn : unseen.into(new ArrayList<>())) {
-            var result = collection.updateOne(and(eq("_id", warn.id), eq("seen_at", null)), set("seen_at", Instant.now()));
-            if (result.getModifiedCount() > 0) claimed.add(warn);
+            try {
+                var result = collection.updateOne(and(eq("_id", warn.id), eq("seen_at", null)), set("seen_at", Instant.now()));
+                if (result.getModifiedCount() > 0) claimed.add(warn);
+            } catch (MongoException error) {
+                if (claimed.isEmpty()) throw error;
+                PLog.err("Could not mark warn " + warn.warnId + " as seen", error);
+                break;
+            }
         }
         return claimed;
     }

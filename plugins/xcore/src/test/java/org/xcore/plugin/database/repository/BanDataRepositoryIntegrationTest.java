@@ -17,6 +17,7 @@ import org.xcore.plugin.database.ReactiveMongoStore;
 import org.xcore.plugin.database.migration.V7__AssignBanIds;
 import org.xcore.plugin.model.BanData;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Callable;
@@ -101,6 +102,19 @@ class BanDataRepositoryIntegrationTest {
         assertThatThrownBy(() -> repository.save(BanData.builder().uuid("target").build()))
                 .isInstanceOf(ArithmeticException.class);
         assertThat(database.getCollection("bans").countDocuments()).isZero();
+    }
+
+    @Test
+    void anAddressIsBannedForAnotherOnlyWhileTheirBanLasts() {
+        var tomorrow = Instant.now().plusSeconds(86_400);
+        repository.save(BanData.builder().uuid("banned").ip("192.0.2.1").name("A").build());
+        repository.save(BanData.builder().uuid("lapsed").ip("192.0.2.2").name("B").expireDate(Instant.now().minusSeconds(1)).build());
+        repository.save(BanData.builder().ip("192.0.2.3").name("C").expireDate(tomorrow).build());
+
+        assertThat(repository.isIpBannedForAnother("192.0.2.1", "player")).isTrue();
+        assertThat(repository.isIpBannedForAnother("192.0.2.1", "banned")).isFalse();
+        assertThat(repository.isIpBannedForAnother("192.0.2.2", "player")).isFalse();
+        assertThat(repository.isIpBannedForAnother("192.0.2.3", "player")).isTrue();
     }
 
     @Test

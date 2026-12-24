@@ -112,9 +112,13 @@ duration = "7d"
   stays and the outcome is `kept`.
 - The punishment is in the name of whoever gave the last warn, even if that person may not mute or
   ban. The decision belongs to the policy, not to the moderator.
+- A ban takes along the player's last address on any server. If somebody else is banned on that
+  address, their ban is left as it is and only the account is banned.
 - If the punishment cannot be given, the warn stays and the outcome is `failed`. Staff see that in the
   reply and in the log, and punish by hand.
-- A step that cannot be read is skipped with a warning in the server log.
+- `duration` is `s`, `m`, `h`, `d`, `w` or `y` with a whole number, such as `12h` or `1d12h`, up to ten
+  years. There is no unit for months. A step that cannot be read is skipped with a warning in the
+  server log.
 - Changing `active_days` affects new warns only.
 
 ## 5. Storage
@@ -169,8 +173,8 @@ checks the member's permission before it asks.
 The **Warn** button works like **Ban** and **Mute**, without a duration. The case is resolved as
 `warned` and the reporters are told that action was taken. The request id is built from the case
 number and how often it was reopened, so pressing the button again after a timeout does not give a
-second warn. If the bot restarts in between, the repair pass finds the audit entry by its token and
-closes the case.
+second warn. If the bot restarts or a server answers too late, the repair pass finds the audit entry
+by the token of any press and closes the case.
 
 A warn given outside the case closes the player's open report as handled, as a ban or mute does.
 

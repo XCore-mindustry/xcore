@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.concurrent.TimeUnit;
+import java.util.regex.Pattern;
 
 /**
  * The policy on warns from {@code [moderation.warns]}: how long one counts, and which punishment
@@ -23,6 +24,9 @@ import java.util.concurrent.TimeUnit;
 @Singleton
 public class WarnLadder {
     private static final String PERMANENT = "permanent";
+    /** The whole value, as {@code TimeService} skips what it does not know: it reads {@code 1mo} as one minute. */
+    private static final Pattern DURATION = Pattern.compile("(\\d{1,6}[smhdwy])+|\\d{1,6}");
+    private static final Duration LONGEST = Duration.ofDays(3650);
 
     public enum Punishment {MUTE, BAN}
 
@@ -76,9 +80,15 @@ public class WarnLadder {
         if (punishment == Punishment.BAN && PERMANENT.equalsIgnoreCase(entry.duration.trim())) {
             return new Step(entry.warns, punishment, null);
         }
-        Instant period = time.parsePeriod(entry.duration, TimeUnit.DAYS);
-        return period == null || period.toEpochMilli() <= 0
-                ? null
-                : new Step(entry.warns, punishment, Duration.ofMillis(period.toEpochMilli()));
+        Duration duration = parseDuration(entry.duration.trim().toLowerCase(Locale.ROOT), time);
+        return duration == null ? null : new Step(entry.warns, punishment, duration);
+    }
+
+    private static @Nullable Duration parseDuration(String value, TimeService time) {
+        if (!DURATION.matcher(value).matches()) return null;
+        Instant period = time.parsePeriod(value, TimeUnit.DAYS);
+        if (period == null) return null;
+        Duration duration = Duration.ofMillis(period.toEpochMilli());
+        return duration.isPositive() && duration.compareTo(LONGEST) <= 0 ? duration : null;
     }
 }

@@ -1,10 +1,13 @@
 package org.xcore.plugin.database.repository;
 
+import com.mongodb.MongoException;
 import com.mongodb.client.MongoClient;
 import com.mongodb.client.MongoClients;
+import com.mongodb.client.MongoCollection;
 import com.mongodb.client.MongoDatabase;
 import org.bson.Document;
 import org.bson.codecs.pojo.PojoCodecProvider;
+import org.bson.conversions.Bson;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -28,6 +31,11 @@ import static com.mongodb.MongoClientSettings.getDefaultCodecRegistry;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.bson.codecs.configuration.CodecRegistries.fromProviders;
 import static org.bson.codecs.configuration.CodecRegistries.fromRegistries;
+import static org.mockito.AdditionalAnswers.delegatesTo;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 @Testcontainers(disabledWithoutDocker = true)
 class WarnDataRepositoryIntegrationTest {
@@ -126,6 +134,28 @@ class WarnDataRepositoryIntegrationTest {
 
         warns.markUnseen(claimed);
         assertThat(warns.claimUnseen("player")).hasSize(1);
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void warnsMarkedBeforeTheStoreFailedAreStillShown() {
+        warns.insertOnce(warn("player", null));
+        warns.insertOnce(warn("player", null));
+        MongoCollection<WarnData> failing = mock(MongoCollection.class, delegatesTo(database.getCollection("warns", WarnData.class)));
+        doCallRealUpdateThenFail(failing);
+        var fixture = new WarnDataRepositoryFixture();
+        when(fixture.database.getCollection("warns", WarnData.class)).thenReturn(failing);
+
+        assertThat(fixture.build().claimUnseen("player")).extracting(warn -> warn.warnId).containsExactly(1);
+        assertThat(warns.claimUnseen("player")).extracting(warn -> warn.warnId).containsExactly(2);
+    }
+
+    /** The first update goes through; the next finds the store gone. */
+    private void doCallRealUpdateThenFail(MongoCollection<WarnData> failing) {
+        var real = database.getCollection("warns", WarnData.class);
+        doAnswer(call -> real.updateOne(call.<Bson>getArgument(0), call.<Bson>getArgument(1)))
+                .doThrow(new MongoException("failover"))
+                .when(failing).updateOne(any(Bson.class), any(Bson.class));
     }
 
     @Test

@@ -104,6 +104,18 @@ class WarnServiceTest {
     }
 
     @Test
+    void aWarnThatWasStoredIsNotReportedAsFailed() {
+        when(warns.activeOf("player")).thenReturn(List.of(new WarnData(), new WarnData()))
+                .thenThrow(new IllegalStateException("mongo down"));
+
+        var issued = service.warn(() -> player, WarnOrder.command(ModerationActor.CONSOLE, "spam")).join().getData().orElseThrow();
+
+        assertThat(issued.activeWarns()).isEqualTo(3);
+        verify(audit).append(eq(AuditAction.WARN), any(), any(), any(), any());
+        verify(network).post(any());
+    }
+
+    @Test
     void aRepeatedRequestReportsItsWarnAndDoesNothingAgain() {
         var stored = WarnData.builder().uuid("player").warnId(5).build();
         doReturn(stored).when(warns).insertOnce(any());

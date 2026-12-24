@@ -1,6 +1,8 @@
 package org.xcore.plugin.service.moderation.warn;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.xcore.plugin.config.TomlSecretsConfig;
 import org.xcore.plugin.config.WarnsConfig;
 import org.xcore.plugin.service.TimeService;
@@ -56,5 +58,17 @@ class WarnLadderTest {
 
         assertThat(ladder.stepFor(2)).isEmpty();
         assertThat(ladder.stepFor(3)).contains(new Step(3, Punishment.MUTE, Duration.ofHours(12)));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"1mo", "1.5d", "1d 12h", "7days", "-1d", "99999999999d", "999999y", "3651d"})
+    void aDurationThatIsNotWhollyUnderstoodOrIsTooLongIsSkipped(String duration) {
+        assertThat(ladder("1", "ban", duration).stepFor(1)).isEmpty();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"1d12h", "36H", " 36h "})
+    void aDurationCanCombineUnits(String duration) {
+        assertThat(ladder("1", "ban", duration).stepFor(1)).contains(new Step(1, Punishment.BAN, Duration.ofHours(36)));
     }
 }

@@ -388,7 +388,7 @@ This file contains sensitive and shared settings. **It is created automatically*
 | `moderation.votekick.ban_duration_minutes` | `30` | Duration of a votekick ban in minutes. |
 | `moderation.votekick.vote_duration_seconds` | `60.0` | How long a vote session remains open. |
 | `moderation.warns.active_days` | `30` | Days a warn counts after it was given (1 to 3650). A change applies to new warns. |
-| `moderation.warns.steps` | `[]` | The warn ladder, for example `[[moderation.warns.steps]]` with `warns = 3`, `action = "mute"` (or `"ban"`) and `duration = "1d"` (a ban can be `"permanent"`). Empty: warns never punish by themselves. A step that cannot be read is skipped with a warning. |
+| `moderation.warns.steps` | `[]` | The warn ladder, for example `[[moderation.warns.steps]]` with `warns = 3`, `action = "mute"` (or `"ban"`) and `duration = "1d"` (whole numbers with `s`, `m`, `h`, `d`, `w`, `y`, up to ten years; a ban can be `"permanent"`). Empty: warns never punish by themselves. A step that cannot be read is skipped with a warning. |
 | `moderation.alts.enabled` | `false` | Run the linked-accounts ledger. |
 | `moderation.alts.mode` | `watch` | `watch` records only, `notify` tells staff, `enforce` also keeps a new account of a banned player out. `disable-feature alts-enforce` caps one server at `notify`. |
 | `moderation.alts.key` | `""` | Secret of at least 16 characters the ledger's hashes are keyed with; the ledger stays off without one. Changing it stops old connection records from matching; existing flags and staff marks stay, and a deny flag holds while its ban does. |

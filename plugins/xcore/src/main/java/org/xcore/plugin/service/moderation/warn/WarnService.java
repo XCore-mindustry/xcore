@@ -3,6 +3,7 @@ package org.xcore.plugin.service.moderation.warn;
 import jakarta.inject.Singleton;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
+import org.xcore.plugin.common.PLog;
 import org.xcore.plugin.concurrent.Async;
 import org.xcore.plugin.config.TomlXcoreConfig;
 import org.xcore.plugin.database.repository.WarnDataRepository;
@@ -116,14 +117,33 @@ public class WarnService {
                 .caseNumber(order.caseNumber())
                 .requestId(order.requestId())
                 .build();
+        int before = countActive(player.uuid);
         WarnData warn = warns.insertOnce(draft);
-        int active = warns.activeOf(warn.uuid).size();
-        if (warn != draft) return new IssuedWarn(warn, active, null, null, true);
+        if (warn != draft) return new IssuedWarn(warn, countActive(warn.uuid), null, null, true);
+
+        int active = countActiveAfter(warn, before);
 
         AuditRecord record = audit.append(AuditAction.WARN, auditTarget(warn), order.actor(), warn.reason,
                 auditDetails(warn, active, order.caseActionToken()));
         audit.post(record);
         return new IssuedWarn(warn, active, null, record == null ? null : record.auditId, false);
+    }
+
+    private int countActive(String uuid) {
+        return warns.activeOf(uuid).size();
+    }
+
+    /**
+     * Counts again, to include a warn given at the same moment. From here the warn is stored, so a
+     * failure must not pass for "not warned": the moderator would warn again.
+     */
+    private int countActiveAfter(WarnData warn, int before) {
+        try {
+            return countActive(warn.uuid);
+        } catch (RuntimeException error) {
+            PLog.err("Could not count the active warns after warn " + warn.warnId, error);
+            return before + 1;
+        }
     }
 
     private ModerationResult<IssuedWarn> announce(IssuedWarn issued) {
