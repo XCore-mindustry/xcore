@@ -10,6 +10,11 @@ test("link codes, operations and searches are hidden, other parameters stay", ()
   expect(beforeSend("event", { url: `${site}/en/top?ladder=hexed` })?.url).toBe(`${site}/en/top?ladder=hexed`);
 });
 
+test("a parameter with an encoded name is hidden too", () => {
+  expect(beforeSend("performance", { url: `${site}/en/link?%63ode=ABC234&%zz=1`, referrer: "/en/me?oper%61tion=1&%71=osp" }))
+    .toEqual({ url: `${site}/en/link?code=***&%zz=1`, referrer: "/en/me?operation=***&q=***" });
+});
+
 test("typing a search is one page view, and a later visit to the same page counts again", () => {
   const send = (url: string) => beforeSend("event", { url: site + url });
   expect(send("/en/players?q=a")).not.toBeNull();

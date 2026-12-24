@@ -12,7 +12,9 @@ scrape_configs:
       - targets:
           - gateway:9100
 
+  # Found by name, so that a stack without the website has no target and no alert.
   - job_name: xcore-web
-    static_configs:
-      - targets:
-          - web:9102
+    dns_sd_configs:
+      - names: [web]
+        type: A
+        port: 9102

@@ -67,7 +67,7 @@ function createMetrics() {
   for (const result of ["ok", "cancelled", "failed"]) metrics.signIns.inc({ result }, 0);
   for (const route of [...PAGES, ...HANDLERS, "static", "prefetch"]) {
     metrics.errors.inc({ route }, 0);
-    metrics.requests.zero({ route, code: "5xx" });
+    for (const code of ["2xx", "3xx", "4xx", "5xx"]) metrics.requests.zero({ route, code });
   }
   return metrics;
 }

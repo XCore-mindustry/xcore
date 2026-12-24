@@ -103,7 +103,8 @@ curl -s localhost:3200/api/websites -H "Authorization: Bearer $token" -H 'Conten
   -d '{"id":"94752f95-3fc0-494a-8928-d9d01eab34ca","name":"XCore","domain":"x-core.org"}'
 ```
 
-Then in `/etc/caddy/Caddyfile`:
+Then in `/etc/caddy/Caddyfile`. `Referer` is dropped because it holds the whole address of the page,
+including the link codes that the page itself hides:
 
 ```caddyfile
 x-core.org {
@@ -113,6 +114,7 @@ x-core.org {
 		uri strip_prefix /u
 		reverse_proxy localhost:3200 {
 			header_up -Cookie
+			header_up -Referer
 		}
 	}
 	handle {
