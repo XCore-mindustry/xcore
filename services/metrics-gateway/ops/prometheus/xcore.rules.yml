@@ -112,3 +112,22 @@ groups:
         annotations:
           summary: XCore gateway is dropping telemetry
           description: The gateway has poll, decode, or validation failures in the last 5 minutes.
+
+      - alert: XCoreWebsiteDown
+        expr: up{job="xcore-web"} == 0 or xcore_web_mongo_up == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: The website is down or cannot reach its database
+          description: 'x-core.org has not answered Prometheus, or its database has not answered it, for more than 2 minutes.'
+
+      - alert: XCoreWebsiteErrors
+        expr: |
+          sum(increase(xcore_web_errors_total[15m]))
+            + sum(increase(xcore_web_http_request_duration_seconds_count{code="5xx"}[15m])) > 20
+        labels:
+          severity: warning
+        annotations:
+          summary: The website is failing requests
+          description: 'More than 20 errors in 15 minutes; see `journalctl --user -u xcore-web`.'

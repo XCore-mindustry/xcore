@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { metrics } from "@/lib/server/metrics";
 import { exchangeIdentity } from "@/lib/server/oauth";
 import {
   SESSION_COOKIE,
@@ -50,8 +51,11 @@ export async function GET(request: NextRequest) {
     response.cookies.set(SESSION_COOKIE, sessionToken, cookieOptions(maxAge));
     response.cookies.set(OAUTH_COOKIE, "", cookieOptions(0));
     response.headers.set("Cache-Control", "no-store");
+    metrics.signIns.inc({ result: "ok" });
     return response;
-  } catch {
+  } catch (error) {
+    const cancelled = error instanceof RequestError && error.code === "oauth-cancelled";
+    metrics.signIns.inc({ result: cancelled ? "cancelled" : "failed" });
     const url = new URL(destination, siteOrigin());
     url.searchParams.delete("code");
     url.searchParams.set("error", "sign-in-failed");

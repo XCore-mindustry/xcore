@@ -4,7 +4,7 @@ Description=XCore website (x-core.org)
 [Service]
 WorkingDirectory=%h/services/web/web
 EnvironmentFile=%h/.config/xcore/web.env
-Environment=NODE_ENV=production PORT=3100 HOSTNAME=127.0.0.1
+Environment=NODE_ENV=production PORT=3100 HOSTNAME=127.0.0.1 METRICS_PORT=9102
 ExecStart=/usr/bin/node server.js
 Restart=on-failure
 RestartSec=5
