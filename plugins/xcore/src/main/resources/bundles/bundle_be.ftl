@@ -90,6 +90,13 @@ commands-mute-period-description = Працягласць мута (напрык
 commands-mute-reason-description = Прычына мута
 # unmute
 commands-unmute-id-description = ID гульца для зняцця мута
+# warn
+commands-warn-target-description = Гулец для варна (ID або імя).
+commands-warn-reason-description = Прычына варна.
+# unwarn
+commands-unwarn-warn-description = Нумар варна, напрыклад W-12.
+# warns
+commands-warns-target-description = Чые варны паказаць; без яго — вашы.
 # votekick
 commands-votekick-target-description = Гулец для кіка (ID ці імя)
 commands-votekick-reason-description = Прычына кіка
@@ -273,6 +280,24 @@ commands-mute-description = Выдаць гульцу мут.
 commands-mute-success = [accent]{ $nickname } атрымаў мут
 commands-unmute-description = Зняць мут з гульца.
 commands-unmute-success = [green]Мут зняты з []{ $nickname }
+commands-warn-description = Выдаць гульцу варн.
+commands-warn-success = [accent]{ $nickname }[accent] атрымаў варн [white]{ $warn }[accent]. Актыўных варнаў: [white]{ $active }
+commands-warn-escalation = [orange]{ $punishment ->
+        [ban] Аўтаматычны бан
+       *[mute] Аўтаматычны мут
+    }: { $outcome ->
+        [applied] выдадзены.
+        [kept] не патрэбны, у гульца ўжо ёсць не менш доўгі.
+       *[failed] не ўдалося выдаць. Выдайце ўручную.
+    }
+commands-unwarn-description = Зняць варн.
+commands-unwarn-success = [green]Варн [accent]{ $warn }[green] гульца []{ $nickname }[green] зняты. Актыўных варнаў: [white]{ $active }
+commands-unwarn-invalid = [scarlet]Укажыце нумар варна, напрыклад [accent]W-12[scarlet].
+commands-unwarn-not-found = [scarlet]Актыўны варн [accent]{ $warn }[scarlet] не знойдзены.
+commands-warns-description = Паказаць актыўныя варны: свае або гульца.
+commands-warns-own-only = [scarlet]Вы можаце глядзець толькі свае варны: [accent]/warns[].
+commands-warns-header = [accent]Актыўныя варны []{ $nickname }[accent]: [white]{ $count }
+commands-warns-line = [orange]» [accent]{ $warn }[] [white]{ $adminName }[]: [gold]{ $reason }[] [lightgray]({ DURATION($duration, style: "full", colored: "true", maxUnits: 2) }[lightgray])
 commands-alert-description = Паказвае выбраным або ўсім гульцам прыкметны банер з аб'явай.
 commands-toast-description = Паказвае выбраным гульцам усплывальнае папярэджанне.
 commands-announcement-description = Адпраўляе перыядычную аб'яву па ключы або наступную па чарзе.
@@ -316,6 +341,13 @@ you-are-muted =
     [orange]» [accent]Прычына: [gold]{ $reason }
     [orange]» [accent]Засталося: { DURATION($duration, style: "full", colored: "true", maxUnits: 2) }
     [lightgray]Каб абскардзіць, зайдзіце ў канал Discord [gray]{ support-channel }[].
+warn-notice =
+    [orange]⚠ Папярэджанне[]
+    [lightgray]Адміністратар [accent]{ $adminName }[lightgray] выдаў вам варн [accent]{ $warn }[lightgray].
+    [orange]» [accent]Прычына: [gold]{ $reason }
+    [orange]» [accent]Дзейнічае яшчэ: { DURATION($duration, style: "full", colored: "true", maxUnits: 2) }
+    [lightgray]Некалькі актыўных варнаў могуць прывесці да мута або бана. Вашы варны: [accent]/warns[lightgray].
+    [lightgray]Каб абскардзіць варн, перайдзіце ў Discord-канал [gray]{ support-channel }[].
 kick-pirated-game = [accent]Выяўлены неаўтарызаваны кліент. [scarlet]Доступ забаронены[]. Калі ласка, гуляйце ў [lime]афіцыйную[] версію са [blue]Steam[], [blue]Google Play[] або [blue]itch.io[].
 kick-recently-kicked =
     [accent]Вас нядаўна выключылі з гэтага сервера.
@@ -1182,6 +1214,8 @@ error-username-taken = Гэта імя карыстальніка ўжо зан�
 permission-mindustry-admin = Карыстацца ўбудаваным меню адміна гульні і прапускаць хвалі
 permission-xcore-moderation-mute = Выдаваць мут
 permission-xcore-moderation-unmute = Здымаць мут
+permission-xcore-moderation-warn = Выдаваць варны
+permission-xcore-moderation-unwarn = Здымаць варны
 permission-xcore-moderation-kick = Выключаць гульцоў
 permission-xcore-moderation-ban = Блакаваць гульцоў
 permission-xcore-moderation-unban = Разблакоўваць гульцоў

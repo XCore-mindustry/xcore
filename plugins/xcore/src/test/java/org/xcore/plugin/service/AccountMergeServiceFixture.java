@@ -7,6 +7,7 @@ import org.xcore.plugin.database.repository.BanDataRepository;
 import org.xcore.plugin.database.repository.GameDataRepository;
 import org.xcore.plugin.database.repository.MuteDataRepository;
 import org.xcore.plugin.database.repository.PlayerDataRepository;
+import org.xcore.plugin.database.repository.WarnDataRepository;
 import org.xcore.plugin.permission.grant.GrantStore;
 import org.xcore.plugin.permission.grant.InMemoryGrantStore;
 import org.xcore.plugin.rating.ladder.LadderService;
@@ -29,6 +30,7 @@ public final class AccountMergeServiceFixture {
     public GameDataRepository games = mock(GameDataRepository.class);
     public BanDataRepository bans = mock(BanDataRepository.class);
     public MuteDataRepository mutes = mock(MuteDataRepository.class);
+    public WarnDataRepository warns = mock(WarnDataRepository.class);
     public GrantStore grants = new InMemoryGrantStore();
     public FriendStore friends = new InMemoryFriendStore();
     public AuditService audit = mock(AuditService.class);
@@ -41,7 +43,7 @@ public final class AccountMergeServiceFixture {
     public TomlXcoreConfig config = new TomlXcoreConfig();
 
     public AccountMergeService build() {
-        var transaction = new AccountMergeTransaction(mongo, players, games, bans, mutes, grants, friends, audit, ladder, config);
+        var transaction = new AccountMergeTransaction(mongo, players, games, bans, mutes, warns, grants, friends, audit, ladder, config);
         var refresh = new AccountMergeRefresh(sessions, display, network, topMenuCache, ladder, config);
         return new AccountMergeService(players, find, transaction, refresh);
     }

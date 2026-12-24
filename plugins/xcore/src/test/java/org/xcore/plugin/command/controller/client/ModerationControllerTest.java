@@ -52,7 +52,8 @@ class ModerationControllerTest {
         var async = new Async(storage.executor(), world.main::execute);
         var hierarchy = new TargetHierarchy(world.permissions, world.grants, world.sessionService, async);
         controller = new ModerationController(moderation, find, world.sessionService,
-                mock(AuditHistoryMenu.class), hierarchy, async);
+                mock(AuditHistoryMenu.class), hierarchy,
+                new SanctionCommands(find, world.sessionService, hierarchy, async), async);
     }
 
     @Test

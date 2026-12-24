@@ -14,6 +14,7 @@ import org.xcore.plugin.event.transport.MapTransportHandler;
 import org.xcore.plugin.event.transport.RatingTransportHandler;
 import org.xcore.plugin.event.transport.ModerationTransportHandler;
 import org.xcore.plugin.event.transport.SecurityTransportHandler;
+import org.xcore.plugin.event.transport.WarnsTransportHandler;
 import org.xcore.plugin.permission.RolesWorld;
 import org.xcore.plugin.service.NetworkService;
 
@@ -34,7 +35,8 @@ class TransportServiceTest {
                 mock(ModerationTransportHandler.class), maps, list, inspect,
                 mock(RatingTransportHandler.class), mock(SecurityTransportHandler.class),
                 network, new TomlXcoreConfig(), mock(StorageExecutor.class),
-                mock(CasesTransportHandler.class), mock(MapImageTransportHandler.class), new RolesWorld.MutableClock()
+                mock(CasesTransportHandler.class), mock(MapImageTransportHandler.class),
+                mock(WarnsTransportHandler.class), new RolesWorld.MutableClock()
         );
 
         try {

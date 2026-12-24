@@ -23,9 +23,12 @@ import org.xcore.plugin.database.repository.MuteDataRepository;
 import org.xcore.plugin.database.repository.MuteDataRepositoryFixture;
 import org.xcore.plugin.database.repository.PlayerDataRepository;
 import org.xcore.plugin.database.repository.PlayerDataRepositoryFixture;
+import org.xcore.plugin.database.repository.WarnDataRepository;
+import org.xcore.plugin.database.repository.WarnDataRepositoryFixture;
 import org.xcore.plugin.model.BanData;
 import org.xcore.plugin.model.MuteData;
 import org.xcore.plugin.model.PlayerData;
+import org.xcore.plugin.model.WarnData;
 
 import java.time.Instant;
 import java.util.List;
@@ -44,6 +47,7 @@ class StorageRepositoryContractIntegrationTest {
     private PlayerDataRepository players;
     private BanDataRepository bans;
     private MuteDataRepository mutes;
+    private WarnDataRepository warns;
 
     @BeforeAll
     static void connect() {
@@ -73,6 +77,9 @@ class StorageRepositoryContractIntegrationTest {
         var muteRepository = new MuteDataRepositoryFixture();
         muteRepository.database = database;
         mutes = muteRepository.build();
+        var warnRepository = new WarnDataRepositoryFixture();
+        warnRepository.database = database;
+        warns = warnRepository.build();
     }
 
     @AfterEach
@@ -100,6 +107,12 @@ class StorageRepositoryContractIntegrationTest {
             assertThat(mute).as("%s", path.getFileName()).isNotNull();
             assertThat(mute.expireDate).isEqualTo(Instant.ofEpochMilli(stored.getDateTime("expire_date").getValue()));
         }
+        for (var path : StorageContract.stored("warns")) {
+            var stored = alone("warns", path);
+            var warn = warns.findById(stored.getObjectId("_id").getValue());
+            assertThat(warn).as("%s", path.getFileName()).isNotNull();
+            assertThat(warn.warnId).isEqualTo(stored.getInt32("warn_id").getValue());
+        }
     }
 
     @Test
@@ -109,6 +122,8 @@ class StorageRepositoryContractIntegrationTest {
             var stored = seed("counters", path);
             switch (stored.getString("_id").getValue()) {
                 case "ban_id" -> assertThat(bans.nextBanId()).isEqualTo(stored.getNumber("seq").intValue() + 1);
+                case "warn_id" -> assertThat(warns.insertOnce(warn("uuid-next")).warnId)
+                        .isEqualTo(stored.getNumber("seq").intValue() + 1);
                 case "player_id" -> {
                     var player = new PlayerData();
                     player.uuid = "uuid-next";
@@ -148,18 +163,25 @@ class StorageRepositoryContractIntegrationTest {
         new V7__AssignBanIds().up(database);
         mutes.save(MuteData.builder().uuid("uuid-written").name("Written").adminName("Mod").reason("r")
                 .expireDate(Instant.parse("2026-06-01T00:00:00Z")).build());
+        warns.insertOnce(warn("uuid-written"));
+        assertThat(warns.claimUnseen("uuid-written")).hasSize(1);
         var maps = new MapDataRepositoryFixture();
         maps.database = database;
         maps.build().checkMapDecay();
         assertThat(database.getCollection("counters").find(new Document("_id", "last_map_decay")).first()).isNotNull();
 
-        for (var collection : List.of("players", "bans", "mutes", "counters")) {
+        for (var collection : List.of("players", "bans", "mutes", "warns", "counters")) {
             var rows = database.getCollection(collection, BsonDocument.class).find().into(new java.util.ArrayList<>());
             assertThat(rows).as(collection).isNotEmpty();
             for (var row : rows) {
                 assertThat(StorageContract.errors(collection, row)).as("%s row %s", collection, row.toJson()).isEmpty();
             }
         }
+    }
+
+    private static WarnData warn(String uuid) {
+        return WarnData.builder().uuid(uuid).name("Written").adminName("Mod").adminDiscordId("").reason("r")
+                .expireDate(Instant.now().plusSeconds(3600)).build();
     }
 
     /** Before and after fixtures of a migration share ids, so each shape is read on its own. */

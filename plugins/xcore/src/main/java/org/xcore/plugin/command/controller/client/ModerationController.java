@@ -15,23 +15,19 @@ import org.xcore.plugin.cloud.annotation.DefaultUnit;
 import org.xcore.plugin.command.controller.CloudClientController;
 import org.xcore.plugin.concurrent.Async;
 import org.xcore.plugin.localization.Localization;
-import org.xcore.plugin.model.PlayerData;
 import org.xcore.plugin.model.PlayerPids;
 import org.xcore.plugin.permission.PermissionNodes;
 import org.xcore.plugin.permission.TargetHierarchy;
 import org.xcore.plugin.service.FindService;
 import org.xcore.plugin.service.SecurityService;
 import org.xcore.plugin.service.moderation.ModerationActor;
-import org.xcore.plugin.service.moderation.ModerationResult;
 import org.xcore.plugin.service.moderation.ModerationService;
 import org.xcore.plugin.session.Session;
 import org.xcore.plugin.session.SessionService;
 import org.xcore.plugin.ui.menu.AuditHistoryMenu;
 
 import java.time.Duration;
-import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
-import java.util.function.Consumer;
 
 import static com.ospx.flubundle.Bundle.args;
 
@@ -44,6 +40,7 @@ public class ModerationController implements CloudClientController {
     private final SessionService sessionService;
     private final AuditHistoryMenu auditHistoryMenu;
     private final TargetHierarchy hierarchy;
+    private final SanctionCommands commands;
     private final Async async;
 
     @Permission(PermissionNodes.MODERATION_BAN)
@@ -58,7 +55,7 @@ public class ModerationController implements CloudClientController {
         Localization local = session.locale();
 
         var actor = ModerationActor.of(sender.actor());
-        guarded(session, target, PermissionNodes.MODERATION_BAN, data -> reply(local,
+        commands.guarded(session, target, PermissionNodes.MODERATION_BAN, data -> commands.reply(local,
                 moderationService.ban(() -> data, actor, reason, period, true),
                 ban -> local.send("commands-ban-success", args("nickname", ban.name))));
     }
@@ -71,7 +68,7 @@ public class ModerationController implements CloudClientController {
         Localization local = session.locale();
 
         var actor = ModerationActor.of(sender.actor());
-        guarded(session, target, PermissionNodes.MODERATION_UNBAN, data -> reply(local,
+        commands.guarded(session, target, PermissionNodes.MODERATION_UNBAN, data -> commands.reply(local,
                 moderationService.unban(() -> data, actor),
                 pData -> local.send("commands-unban-success", args(
                         "nickname", pData.nickname,
@@ -141,7 +138,7 @@ public class ModerationController implements CloudClientController {
         Localization local = session.locale();
 
         var actor = ModerationActor.of(sender.actor());
-        guarded(session, target, PermissionNodes.MODERATION_MUTE, data -> reply(local,
+        commands.guarded(session, target, PermissionNodes.MODERATION_MUTE, data -> commands.reply(local,
                 moderationService.mute(() -> data, actor, reason, period), mute -> {
                     local.send("commands-mute-success", args("nickname", mute.name));
 
@@ -163,7 +160,7 @@ public class ModerationController implements CloudClientController {
         Localization local = session.locale();
 
         var actor = ModerationActor.of(sender.actor());
-        guarded(session, target, PermissionNodes.MODERATION_UNMUTE, data -> reply(local,
+        commands.guarded(session, target, PermissionNodes.MODERATION_UNMUTE, data -> commands.reply(local,
                 moderationService.unmute(() -> data, actor),
                 pData -> local.send("commands-unmute-success", args("nickname", pData.nickname))));
     }
@@ -193,38 +190,8 @@ public class ModerationController implements CloudClientController {
         });
     }
 
-    /** Resolves once, so the action uses the same player the hierarchy authorized. */
-    private void guarded(Session actor, String target, String node, Consumer<PlayerData> action) {
-        async.onMain(find.resolvePlayerDataAsync(target), (data, error) -> {
-            if (sessionService.get(actor.data.uuid) != actor) return;
-            if (error != null) {
-                PLog.err("Moderation lookup of '" + target + "' failed", error);
-                actor.locale().send("error-processing-request", args());
-                return;
-            }
-            hierarchy.whenAllowed(actor, () -> data == null ? null : data.uuid, node,
-                    () -> action.accept(data), () -> actor.locale().send(TargetHierarchy.DENIED_KEY, args()));
-        });
-    }
-
     private Session resolveActiveSession(XCoreSender sender) {
         Session session = resolveSession(sender, sessionService);
         return (session != null && session.data != null) ? session : null;
-    }
-
-    /** Back on the game thread, tells the actor how the action went. */
-    private <T> void reply(Localization local, CompletableFuture<ModerationResult<T>> action, Consumer<T> onSuccess) {
-        async.onMain(action, (result, error) -> {
-            if (error != null) {
-                PLog.err("Moderation action failed", error);
-                local.send("error-processing-request", args());
-            } else if (result.isSuccess()) {
-                onSuccess.accept(result.getData().get());
-            } else if (ModerationService.PLAYER_NOT_FOUND_MESSAGE.equals(result.getMessage().orElse(null))) {
-                local.send("error-player-not-found", args());
-            } else {
-                local.send("error-processing-request", args());
-            }
-        });
     }
 }

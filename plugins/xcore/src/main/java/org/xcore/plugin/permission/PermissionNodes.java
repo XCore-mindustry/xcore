@@ -37,6 +37,8 @@ public final class PermissionNodes {
 
     @Declared public static final String MODERATION_MUTE = "xcore.moderation.mute";
     @Declared public static final String MODERATION_UNMUTE = "xcore.moderation.unmute";
+    @Declared public static final String MODERATION_WARN = "xcore.moderation.warn";
+    @Declared public static final String MODERATION_UNWARN = "xcore.moderation.unwarn";
     @Declared public static final String MODERATION_KICK = "xcore.moderation.kick";
     @Declared public static final String MODERATION_BAN = "xcore.moderation.ban";
     @Declared public static final String MODERATION_UNBAN = "xcore.moderation.unban";

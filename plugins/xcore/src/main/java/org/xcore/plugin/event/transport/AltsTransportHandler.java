@@ -18,7 +18,7 @@ import java.time.Instant;
 /**
  * Answers the bot's {@code moderation.alts.request}. The ledger is shared, so any server can answer;
  * the bot names the one it picked. The bot checks who may ask, and only its reply stream gets an
- * answer ({@code RedisNetworkBackend.isAllowedAltsReply}). Every lookup that finds an account is
+ * answer ({@code RedisNetworkBackend.isAllowedBotReply}). Every lookup that finds an account is
  * logged before its report is sent; an unknown target or a disabled ledger reveals nothing from the
  * ledger and is answered without a log entry.
  */

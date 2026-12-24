@@ -8,6 +8,7 @@ import org.xcore.plugin.cases.CaseNoticeService;
 import org.xcore.plugin.config.TomlSecretsConfig;
 import org.xcore.plugin.localization.Localization;
 import org.xcore.plugin.service.PrivateMessageService;
+import org.xcore.plugin.service.moderation.warn.WarnNotifier;
 import org.xcore.plugin.session.Session;
 
 import java.util.List;
@@ -18,6 +19,7 @@ import static com.ospx.flubundle.Bundle.args;
 final class JoinNotifications {
     private final PrivateMessageService privateMessageService;
     private final CaseNoticeService caseNotices;
+    private final WarnNotifier warns;
     private final TomlSecretsConfig secretsConfig;
 
     record Pending(long unreadMessages, List<CaseNotice> notices) {}
@@ -51,5 +53,6 @@ final class JoinNotifications {
             locale.send("private-message-join-notification", args("count", prepared.unreadMessages()));
         }
         caseNotices.completeJoin(session, prepared.notices());
+        warns.show(session);
     }
 }

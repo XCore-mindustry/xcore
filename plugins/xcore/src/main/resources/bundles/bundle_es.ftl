@@ -90,6 +90,13 @@ commands-mute-period-description = Duración del silencio (p. ej. 1h, 30m).
 commands-mute-reason-description = Motivo del silencio.
 # unmute
 commands-unmute-id-description = ID del jugador al que se quitará el silencio.
+# warn
+commands-warn-target-description = Jugador al que advertir (ID o nombre).
+commands-warn-reason-description = Motivo del aviso.
+# unwarn
+commands-unwarn-warn-description = Número del aviso, p. ej. W-12.
+# warns
+commands-warns-target-description = Jugador cuyos avisos mostrar; sin él, los tuyos.
 # votekick
 commands-votekick-target-description = Jugador que se va a expulsar (ID o nombre).
 commands-votekick-reason-description = Motivo de la expulsión.
@@ -269,6 +276,24 @@ commands-mute-description = Silencia a un jugador.
 commands-mute-success = [accent]{ $nickname } ha sido silenciado
 commands-unmute-description = Quita el silencio a un jugador.
 commands-unmute-success = [green]Silencio retirado a []{ $nickname }
+commands-warn-description = Da un aviso a un jugador.
+commands-warn-success = [accent]{ $nickname }[accent] ha recibido el aviso [white]{ $warn }[accent]. Avisos activos: [white]{ $active }
+commands-warn-escalation = [orange]{ $punishment ->
+        [ban] Ban automático
+       *[mute] Silencio automático
+    }: { $outcome ->
+        [applied] aplicado.
+        [kept] no hace falta, el jugador ya tiene uno igual o más largo.
+       *[failed] ha fallado. Aplícalo a mano.
+    }
+commands-unwarn-description = Retira un aviso.
+commands-unwarn-success = [green]Aviso [accent]{ $warn }[green] de []{ $nickname }[green] retirado. Avisos activos: [white]{ $active }
+commands-unwarn-invalid = [scarlet]Indica un número de aviso, p. ej. [accent]W-12[scarlet].
+commands-unwarn-not-found = [scarlet]No hay ningún aviso activo [accent]{ $warn }[scarlet].
+commands-warns-description = Muestra los avisos activos: los tuyos o los de un jugador.
+commands-warns-own-only = [scarlet]Solo puedes ver tus propios avisos: [accent]/warns[].
+commands-warns-header = [accent]Avisos activos de []{ $nickname }[accent]: [white]{ $count }
+commands-warns-line = [orange]» [accent]{ $warn }[] [white]{ $adminName }[]: [gold]{ $reason }[] [lightgray]({ DURATION($duration, style: "full", colored: "true", maxUnits: 2) }[lightgray])
 commands-alert-description = Muestra un anuncio destacado a los jugadores elegidos o a todos.
 commands-toast-description = Muestra una notificación de aviso a los jugadores elegidos.
 commands-announcement-description = Emite un anuncio periódico por clave o el siguiente de la rotación.
@@ -311,6 +336,13 @@ you-are-muted =
     [orange]» [accent]Admin: [white]{ $adminName }
     [orange]» [accent]Motivo: [gold]{ $reason }
     [orange]» [accent]Tiempo restante: { DURATION($duration, style: "full", colored: "true", maxUnits: 2) }
+    [lightgray]Para apelar, visita el canal de Discord [gray]{ support-channel }[].
+warn-notice =
+    [orange]⚠ Aviso[]
+    [lightgray]El administrador [accent]{ $adminName }[lightgray] te ha dado el aviso [accent]{ $warn }[lightgray].
+    [orange]» [accent]Motivo: [gold]{ $reason }
+    [orange]» [accent]Activo durante: { DURATION($duration, style: "full", colored: "true", maxUnits: 2) }
+    [lightgray]Varios avisos activos pueden acabar en silencio o ban. Los tuyos: [accent]/warns[lightgray].
     [lightgray]Para apelar, visita el canal de Discord [gray]{ support-channel }[].
 kick-pirated-game = [accent]Cliente no autorizado detectado. [scarlet]Acceso denegado[]. Juega con la versión [lime]oficial[] de [blue]Steam[], [blue]Google Play[] o [blue]itch.io[].
 kick-recently-kicked =
@@ -1162,6 +1194,8 @@ error-username-taken = ¡Otro jugador ya usa este nombre de usuario!
 permission-mindustry-admin = Usar el menú de admin integrado del juego y saltar oleadas
 permission-xcore-moderation-mute = Silenciar jugadores
 permission-xcore-moderation-unmute = Quitar el silencio a jugadores
+permission-xcore-moderation-warn = Dar avisos a jugadores
+permission-xcore-moderation-unwarn = Retirar avisos
 permission-xcore-moderation-kick = Expulsar jugadores
 permission-xcore-moderation-ban = Banear jugadores
 permission-xcore-moderation-unban = Quitar el baneo a jugadores

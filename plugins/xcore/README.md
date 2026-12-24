@@ -44,6 +44,7 @@ Multifunctional plugin for XCore Mindustry servers. Provides player profiles, cr
 ### Moderation
 - Ban, mute, unban, and unmute by player `#ID` or identifier.
 - Temporary bans with duration support (e.g., `1d`, `30m`). Bans have numbers (`B-123`); `/unbanip` lifts only the IP of one ban.
+- Warns (`/warn`, `/unwarn`, `/warns`): numbered (`W-12`), counted for `moderation.warns.active_days`, shown to the player at once or at their next join on any server. The warn ladder (`[[moderation.warns.steps]]`, empty by default) can mute or ban after enough of them. Also from Discord. Design: [`docs/architecture/warns-design-spec.md`](docs/architecture/warns-design-spec.md).
 - Mutes are checked against an in-memory cache. While a player's mute is still unknown (cold cache or MongoDB down), their chat is refused.
 - Moderation audit history tracking actor, reason, and timestamps (`/audit`).
 - Player reports (`/report`, `[cases.reports]`, off by default) and case notices that tell a player how their report or appeal ended.
@@ -177,6 +178,9 @@ Each command needs the permission node shown; staff get nodes from their roles a
 | `/unbanip <ban>` | `xcore.moderation.unban` | Lift only the IP of ban `B-123`; the banned account stays banned by UUID. |
 | `/mute <target> <period> [reason]` | `xcore.moderation.mute` | Mute a player by `#ID`. The period defaults to hours. |
 | `/unmute <target>` | `xcore.moderation.unmute` | Unmute a player by `#ID`. |
+| `/warn <target> <reason>` | `xcore.moderation.warn` | Warn a player by `#ID`. A warn can mute or ban by the warn ladder. |
+| `/unwarn <warn>` | `xcore.moderation.unwarn` | Take back an active warn by its number (`W-12`). |
+| `/warns <target>` | `xcore.moderation.warn` | A player's active warns. Without a target, anyone sees their own. |
 | `/audit [target]` | `xcore.moderation.audit.others` | Open the moderation audit of a player, or your own. |
 | `/set-team [id] [pid]` | `xcore.admin.set-team` | Move a player to a different team. The admin menu's change-team action does the same. |
 | `/tp <destination>` `/teleport` `/goto` | `xcore.admin.tp` | Teleport yourself to a player. |
@@ -229,6 +233,9 @@ Each command needs the permission node shown; staff get nodes from their roles a
 | `tempbans [search]` | List active temporary bans with their ban number and IP; the search filters the list. |
 | `mute <target> <period> [reason]` | Mute by `#ID`/UUID. |
 | `unmute <target>` | Unmute by `#ID`/UUID. |
+| `warn <target> <reason>` | Warn by `@username`/`#ID`/UUID. |
+| `unwarn <warn>` | Take back warn `W-12`. A mute or ban it led to stays. |
+| `warns <target>` | List a player's active warns. |
 | `badge grant <player> <id>` | Grant a badge to a player. |
 | `badge revoke <player> <id>` | Revoke a badge from a player. |
 | `badge list` | List grantable badges. |
@@ -380,6 +387,8 @@ This file contains sensitive and shared settings. **It is created automatically*
 | `moderation.votekick.min_play_time_minutes` | `60` | Minimum playtime (minutes) required to start a votekick. |
 | `moderation.votekick.ban_duration_minutes` | `30` | Duration of a votekick ban in minutes. |
 | `moderation.votekick.vote_duration_seconds` | `60.0` | How long a vote session remains open. |
+| `moderation.warns.active_days` | `30` | Days a warn counts after it was given (1 to 3650). A change applies to new warns. |
+| `moderation.warns.steps` | `[]` | The warn ladder, for example `[[moderation.warns.steps]]` with `warns = 3`, `action = "mute"` (or `"ban"`) and `duration = "1d"` (a ban can be `"permanent"`). Empty: warns never punish by themselves. A step that cannot be read is skipped with a warning. |
 | `moderation.alts.enabled` | `false` | Run the linked-accounts ledger. |
 | `moderation.alts.mode` | `watch` | `watch` records only, `notify` tells staff, `enforce` also keeps a new account of a banned player out. `disable-feature alts-enforce` caps one server at `notify`. |
 | `moderation.alts.key` | `""` | Secret of at least 16 characters the ledger's hashes are keyed with; the ledger stays off without one. Changing it stops old connection records from matching; existing flags and staff marks stay, and a deny flag holds while its ban does. |

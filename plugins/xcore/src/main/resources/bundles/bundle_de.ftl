@@ -90,6 +90,13 @@ commands-mute-period-description = Dauer der Stummschaltung (z. B. 1h, 30m).
 commands-mute-reason-description = Grund für die Stummschaltung.
 # unmute
 commands-unmute-id-description = ID des Spielers, dessen Stummschaltung aufgehoben wird.
+# warn
+commands-warn-target-description = Zu verwarnender Spieler (ID oder Name).
+commands-warn-reason-description = Grund für die Verwarnung.
+# unwarn
+commands-unwarn-warn-description = Nummer der Verwarnung, z. B. W-12.
+# warns
+commands-warns-target-description = Spieler, dessen Verwarnungen gezeigt werden; ohne Angabe deine eigenen.
 # votekick
 commands-votekick-target-description = Zu kickender Spieler (ID oder Name).
 commands-votekick-reason-description = Grund für den Kick.
@@ -266,6 +273,24 @@ commands-mute-description = Schaltet einen Spieler stumm.
 commands-mute-success = [accent]{ $nickname } wurde stummgeschaltet
 commands-unmute-description = Hebt die Stummschaltung eines Spielers auf.
 commands-unmute-success = [green]Stummschaltung aufgehoben für []{ $nickname }
+commands-warn-description = Verwarnt einen Spieler.
+commands-warn-success = [accent]{ $nickname }[accent] hat Verwarnung [white]{ $warn }[accent] erhalten. Aktive Verwarnungen: [white]{ $active }
+commands-warn-escalation = [orange]{ $punishment ->
+        [ban] Automatischer Bann
+       *[mute] Automatische Stummschaltung
+    }: { $outcome ->
+        [applied] erteilt.
+        [kept] nicht nötig, der Spieler hat bereits eine mindestens so lange Strafe.
+       *[failed] fehlgeschlagen. Bitte von Hand erteilen.
+    }
+commands-unwarn-description = Nimmt eine Verwarnung zurück.
+commands-unwarn-success = [green]Verwarnung [accent]{ $warn }[green] von []{ $nickname }[green] zurückgenommen. Aktive Verwarnungen: [white]{ $active }
+commands-unwarn-invalid = [scarlet]Gib die Nummer einer Verwarnung an, z. B. [accent]W-12[scarlet].
+commands-unwarn-not-found = [scarlet]Keine aktive Verwarnung [accent]{ $warn }[scarlet].
+commands-warns-description = Zeigt aktive Verwarnungen: eigene oder die eines Spielers.
+commands-warns-own-only = [scarlet]Du kannst nur deine eigenen Verwarnungen ansehen: [accent]/warns[].
+commands-warns-header = [accent]Aktive Verwarnungen von []{ $nickname }[accent]: [white]{ $count }
+commands-warns-line = [orange]» [accent]{ $warn }[] [white]{ $adminName }[]: [gold]{ $reason }[] [lightgray]({ DURATION($duration, style: "full", colored: "true", maxUnits: 2) }[lightgray])
 commands-alert-description = Zeigt ausgewählten oder allen Spielern ein auffälliges Ankündigungsbanner.
 commands-toast-description = Zeigt ausgewählten Spielern eine Warnmeldung als Toast.
 commands-announcement-description = Sendet eine regelmäßige Ankündigung nach Schlüssel oder die nächste in der Reihenfolge.
@@ -309,6 +334,13 @@ you-are-muted =
     [orange]» [accent]Grund: [gold]{ $reason }
     [orange]» [accent]Verbleibend: { DURATION($duration, style: "full", colored: "true", maxUnits: 2) }
     [lightgray]Für einen Einspruch besuche den Discord-Kanal [gray]{ support-channel }[].
+warn-notice =
+    [orange]⚠ Verwarnung[]
+    [lightgray]Administrator [accent]{ $adminName }[lightgray] hat dir Verwarnung [accent]{ $warn }[lightgray] erteilt.
+    [orange]» [accent]Grund: [gold]{ $reason }
+    [orange]» [accent]Noch aktiv: { DURATION($duration, style: "full", colored: "true", maxUnits: 2) }
+    [lightgray]Mehrere aktive Verwarnungen können zu einer Stummschaltung oder einem Bann führen. Deine: [accent]/warns[lightgray].
+    [lightgray]Einspruch im Discord-Kanal [gray]{ support-channel }[].
 kick-pirated-game = [accent]Nicht autorisierter Client erkannt. [scarlet]Zugriff verweigert[]. Bitte spiele die [lime]offizielle[] Version von [blue]Steam[], [blue]Google Play[] oder [blue]itch.io[].
 kick-recently-kicked =
     [accent]Du wurdest kürzlich von diesem Server gekickt.
@@ -1159,6 +1191,8 @@ error-username-taken = Dieser Benutzername ist bereits von einem anderen Spieler
 permission-mindustry-admin = Das eingebaute Admin-Menü des Spiels nutzen und Wellen überspringen
 permission-xcore-moderation-mute = Spieler stummschalten
 permission-xcore-moderation-unmute = Stummschaltung aufheben
+permission-xcore-moderation-warn = Spieler verwarnen
+permission-xcore-moderation-unwarn = Verwarnungen zurücknehmen
 permission-xcore-moderation-kick = Spieler kicken
 permission-xcore-moderation-ban = Spieler sperren
 permission-xcore-moderation-unban = Spieler entsperren

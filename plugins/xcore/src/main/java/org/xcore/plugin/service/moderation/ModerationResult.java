@@ -40,4 +40,9 @@ public class ModerationResult<T> {
     public Optional<String> getMessage() {
         return Optional.ofNullable(message);
     }
+
+    /** Whether the action failed because its target is unknown. */
+    public boolean isPlayerNotFound() {
+        return ModerationService.PLAYER_NOT_FOUND_MESSAGE.equals(message);
+    }
 }

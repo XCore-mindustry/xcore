@@ -46,7 +46,7 @@ public final class ModerationProtocolMapper {
 
     public static ModerationMuteCreatedV1 toMuteCreated(MuteData mute, String server, Instant occurredAt) {
         return new ModerationMuteCreatedV1(
-                toPlayerRef(mute),
+                toPlayerRef(mute, null),
                 toActorRef(mute),
                 resolveReason(mute.reason),
                 toExpirationInfo(mute),
@@ -148,16 +148,16 @@ public final class ModerationProtocolMapper {
         );
     }
 
-    private static PlayerRefV1 toPlayerRef(Punishment punishment) {
+    static PlayerRefV1 toPlayerRef(Punishment punishment, Integer pid) {
         return new PlayerRefV1(
                 requireNonBlank(punishment.uuid, "playerUuid"),
-                null,
+                normalizeOptionalPid(pid),
                 requirePlayerName(punishment.name),
                 punishment instanceof BanData banData ? normalizeOptional(banData.ip) : null
         );
     }
 
-    private static ActorRefV1 toActorRef(Punishment punishment) {
+    static ActorRefV1 toActorRef(Punishment punishment) {
         return new ActorRefV1(
                 resolveActorName(punishment.adminName),
                 normalizeOptional(punishment.adminDiscordId),
@@ -165,7 +165,7 @@ public final class ModerationProtocolMapper {
         );
     }
 
-    private static ExpirationInfoV1 toExpirationInfo(Punishment punishment) {
+    static ExpirationInfoV1 toExpirationInfo(Punishment punishment) {
         if (punishment.expireDate == null) {
             return new ExpirationInfoV1(null, true);
         }

@@ -224,12 +224,15 @@ class BanDataRepositoryIntegrationTest {
         players.secrets = config;
         var auditService = new org.xcore.plugin.service.moderation.AuditService(auditRepository,
                 new org.xcore.plugin.config.TomlXcoreConfig());
+        var network = org.mockito.Mockito.mock(org.xcore.plugin.service.NetworkService.class);
+        var serverConfig = new org.xcore.plugin.config.TomlXcoreConfig();
         var service = new org.xcore.plugin.service.moderation.ModerationService(
                 players.build(), repository,
                 org.mockito.Mockito.mock(MuteDataRepository.class),
-                org.mockito.Mockito.mock(org.xcore.plugin.service.NetworkService.class),
-                org.mockito.Mockito.mock(org.xcore.plugin.service.TimeService.class), auditService,
-                new org.xcore.plugin.config.TomlXcoreConfig(),
+                network,
+                org.mockito.Mockito.mock(org.xcore.plugin.service.TimeService.class),
+                new org.xcore.plugin.service.moderation.ModerationAudit(auditService, network, serverConfig),
+                serverConfig,
                 new org.xcore.plugin.concurrent.Async(org.xcore.plugin.concurrent.InlineStorageExecutor.create(), Runnable::run),
                 org.mockito.Mockito.mock(org.xcore.plugin.service.SecurityService.class));
         var target = org.xcore.plugin.model.PlayerData.builder().uuid("target").pid(567).nickname("Target").build();

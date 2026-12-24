@@ -93,6 +93,13 @@ commands-mute-period-description = Mute duration (e.g. 1h, 30m).
 commands-mute-reason-description = Reason for the mute.
 # unmute
 commands-unmute-id-description = Player ID to unmute.
+# warn
+commands-warn-target-description = Player to warn (ID or name).
+commands-warn-reason-description = Reason for the warn.
+# unwarn
+commands-unwarn-warn-description = Warn number, e.g. W-12.
+# warns
+commands-warns-target-description = Player whose warns to show; your own without it.
 # votekick
 commands-votekick-target-description = Player to kick (ID or name).
 commands-votekick-reason-description = Reason for the kick.
@@ -310,6 +317,24 @@ commands-mute-description = Mute a player.
 commands-mute-success = [accent]Successfully muted { $nickname }
 commands-unmute-description = Unmute player.
 commands-unmute-success = [green]Successfully unmuted []{ $nickname }
+commands-warn-description = Warn a player.
+commands-warn-success = [accent]{ $nickname }[accent] got warn [white]{ $warn }[accent]. Active warns: [white]{ $active }
+commands-warn-escalation = [orange]{ $punishment ->
+        [ban] Automatic ban
+       *[mute] Automatic mute
+    }: { $outcome ->
+        [applied] given.
+        [kept] not needed, the player already has one at least as long.
+       *[failed] failed. Give it by hand.
+    }
+commands-unwarn-description = Take back a warn.
+commands-unwarn-success = [green]Warn [accent]{ $warn }[green] of []{ $nickname }[green] taken back. Active warns: [white]{ $active }
+commands-unwarn-invalid = [scarlet]Give a warn number such as [accent]W-12[scarlet].
+commands-unwarn-not-found = [scarlet]No active warn [accent]{ $warn }[scarlet].
+commands-warns-description = Show active warns: your own or a player's.
+commands-warns-own-only = [scarlet]You can only view your own warns: [accent]/warns[].
+commands-warns-header = [accent]Active warns of []{ $nickname }[accent]: [white]{ $count }
+commands-warns-line = [orange]» [accent]{ $warn }[] [white]{ $adminName }[]: [gold]{ $reason }[] [lightgray]({ DURATION($duration, style: "full", colored: "true", maxUnits: 2) }[lightgray])
 commands-alert-description = Displays a prominent announcement banner to target players or all players.
 commands-toast-description = Displays a warning toast notification to target players.
 commands-announcement-description = Broadcasts a periodic announcement by key, or the next one in rotation.
@@ -352,6 +377,13 @@ you-are-muted =
     [orange]» [accent]Admin: [white]{ $adminName }
     [orange]» [accent]Reason: [gold]{ $reason }
     [orange]» [accent]Time left: { DURATION($duration, style: "full", colored: "true", maxUnits: 2) }
+    [lightgray]To appeal, visit Discord channel [gray]{ support-channel }[].
+warn-notice =
+    [orange]⚠ Warning[]
+    [lightgray]Administrator [accent]{ $adminName }[lightgray] gave you warn [accent]{ $warn }[lightgray].
+    [orange]» [accent]Reason: [gold]{ $reason }
+    [orange]» [accent]Active for: { DURATION($duration, style: "full", colored: "true", maxUnits: 2) }
+    [lightgray]Several active warns can lead to a mute or a ban. Yours: [accent]/warns[lightgray].
     [lightgray]To appeal, visit Discord channel [gray]{ support-channel }[].
 kick-pirated-game = [accent]Unauthorized client detected. [scarlet]Access denied[]. Please play using the [lime]official[] version from [blue]Steam[], [blue]Google Play[], or [blue]itch.io[].
 kick-recently-kicked =
@@ -1205,6 +1237,8 @@ error-username-taken = This username is already taken by another player!
 permission-mindustry-admin = Use the game's built-in admin menu and skip waves
 permission-xcore-moderation-mute = Mute players
 permission-xcore-moderation-unmute = Unmute players
+permission-xcore-moderation-warn = Warn players
+permission-xcore-moderation-unwarn = Take back warns
 permission-xcore-moderation-kick = Kick players
 permission-xcore-moderation-alts = See linked accounts and hear about banned players' new accounts
 permission-xcore-moderation-ban = Ban players

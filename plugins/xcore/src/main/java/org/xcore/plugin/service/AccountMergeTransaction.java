@@ -16,6 +16,7 @@ import org.xcore.plugin.database.repository.GameDataRepository;
 import org.xcore.plugin.database.repository.MuteDataRepository;
 import org.xcore.plugin.database.repository.PlayerDataRepository;
 import org.xcore.plugin.database.repository.PunishmentTransfer;
+import org.xcore.plugin.database.repository.WarnDataRepository;
 import org.xcore.plugin.model.*;
 import org.xcore.plugin.permission.grant.GrantStore;
 import org.xcore.plugin.rating.ladder.LadderService;
@@ -46,6 +47,7 @@ class AccountMergeTransaction {
     private final GameDataRepository gameDataRepository;
     private final BanDataRepository banDataRepository;
     private final MuteDataRepository muteDataRepository;
+    private final WarnDataRepository warnDataRepository;
     private final GrantStore grantStore;
     private final FriendStore friendStore;
     private final AuditService auditService;
@@ -89,6 +91,7 @@ class AccountMergeTransaction {
                 PlayerPids.orNull(targetWorking.pid), targetWorking.nickname);
         boolean banTransferred = banDataRepository.transferForMerge(session, transfer);
         boolean muteTransferred = muteDataRepository.transferForMerge(session, transfer);
+        long warnsMoved = warnDataRepository.moveForMerge(session, transfer);
 
         // 2. The old uuid belongs to nobody now: grants left on it in permission_grants would go to
         // whoever connects with it next.
@@ -126,6 +129,7 @@ class AccountMergeTransaction {
         auditDetails.put("standings_merged", String.valueOf(standingsMerged));
         auditDetails.put("ban_transferred", String.valueOf(banTransferred));
         auditDetails.put("mute_transferred", String.valueOf(muteTransferred));
+        auditDetails.put("warns_moved", String.valueOf(warnsMoved));
         auditDetails.put("grants_revoked", String.valueOf(grantsRevoked));
         auditDetails.put("friendships_changed", String.valueOf(friendshipsChanged));
         auditDetails.put("atomic_transaction", String.valueOf(session != null));

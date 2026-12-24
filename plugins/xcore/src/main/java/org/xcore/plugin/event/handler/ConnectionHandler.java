@@ -18,6 +18,7 @@ import org.xcore.plugin.service.NetworkService;
 import org.xcore.plugin.service.PlayerDisplayService;
 import org.xcore.plugin.service.PrivateMessageService;
 import org.xcore.plugin.service.map.MapVoteObserverService;
+import org.xcore.plugin.service.moderation.warn.WarnNotifier;
 import org.xcore.plugin.session.ObserverService;
 import org.xcore.plugin.session.Session;
 import org.xcore.plugin.session.SessionService;
@@ -55,6 +56,7 @@ public class ConnectionHandler {
                              Async async,
                              PermissionSessions permissionSessions,
                              CaseNoticeService caseNotices,
+                             WarnNotifier warns,
                              RecentPlayers recentPlayers,
                              PresenceService presence) {
         this.sessionService = sessionService;
@@ -68,7 +70,7 @@ public class ConnectionHandler {
         this.recentPlayers = recentPlayers;
         this.presence = presence;
         announcements = new ConnectionAnnouncements(sessionService, network, config);
-        notifications = new JoinNotifications(privateMessageService, caseNotices, secretsConfig);
+        notifications = new JoinNotifications(privateMessageService, caseNotices, warns, secretsConfig);
     }
 
     public void onPlayerJoin(PlayerJoin event) {

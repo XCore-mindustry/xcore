@@ -14,9 +14,12 @@ import lombok.RequiredArgsConstructor;
 import org.xcore.plugin.config.TomlXcoreConfig;
 import org.xcore.protocol.generated.messages.discord.DiscordMessages.DiscordAccountOperationRequestV1;
 import org.xcore.protocol.generated.messages.moderation.ModerationMessages.ModerationAltsRequestV1;
+import org.xcore.protocol.generated.messages.moderation.ModerationMessages.ModerationWarnRequestV1;
+import org.xcore.protocol.generated.messages.moderation.ModerationMessages.ModerationWarnRevokeRequestV1;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -24,6 +27,10 @@ import java.util.concurrent.atomic.AtomicLong;
 
 @RequiredArgsConstructor
 final class RedisStreamConsumers {
+    /** Requests only the bot may make. The website's credential can append to the streams too, so its are dropped. */
+    private static final Set<Class<?>> BOT_ONLY_REQUESTS = Set.of(
+            ModerationAltsRequestV1.class, ModerationWarnRequestV1.class, ModerationWarnRevokeRequestV1.class);
+
     private final TomlXcoreConfig config;
     private final Gson gson;
     private final RedisProtocolRouteAdapter router;
@@ -225,8 +232,8 @@ final class RedisStreamConsumers {
         if (type == DiscordAccountOperationRequestV1.class
                 && !RedisNetworkBackend.isAllowedAccountReply(message.getBody().get("requested_by"),
                         message.getBody().get("reply_to"))) return true;
-        if (type == ModerationAltsRequestV1.class
-                && !RedisNetworkBackend.isAllowedAltsReply(message.getBody().get("requested_by"),
+        if (BOT_ONLY_REQUESTS.contains(type)
+                && !RedisNetworkBackend.isAllowedBotReply(message.getBody().get("requested_by"),
                         message.getBody().get("reply_to"))) return true;
 
         String idempotencyRedisKey = null;
