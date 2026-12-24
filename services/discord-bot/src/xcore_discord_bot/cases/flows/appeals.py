@@ -24,7 +24,7 @@ from ...staff_actions import (
     perform_unban,
     perform_unmute,
 )
-from ...utils.duration import parse_duration
+from ...utils.duration import MAX_BAN, MAX_BAN_DAYS, parse_duration
 from ..access import check_opening
 from ..cards import add_sanctions, base_card, safe_text
 from ..modals import OpenCaseModal
@@ -823,6 +823,10 @@ async def shorten(context):
             ban.expire_date is not None and expiry >= utc(ban.expire_date)
         ):
             raise ActionFailed(t(context.locale, "appeals-duration-invalid"))
+        if duration > MAX_BAN:
+            raise ActionFailed(
+                t(context.locale, "appeals-ban-duration-long", days=str(MAX_BAN_DAYS))
+            )
         try:
             result = await perform_shorten_ban(
                 context.service.bot,

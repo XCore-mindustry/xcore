@@ -125,7 +125,7 @@ class PunishmentStore:
         admin_name: str,
         admin_discord_id: str | None,
         reason: str,
-        expire_date: datetime,
+        expire_date: datetime | None,
         case_number: int | None = None,
         ban_id: int | None = None,
     ) -> None:
