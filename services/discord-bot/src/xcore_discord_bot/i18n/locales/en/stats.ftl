@@ -84,6 +84,7 @@ stats-hexed-max = { $points } wins (max rank)
 
 stats-ban = 🔨 Ban: { $state }
 stats-mute = 🔇 Mute: { $state }
+stats-warns = ⚠️ Active warns: { $count }
 stats-punishments-unavailable = 🔨 Ban and mute: { stats-unavailable }
 stats-punishment-none = none
 stats-punishment =

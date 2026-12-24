@@ -90,6 +90,13 @@ commands-mute-period-description = Czas wyciszenia (np. 1h, 30m).
 commands-mute-reason-description = Powód wyciszenia.
 # unmute
 commands-unmute-id-description = ID gracza, któremu zostanie zdjęte wyciszenie.
+# warn
+commands-warn-target-description = Gracz do ostrzeżenia (ID lub nazwa).
+commands-warn-reason-description = Powód ostrzeżenia.
+# unwarn
+commands-unwarn-warn-description = Numer ostrzeżenia, np. W-12.
+# warns
+commands-warns-target-description = Gracz, którego ostrzeżenia pokazać; bez niego twoje własne.
 # votekick
 commands-votekick-target-description = Gracz do wyrzucenia (ID lub nick).
 commands-votekick-reason-description = Powód wyrzucenia.
@@ -273,6 +280,24 @@ commands-mute-description = Wycisza gracza.
 commands-mute-success = [accent]Wyciszono { $nickname }
 commands-unmute-description = Zdejmuje wyciszenie z gracza.
 commands-unmute-success = [green]Zdjęto wyciszenie z []{ $nickname }
+commands-warn-description = Daje graczowi ostrzeżenie.
+commands-warn-success = [accent]{ $nickname }[accent] otrzymuje ostrzeżenie [white]{ $warn }[accent]. Aktywne ostrzeżenia: [white]{ $active }
+commands-warn-escalation = [orange]{ $punishment ->
+        [ban] Automatyczny ban
+       *[mute] Automatyczne wyciszenie
+    }: { $outcome ->
+        [applied] nadano.
+        [kept] niepotrzebne, gracz ma już co najmniej tak długą karę.
+       *[failed] nie udało się. Nadaj karę ręcznie.
+    }
+commands-unwarn-description = Cofa ostrzeżenie.
+commands-unwarn-success = [green]Cofnięto ostrzeżenie [accent]{ $warn }[green] gracza []{ $nickname }[green]. Aktywne ostrzeżenia: [white]{ $active }
+commands-unwarn-invalid = [scarlet]Podaj numer ostrzeżenia, np. [accent]W-12[scarlet].
+commands-unwarn-not-found = [scarlet]Brak aktywnego ostrzeżenia [accent]{ $warn }[scarlet].
+commands-warns-description = Pokazuje aktywne ostrzeżenia: twoje lub gracza.
+commands-warns-own-only = [scarlet]Możesz zobaczyć tylko własne ostrzeżenia: [accent]/warns[].
+commands-warns-header = [accent]Aktywne ostrzeżenia gracza []{ $nickname }[accent]: [white]{ $count }
+commands-warns-line = [orange]» [accent]{ $warn }[] [white]{ $adminName }[]: [gold]{ $reason }[] [lightgray]({ DURATION($duration, style: "full", colored: "true", maxUnits: 2) }[lightgray])
 commands-alert-description = Wyświetla wybranym lub wszystkim graczom wyraźny baner z ogłoszeniem.
 commands-toast-description = Wyświetla wybranym graczom powiadomienie z ostrzeżeniem.
 commands-announcement-description = Nadaje cykliczne ogłoszenie po kluczu albo następne w kolejce.
@@ -315,6 +340,13 @@ you-are-muted =
     [orange]» [accent]Admin: [white]{ $adminName }
     [orange]» [accent]Powód: [gold]{ $reason }
     [orange]» [accent]Pozostało: { DURATION($duration, style: "full", colored: "true", maxUnits: 2) }
+    [lightgray]Aby się odwołać, odwiedź kanał Discord [gray]{ support-channel }[].
+warn-notice =
+    [orange]⚠ Ostrzeżenie[]
+    [lightgray]Administrator [accent]{ $adminName }[lightgray] dał ci ostrzeżenie [accent]{ $warn }[lightgray].
+    [orange]» [accent]Powód: [gold]{ $reason }
+    [orange]» [accent]Aktywne jeszcze: { DURATION($duration, style: "full", colored: "true", maxUnits: 2) }
+    [lightgray]Kilka aktywnych ostrzeżeń może skończyć się wyciszeniem lub banem. Twoje: [accent]/warns[lightgray].
     [lightgray]Aby się odwołać, odwiedź kanał Discord [gray]{ support-channel }[].
 kick-pirated-game = [accent]Wykryto nieautoryzowanego klienta. [scarlet]Odmowa dostępu[]. Graj w [lime]oficjalną[] wersję ze [blue]Steam[], [blue]Google Play[] lub [blue]itch.io[].
 kick-recently-kicked =
@@ -1182,6 +1214,8 @@ error-username-taken = Tę nazwę użytkownika zajął już inny gracz!
 permission-mindustry-admin = Korzystać z wbudowanego menu admina w grze i pomijać fale
 permission-xcore-moderation-mute = Wyciszać graczy
 permission-xcore-moderation-unmute = Zdejmować wyciszenie z graczy
+permission-xcore-moderation-warn = Dawać ostrzeżenia graczom
+permission-xcore-moderation-unwarn = Cofać ostrzeżenia
 permission-xcore-moderation-kick = Wyrzucać graczy
 permission-xcore-moderation-ban = Banować graczy
 permission-xcore-moderation-unban = Odbanowywać graczy

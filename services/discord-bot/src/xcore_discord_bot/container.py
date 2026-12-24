@@ -15,6 +15,7 @@ from .bus.rating import RatingBus
 from .bus.security import SecurityBus
 from .bus.sentinel import SentinelBus
 from .bus.transport import RedisTransport
+from .bus.warns import WarnsBus
 from .cases import flows  # noqa: F401 -- importing modules registers flow definitions
 from .cases.notify import CaseNotifier
 from .cases.panel import CasePanel
@@ -33,6 +34,7 @@ from .punishment_store import PunishmentStore
 from .rating_store import RatingStore
 from .registry import LiveServerRegistry
 from .rpc.mindustry_rpc import MindustryRpcClient
+from .rpc.warns_rpc import WarnsRpc
 from .services.map_catalog import MapCatalog
 from .services.map_images import (
     MapImages,
@@ -44,6 +46,7 @@ from .services.map_images import (
 from .services.player_service import PlayerService
 from .services.rating_service import RatingService
 from .settings import Settings
+from .warn_store import WarnStore
 
 if TYPE_CHECKING:
     from .bot import XCoreDiscordBot
@@ -71,6 +74,8 @@ class ServiceContainer:
     render_cooldown: RenderCooldown
     players: PlayerService
     punishments: PunishmentStore
+    warns: WarnStore
+    warns_rpc: WarnsRpc
     audit: AuditStore
     ratings: RatingStore
     game_stats: GameStatsStore
@@ -163,6 +168,8 @@ class ServiceContainer:
             render_cooldown=RenderCooldown(),
             players=players,
             punishments=punishments,
+            warns=WarnStore(store),
+            warns_rpc=WarnsRpc(rpc, WarnsBus(bus)),
             audit=audit,
             ratings=ratings,
             game_stats=GameStatsStore(store),

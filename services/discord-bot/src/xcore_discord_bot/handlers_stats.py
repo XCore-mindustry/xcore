@@ -47,6 +47,7 @@ async def _staff_notes(bot: XCoreDiscordBot, player: PlayerRecord) -> StaffNotes
                 uuid=player.uuid, ip=player.ip
             ),
             mute=await bot.container.punishments.find_mute(uuid=player.uuid),
+            active_warns=len(await bot.container.warns.active(player.uuid)),
         )
     except Exception:  # the rest of the stats still opens
         logger.exception("Cannot load punishments for player #%s", player.pid)

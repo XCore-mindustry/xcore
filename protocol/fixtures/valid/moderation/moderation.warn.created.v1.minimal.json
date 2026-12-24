@@ -1,0 +1,20 @@
+{
+  "messageType": "moderation.warn.created",
+  "messageVersion": 1,
+  "warnId": 12,
+  "target": {
+    "playerUuid": "uuid-9",
+    "playerPid": 392744,
+    "playerName": "WarnedPlayer"
+  },
+  "actor": {
+    "actorName": "console",
+    "actorType": "server"
+  },
+  "reason": "insults",
+  "expiration": {
+    "expiresAt": "2027-01-23T12:30:00Z",
+    "permanent": false
+  },
+  "activeWarns": 1
+}

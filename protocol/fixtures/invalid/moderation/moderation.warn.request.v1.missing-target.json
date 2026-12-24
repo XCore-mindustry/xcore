@@ -1,0 +1,14 @@
+{
+  "messageType": "moderation.warn.request",
+  "messageVersion": 1,
+  "server": "mini-pvp",
+  "requestId": "4f2b8f3e-1d7a-4b55-9a0e-6f0c2d9b1a77",
+  "actor": {
+    "actorName": "moderator",
+    "actorDiscordId": "123456789012345678",
+    "actorType": "discord"
+  },
+  "reason": "insults",
+  "caseNumber": 57,
+  "caseActionToken": "0b8f7d1c5a5f4c1f8e2a3d4c5b6a7988"
+}

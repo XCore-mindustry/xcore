@@ -48,6 +48,25 @@ class LocalizationRenderTest {
     }
 
     @Test
+    @DisplayName("the outcome of the warn ladder is told apart in every language")
+    void warnLadderOutcomes() {
+        Bundle bundle = new Bundle(Locale.ENGLISH);
+        bundle.addSource(new Fi("src/main/resources/bundles"));
+
+        assertThat(bundle.format(Locale.ENGLISH, "commands-warn-escalation", Map.of("punishment", "ban", "outcome", "applied")))
+                .isEqualTo("[orange]Automatic ban: given.");
+        for (Locale locale : bundle.getAvailableLocales()) {
+            Set<String> texts = new HashSet<>();
+            for (String punishment : List.of("mute", "ban")) {
+                for (String outcome : List.of("applied", "kept", "failed")) {
+                    texts.add(bundle.format(locale, "commands-warn-escalation", Map.of("punishment", punishment, "outcome", outcome)));
+                }
+            }
+            assertThat(texts).as("commands-warn-escalation in %s", locale).hasSize(6);
+        }
+    }
+
+    @Test
     @DisplayName("every translated message renders without errors the English message does not have")
     void translationsRenderWithoutNewErrors() {
         Bundle bundle = new Bundle(Locale.ENGLISH);

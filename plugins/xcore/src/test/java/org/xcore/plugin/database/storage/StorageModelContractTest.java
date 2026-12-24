@@ -6,6 +6,7 @@ import org.xcore.plugin.model.BanData;
 import org.xcore.plugin.model.ModelData;
 import org.xcore.plugin.model.MuteData;
 import org.xcore.plugin.model.PlayerData;
+import org.xcore.plugin.model.WarnData;
 import org.xcore.plugin.model.enums.IdentityDisplayMode;
 
 import java.nio.file.Path;
@@ -22,7 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * intact, so a field renamed on either side fails here.
  */
 class StorageModelContractTest {
-    private static final String[] MODELS = {"ModelData.java", "Punishment.java", "BanData.java", "PlayerData.java"};
+    private static final String[] MODELS = {"ModelData.java", "Punishment.java", "BanData.java", "PlayerData.java", "WarnData.java"};
 
     @Test
     void everyStoredPlayerDecodes() {
@@ -37,6 +38,17 @@ class StorageModelContractTest {
     @Test
     void everyStoredMuteDecodes() {
         assertStoredShapesDecode("mutes", MuteData.class);
+    }
+
+    @Test
+    void everyStoredWarnDecodes() {
+        assertStoredShapesDecode("warns", WarnData.class);
+    }
+
+    @Test
+    void encodedWarnMatchesTheSchema() {
+        assertWritten("warns", WarnData.class, punishment(WarnData.builder().pid(42).caseNumber(2001).warnId(12)
+                .requestId("request-1").seenAt(Instant.parse("2026-05-02T00:00:00Z"))).build());
     }
 
     @Test

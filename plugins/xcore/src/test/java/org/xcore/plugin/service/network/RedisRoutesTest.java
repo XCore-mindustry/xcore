@@ -38,6 +38,7 @@ import org.xcore.protocol.generated.messages.moderation.ModerationMessages;
 import org.xcore.protocol.generated.shared.ActorRefV1;
 import org.xcore.protocol.generated.shared.ActorRefV1ActorType;
 import org.xcore.protocol.generated.shared.DiscordIdentityRefV1;
+import org.xcore.protocol.generated.shared.ExpirationInfoV1;
 import org.xcore.protocol.generated.shared.MapFileSourceV1;
 import org.xcore.protocol.generated.shared.ModerationTargetRefV1;
 import org.xcore.protocol.generated.shared.PlayerRefV1;
@@ -61,6 +62,20 @@ class RedisRoutesTest {
         assertThatThrownBy(() -> router.route(new Object(), "mini-pvp"))
                 .isInstanceOf(UnsupportedOperationException.class)
                 .hasMessageContaining(Object.class.getName());
+    }
+
+    @Test
+    @DisplayName("warns are announced to everybody and requested from one server")
+    void routesWarns() {
+        var actor = new ActorRefV1("Alice", "42", ActorRefV1ActorType.DISCORD);
+        var created = new ModerationMessages.ModerationWarnCreatedV1(12, new PlayerRefV1("uuid", 7, "Target", null), actor,
+                "spam", new ExpirationInfoV1("2027-01-01T00:00:00Z", false), 1, null, null, "mini-pvp", null);
+        var warn = new ModerationMessages.ModerationWarnRequestV1("survival", "request-1", "uuid", actor, "spam", null, null);
+        var revoke = new ModerationMessages.ModerationWarnRevokeRequestV1("survival", "request-2", 12, actor);
+
+        assertThat(router.route(created, "mini-pvp").streamKey()).isEqualTo("xcore:evt:moderation:warn");
+        assertThat(router.route(warn, "mini-pvp").streamKey()).isEqualTo("xcore:rpc:req:survival");
+        assertThat(router.route(revoke, "mini-pvp").streamKey()).isEqualTo("xcore:rpc:req:survival");
     }
 
     @Test

@@ -4,11 +4,11 @@
 
 ## Overview
 
-- **Protocol Version:** 0.23.0
+- **Protocol Version:** 0.24.0
 - **Message Families:** 11
-- **Total Messages:** 80
-- **Total Routes:** 58
-- **Shared Types:** 27
+- **Total Messages:** 85
+- **Total Routes:** 61
+- **Shared Types:** 28
 - **Envelope Schemas:** 6
 
 ## Shared Types
@@ -42,6 +42,7 @@
 | `SeasonSummaryV1` | required: participants, matches |
 | `ServerRefV1` | required: server |
 | `VoteKickParticipantV1` | required: playerName; optional: playerPid, discordId |
+| `WarnEscalationV1` | required: action, outcome; optional: expiresAt |
 
 ## Envelope Schemas
 
@@ -152,6 +153,11 @@
 | `ModerationMuteCreatedV1` | `urn:xcore:protocol:messages:moderation:moderation.mute.created:v1` | required: messageType, messageVersion, target, actor, reason; optional: expiration, server, occurredAt |
 | `ModerationPardonCommandV1` | `urn:xcore:protocol:messages:moderation:moderation.pardon.command:v1` | required: messageType, messageVersion, target, server; optional: requestedAt |
 | `ModerationVoteKickCreatedV1` | `urn:xcore:protocol:messages:moderation:moderation.vote-kick.created:v1` | required: messageType, messageVersion, target, actor, reason; optional: votesFor, votesAgainst, rolledBack, server, occurredAt |
+| `ModerationWarnCreatedV1` | `urn:xcore:protocol:messages:moderation:moderation.warn.created:v1` | required: messageType, messageVersion, warnId, target, actor, reason, expiration, activeWarns; optional: escalation, caseNumber, server, occurredAt |
+| `ModerationWarnRequestV1` | `urn:xcore:protocol:messages:moderation:moderation.warn.request:v1` | required: messageType, messageVersion, server, requestId, targetUuid, actor, reason; optional: caseNumber, caseActionToken |
+| `ModerationWarnResponseV1` | `urn:xcore:protocol:messages:moderation:moderation.warn.response:v1` | required: messageType, messageVersion, server, requestId, status; optional: warnId, activeWarns, expiresAt, escalation, auditId |
+| `ModerationWarnRevokeRequestV1` | `urn:xcore:protocol:messages:moderation:moderation.warn.revoke.request:v1` | required: messageType, messageVersion, server, requestId, warnId, actor |
+| `ModerationWarnRevokeResponseV1` | `urn:xcore:protocol:messages:moderation:moderation.warn.revoke.response:v1` | required: messageType, messageVersion, server, requestId, status; optional: target, activeWarns |
 
 ## Telemetry Messages
 
@@ -238,6 +244,9 @@
 | `ModerationPardonCommandV1` | command | xcore:cmd:pardon-player:{server} | 120000ms | False | `—` |
 | `ModerationAuditAppendedV1` | event | xcore:evt:moderation:audit | 120000ms | True | `—` |
 | `ModerationAltsRequestV1` | rpc-request | xcore:rpc:req:{server} | 10000ms | False | `ModerationAltsResponseV1` |
+| `ModerationWarnCreatedV1` | event | xcore:evt:moderation:warn | 120000ms | True | `—` |
+| `ModerationWarnRequestV1` | rpc-request | xcore:rpc:req:{server} | 10000ms | False | `ModerationWarnResponseV1` |
+| `ModerationWarnRevokeRequestV1` | rpc-request | xcore:rpc:req:{server} | 10000ms | False | `ModerationWarnRevokeResponseV1` |
 | `SentinelSubnetRulesInvalidatedV1` | event | xcore:evt:sentinel:subnet:invalidated | 60000ms | True | `—` |
 | `SentinelSubnetSweepCommandV1` | command | xcore:cmd:sentinel:subnet:sweep:broadcast | 60000ms | False | `—` |
 | `SentinelSubnetRulesCommandV1` | rpc-request | xcore:rpc:req:{targetServer} | 10000ms | False | `SentinelSubnetRulesResponseV1` |

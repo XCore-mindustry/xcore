@@ -8,6 +8,7 @@ from xcore_protocol.generated import (
     ModerationBanCreatedV1,
     ModerationMuteCreatedV1,
     ModerationVoteKickCreatedV1,
+    ModerationWarnCreatedV1,
     PlayerJoinLeaveV1,
     RatingSeasonEndedV1,
     RatingSeasonEndingSoonV1,
@@ -22,6 +23,7 @@ parse_player_join_leave_payload = PlayerJoinLeaveV1.from_payload
 parse_server_action_payload = ServerActionV1.from_payload
 parse_ban_payload = ModerationBanCreatedV1.from_payload
 parse_mute_payload = ModerationMuteCreatedV1.from_payload
+parse_warn_payload = ModerationWarnCreatedV1.from_payload
 parse_vote_kick_payload = ModerationVoteKickCreatedV1.from_payload
 parse_audit_payload = ModerationAuditAppendedV1.from_payload
 parse_global_chat_payload = ChatGlobalV1.from_payload
@@ -40,6 +42,7 @@ __all__ = [
     "ModerationBanCreatedV1",
     "ModerationMuteCreatedV1",
     "ModerationVoteKickCreatedV1",
+    "ModerationWarnCreatedV1",
     "PlayerJoinLeaveV1",
     "RatingSeasonEndedV1",
     "RatingSeasonEndingSoonV1",
@@ -61,4 +64,5 @@ __all__ = [
     "parse_server_action_payload",
     "parse_server_heartbeat_payload",
     "parse_vote_kick_payload",
+    "parse_warn_payload",
 ]

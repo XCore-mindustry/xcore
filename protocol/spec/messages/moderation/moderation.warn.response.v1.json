@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:xcore:protocol:messages:moderation:moderation.warn.response:v1",
+  "title": "ModerationWarnResponseV1",
+  "description": "What came of a moderation.warn.request.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "messageType",
+    "messageVersion",
+    "server",
+    "requestId",
+    "status"
+  ],
+  "properties": {
+    "messageType": {
+      "const": "moderation.warn.response"
+    },
+    "messageVersion": {
+      "const": 1
+    },
+    "server": {
+      "type": "string",
+      "minLength": 1
+    },
+    "requestId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "warned",
+        "not_found"
+      ],
+      "description": "warned: the warn is stored, now or by an earlier request with this requestId; not_found: no such player."
+    },
+    "warnId": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Present when status is warned."
+    },
+    "activeWarns": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "The player's active warns, this one included. 0 only for a repeated request whose warn is no longer active."
+    },
+    "expiresAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Until when the warn counts."
+    },
+    "escalation": {
+      "$ref": "urn:xcore:protocol:shared:types:warn-escalation:v1",
+      "description": "Absent when the ladder has no step for this many warns, and in the answer to a repeated request."
+    },
+    "auditId": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The audit entry of the warn. Absent when it could not be written, and in the answer to a repeated request."
+    }
+  }
+}

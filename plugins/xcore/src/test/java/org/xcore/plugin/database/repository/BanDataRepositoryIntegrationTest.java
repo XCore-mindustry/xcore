@@ -17,6 +17,7 @@ import org.xcore.plugin.database.ReactiveMongoStore;
 import org.xcore.plugin.database.migration.V7__AssignBanIds;
 import org.xcore.plugin.model.BanData;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Callable;
@@ -101,6 +102,19 @@ class BanDataRepositoryIntegrationTest {
         assertThatThrownBy(() -> repository.save(BanData.builder().uuid("target").build()))
                 .isInstanceOf(ArithmeticException.class);
         assertThat(database.getCollection("bans").countDocuments()).isZero();
+    }
+
+    @Test
+    void anAddressIsBannedForAnotherOnlyWhileTheirBanLasts() {
+        var tomorrow = Instant.now().plusSeconds(86_400);
+        repository.save(BanData.builder().uuid("banned").ip("192.0.2.1").name("A").build());
+        repository.save(BanData.builder().uuid("lapsed").ip("192.0.2.2").name("B").expireDate(Instant.now().minusSeconds(1)).build());
+        repository.save(BanData.builder().ip("192.0.2.3").name("C").expireDate(tomorrow).build());
+
+        assertThat(repository.isIpBannedForAnother("192.0.2.1", "player")).isTrue();
+        assertThat(repository.isIpBannedForAnother("192.0.2.1", "banned")).isFalse();
+        assertThat(repository.isIpBannedForAnother("192.0.2.2", "player")).isFalse();
+        assertThat(repository.isIpBannedForAnother("192.0.2.3", "player")).isTrue();
     }
 
     @Test
@@ -224,12 +238,15 @@ class BanDataRepositoryIntegrationTest {
         players.secrets = config;
         var auditService = new org.xcore.plugin.service.moderation.AuditService(auditRepository,
                 new org.xcore.plugin.config.TomlXcoreConfig());
+        var network = org.mockito.Mockito.mock(org.xcore.plugin.service.NetworkService.class);
+        var serverConfig = new org.xcore.plugin.config.TomlXcoreConfig();
         var service = new org.xcore.plugin.service.moderation.ModerationService(
                 players.build(), repository,
                 org.mockito.Mockito.mock(MuteDataRepository.class),
-                org.mockito.Mockito.mock(org.xcore.plugin.service.NetworkService.class),
-                org.mockito.Mockito.mock(org.xcore.plugin.service.TimeService.class), auditService,
-                new org.xcore.plugin.config.TomlXcoreConfig(),
+                network,
+                org.mockito.Mockito.mock(org.xcore.plugin.service.TimeService.class),
+                new org.xcore.plugin.service.moderation.ModerationAudit(auditService, network, serverConfig),
+                serverConfig,
                 new org.xcore.plugin.concurrent.Async(org.xcore.plugin.concurrent.InlineStorageExecutor.create(), Runnable::run),
                 org.mockito.Mockito.mock(org.xcore.plugin.service.SecurityService.class));
         var target = org.xcore.plugin.model.PlayerData.builder().uuid("target").pid(567).nickname("Target").build();

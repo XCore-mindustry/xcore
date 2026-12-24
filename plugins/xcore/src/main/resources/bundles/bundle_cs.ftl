@@ -90,6 +90,13 @@ commands-mute-period-description = Délka umlčení (např. 1h, 30m).
 commands-mute-reason-description = Důvod umlčení.
 # unmute
 commands-unmute-id-description = ID hráče, kterému bude zrušeno umlčení.
+# warn
+commands-warn-target-description = Hráč, který dostane varování (ID nebo jméno).
+commands-warn-reason-description = Důvod varování.
+# unwarn
+commands-unwarn-warn-description = Číslo varování, např. W-12.
+# warns
+commands-warns-target-description = Čí varování zobrazit; bez něj vaše vlastní.
 # votekick
 commands-votekick-target-description = Hráč k vyhození (ID nebo jméno).
 commands-votekick-reason-description = Důvod vyhození.
@@ -271,6 +278,24 @@ commands-mute-description = Umlčí hráče.
 commands-mute-success = [accent]{ $nickname } byl umlčen
 commands-unmute-description = Zruší umlčení hráče.
 commands-unmute-success = [green]Umlčení zrušeno pro []{ $nickname }
+commands-warn-description = Udělí hráči varování.
+commands-warn-success = [accent]{ $nickname }[accent] dostal varování [white]{ $warn }[accent]. Aktivní varování: [white]{ $active }
+commands-warn-escalation = [orange]{ $punishment ->
+        [ban] Automatický ban
+       *[mute] Automatické umlčení
+    }: { $outcome ->
+        [applied] uděleno.
+        [kept] není potřeba, hráč už má alespoň stejně dlouhý trest.
+       *[failed] se nezdařilo. Udělte trest ručně.
+    }
+commands-unwarn-description = Zruší varování.
+commands-unwarn-success = [green]Varování [accent]{ $warn }[green] hráče []{ $nickname }[green] zrušeno. Aktivní varování: [white]{ $active }
+commands-unwarn-invalid = [scarlet]Zadejte číslo varování, např. [accent]W-12[scarlet].
+commands-unwarn-not-found = [scarlet]Aktivní varování [accent]{ $warn }[scarlet] nenalezeno.
+commands-warns-description = Zobrazí aktivní varování: vaše nebo hráče.
+commands-warns-own-only = [scarlet]Můžete zobrazit jen vlastní varování: [accent]/warns[].
+commands-warns-header = [accent]Aktivní varování hráče []{ $nickname }[accent]: [white]{ $count }
+commands-warns-line = [orange]» [accent]{ $warn }[] [white]{ $adminName }[]: [gold]{ $reason }[] [lightgray]({ DURATION($duration, style: "full", colored: "true", maxUnits: 2) }[lightgray])
 commands-alert-description = Zobrazí vybraným nebo všem hráčům výrazný banner s oznámením.
 commands-toast-description = Zobrazí vybraným hráčům varovné upozornění.
 commands-announcement-description = Odešle pravidelné oznámení podle klíče nebo další v pořadí.
@@ -314,6 +339,13 @@ you-are-muted =
     [orange]» [accent]Důvod: [gold]{ $reason }
     [orange]» [accent]Zbývá: { DURATION($duration, style: "full", colored: "true", maxUnits: 2) }
     [lightgray]Pro odvolání navštiv Discord kanál [gray]{ support-channel }[].
+warn-notice =
+    [orange]⚠ Varování[]
+    [lightgray]Administrátor [accent]{ $adminName }[lightgray] vám udělil varování [accent]{ $warn }[lightgray].
+    [orange]» [accent]Důvod: [gold]{ $reason }
+    [orange]» [accent]Platí ještě: { DURATION($duration, style: "full", colored: "true", maxUnits: 2) }
+    [lightgray]Několik aktivních varování může vést k umlčení nebo banu. Vaše: [accent]/warns[lightgray].
+    [lightgray]Pro odvolání navštivte Discord kanál [gray]{ support-channel }[].
 kick-pirated-game = [accent]Zjištěn neautorizovaný klient. [scarlet]Přístup odepřen[]. Hraj prosím [lime]oficiální[] verzi ze [blue]Steamu[], [blue]Google Play[] nebo [blue]itch.io[].
 kick-recently-kicked =
     [accent]Z tohoto serveru jsi byl nedávno vyhozen.
@@ -1173,6 +1205,8 @@ error-username-taken = Toto uživatelské jméno už používá jiný hráč!
 permission-mindustry-admin = Používat vestavěné admin menu hry a přeskakovat vlny
 permission-xcore-moderation-mute = Umlčovat hráče
 permission-xcore-moderation-unmute = Rušit umlčení hráčů
+permission-xcore-moderation-warn = Udělovat varování
+permission-xcore-moderation-unwarn = Rušit varování
 permission-xcore-moderation-kick = Vyhazovat hráče
 permission-xcore-moderation-ban = Banovat hráče
 permission-xcore-moderation-unban = Rušit bany hráčů

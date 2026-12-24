@@ -1,0 +1,15 @@
+{
+  "messageType": "moderation.warn.response",
+  "messageVersion": 1,
+  "server": "mini-pvp",
+  "requestId": "4f2b8f3e-1d7a-4b55-9a0e-6f0c2d9b1a77",
+  "status": "warned",
+  "warnId": 12,
+  "activeWarns": 3,
+  "expiresAt": "2027-01-23T12:30:00Z",
+  "escalation": {
+    "action": "ban",
+    "outcome": "failed"
+  },
+  "auditId": "audit-1"
+}

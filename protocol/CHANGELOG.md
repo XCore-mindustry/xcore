@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.24.0
+
+- Add warns. The game servers write them; the bot asks a server to.
+  - `moderation.warn.created` v1 event on `xcore:evt:moderation:warn`: who was warned, by whom, why and until when it counts, how many active warns the player has now (`activeWarns`), and what the warn ladder did (`escalation`).
+  - `moderation.warn.request` / `moderation.warn.response` v1 RPC on `xcore:rpc:req:{server}`: warn a player for a staff member on Discord. `requestId` makes it safe to repeat, on another server too.
+  - `moderation.warn.revoke.request` / `moderation.warn.revoke.response` v1 RPC: take back an active warn by its number.
+  - Only a request from the bot whose reply goes to `xcore:rpc:resp:discord` is answered, as for `moderation.alts`.
+- Add the shared type `WarnEscalationV1`: the punishment (`mute`/`ban`), its `outcome` (`applied`/`kept`/`failed`) and when it ends.
+- Storage: add the shared `warns` collection and the counter `warn_id`. Account merges move warns to the target account (`merges/warns`).
+- Upgrade the game servers before the bot starts sending the requests.
+
 ## 0.23.0
 
 - `moderation.audit.appended`: `entryType` gains `kick`. The plugin now posts the audit event for kicks staff give from the player list, and the bot logs them next to vote-kicks.

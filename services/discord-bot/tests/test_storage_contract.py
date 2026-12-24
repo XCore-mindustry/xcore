@@ -30,7 +30,10 @@ from xcore_discord_bot.store_mappers import (
     ban_record_from_doc,
     mute_record_from_doc,
     player_record_from_doc,
+    warn_record_from_doc,
 )
+from xcore_discord_bot.utils.time import utc
+from xcore_discord_bot.warn_store import WarnStore
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "protocol/storage"))
 import contract
@@ -182,6 +185,24 @@ async def test_mute_readers_accept_every_stored_shape(
     assert_reads_declared("mutes", seen)
 
 
+@pytest.mark.parametrize(
+    "name,doc", stored("warns"), ids=lambda v: v if isinstance(v, str) else ""
+)
+async def test_warn_readers_accept_every_stored_shape(
+    name: str, doc: dict[str, Any]
+) -> None:
+    seen: set[str] = {"uuid", "expire_date"}
+    record = warn_record_from_doc(Reads(doc, seen))
+    store, db = await connected_store()
+    await db["warns"].insert_one(Reads(doc, seen))
+
+    active = utc(doc["expire_date"]) > datetime.now(UTC)
+    assert await WarnStore(store).active(doc["uuid"]) == ([record] if active else [])
+    assert record.warn_id == doc["warn_id"] and record.uuid == doc["uuid"]
+    assert record.case_number == doc.get("case_number")
+    assert_reads_declared("warns", seen)
+
+
 async def test_counters_continue_every_stored_sequence() -> None:
     for _, doc in stored("counters"):
         if doc["_id"] not in ("ban_id", "case_number"):
@@ -250,6 +271,8 @@ async def test_badge_and_merge_writes_match_the_schema() -> None:
         expire_date=datetime(2999, 1, 1),
     )
     await db["bans"].insert_one(ban)
+    warn = dict(stored("warns")[0][1], _id=ObjectId(), uuid="uuid-new-player")
+    await db["warns"].insert_one(warn)
     await db["counters"].insert_one({"_id": "ban_id", "seq": 50})
     await db["players"].update_many({}, {"$set": {"online": False}})
     await store.grant_badge(uuid="uuid-contract", badge_id="veteran")
@@ -268,5 +291,5 @@ async def test_badge_and_merge_writes_match_the_schema() -> None:
     assert result.ban_transferred
     copied = await db["bans"].find_one({"uuid": "uuid-contract"})
     assert copied is not None and copied["ban_id"] == 51
-    for collection in ("players", "bans", "counters"):
+    for collection in ("players", "bans", "warns", "counters"):
         await assert_written_match_schema(db, collection)

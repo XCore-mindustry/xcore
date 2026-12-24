@@ -1735,6 +1735,50 @@ class VoteKickParticipantV1:
             payload['discordId'] = self.discordId
         return payload
 
+class WarnEscalationV1Action(StrEnum):
+    MUTE = 'mute'
+    BAN = 'ban'
+
+class WarnEscalationV1Outcome(StrEnum):
+    APPLIED = 'applied'
+    KEPT = 'kept'
+    FAILED = 'failed'
+
+@dataclass(frozen=True, slots=True)
+class WarnEscalationV1:
+    action: WarnEscalationV1Action
+    outcome: WarnEscalationV1Outcome
+    expiresAt: str | None = None
+
+    def __post_init__(self) -> None:
+        _expect_instance(self.action, 'action', WarnEscalationV1Action)
+        _expect_instance(self.outcome, 'outcome', WarnEscalationV1Outcome)
+        if self.expiresAt is not None:
+            _expect_str(self.expiresAt, 'expiresAt')
+
+    @classmethod
+    def from_payload(cls, payload: Mapping[str, Any]) -> "WarnEscalationV1":
+        mapping = _expect_mapping(payload, "WarnEscalationV1")
+        _expect_exact_keys(
+            mapping,
+            required=frozenset(('action', 'outcome')),
+            allowed=frozenset(('action', 'outcome', 'expiresAt')),
+            model_name="WarnEscalationV1",
+        )
+        return cls(
+            action=_expect_enum(mapping['action'], 'action', WarnEscalationV1Action),
+            outcome=_expect_enum(mapping['outcome'], 'outcome', WarnEscalationV1Outcome),
+            expiresAt=(_expect_str(mapping['expiresAt'], 'expiresAt') if 'expiresAt' in mapping else None),
+        )
+
+    def to_payload(self) -> dict[str, Any]:
+        payload: dict[str, Any] = {}
+        payload['action'] = str(self.action)
+        payload['outcome'] = str(self.outcome)
+        if self.expiresAt is not None:
+            payload['expiresAt'] = self.expiresAt
+        return payload
+
 __all__ = [
     "ActorRefV1",
     "AltsAccountV1",
@@ -1762,6 +1806,7 @@ __all__ = [
     "SeasonRefV1",
     "SeasonSummaryV1",
     "VoteKickParticipantV1",
+    "WarnEscalationV1",
     "ActorRefV1ActorType",
     "AltsLinkV1Strength",
     "CaseChatLineV1Role",
@@ -1771,4 +1816,6 @@ __all__ = [
     "MapUploadResultV1Status",
     "MetricSampleV1Type",
     "SeasonPrizeV1Kind",
+    "WarnEscalationV1Action",
+    "WarnEscalationV1Outcome",
 ]

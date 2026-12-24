@@ -28,7 +28,7 @@ class ModerationActorTest {
     void player() {
         var actor = ModerationActor.of(new Actor.PlayerActor("uuid-1", session("Alice", "42")));
 
-        assertThat(actor).isEqualTo(new ModerationActor("Alice", "42"));
+        assertThat(actor).isEqualTo(ModerationActor.of("Alice", "42"));
     }
 
     @Test
@@ -52,5 +52,6 @@ class ModerationActorTest {
     void noFallback() {
         assertThatThrownBy(() -> ModerationActor.of((Actor) null)).isInstanceOf(NullPointerException.class);
         assertThatThrownBy(() -> ModerationActor.of(" ", "42")).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> ModerationActor.onDiscord("Alice", " ")).isInstanceOf(IllegalArgumentException.class);
     }
 }

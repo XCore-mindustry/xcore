@@ -29,6 +29,7 @@ import org.xcore.plugin.model.PlayerData;
 import org.xcore.plugin.service.moderation.AuditService;
 import org.xcore.plugin.service.moderation.ModerationService;
 import org.xcore.plugin.service.moderation.ModerationActor;
+import org.xcore.plugin.service.moderation.ModerationAudit;
 import org.xcore.plugin.session.SessionService;
 
 import java.time.Duration;
@@ -135,8 +136,9 @@ class MutePersistenceIntegrationTest {
                 .origin(AuditOrigin.builder().serverId("test-server").build())
                 .occurredAt(Instant.now())
                 .build()));
+        var network = mock(NetworkService.class);
         return new ModerationService(mock(PlayerDataRepository.class), mock(BanDataRepository.class), mutes,
-                mock(NetworkService.class), mock(TimeService.class), audit, config, new Async(InlineStorageExecutor.create(), Runnable::run), security);
+                network, mock(TimeService.class), new ModerationAudit(audit, network, config), config, new Async(InlineStorageExecutor.create(), Runnable::run), security);
     }
 
     private AccountMergeService merges(PlayerData... known) {

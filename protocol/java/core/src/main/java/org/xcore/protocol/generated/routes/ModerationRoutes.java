@@ -162,6 +162,69 @@ public final class ModerationRoutes {
             )
     );
 
+    public static final RouteDescriptor MODERATION_WARN_CREATED_V1 = new RouteDescriptor(
+            "moderation",
+            "moderationWarnCreatedV1Route",
+            "moderation.warn.created",
+            1,
+            ModerationMessages.ModerationWarnCreatedV1.class,
+            "event",
+            "xcore:evt:moderation:warn",
+            Map.of(),
+            "broadcast",
+            120000,
+            true,
+            true,
+            "moderation",
+            null
+    );
+
+    public static final RouteDescriptor MODERATION_WARN_REQUEST_V1 = new RouteDescriptor(
+            "moderation",
+            "moderationWarnRequestV1Route",
+            "moderation.warn.request",
+            1,
+            ModerationMessages.ModerationWarnRequestV1.class,
+            "rpc-request",
+            "xcore:rpc:req:{server}",
+            Map.of("server", "payload.server"),
+            "server",
+            10000,
+            false,
+            true,
+            "moderation",
+            new RouteResponseDescriptor(
+                    "moderation.warn.response",
+                    1,
+                    ModerationMessages.ModerationWarnResponseV1.class,
+                    "xcore:rpc:resp:{requester}",
+                    Map.of("requester", "rpc.requester")
+            )
+    );
+
+    public static final RouteDescriptor MODERATION_WARN_REVOKE_REQUEST_V1 = new RouteDescriptor(
+            "moderation",
+            "moderationWarnRevokeRequestV1Route",
+            "moderation.warn.revoke.request",
+            1,
+            ModerationMessages.ModerationWarnRevokeRequestV1.class,
+            "rpc-request",
+            "xcore:rpc:req:{server}",
+            Map.of("server", "payload.server"),
+            "server",
+            10000,
+            false,
+            true,
+            "moderation",
+            new RouteResponseDescriptor(
+                    "moderation.warn.revoke.response",
+                    1,
+                    ModerationMessages.ModerationWarnRevokeResponseV1.class,
+                    "xcore:rpc:resp:{requester}",
+                    Map.of("requester", "rpc.requester")
+            )
+    );
+
     public static final Map<MessageKey, RouteDescriptor> ROUTES_BY_MESSAGE = Map.ofEntries(
             entry(key("moderation.ban.created", 1), MODERATION_BAN_CREATED_V1),
             entry(key("moderation.mute.created", 1), MODERATION_MUTE_CREATED_V1),
@@ -169,7 +232,10 @@ public final class ModerationRoutes {
             entry(key("moderation.kick-banned.command", 1), MODERATION_KICK_BANNED_COMMAND_V1),
             entry(key("moderation.pardon.command", 1), MODERATION_PARDON_COMMAND_V1),
             entry(key("moderation.audit.appended", 1), MODERATION_AUDIT_APPENDED_V1),
-            entry(key("moderation.alts.request", 1), MODERATION_ALTS_REQUEST_V1)
+            entry(key("moderation.alts.request", 1), MODERATION_ALTS_REQUEST_V1),
+            entry(key("moderation.warn.created", 1), MODERATION_WARN_CREATED_V1),
+            entry(key("moderation.warn.request", 1), MODERATION_WARN_REQUEST_V1),
+            entry(key("moderation.warn.revoke.request", 1), MODERATION_WARN_REVOKE_REQUEST_V1)
     );
 
     private static MessageKey key(String messageType, int messageVersion) {

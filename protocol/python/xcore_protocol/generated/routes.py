@@ -86,6 +86,11 @@ from .moderation import (
     ModerationAuditAppendedV1,
     ModerationAltsRequestV1,
     ModerationAltsResponseV1,
+    ModerationWarnCreatedV1,
+    ModerationWarnRequestV1,
+    ModerationWarnResponseV1,
+    ModerationWarnRevokeRequestV1,
+    ModerationWarnRevokeResponseV1,
 )
 
 from .sentinel import (
@@ -989,6 +994,69 @@ MODERATION_ALTS_REQUEST_V1 = RouteDescriptor(
     ),
 )
 
+MODERATION_WARN_CREATED_V1 = RouteDescriptor(
+    family='moderation',
+    methodName='moderationWarnCreatedV1Route',
+    messageType='moderation.warn.created',
+    messageVersion=1,
+    payloadType=ModerationWarnCreatedV1,
+    kind='event',
+    stream='xcore:evt:moderation:warn',
+    bindings={},
+    targetScope='broadcast',
+    ttlMs=120000,
+    replayable=True,
+    idempotentConsumerRecommended=True,
+    owner='moderation',
+    response=None,
+)
+
+MODERATION_WARN_REQUEST_V1 = RouteDescriptor(
+    family='moderation',
+    methodName='moderationWarnRequestV1Route',
+    messageType='moderation.warn.request',
+    messageVersion=1,
+    payloadType=ModerationWarnRequestV1,
+    kind='rpc-request',
+    stream='xcore:rpc:req:{server}',
+    bindings={'server': 'payload.server'},
+    targetScope='server',
+    ttlMs=10000,
+    replayable=False,
+    idempotentConsumerRecommended=True,
+    owner='moderation',
+    response=RouteResponseDescriptor(
+        messageType='moderation.warn.response',
+        messageVersion=1,
+        payloadType=ModerationWarnResponseV1,
+        stream='xcore:rpc:resp:{requester}',
+        bindings={'requester': 'rpc.requester'},
+    ),
+)
+
+MODERATION_WARN_REVOKE_REQUEST_V1 = RouteDescriptor(
+    family='moderation',
+    methodName='moderationWarnRevokeRequestV1Route',
+    messageType='moderation.warn.revoke.request',
+    messageVersion=1,
+    payloadType=ModerationWarnRevokeRequestV1,
+    kind='rpc-request',
+    stream='xcore:rpc:req:{server}',
+    bindings={'server': 'payload.server'},
+    targetScope='server',
+    ttlMs=10000,
+    replayable=False,
+    idempotentConsumerRecommended=True,
+    owner='moderation',
+    response=RouteResponseDescriptor(
+        messageType='moderation.warn.revoke.response',
+        messageVersion=1,
+        payloadType=ModerationWarnRevokeResponseV1,
+        stream='xcore:rpc:resp:{requester}',
+        bindings={'requester': 'rpc.requester'},
+    ),
+)
+
 SENTINEL_SUBNET_RULES_INVALIDATED_V1 = RouteDescriptor(
     family='sentinel',
     methodName='sentinelSubnetRulesInvalidatedV1Route',
@@ -1298,6 +1366,9 @@ ROUTES_BY_MESSAGE: dict[tuple[str, int], RouteDescriptor] = {
     ('moderation.pardon.command', 1): MODERATION_PARDON_COMMAND_V1,
     ('moderation.audit.appended', 1): MODERATION_AUDIT_APPENDED_V1,
     ('moderation.alts.request', 1): MODERATION_ALTS_REQUEST_V1,
+    ('moderation.warn.created', 1): MODERATION_WARN_CREATED_V1,
+    ('moderation.warn.request', 1): MODERATION_WARN_REQUEST_V1,
+    ('moderation.warn.revoke.request', 1): MODERATION_WARN_REVOKE_REQUEST_V1,
     ('sentinel.subnet-rules.invalidated', 1): SENTINEL_SUBNET_RULES_INVALIDATED_V1,
     ('sentinel.subnet-sweep.command', 1): SENTINEL_SUBNET_SWEEP_COMMAND_V1,
     ('sentinel.subnet-rules.command', 1): SENTINEL_SUBNET_RULES_COMMAND_V1,
@@ -1363,6 +1434,9 @@ __all__ = [
     "MODERATION_PARDON_COMMAND_V1",
     "MODERATION_AUDIT_APPENDED_V1",
     "MODERATION_ALTS_REQUEST_V1",
+    "MODERATION_WARN_CREATED_V1",
+    "MODERATION_WARN_REQUEST_V1",
+    "MODERATION_WARN_REVOKE_REQUEST_V1",
     "SENTINEL_SUBNET_RULES_INVALIDATED_V1",
     "SENTINEL_SUBNET_SWEEP_COMMAND_V1",
     "SENTINEL_SUBNET_RULES_COMMAND_V1",

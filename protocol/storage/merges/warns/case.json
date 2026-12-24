@@ -1,0 +1,8 @@
+{
+  "description": "The source's warns move to the target, expired ones too, and join the target's own. Their numbers, reasons and dates stay, and nobody is punished for the sum.",
+  "request": {
+    "source_pid": 10,
+    "target_pid": 20,
+    "keep_pid": "target"
+  }
+}

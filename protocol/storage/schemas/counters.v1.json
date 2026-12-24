@@ -7,13 +7,14 @@
   "x-owner": "plugin",
   "type": "object",
   "required": ["_id"],
-  "oneOf": [{"$ref": "#/$defs/banId"}, {"$ref": "#/$defs/playerId"}, {"$ref": "#/$defs/caseNumber"}, {"$ref": "#/$defs/lastMapDecay"}],
+  "oneOf": [{"$ref": "#/$defs/banId"}, {"$ref": "#/$defs/playerId"}, {"$ref": "#/$defs/caseNumber"}, {"$ref": "#/$defs/warnId"}, {"$ref": "#/$defs/lastMapDecay"}],
   "properties": {
     "_id": {
-      "enum": ["ban_id", "player_id", "case_number", "last_map_decay"],
+      "enum": ["ban_id", "player_id", "case_number", "warn_id", "last_map_decay"],
       "x-written-by": {
         "plugin": [
           "plugins/xcore/src/main/java/org/xcore/plugin/database/repository/BanDataRepository.java",
+          "plugins/xcore/src/main/java/org/xcore/plugin/database/repository/WarnDataRepository.java",
           "plugins/xcore/src/main/java/org/xcore/plugin/database/repository/PlayerDataRepository.java",
           "plugins/xcore/src/main/java/org/xcore/plugin/database/repository/MapDataRepository.java"
         ],
@@ -22,6 +23,7 @@
       "x-read-by": {
         "plugin": [
           "plugins/xcore/src/main/java/org/xcore/plugin/database/repository/BanDataRepository.java",
+          "plugins/xcore/src/main/java/org/xcore/plugin/database/repository/WarnDataRepository.java",
           "plugins/xcore/src/main/java/org/xcore/plugin/database/repository/PlayerDataRepository.java",
           "plugins/xcore/src/main/java/org/xcore/plugin/database/repository/MapDataRepository.java"
         ],
@@ -34,6 +36,7 @@
       "x-written-by": {
         "plugin": [
           "plugins/xcore/src/main/java/org/xcore/plugin/database/repository/BanDataRepository.java",
+          "plugins/xcore/src/main/java/org/xcore/plugin/database/repository/WarnDataRepository.java",
           "plugins/xcore/src/main/java/org/xcore/plugin/database/repository/PlayerDataRepository.java",
           "plugins/xcore/src/main/java/org/xcore/plugin/database/migration/V7__AssignBanIds.java"
         ],
@@ -42,6 +45,7 @@
       "x-read-by": {
         "plugin": [
           "plugins/xcore/src/main/java/org/xcore/plugin/database/repository/BanDataRepository.java",
+          "plugins/xcore/src/main/java/org/xcore/plugin/database/repository/WarnDataRepository.java",
           "plugins/xcore/src/main/java/org/xcore/plugin/database/repository/PlayerDataRepository.java"
         ],
         "bot": ["services/discord-bot/src/xcore_discord_bot/punishment_store.py", "services/discord-bot/src/xcore_discord_bot/cases/store.py"]
@@ -76,6 +80,13 @@
       "additionalProperties": false,
       "required": ["_id", "seq"],
       "properties": {"_id": {"const": "case_number"}, "seq": {"$ref": "urn:xcore:storage:bson-types:v1#/$defs/integer"}}
+    },
+    "warnId": {
+      "description": "Warn numbers. Plugin only.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["_id", "seq"],
+      "properties": {"_id": {"const": "warn_id"}, "seq": {"$ref": "urn:xcore:storage:bson-types:v1#/$defs/positiveInteger"}}
     },
     "lastMapDecay": {
       "description": "When a server last decayed map popularity; a lease shared by every game server. Plugin only.",

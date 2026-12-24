@@ -90,6 +90,13 @@ commands-mute-period-description = Durée du mute (ex. 1h, 30m).
 commands-mute-reason-description = Raison du mute.
 # unmute
 commands-unmute-id-description = ID du joueur dont le mute est levé.
+# warn
+commands-warn-target-description = Joueur à avertir (ID ou nom).
+commands-warn-reason-description = Raison de l'avertissement.
+# unwarn
+commands-unwarn-warn-description = Numéro de l'avertissement, ex. W-12.
+# warns
+commands-warns-target-description = Joueur dont afficher les avertissements ; les vôtres sans cet argument.
 # votekick
 commands-votekick-target-description = Joueur à expulser (ID ou nom).
 commands-votekick-reason-description = Raison de l'expulsion.
@@ -269,6 +276,24 @@ commands-mute-description = Rend un joueur muet.
 commands-mute-success = [accent]{ $nickname } a été rendu muet
 commands-unmute-description = Lève le mute d'un joueur.
 commands-unmute-success = [green]Mute levé pour []{ $nickname }
+commands-warn-description = Avertit un joueur.
+commands-warn-success = [accent]{ $nickname }[accent] a reçu l'avertissement [white]{ $warn }[accent]. Avertissements actifs : [white]{ $active }
+commands-warn-escalation = [orange]{ $punishment ->
+        [ban] Ban automatique
+       *[mute] Mute automatique
+    }: { $outcome ->
+        [applied] appliqué.
+        [kept] inutile, le joueur en a déjà un au moins aussi long.
+       *[failed] échoué. Appliquez-le à la main.
+    }
+commands-unwarn-description = Retire un avertissement.
+commands-unwarn-success = [green]Avertissement [accent]{ $warn }[green] de []{ $nickname }[green] retiré. Avertissements actifs : [white]{ $active }
+commands-unwarn-invalid = [scarlet]Indiquez un numéro d'avertissement, ex. [accent]W-12[scarlet].
+commands-unwarn-not-found = [scarlet]Aucun avertissement actif [accent]{ $warn }[scarlet].
+commands-warns-description = Affiche les avertissements actifs : les vôtres ou ceux d'un joueur.
+commands-warns-own-only = [scarlet]Vous ne pouvez voir que vos propres avertissements : [accent]/warns[].
+commands-warns-header = [accent]Avertissements actifs de []{ $nickname }[accent] : [white]{ $count }
+commands-warns-line = [orange]» [accent]{ $warn }[] [white]{ $adminName }[]: [gold]{ $reason }[] [lightgray]({ DURATION($duration, style: "full", colored: "true", maxUnits: 2) }[lightgray])
 commands-alert-description = Affiche une bannière d'annonce bien visible aux joueurs ciblés ou à tous.
 commands-toast-description = Affiche une notification d'avertissement aux joueurs ciblés.
 commands-announcement-description = Diffuse une annonce périodique par clé, ou la suivante de la rotation.
@@ -311,6 +336,13 @@ you-are-muted =
     [orange]» [accent]Admin : [white]{ $adminName }
     [orange]» [accent]Raison : [gold]{ $reason }
     [orange]» [accent]Temps restant : { DURATION($duration, style: "full", colored: "true", maxUnits: 2) }
+    [lightgray]Pour faire appel, rendez-vous sur le salon Discord [gray]{ support-channel }[].
+warn-notice =
+    [orange]⚠ Avertissement[]
+    [lightgray]L'administrateur [accent]{ $adminName }[lightgray] vous a donné l'avertissement [accent]{ $warn }[lightgray].
+    [orange]» [accent]Raison: [gold]{ $reason }
+    [orange]» [accent]Actif encore: { DURATION($duration, style: "full", colored: "true", maxUnits: 2) }
+    [lightgray]Plusieurs avertissements actifs peuvent mener à un mute ou un ban. Les vôtres : [accent]/warns[lightgray].
     [lightgray]Pour faire appel, rendez-vous sur le salon Discord [gray]{ support-channel }[].
 kick-pirated-game = [accent]Client non autorisé détecté. [scarlet]Accès refusé[]. Veuillez jouer avec la version [lime]officielle[] de [blue]Steam[], [blue]Google Play[] ou [blue]itch.io[].
 kick-recently-kicked =
@@ -1162,6 +1194,8 @@ error-username-taken = Ce nom d'utilisateur est déjà pris par un autre joueur 
 permission-mindustry-admin = Utiliser le menu admin intégré du jeu et passer des vagues
 permission-xcore-moderation-mute = Rendre muets les joueurs
 permission-xcore-moderation-unmute = Lever le mute des joueurs
+permission-xcore-moderation-warn = Avertir les joueurs
+permission-xcore-moderation-unwarn = Retirer les avertissements
 permission-xcore-moderation-kick = Expulser des joueurs
 permission-xcore-moderation-ban = Bannir des joueurs
 permission-xcore-moderation-unban = Débannir des joueurs

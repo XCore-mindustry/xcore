@@ -200,6 +200,7 @@ def test_generation_plan_supports_moderation_family_with_shared_refs() -> None:
         "PlayerCommandTargetV1",
         "PlayerRefV1",
         "VoteKickParticipantV1",
+        "WarnEscalationV1",
     ]
     assert [schema.title for schema in plan.message_schemas_for("moderation")] == [
         "ModerationAltsRequestV1",
@@ -210,6 +211,11 @@ def test_generation_plan_supports_moderation_family_with_shared_refs() -> None:
         "ModerationMuteCreatedV1",
         "ModerationPardonCommandV1",
         "ModerationVoteKickCreatedV1",
+        "ModerationWarnCreatedV1",
+        "ModerationWarnRequestV1",
+        "ModerationWarnResponseV1",
+        "ModerationWarnRevokeRequestV1",
+        "ModerationWarnRevokeResponseV1",
     ]
     assert [route.message_type for route in plan.routes_for("moderation")] == [
         "moderation.ban.created",
@@ -219,6 +225,9 @@ def test_generation_plan_supports_moderation_family_with_shared_refs() -> None:
         "moderation.pardon.command",
         "moderation.audit.appended",
         "moderation.alts.request",
+        "moderation.warn.created",
+        "moderation.warn.request",
+        "moderation.warn.revoke.request",
     ]
     assert [route.constant_name for route in plan.route_descriptors_for("moderation")] == [
         "MODERATION_BAN_CREATED_V1",
@@ -228,6 +237,9 @@ def test_generation_plan_supports_moderation_family_with_shared_refs() -> None:
         "MODERATION_PARDON_COMMAND_V1",
         "MODERATION_AUDIT_APPENDED_V1",
         "MODERATION_ALTS_REQUEST_V1",
+        "MODERATION_WARN_CREATED_V1",
+        "MODERATION_WARN_REQUEST_V1",
+        "MODERATION_WARN_REVOKE_REQUEST_V1",
     ]
 
 

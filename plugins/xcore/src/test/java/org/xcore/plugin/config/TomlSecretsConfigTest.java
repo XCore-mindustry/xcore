@@ -73,6 +73,32 @@ class TomlSecretsConfigTest {
     }
 
     @Test
+    @DisplayName("the warn ladder is empty unless secrets.toml lists its steps")
+    void warnLadder_isReadFromTheFile() throws Exception {
+        assertThat(new TomlSecretsConfig().moderation.warns.steps).isEmpty();
+
+        TomlSecretsConfig bound = PluginConfigLoader.lenientTomlMapper().readValue("""
+                [moderation.warns]
+                active_days = 0
+
+                [[moderation.warns.steps]]
+                warns = 3
+                action = "mute"
+                duration = "1d"
+
+                [[moderation.warns.steps]]
+                warns = 5
+                action = "ban"
+                duration = "permanent"
+                """, TomlSecretsConfig.class);
+        bound.normalize();
+
+        assertThat(bound.moderation.warns.activeDays).isEqualTo(30);
+        assertThat(bound.moderation.warns.steps).extracting(step -> step.warns + " " + step.action + " " + step.duration)
+                .containsExactly("3 mute 1d", "5 ban permanent");
+    }
+
+    @Test
     @DisplayName("normalize creates default google provider when empty")
     void normalize_createsDefaultGoogleProvider_whenEmpty() {
         TomlSecretsConfig toml = new TomlSecretsConfig();

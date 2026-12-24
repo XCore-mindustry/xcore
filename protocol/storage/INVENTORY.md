@@ -28,6 +28,7 @@ component check it. See [README.md](README.md) for how to change a shared docume
 | `rating_standings` | — | plugin | plugin, bot, web |
 | `settings` | — | plugin | plugin, bot, web |
 | `staff_activity` | — | plugin | bot |
+| `warns` | [warns.v1](schemas/warns.v1.json) | plugin, bot | plugin, bot |
 
 Used by one component only: `account_operation_receipts` (plugin), `admins` (plugin (legacy, read by V1)), `alt_lookups` (plugin), `alt_marks` (plugin), `case_panels` (bot), `case_report_limits` (bot), `discord_season_posts` (bot), `discord_user_prefs` (bot), `evasion_flags` (plugin), `events` (plugin), `map_entities` (plugin), `map_upload_history` (plugin), `map_uploads` (plugin), `player_connections` (plugin), `private_messages` (plugin), `rating_merge_pending` (bot), `web_account_intents` (web (its own database)), `web_applications` (web (its own database)).
 
@@ -66,13 +67,13 @@ Disagreements and constraints:
 
 Sequences and singletons, one document per _id. Every allocation is a findOneAndUpdate with {$inc: {seq: 1}} and upsert, so concurrent writers never hand out a number twice.
 
-- **plugin**: [`V7__AssignBanIds.java`](../../plugins/xcore/src/main/java/org/xcore/plugin/database/migration/V7__AssignBanIds.java), [`BanDataRepository.java`](../../plugins/xcore/src/main/java/org/xcore/plugin/database/repository/BanDataRepository.java), [`MapDataRepository.java`](../../plugins/xcore/src/main/java/org/xcore/plugin/database/repository/MapDataRepository.java), [`PlayerDataRepository.java`](../../plugins/xcore/src/main/java/org/xcore/plugin/database/repository/PlayerDataRepository.java)
+- **plugin**: [`V7__AssignBanIds.java`](../../plugins/xcore/src/main/java/org/xcore/plugin/database/migration/V7__AssignBanIds.java), [`BanDataRepository.java`](../../plugins/xcore/src/main/java/org/xcore/plugin/database/repository/BanDataRepository.java), [`MapDataRepository.java`](../../plugins/xcore/src/main/java/org/xcore/plugin/database/repository/MapDataRepository.java), [`PlayerDataRepository.java`](../../plugins/xcore/src/main/java/org/xcore/plugin/database/repository/PlayerDataRepository.java), [`WarnDataRepository.java`](../../plugins/xcore/src/main/java/org/xcore/plugin/database/repository/WarnDataRepository.java)
 - **bot**: [`store.py`](../../services/discord-bot/src/xcore_discord_bot/cases/store.py), [`punishment_store.py`](../../services/discord-bot/src/xcore_discord_bot/punishment_store.py)
 
 | Field | Type | Written by | Read by | Fallback when missing |
 |---|---|---|---|---|
-| `_id` | "ban_id" \| "player_id" \| "case_number" \| "last_map_decay" | **plugin** `BanDataRepository.java`, `PlayerDataRepository.java`, `MapDataRepository.java`<br>**bot** `punishment_store.py`, `store.py` | **plugin** `BanDataRepository.java`, `PlayerDataRepository.java`, `MapDataRepository.java`<br>**bot** `punishment_store.py`, `store.py` |  |
-| `seq` | integer | **plugin** `BanDataRepository.java`, `PlayerDataRepository.java`, `V7__AssignBanIds.java`<br>**bot** `punishment_store.py`, `store.py` | **plugin** `BanDataRepository.java`, `PlayerDataRepository.java`<br>**bot** `punishment_store.py`, `store.py` |  |
+| `_id` | "ban_id" \| "player_id" \| "case_number" \| "warn_id" \| "last_map_decay" | **plugin** `BanDataRepository.java`, `WarnDataRepository.java`, `PlayerDataRepository.java`, `MapDataRepository.java`<br>**bot** `punishment_store.py`, `store.py` | **plugin** `BanDataRepository.java`, `WarnDataRepository.java`, `PlayerDataRepository.java`, `MapDataRepository.java`<br>**bot** `punishment_store.py`, `store.py` |  |
+| `seq` | integer | **plugin** `BanDataRepository.java`, `WarnDataRepository.java`, `PlayerDataRepository.java`, `V7__AssignBanIds.java`<br>**bot** `punishment_store.py`, `store.py` | **plugin** `BanDataRepository.java`, `WarnDataRepository.java`, `PlayerDataRepository.java`<br>**bot** `punishment_store.py`, `store.py` |  |
 | `time` | int64 | **plugin** `MapDataRepository.java` | **plugin** `MapDataRepository.java` |  |
 
 Disagreements and constraints:
@@ -183,6 +184,30 @@ Disagreements and constraints:
 - `hexed_rank`: The bot's account merge recomputes the rank from hexed_points with its own copy of the thresholds (0, 3, 10, 20, 25, 30); the plugin's HexedRanks holds the original.
 - `discord_linked_at`: The plugin writes an int64 kept monotonic through discord_link_generation; the bot's account merge writes a plain int (0 is stored as int32) and does not advance discord_link_generation. Every reader compares numerically, so the width is harmless.
 - `created_model_time`: The website falls back to created_model_time when created_at is missing. No writer has used that name: before V1 the field was createdModelTime, and V1 renamed it to created_at.
+
+## `warns`
+
+The active warns of every player, one document per warn. The plugin is the only writer; the bot reads them and asks a game server to give or take back one (moderation.warn.request), except that its account merge moves them. A TTL index on expire_date removes a warn once it stops counting, and taking one back deletes it: the history is in moderation_audit.
+
+- **plugin**: [`WarnDataRepository.java`](../../plugins/xcore/src/main/java/org/xcore/plugin/database/repository/WarnDataRepository.java), [`ModelData.java`](../../plugins/xcore/src/main/java/org/xcore/plugin/model/ModelData.java), [`Punishment.java`](../../plugins/xcore/src/main/java/org/xcore/plugin/model/Punishment.java), [`WarnData.java`](../../plugins/xcore/src/main/java/org/xcore/plugin/model/WarnData.java), [`WarnService.java`](../../plugins/xcore/src/main/java/org/xcore/plugin/service/moderation/warn/WarnService.java)
+- **bot**: [`store_mappers.py`](../../services/discord-bot/src/xcore_discord_bot/store_mappers.py), [`warn_merge.py`](../../services/discord-bot/src/xcore_discord_bot/warn_merge.py), [`warn_store.py`](../../services/discord-bot/src/xcore_discord_bot/warn_store.py)
+
+| Field | Type | Written by | Read by | Fallback when missing |
+|---|---|---|---|---|
+| `_id` | objectId | **plugin** `WarnDataRepository.java` | **plugin** `WarnDataRepository.java` |  |
+| `warn_id` | positiveInt32 | **plugin** `WarnData.java`, `WarnDataRepository.java`, `WarnService.java` | **plugin** `WarnData.java`, `WarnDataRepository.java`<br>**bot** `store_mappers.py` |  |
+| `request_id` | string | **plugin** `WarnData.java`, `WarnService.java` | **plugin** `WarnData.java`, `WarnDataRepository.java` |  |
+| `uuid` | string | **plugin** `Punishment.java`, `WarnDataRepository.java`<br>**bot** `warn_merge.py` | **plugin** `Punishment.java`, `WarnDataRepository.java`<br>**bot** `store_mappers.py`, `warn_store.py` |  |
+| `pid` | int32 \| null | **plugin** `Punishment.java`, `WarnDataRepository.java`<br>**bot** `warn_merge.py` | **plugin** `Punishment.java`, `WarnDataRepository.java`<br>**bot** `store_mappers.py` | **bot** None when missing |
+| `case_number` | int32 \| null | **plugin** `Punishment.java`, `WarnService.java` | **plugin** `Punishment.java`<br>**bot** `store_mappers.py` | **bot** None when missing or 0 |
+| `name` | string | **plugin** `Punishment.java`, `WarnDataRepository.java`<br>**bot** `warn_merge.py` | **plugin** `Punishment.java`, `WarnDataRepository.java`<br>**bot** `store_mappers.py` |  |
+| `admin_name` | string | **plugin** `Punishment.java` | **plugin** `Punishment.java`<br>**bot** `store_mappers.py` | **bot** "Unknown" when blank |
+| `admin_discord_id` | string | **plugin** `Punishment.java` | **plugin** `Punishment.java`<br>**bot** `store_mappers.py` | **bot** None when missing or blank |
+| `reason` | string | **plugin** `Punishment.java` | **plugin** `Punishment.java`<br>**bot** `store_mappers.py` | **bot** "Not Specified" when blank |
+| `expire_date` | date | **plugin** `Punishment.java`, `WarnDataRepository.java` | **plugin** `Punishment.java`, `WarnDataRepository.java`<br>**bot** `store_mappers.py`, `warn_store.py` |  |
+| `seen_at` | date \| null | **plugin** `WarnData.java`, `WarnDataRepository.java` | **plugin** `WarnData.java`, `WarnDataRepository.java` |  |
+| `created_at` | int64 | **plugin** `ModelData.java` | **plugin** `ModelData.java`<br>**bot** `store_mappers.py` |  |
+| `updated_at` | int64 | **plugin** `ModelData.java` | **plugin** `ModelData.java` |  |
 
 ## `cases`
 

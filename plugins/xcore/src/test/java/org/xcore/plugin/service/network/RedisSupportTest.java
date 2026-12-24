@@ -57,10 +57,10 @@ class RedisSupportTest {
     @Test
     @DisplayName("linked-account reports answer only the bot, on its own reply stream")
     void altsReportsGoToTheBotAlone() {
-        assertThat(RedisNetworkBackend.isAllowedAltsReply("discord-bot", "xcore:rpc:resp:discord")).isTrue();
-        assertThat(RedisNetworkBackend.isAllowedAltsReply("web", "xcore:rpc:resp:web")).isFalse();
-        assertThat(RedisNetworkBackend.isAllowedAltsReply("web", "xcore:rpc:resp:discord")).isFalse();
-        assertThat(RedisNetworkBackend.isAllowedAltsReply("discord-bot", "xcore:rpc:resp:web")).isFalse();
-        assertThat(RedisNetworkBackend.isAllowedAltsReply(null, null)).isFalse();
+        assertThat(RedisNetworkBackend.isAllowedBotReply("discord-bot", "xcore:rpc:resp:discord")).isTrue();
+        assertThat(RedisNetworkBackend.isAllowedBotReply("web", "xcore:rpc:resp:web")).isFalse();
+        assertThat(RedisNetworkBackend.isAllowedBotReply("web", "xcore:rpc:resp:discord")).isFalse();
+        assertThat(RedisNetworkBackend.isAllowedBotReply("discord-bot", "xcore:rpc:resp:web")).isFalse();
+        assertThat(RedisNetworkBackend.isAllowedBotReply(null, null)).isFalse();
     }
 }

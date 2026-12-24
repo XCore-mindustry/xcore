@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:xcore:protocol:messages:moderation:moderation.warn.created:v1",
+  "title": "ModerationWarnCreatedV1",
+  "description": "A warn was given. The warn is stored before this is sent; the server the player is on shows it to them, and the bot logs it.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "messageType",
+    "messageVersion",
+    "warnId",
+    "target",
+    "actor",
+    "reason",
+    "expiration",
+    "activeWarns"
+  ],
+  "properties": {
+    "messageType": {
+      "const": "moderation.warn.created"
+    },
+    "messageVersion": {
+      "const": 1
+    },
+    "warnId": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "The warn's number, shown as W-<warnId>."
+    },
+    "target": {
+      "$ref": "urn:xcore:protocol:shared:types:player-ref:v1"
+    },
+    "actor": {
+      "$ref": "urn:xcore:protocol:shared:types:actor-ref:v1"
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1
+    },
+    "expiration": {
+      "$ref": "urn:xcore:protocol:shared:types:expiration-info:v1",
+      "description": "Until when the warn counts."
+    },
+    "activeWarns": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "The player's active warns, this one included."
+    },
+    "escalation": {
+      "$ref": "urn:xcore:protocol:shared:types:warn-escalation:v1",
+      "description": "Absent when the ladder has no step for this many warns."
+    },
+    "caseNumber": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "The Discord case the warn came from."
+    },
+    "server": {
+      "type": "string",
+      "minLength": 1
+    },
+    "occurredAt": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

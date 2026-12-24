@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+- Warns: `/warn <target> <reason>`, `/unwarn <warn>` and `/warns [target]`, the same on the console, and `/warn`, `/unwarn`, `/warns` and a **Warn** button on reports in Discord. A warn has a number (`W-12`), counts for `moderation.warns.active_days` (30) on every server, and is shown to the player at once or when they next join. `/warns` without a target shows a player their own.
+- `[[moderation.warns.steps]]` in `secrets.toml` can mute or ban a player who has enough active warns. It is empty by default: warns punish nobody until the steps are set.
+- Permissions `xcore.moderation.warn` and `xcore.moderation.unwarn`. Give the bot's `discord.moderation.warn` and `discord.moderation.unwarn` only after the bot is updated: an older bot does not start with a `discord.*` permission it does not know.
+
 ### Changed
 - `mutes.uuid`, `moderation_audit.audit_id`, `rating_matches.match_id` and `rating_matches.participants.uuid` are indexed, so the mute refresh of online players, opening an audit record, the website's match pages and an account merge no longer scan the whole collection. The first server to start on this version builds the indexes.
 - `games_v2.started_at` and `rating_matches.started_at` are indexed, so the website's list of all matches no longer reads the whole history. Update the servers before the website.

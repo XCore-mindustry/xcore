@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:xcore:protocol:messages:moderation:moderation.warn.request:v1",
+  "title": "ModerationWarnRequestV1",
+  "description": "Asks a server to warn a player on behalf of a staff member on Discord. Warns are shared, so any server can answer. Only a request from the bot whose reply goes to xcore:rpc:resp:discord is answered; the bot has checked the member's permission.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "messageType",
+    "messageVersion",
+    "server",
+    "requestId",
+    "targetUuid",
+    "actor",
+    "reason"
+  ],
+  "properties": {
+    "messageType": {
+      "const": "moderation.warn.request"
+    },
+    "messageVersion": {
+      "const": 1
+    },
+    "server": {
+      "type": "string",
+      "minLength": 1
+    },
+    "requestId": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Identifies the warn, not the attempt: a repeat with the same id, on any server, returns the warn already given instead of giving another."
+    },
+    "targetUuid": {
+      "type": "string",
+      "minLength": 1
+    },
+    "actor": {
+      "$ref": "urn:xcore:protocol:shared:types:actor-ref:v1",
+      "description": "Who warns; needs actorDiscordId."
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1
+    },
+    "caseNumber": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "The case the warn comes from."
+    },
+    "caseActionToken": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The bot's token of the running case action, stored in the audit entry so the bot can close the case from it after a crash."
+    }
+  }
+}

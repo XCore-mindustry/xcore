@@ -252,6 +252,12 @@ public class BanDataRepository extends DataRepository<BanData> {
         return ids;
     }
 
+    /** Whether a ban that has not expired holds {@code ip} for somebody other than {@code uuid}. Blocking. */
+    public boolean isIpBannedForAnother(String ip, String uuid) {
+        return collection.find(and(eq("ip", ip), ne("uuid", uuid),
+                or(eq("expire_date", null), gt("expire_date", Instant.now())))).first() != null;
+    }
+
     /** The bans of {@code uuids} that have not expired, by uuid. Blocking. */
     public List<BanData> activeOf(Collection<String> uuids) {
         if (uuids.isEmpty()) return List.of();

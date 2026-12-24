@@ -36,6 +36,7 @@ class StreamSupervisor:
             ),
             (runtime_consumers.consume_bans(self._bot), "redis-ban-consumer"),
             (runtime_consumers.consume_mutes(self._bot), "redis-mute-consumer"),
+            (runtime_consumers.consume_warns(self._bot), "redis-warn-consumer"),
             (
                 runtime_consumers.consume_vote_kicks(self._bot),
                 "redis-votekick-consumer",

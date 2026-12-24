@@ -13,6 +13,7 @@ import org.xcore.plugin.service.NetworkService;
 import org.xcore.plugin.service.PlayerDisplayService;
 import org.xcore.plugin.service.PrivateMessageService;
 import org.xcore.plugin.service.map.MapVoteObserverService;
+import org.xcore.plugin.service.moderation.warn.WarnNotifier;
 import org.xcore.plugin.session.ObserverService;
 import org.xcore.plugin.session.SessionService;
 import org.xcore.plugin.social.presence.PresenceService;
@@ -39,6 +40,7 @@ public final class ConnectionHandlerFixture {
     /** Roles over an empty store: nobody holds anything unless the game's admin list is trusted. */
     public PermissionSessions permissionSessions = permissionSessions(false);
     public CaseNoticeService caseNotices = mock(CaseNoticeService.class);
+    public WarnNotifier warns = mock(WarnNotifier.class);
     public RecentPlayers recentPlayers = mock(RecentPlayers.class);
     public PresenceService presence = mock(PresenceService.class);
 
@@ -48,6 +50,6 @@ public final class ConnectionHandlerFixture {
 
     public ConnectionHandler build() {
         return new ConnectionHandler(sessions, network, config, secrets, votes, privateMessages, display, observers,
-                mapObservers, async, permissionSessions, caseNotices, recentPlayers, presence);
+                mapObservers, async, permissionSessions, caseNotices, warns, recentPlayers, presence);
     }
 }

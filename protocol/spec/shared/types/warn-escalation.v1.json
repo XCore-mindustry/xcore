@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:xcore:protocol:shared:types:warn-escalation:v1",
+  "title": "WarnEscalationV1",
+  "description": "The punishment the warn ladder gave for the number of active warns, and what came of it.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "action",
+    "outcome"
+  ],
+  "properties": {
+    "action": {
+      "type": "string",
+      "enum": [
+        "mute",
+        "ban"
+      ]
+    },
+    "outcome": {
+      "type": "string",
+      "enum": [
+        "applied",
+        "kept",
+        "failed"
+      ],
+      "description": "applied: the punishment was given; kept: the player already has the same punishment for at least as long, so it stands; failed: the warn is stored but the punishment is not, and staff have to give it by hand."
+    },
+    "expiresAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the punishment ends. Absent when it failed or is permanent."
+    }
+  }
+}

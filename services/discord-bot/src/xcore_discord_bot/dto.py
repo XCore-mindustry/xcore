@@ -78,6 +78,20 @@ class MuteRecord:
 
 
 @dataclass(frozen=True, kw_only=True)
+class WarnRecord:
+    warn_id: int
+    case_number: int | None = None
+    name: str
+    admin_name: str
+    reason: str
+    expire_date: object
+    admin_discord_id: str | None = None
+    uuid: str | None = None
+    pid: int | None = None
+    created_at: object = None
+
+
+@dataclass(frozen=True, kw_only=True)
 class AuditRecordSummary:
     audit_id: str
     action: str

@@ -42,7 +42,7 @@ def case(kind, **kwargs):
     [
         (
             CaseKind.REPORT,
-            ("take", "release", "history", "reject", "ban", "mute", "refresh"),
+            ("take", "release", "history", "reject", "ban", "mute", "warn", "refresh"),
             (10,),
         ),
         (

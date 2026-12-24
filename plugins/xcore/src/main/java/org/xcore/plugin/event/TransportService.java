@@ -21,6 +21,7 @@ import org.xcore.plugin.event.transport.MapTransportHandler;
 import org.xcore.plugin.event.transport.ModerationTransportHandler;
 import org.xcore.plugin.event.transport.RatingTransportHandler;
 import org.xcore.plugin.event.transport.SecurityTransportHandler;
+import org.xcore.plugin.event.transport.WarnsTransportHandler;
 import org.xcore.plugin.service.NetworkService;
 import org.xcore.plugin.startup.ShutdownOrder;
 import org.xcore.protocol.generated.messages.server.ServerMessages.ServerActionV1;
@@ -56,6 +57,7 @@ public class TransportService {
                             StorageExecutor storageExecutor,
                             CasesTransportHandler casesTransportHandler,
                             MapImageTransportHandler mapImageTransportHandler,
+                            WarnsTransportHandler warnsTransportHandler,
                             Clock clock) {
         this.securityTransportHandler = securityTransportHandler;
         this.network = network;
@@ -71,7 +73,8 @@ public class TransportService {
                 ratingTransportHandler::registerListeners,
                 securityTransportHandler::registerListeners,
                 casesTransportHandler::registerListeners,
-                mapImageTransportHandler::registerListeners
+                mapImageTransportHandler::registerListeners,
+                warnsTransportHandler::registerListeners
         );
     }
 

@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import re
 from dataclasses import replace
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING
@@ -36,6 +35,7 @@ from .staff_actions import (
     perform_ban as perform_staff_ban,
 )
 from .utils.game_text import clean, code
+from .utils.sanction_number import parse_sanction_number
 
 if TYPE_CHECKING:
     from .bot import XCoreDiscordBot
@@ -44,17 +44,11 @@ if TYPE_CHECKING:
 MSG_NO_ACTIVE_BAN = "No active ban found"
 MSG_NO_ACTIVE_MUTE = "No active mute found"
 MSG_INVALID_BAN_ID = "Give a ban number such as `B-123` or `123`."
-# No "#": in the game's moderation commands "#123" is a player ID.
-_BAN_ID = re.compile(r"(?:b-?)?([1-9][0-9]{0,9})", re.IGNORECASE)
 
 
 def parse_ban_id(value: str) -> int | None:
     """``B-123``, ``b123`` or ``123`` to 123; anything else, ``#123`` included, to None."""
-    match = _BAN_ID.fullmatch(str(value or "").strip())
-    if match is None:
-        return None
-    ban_id = int(match[1])
-    return ban_id if ban_id < 2**31 else None
+    return parse_sanction_number("B", value)
 
 
 def _normalize_audit_reason(reason: str | None) -> str:

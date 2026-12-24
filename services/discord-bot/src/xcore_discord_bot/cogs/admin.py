@@ -13,9 +13,11 @@ from .. import (
     handlers_badges,
     handlers_moderation,
     handlers_stats,
+    handlers_warns,
 )
 from ..access import Permission
 from ..dto import MERGE_KEEP_PID_SOURCE, MERGE_KEEP_PID_TARGET
+from ..warns import REASON_LIMIT
 from .autocomplete import autocomplete_badge_id, autocomplete_player_id
 from .checks import require
 
@@ -153,6 +155,33 @@ class AdminCog(commands.Cog):
     @require(Permission.MODERATION_UNMUTE)
     async def cmd_unmute(self, interaction: Interaction, player_id: int) -> None:
         await handlers_moderation.cmd_unmute(self.bot, interaction, player_id)
+
+    @app_commands.command(name="warn", description="Warn a player (staff)")
+    @app_commands.describe(player_id="Numeric player ID", reason="Warn reason")
+    @app_commands.autocomplete(player_id=autocomplete_player_id)
+    @require(Permission.MODERATION_WARN)
+    async def cmd_warn(
+        self,
+        interaction: Interaction,
+        player_id: int,
+        reason: app_commands.Range[str, 1, REASON_LIMIT],
+    ) -> None:
+        await handlers_warns.cmd_warn(self.bot, interaction, player_id, reason)
+
+    @app_commands.command(name="unwarn", description="Take back a warn (staff)")
+    @app_commands.describe(warn="Warn number, e.g. W-12")
+    @require(Permission.MODERATION_UNWARN)
+    async def cmd_unwarn(self, interaction: Interaction, warn: str) -> None:
+        await handlers_warns.cmd_unwarn(self.bot, interaction, warn)
+
+    @app_commands.command(
+        name="warns", description="A player's active warns; only you see them (staff)"
+    )
+    @app_commands.describe(player_id="Numeric player ID")
+    @app_commands.autocomplete(player_id=autocomplete_player_id)
+    @require(Permission.MODERATION_WARN)
+    async def cmd_warns(self, interaction: Interaction, player_id: int) -> None:
+        await handlers_warns.cmd_warns(self.bot, interaction, player_id)
 
     @app_commands.command(
         name="alts",
