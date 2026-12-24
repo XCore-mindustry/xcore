@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [5.19.0] - 2026-12-24
+
 ### Added
 - Warns: `/warn <target> <reason>`, `/unwarn <warn>` and `/warns [target]`, the same on the console, and `/warn`, `/unwarn`, `/warns` and a **Warn** button on reports in Discord. A warn has a number (`W-12`), counts for `moderation.warns.active_days` (30) on every server, and is shown to the player at once or when they next join. `/warns` without a target shows a player their own.
 - `[[moderation.warns.steps]]` in `secrets.toml` can mute or ban a player who has enough active warns. It is empty by default: warns punish nobody until the steps are set.
