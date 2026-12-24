@@ -76,6 +76,17 @@ Each account's ban and mute is the document with its uuid. One is *active* if it
 An appeal finds a ban by `ban_id`, then by uuid, then by IP. The copy has its own `ban_id`, the
 surviving account's uuid and the banned IP, so it is found in each of these three ways.
 
+### `warns`
+
+An account can have many warns, each its own document, and all of them follow the player.
+
+- Every warn of the source is moved, not copied: `uuid` becomes the target's uuid, `pid` the
+  surviving PID and `name` the target's nickname. Every other field is kept, `warn_id`, `reason`,
+  `expire_date` and `seen_at` among them.
+- With `keep_pid=source`, the target's own warns get the surviving PID.
+- The target may now have enough warns for a step of the warn ladder. The merge punishes nobody for
+  that; the next warn counts them all.
+
 ### `games_v2`, `player_totals`
 
 - Every `player_stats` entry with the source's uuid gets the target's uuid.

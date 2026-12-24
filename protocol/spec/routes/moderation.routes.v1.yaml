@@ -76,3 +76,46 @@ messages:
       stream: xcore:rpc:resp:{requester}
       bindings:
         requester: rpc.requester
+  - messageType: moderation.warn.created
+    messageVersion: 1
+    kind: event
+    stream: xcore:evt:moderation:warn
+    targetScope: broadcast
+    ttlMs: 120000
+    replayable: true
+    idempotentConsumerRecommended: true
+    owner: moderation
+  - messageType: moderation.warn.request
+    messageVersion: 1
+    kind: rpc-request
+    stream: xcore:rpc:req:{server}
+    bindings:
+      server: payload.server
+    targetScope: server
+    ttlMs: 10000
+    replayable: false
+    idempotentConsumerRecommended: true
+    owner: moderation
+    response:
+      messageType: moderation.warn.response
+      messageVersion: 1
+      stream: xcore:rpc:resp:{requester}
+      bindings:
+        requester: rpc.requester
+  - messageType: moderation.warn.revoke.request
+    messageVersion: 1
+    kind: rpc-request
+    stream: xcore:rpc:req:{server}
+    bindings:
+      server: payload.server
+    targetScope: server
+    ttlMs: 10000
+    replayable: false
+    idempotentConsumerRecommended: true
+    owner: moderation
+    response:
+      messageType: moderation.warn.revoke.response
+      messageVersion: 1
+      stream: xcore:rpc:resp:{requester}
+      bindings:
+        requester: rpc.requester

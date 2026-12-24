@@ -1,0 +1,306 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:xcore:storage:warns:v1",
+  "title": "warns",
+  "description": "The active warns of every player, one document per warn. The plugin is the only writer; the bot reads them and asks a game server to give or take back one (moderation.warn.request), except that its account merge moves them. A TTL index on expire_date removes a warn once it stops counting, and taking one back deletes it: the history is in moderation_audit.",
+  "x-collection": "warns",
+  "x-owner": "plugin",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "_id",
+    "warn_id",
+    "uuid",
+    "name",
+    "admin_name",
+    "reason",
+    "expire_date"
+  ],
+  "properties": {
+    "_id": {
+      "$ref": "urn:xcore:storage:bson-types:v1#/$defs/objectId",
+      "x-written-by": {
+        "plugin": [
+          "plugins/xcore/src/main/java/org/xcore/plugin/database/repository/WarnDataRepository.java"
+        ]
+      },
+      "x-read-by": {
+        "plugin": [
+          "plugins/xcore/src/main/java/org/xcore/plugin/database/repository/WarnDataRepository.java"
+        ]
+      }
+    },
+    "warn_id": {
+      "$ref": "urn:xcore:storage:bson-types:v1#/$defs/positiveInt32",
+      "description": "The number staff and players see, as W-<warn_id>; from counters.warn_id.",
+      "x-written-by": {
+        "plugin": [
+          "plugins/xcore/src/main/java/org/xcore/plugin/model/WarnData.java",
+          "plugins/xcore/src/main/java/org/xcore/plugin/database/repository/WarnDataRepository.java",
+          "plugins/xcore/src/main/java/org/xcore/plugin/service/moderation/warn/WarnService.java"
+        ]
+      },
+      "x-read-by": {
+        "plugin": [
+          "plugins/xcore/src/main/java/org/xcore/plugin/model/WarnData.java",
+          "plugins/xcore/src/main/java/org/xcore/plugin/database/repository/WarnDataRepository.java"
+        ],
+        "bot": [
+          "services/discord-bot/src/xcore_discord_bot/store_mappers.py"
+        ]
+      }
+    },
+    "request_id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The requestId of the moderation.warn.request that gave the warn; missing on warns given in game or from a console. A unique index makes a repeated request find the first warn instead of adding one.",
+      "x-written-by": {
+        "plugin": [
+          "plugins/xcore/src/main/java/org/xcore/plugin/model/WarnData.java",
+          "plugins/xcore/src/main/java/org/xcore/plugin/service/moderation/warn/WarnService.java"
+        ]
+      },
+      "x-read-by": {
+        "plugin": [
+          "plugins/xcore/src/main/java/org/xcore/plugin/model/WarnData.java",
+          "plugins/xcore/src/main/java/org/xcore/plugin/database/repository/WarnDataRepository.java"
+        ]
+      }
+    },
+    "uuid": {
+      "type": "string",
+      "minLength": 1,
+      "x-written-by": {
+        "plugin": [
+          "plugins/xcore/src/main/java/org/xcore/plugin/model/Punishment.java",
+          "plugins/xcore/src/main/java/org/xcore/plugin/database/repository/WarnDataRepository.java"
+        ],
+        "bot": [
+          "services/discord-bot/src/xcore_discord_bot/warn_merge.py"
+        ]
+      },
+      "x-read-by": {
+        "plugin": [
+          "plugins/xcore/src/main/java/org/xcore/plugin/model/Punishment.java",
+          "plugins/xcore/src/main/java/org/xcore/plugin/database/repository/WarnDataRepository.java"
+        ],
+        "bot": [
+          "services/discord-bot/src/xcore_discord_bot/store_mappers.py",
+          "services/discord-bot/src/xcore_discord_bot/warn_store.py"
+        ]
+      }
+    },
+    "pid": {
+      "oneOf": [
+        {
+          "$ref": "urn:xcore:storage:bson-types:v1#/$defs/int32"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The warned player's PID; missing when unknown.",
+      "x-written-by": {
+        "plugin": [
+          "plugins/xcore/src/main/java/org/xcore/plugin/model/Punishment.java",
+          "plugins/xcore/src/main/java/org/xcore/plugin/database/repository/WarnDataRepository.java"
+        ],
+        "bot": [
+          "services/discord-bot/src/xcore_discord_bot/warn_merge.py"
+        ]
+      },
+      "x-read-by": {
+        "plugin": [
+          "plugins/xcore/src/main/java/org/xcore/plugin/model/Punishment.java",
+          "plugins/xcore/src/main/java/org/xcore/plugin/database/repository/WarnDataRepository.java"
+        ],
+        "bot": [
+          "services/discord-bot/src/xcore_discord_bot/store_mappers.py"
+        ]
+      },
+      "x-fallback": {
+        "bot": "None when missing"
+      }
+    },
+    "case_number": {
+      "oneOf": [
+        {
+          "$ref": "urn:xcore:storage:bson-types:v1#/$defs/int32"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The Discord case the warn came from. Missing on a warn given outside a case.",
+      "x-written-by": {
+        "plugin": [
+          "plugins/xcore/src/main/java/org/xcore/plugin/model/Punishment.java",
+          "plugins/xcore/src/main/java/org/xcore/plugin/service/moderation/warn/WarnService.java"
+        ]
+      },
+      "x-read-by": {
+        "plugin": [
+          "plugins/xcore/src/main/java/org/xcore/plugin/model/Punishment.java"
+        ],
+        "bot": [
+          "services/discord-bot/src/xcore_discord_bot/store_mappers.py"
+        ]
+      },
+      "x-fallback": {
+        "bot": "None when missing or 0"
+      }
+    },
+    "name": {
+      "type": "string",
+      "x-written-by": {
+        "plugin": [
+          "plugins/xcore/src/main/java/org/xcore/plugin/model/Punishment.java",
+          "plugins/xcore/src/main/java/org/xcore/plugin/database/repository/WarnDataRepository.java"
+        ],
+        "bot": [
+          "services/discord-bot/src/xcore_discord_bot/warn_merge.py"
+        ]
+      },
+      "x-read-by": {
+        "plugin": [
+          "plugins/xcore/src/main/java/org/xcore/plugin/model/Punishment.java",
+          "plugins/xcore/src/main/java/org/xcore/plugin/database/repository/WarnDataRepository.java"
+        ],
+        "bot": [
+          "services/discord-bot/src/xcore_discord_bot/store_mappers.py"
+        ]
+      }
+    },
+    "admin_name": {
+      "type": "string",
+      "x-written-by": {
+        "plugin": [
+          "plugins/xcore/src/main/java/org/xcore/plugin/model/Punishment.java"
+        ]
+      },
+      "x-read-by": {
+        "plugin": [
+          "plugins/xcore/src/main/java/org/xcore/plugin/model/Punishment.java"
+        ],
+        "bot": [
+          "services/discord-bot/src/xcore_discord_bot/store_mappers.py"
+        ]
+      },
+      "x-fallback": {
+        "bot": "\"Unknown\" when blank"
+      }
+    },
+    "admin_discord_id": {
+      "type": "string",
+      "description": "\"\" when the moderator has no linked Discord account, and for a console.",
+      "x-written-by": {
+        "plugin": [
+          "plugins/xcore/src/main/java/org/xcore/plugin/model/Punishment.java"
+        ]
+      },
+      "x-read-by": {
+        "plugin": [
+          "plugins/xcore/src/main/java/org/xcore/plugin/model/Punishment.java"
+        ],
+        "bot": [
+          "services/discord-bot/src/xcore_discord_bot/store_mappers.py"
+        ]
+      },
+      "x-fallback": {
+        "bot": "None when missing or blank"
+      }
+    },
+    "reason": {
+      "type": "string",
+      "x-written-by": {
+        "plugin": [
+          "plugins/xcore/src/main/java/org/xcore/plugin/model/Punishment.java"
+        ]
+      },
+      "x-read-by": {
+        "plugin": [
+          "plugins/xcore/src/main/java/org/xcore/plugin/model/Punishment.java"
+        ],
+        "bot": [
+          "services/discord-bot/src/xcore_discord_bot/store_mappers.py"
+        ]
+      },
+      "x-fallback": {
+        "bot": "\"Not Specified\" when blank"
+      }
+    },
+    "expire_date": {
+      "$ref": "urn:xcore:storage:bson-types:v1#/$defs/date",
+      "description": "Until when the warn counts. Readers compare it with the clock themselves: the TTL index deletes up to a minute late.",
+      "x-written-by": {
+        "plugin": [
+          "plugins/xcore/src/main/java/org/xcore/plugin/model/Punishment.java",
+          "plugins/xcore/src/main/java/org/xcore/plugin/database/repository/WarnDataRepository.java"
+        ]
+      },
+      "x-read-by": {
+        "plugin": [
+          "plugins/xcore/src/main/java/org/xcore/plugin/model/Punishment.java",
+          "plugins/xcore/src/main/java/org/xcore/plugin/database/repository/WarnDataRepository.java"
+        ],
+        "bot": [
+          "services/discord-bot/src/xcore_discord_bot/store_mappers.py",
+          "services/discord-bot/src/xcore_discord_bot/warn_store.py"
+        ]
+      }
+    },
+    "seen_at": {
+      "oneOf": [
+        {
+          "$ref": "urn:xcore:storage:bson-types:v1#/$defs/date"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "When the player was shown the warn in game; missing until then. A server sets it before it shows the warn, so two servers never show it twice, and clears it if the player left first.",
+      "x-written-by": {
+        "plugin": [
+          "plugins/xcore/src/main/java/org/xcore/plugin/model/WarnData.java",
+          "plugins/xcore/src/main/java/org/xcore/plugin/database/repository/WarnDataRepository.java"
+        ]
+      },
+      "x-read-by": {
+        "plugin": [
+          "plugins/xcore/src/main/java/org/xcore/plugin/model/WarnData.java",
+          "plugins/xcore/src/main/java/org/xcore/plugin/database/repository/WarnDataRepository.java"
+        ]
+      }
+    },
+    "created_at": {
+      "$ref": "urn:xcore:storage:bson-types:v1#/$defs/int64",
+      "description": "Epoch milliseconds: when the warn was given.",
+      "x-written-by": {
+        "plugin": [
+          "plugins/xcore/src/main/java/org/xcore/plugin/model/ModelData.java"
+        ]
+      },
+      "x-read-by": {
+        "plugin": [
+          "plugins/xcore/src/main/java/org/xcore/plugin/model/ModelData.java"
+        ],
+        "bot": [
+          "services/discord-bot/src/xcore_discord_bot/store_mappers.py"
+        ]
+      }
+    },
+    "updated_at": {
+      "$ref": "urn:xcore:storage:bson-types:v1#/$defs/int64",
+      "x-written-by": {
+        "plugin": [
+          "plugins/xcore/src/main/java/org/xcore/plugin/model/ModelData.java"
+        ]
+      },
+      "x-read-by": {
+        "plugin": [
+          "plugins/xcore/src/main/java/org/xcore/plugin/model/ModelData.java"
+        ]
+      }
+    }
+  }
+}

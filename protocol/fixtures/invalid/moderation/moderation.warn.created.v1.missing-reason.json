@@ -1,0 +1,28 @@
+{
+  "messageType": "moderation.warn.created",
+  "messageVersion": 1,
+  "warnId": 12,
+  "target": {
+    "playerUuid": "uuid-9",
+    "playerPid": 392744,
+    "playerName": "WarnedPlayer"
+  },
+  "actor": {
+    "actorName": "moderator",
+    "actorDiscordId": "123456789012345678",
+    "actorType": "discord"
+  },
+  "expiration": {
+    "expiresAt": "2027-01-23T12:30:00Z",
+    "permanent": false
+  },
+  "activeWarns": 3,
+  "escalation": {
+    "action": "mute",
+    "outcome": "applied",
+    "expiresAt": "2026-12-25T12:30:00Z"
+  },
+  "caseNumber": 57,
+  "server": "survival",
+  "occurredAt": "2026-12-24T12:30:00Z"
+}

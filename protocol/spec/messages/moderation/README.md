@@ -10,6 +10,9 @@ Expected initial contracts:
 - moderation.pardon.command
 - moderation.audit.appended
 - moderation.alts.request / moderation.alts.response
+- moderation.warn.created
+- moderation.warn.request / moderation.warn.response
+- moderation.warn.revoke.request / moderation.warn.revoke.response
 
 ## Field Policy
 - Payload fields use camelCase.
@@ -39,3 +42,25 @@ The server answers only a request from the bot (`requested_by = discord-bot`) wh
 
 Errors use the RPC response envelope with `status = "error"`: `UNAVAILABLE` when the server
 cannot reach its store.
+
+## moderation.warn
+A warn is a counted remark on a player's record: it restricts nobody by itself and stops counting
+when it expires. The game servers are the only writers of the `warns` collection. The bot reads it,
+and gives or takes back a warn by asking any live server (`moderation.warn.request`,
+`moderation.warn.revoke.request`), so the audit entry, the warn ladder and the note to the player
+come from one implementation. The design is in `plugins/xcore/docs/architecture/warns-design-spec.md`.
+
+- `warnId` comes from `counters.warn_id` and is shown as `W-<warnId>`.
+- `requestId` of `moderation.warn.request` names the warn, not the attempt. The bot keeps it when it
+  turns to the next server after a timeout, and a repeat returns the warn already given.
+- `escalation` says what the warn ladder (`[moderation.warns]` in `secrets.toml`) did for this many
+  active warns. The mute or ban itself is an ordinary one, with its own audit entry and its own
+  `moderation.mute.created` or `moderation.ban.created`.
+- `moderation.warn.created` goes to every server and the bot: the server the player is on shows
+  them the warn, the bot logs it and closes the open report it answers.
+- Taking back a warn sends no event of its own; `moderation.audit.appended` carries it as `other`.
+- The servers answer only a request from the bot (`requested_by = discord-bot`) whose reply goes to
+  `xcore:rpc:resp:discord`, as for `moderation.alts`. The bot checks the member's permission first.
+
+Errors use the RPC response envelope with `status = "error"`: `UNAVAILABLE` when the server cannot
+reach its store, `INVALID_REQUEST` when the actor has no `actorDiscordId`.

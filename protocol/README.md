@@ -51,7 +51,7 @@ This repository contains only **cross-process / cross-service wire protocol arti
 
 Eleven families are defined and in use; [PROTOCOL_SURFACE.md](PROTOCOL_SURFACE.md) lists every message, route and shared type:
 
-- **Moderation** — ban, mute, vote-kick, kick-banned, pardon, audit
+- **Moderation** — ban, mute, warn, vote-kick, kick-banned, pardon, audit; RPCs to look up linked accounts and to give and take back a warn
 - **Discord** — link-confirm, unlink, link-status, link-code, and the `discord.account.operation` RPC for linking and unlinking from the bot or the website
 - **Maps** — list, inspect, preview, file, render, upload, remove, trash list, restore and load; uploads and removals can be conditional on the file's SHA-256
 - **Cases** — player reports, report evidence, case notices, and staff applications from the website (`cases.application.submitted`)

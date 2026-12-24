@@ -13,6 +13,7 @@ import org.xcore.protocol.generated.shared.ModerationTargetRefV1;
 import org.xcore.protocol.generated.shared.PlayerCommandTargetV1;
 import org.xcore.protocol.generated.shared.PlayerRefV1;
 import org.xcore.protocol.generated.shared.VoteKickParticipantV1;
+import org.xcore.protocol.generated.shared.WarnEscalationV1;
 
 public final class ModerationMessages {
     private ModerationMessages() {
@@ -469,6 +470,307 @@ public final class ModerationMessages {
             }
             if (occurredAt != null) {
                 payload.put("occurredAt", occurredAt);
+            }
+            return payload;
+        }
+    }
+
+    public record ModerationWarnCreatedV1(
+            int warnId,
+            PlayerRefV1 target,
+            ActorRefV1 actor,
+            String reason,
+            ExpirationInfoV1 expiration,
+            int activeWarns,
+            WarnEscalationV1 escalation,
+            Integer caseNumber,
+            String server,
+            String occurredAt
+    ) implements ProtocolPayload {
+    public static final String MESSAGE_TYPE = "moderation.warn.created";
+    public static final int MESSAGE_VERSION = 1;
+
+        public ModerationWarnCreatedV1 {
+            if (warnId < 1) {
+                throw new IllegalArgumentException("warnId must be >= 1");
+            }
+            Objects.requireNonNull(target, "target must not be null");
+            Objects.requireNonNull(actor, "actor must not be null");
+            Objects.requireNonNull(reason, "reason must not be null");
+            if (reason.length() < 1) {
+                throw new IllegalArgumentException("reason must be at least 1 characters");
+            }
+            Objects.requireNonNull(expiration, "expiration must not be null");
+            if (activeWarns < 1) {
+                throw new IllegalArgumentException("activeWarns must be >= 1");
+            }
+            if (escalation != null) {
+                Objects.requireNonNull(escalation, "escalation must not be null");
+            }
+            if (caseNumber != null) {
+                if (caseNumber < 1) {
+                    throw new IllegalArgumentException("caseNumber must be >= 1");
+                }
+            }
+            if (server != null) {
+                Objects.requireNonNull(server, "server must not be null");
+                if (server.length() < 1) {
+                    throw new IllegalArgumentException("server must be at least 1 characters");
+                }
+            }
+            if (occurredAt != null) {
+                Objects.requireNonNull(occurredAt, "occurredAt must not be null");
+            }
+        }
+
+        @Override
+        public Map<String, Object> toPayload() {
+            Map<String, Object> payload = new LinkedHashMap<>();
+            payload.put("messageType", MESSAGE_TYPE);
+            payload.put("messageVersion", MESSAGE_VERSION);
+            payload.put("warnId", warnId);
+            payload.put("target", target.toPayload());
+            payload.put("actor", actor.toPayload());
+            payload.put("reason", reason);
+            payload.put("expiration", expiration.toPayload());
+            payload.put("activeWarns", activeWarns);
+            if (escalation != null) {
+                payload.put("escalation", escalation.toPayload());
+            }
+            if (caseNumber != null) {
+                payload.put("caseNumber", caseNumber);
+            }
+            if (server != null) {
+                payload.put("server", server);
+            }
+            if (occurredAt != null) {
+                payload.put("occurredAt", occurredAt);
+            }
+            return payload;
+        }
+    }
+
+    public record ModerationWarnRequestV1(
+            String server,
+            String requestId,
+            String targetUuid,
+            ActorRefV1 actor,
+            String reason,
+            Integer caseNumber,
+            String caseActionToken
+    ) implements ProtocolPayload {
+    public static final String MESSAGE_TYPE = "moderation.warn.request";
+    public static final int MESSAGE_VERSION = 1;
+
+        public ModerationWarnRequestV1 {
+            Objects.requireNonNull(server, "server must not be null");
+            if (server.length() < 1) {
+                throw new IllegalArgumentException("server must be at least 1 characters");
+            }
+            Objects.requireNonNull(requestId, "requestId must not be null");
+            if (requestId.length() < 1) {
+                throw new IllegalArgumentException("requestId must be at least 1 characters");
+            }
+            Objects.requireNonNull(targetUuid, "targetUuid must not be null");
+            if (targetUuid.length() < 1) {
+                throw new IllegalArgumentException("targetUuid must be at least 1 characters");
+            }
+            Objects.requireNonNull(actor, "actor must not be null");
+            Objects.requireNonNull(reason, "reason must not be null");
+            if (reason.length() < 1) {
+                throw new IllegalArgumentException("reason must be at least 1 characters");
+            }
+            if (caseNumber != null) {
+                if (caseNumber < 1) {
+                    throw new IllegalArgumentException("caseNumber must be >= 1");
+                }
+            }
+            if (caseActionToken != null) {
+                Objects.requireNonNull(caseActionToken, "caseActionToken must not be null");
+                if (caseActionToken.length() < 1) {
+                    throw new IllegalArgumentException("caseActionToken must be at least 1 characters");
+                }
+            }
+        }
+
+        @Override
+        public Map<String, Object> toPayload() {
+            Map<String, Object> payload = new LinkedHashMap<>();
+            payload.put("messageType", MESSAGE_TYPE);
+            payload.put("messageVersion", MESSAGE_VERSION);
+            payload.put("server", server);
+            payload.put("requestId", requestId);
+            payload.put("targetUuid", targetUuid);
+            payload.put("actor", actor.toPayload());
+            payload.put("reason", reason);
+            if (caseNumber != null) {
+                payload.put("caseNumber", caseNumber);
+            }
+            if (caseActionToken != null) {
+                payload.put("caseActionToken", caseActionToken);
+            }
+            return payload;
+        }
+    }
+
+    public record ModerationWarnResponseV1(
+            String server,
+            String requestId,
+            ModerationWarnResponseV1Status status,
+            Integer warnId,
+            Integer activeWarns,
+            String expiresAt,
+            WarnEscalationV1 escalation,
+            String auditId
+    ) implements ProtocolPayload {
+    public static final String MESSAGE_TYPE = "moderation.warn.response";
+    public static final int MESSAGE_VERSION = 1;
+
+        public ModerationWarnResponseV1 {
+            Objects.requireNonNull(server, "server must not be null");
+            if (server.length() < 1) {
+                throw new IllegalArgumentException("server must be at least 1 characters");
+            }
+            Objects.requireNonNull(requestId, "requestId must not be null");
+            if (requestId.length() < 1) {
+                throw new IllegalArgumentException("requestId must be at least 1 characters");
+            }
+            Objects.requireNonNull(status, "status must not be null");
+            if (warnId != null) {
+                if (warnId < 1) {
+                    throw new IllegalArgumentException("warnId must be >= 1");
+                }
+            }
+            if (activeWarns != null) {
+                if (activeWarns < 0) {
+                    throw new IllegalArgumentException("activeWarns must be >= 0");
+                }
+            }
+            if (expiresAt != null) {
+                Objects.requireNonNull(expiresAt, "expiresAt must not be null");
+            }
+            if (escalation != null) {
+                Objects.requireNonNull(escalation, "escalation must not be null");
+            }
+            if (auditId != null) {
+                Objects.requireNonNull(auditId, "auditId must not be null");
+                if (auditId.length() < 1) {
+                    throw new IllegalArgumentException("auditId must be at least 1 characters");
+                }
+            }
+        }
+
+        @Override
+        public Map<String, Object> toPayload() {
+            Map<String, Object> payload = new LinkedHashMap<>();
+            payload.put("messageType", MESSAGE_TYPE);
+            payload.put("messageVersion", MESSAGE_VERSION);
+            payload.put("server", server);
+            payload.put("requestId", requestId);
+            if (status != null) {
+                payload.put("status", status.toString());
+            }
+            if (warnId != null) {
+                payload.put("warnId", warnId);
+            }
+            if (activeWarns != null) {
+                payload.put("activeWarns", activeWarns);
+            }
+            if (expiresAt != null) {
+                payload.put("expiresAt", expiresAt);
+            }
+            if (escalation != null) {
+                payload.put("escalation", escalation.toPayload());
+            }
+            if (auditId != null) {
+                payload.put("auditId", auditId);
+            }
+            return payload;
+        }
+    }
+
+    public record ModerationWarnRevokeRequestV1(
+            String server,
+            String requestId,
+            int warnId,
+            ActorRefV1 actor
+    ) implements ProtocolPayload {
+    public static final String MESSAGE_TYPE = "moderation.warn.revoke.request";
+    public static final int MESSAGE_VERSION = 1;
+
+        public ModerationWarnRevokeRequestV1 {
+            Objects.requireNonNull(server, "server must not be null");
+            if (server.length() < 1) {
+                throw new IllegalArgumentException("server must be at least 1 characters");
+            }
+            Objects.requireNonNull(requestId, "requestId must not be null");
+            if (requestId.length() < 1) {
+                throw new IllegalArgumentException("requestId must be at least 1 characters");
+            }
+            if (warnId < 1) {
+                throw new IllegalArgumentException("warnId must be >= 1");
+            }
+            Objects.requireNonNull(actor, "actor must not be null");
+        }
+
+        @Override
+        public Map<String, Object> toPayload() {
+            Map<String, Object> payload = new LinkedHashMap<>();
+            payload.put("messageType", MESSAGE_TYPE);
+            payload.put("messageVersion", MESSAGE_VERSION);
+            payload.put("server", server);
+            payload.put("requestId", requestId);
+            payload.put("warnId", warnId);
+            payload.put("actor", actor.toPayload());
+            return payload;
+        }
+    }
+
+    public record ModerationWarnRevokeResponseV1(
+            String server,
+            String requestId,
+            ModerationWarnRevokeResponseV1Status status,
+            PlayerRefV1 target,
+            Integer activeWarns
+    ) implements ProtocolPayload {
+    public static final String MESSAGE_TYPE = "moderation.warn.revoke.response";
+    public static final int MESSAGE_VERSION = 1;
+
+        public ModerationWarnRevokeResponseV1 {
+            Objects.requireNonNull(server, "server must not be null");
+            if (server.length() < 1) {
+                throw new IllegalArgumentException("server must be at least 1 characters");
+            }
+            Objects.requireNonNull(requestId, "requestId must not be null");
+            if (requestId.length() < 1) {
+                throw new IllegalArgumentException("requestId must be at least 1 characters");
+            }
+            Objects.requireNonNull(status, "status must not be null");
+            if (target != null) {
+                Objects.requireNonNull(target, "target must not be null");
+            }
+            if (activeWarns != null) {
+                if (activeWarns < 0) {
+                    throw new IllegalArgumentException("activeWarns must be >= 0");
+                }
+            }
+        }
+
+        @Override
+        public Map<String, Object> toPayload() {
+            Map<String, Object> payload = new LinkedHashMap<>();
+            payload.put("messageType", MESSAGE_TYPE);
+            payload.put("messageVersion", MESSAGE_VERSION);
+            payload.put("server", server);
+            payload.put("requestId", requestId);
+            if (status != null) {
+                payload.put("status", status.toString());
+            }
+            if (target != null) {
+                payload.put("target", target.toPayload());
+            }
+            if (activeWarns != null) {
+                payload.put("activeWarns", activeWarns);
             }
             return payload;
         }

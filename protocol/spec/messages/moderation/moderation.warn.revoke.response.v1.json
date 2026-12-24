@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:xcore:protocol:messages:moderation:moderation.warn.revoke.response:v1",
+  "title": "ModerationWarnRevokeResponseV1",
+  "description": "What came of a moderation.warn.revoke.request.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "messageType",
+    "messageVersion",
+    "server",
+    "requestId",
+    "status"
+  ],
+  "properties": {
+    "messageType": {
+      "const": "moderation.warn.revoke.response"
+    },
+    "messageVersion": {
+      "const": 1
+    },
+    "server": {
+      "type": "string",
+      "minLength": 1
+    },
+    "requestId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "revoked",
+        "not_found"
+      ],
+      "description": "not_found: no active warn has this number; it may have expired or been taken back already."
+    },
+    "target": {
+      "$ref": "urn:xcore:protocol:shared:types:player-ref:v1",
+      "description": "Whose warn it was. Present when status is revoked."
+    },
+    "activeWarns": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "The active warns the player has left. Present when status is revoked."
+    }
+  }
+}
