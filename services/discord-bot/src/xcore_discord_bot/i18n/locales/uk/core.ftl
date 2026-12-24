@@ -98,6 +98,7 @@ cases-status-rejected = Відхилено
 cases-status-cancelled = Скасовано
 cases-resolution-banned = Гравця забанено
 cases-resolution-muted = Гравцю видано мут
+cases-resolution-warned = Гравцю видано варн
 cases-resolution-unbanned = Бан знято
 cases-resolution-shortened = Термін бану скорочено
 cases-resolution-ip_released = IP знято з бану
@@ -118,6 +119,7 @@ cases-button-alts = Пов'язані акаунти
 cases-button-refresh = Оновити
 cases-button-ban = Бан
 cases-button-mute = Мут
+cases-button-warn = Варн
 cases-button-unban = Зняти бан
 cases-button-shorten = Скоротити бан
 cases-button-unban-ip = Зняти IP
@@ -194,3 +196,28 @@ alts-kind-device = один пристрій
 alts-kind-ip = один IP
 alts-kind-net = одна підмережа
 alts-kind-household = були в мережі разом з одного IP
+
+## Варни (/warn, /unwarn, /warns і кнопка у справі)
+warns-given = Варн { $warn } видано гравцю `{ $player }`. Активних варнів: { $active }.
+warns-revoked = Варн { $warn } гравця `{ $player }` знято. Активних варнів: { $active }.
+warns-not-found = Активний варн { $warn } не знайдено.
+warns-invalid-number = Вкажіть номер варну, наприклад `W-12` або `12`.
+warns-list-title = Активні варни { $player }: { $count }
+warns-list-empty = У гравця немає активних варнів.
+warns-list-line = **{ $warn }** `{ $reason }` — { $admin }, до { $until }
+warns-escalation-applied = { $action ->
+    [ban] Автоматичний бан до { $until }.
+   *[mute] Автоматичний мут до { $until }.
+}
+warns-escalation-kept = { $action ->
+    [ban] Автоматичний бан не знадобився: гравця вже забанено до { $until }.
+   *[mute] Автоматичний мут не знадобився: гравець уже має мут до { $until }.
+}
+warns-escalation-failed = { $action ->
+    [ban] Автоматичний бан не вдався: видайте його вручну.
+   *[mute] Автоматичний мут не вдався: видайте його вручну.
+}
+warns-permanent = скасування
+warns-no-server = Жоден ігровий сервер не в мережі. Варни зберігають ігрові сервери: повторіть, коли хоча б один запрацює.
+warns-failed = Ігровий сервер не зміг це зробити ({ $code }).
+warns-timeout = Ігровий сервер не відповів вчасно. Можливо, він усе ж це зробив: перевірте `/warns`, перш ніж повторювати.

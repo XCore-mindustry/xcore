@@ -12,6 +12,8 @@ from bson import DatetimeMS, ObjectId
 from pymongo import ReturnDocument
 from pymongo.errors import DuplicateKeyError
 
+from xcore_discord_bot.utils.time import utc
+
 MISSING = object()
 
 
@@ -71,6 +73,9 @@ def matches(doc, query):
                     def compare(v, op=op, target=target):
                         if v is MISSING or v is None:
                             return False
+                        if isinstance(v, datetime) and isinstance(target, datetime):
+                            # Both are UTC in MongoDB, whether or not Python says so.
+                            v, target = utc(v), utc(target)
                         return {
                             "$gt": lambda: v > target,
                             "$gte": lambda: v >= target,

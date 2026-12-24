@@ -31,6 +31,7 @@ from .moderation_logs import (
     post_kick_log,
     post_mute_log,
     post_vote_kick_log,
+    post_warn_log,
 )
 from .player_pids import NO_PID
 from .retry import retry_reconnect_bus
@@ -44,6 +45,7 @@ if TYPE_CHECKING:
         ModerationBanCreatedV1,
         ModerationMuteCreatedV1,
         ModerationVoteKickCreatedV1,
+        ModerationWarnCreatedV1,
         PlayerJoinLeaveV1,
         ServerActionV1,
     )
@@ -180,6 +182,7 @@ async def consume_server_actions(bot: XCoreDiscordBot) -> None:
 CASE_REPORT_EVENT = "cases.report.submitted"
 CASE_BAN_EVENT = "moderation.ban.created"
 CASE_MUTE_EVENT = "moderation.mute.created"
+CASE_WARN_EVENT = "moderation.warn.created"
 
 
 def case_reports_configured(bot: XCoreDiscordBot) -> bool:
@@ -326,6 +329,23 @@ async def consume_mutes(bot: XCoreDiscordBot) -> None:
 
     await run_consumer_forever(
         bot.bus, "Mute", bot.container.moderation_bus.consume_mutes, dispatch
+    )
+
+
+async def consume_warns(bot: XCoreDiscordBot) -> None:
+    async def dispatch(event: ModerationWarnCreatedV1) -> None:
+        await post_warn_log(bot, event)
+        service = bot.container.cases
+        if service.settings.cases_enabled and service.storage_available:
+            try:
+                await service.registry.dispatch_event(CASE_WARN_EVENT, service, event)
+            except Exception:
+                # Not retried, as for a mute: the log above would be posted again, and the
+                # repair task finds the warn in the audit trail.
+                logger.exception("Case hooks failed for a warn event")
+
+    await run_consumer_forever(
+        bot.bus, "Warn", bot.container.moderation_bus.consume_warns, dispatch
     )
 
 

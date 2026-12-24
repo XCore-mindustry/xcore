@@ -84,6 +84,8 @@ Standalone Discord bot for XCore transport migration.
 - Moderation/admin slash commands (Mongo-backed):
   - `/stats`, `/search`, `/bans`
   - `/ban`, `/unban`, `/mute`, `/unmute`
+  - `/warn`, `/unwarn`, `/warns`: a game server gives and takes back the warn, so one has to be
+    online. Design: [`warns-design-spec.md`](../../plugins/xcore/docs/architecture/warns-design-spec.md)
   - `/unban-ip <ban>`: lifts only the IP of one ban (`B-123`), the UUID stays banned; appeals have the same
     action as the **Release IP** button (resolution `ip_released`)
   - `/admin add|remove|sync`, `/reset-password`
@@ -204,6 +206,8 @@ permissions = ["discord.maps.review"]   # Discord only: no game rights, no /logi
 | `discord.moderation.ban` | `/ban` and the ban buttons |
 | `discord.moderation.unban` | `/unban`, `/unban-ip`, `/pardon` |
 | `discord.moderation.mute`, `discord.moderation.unmute` | `/mute`, `/unmute` |
+| `discord.moderation.warn` | `/warn`, `/warns`. A warn can mute or ban by the warn ladder, whatever else the member may do |
+| `discord.moderation.unwarn` | `/unwarn` |
 | `discord.moderation.alts` | `/alts` and the **Linked accounts** button of reports and appeals; the game servers log every lookup |
 | `discord.cases.review` | taking reports and appeals |
 | `discord.cases.senior` | complaints, `/cases reopen`, `/cases subject`, `/cases panel publish`, releasing someone else's case |

@@ -1,4 +1,4 @@
-"""Moderation: ban, mute, vote-kick and audit events, kick and pardon commands, and the once-per-delivery ban log."""
+"""Moderation: ban, mute, warn, vote-kick and audit events, kick and pardon commands, and the once-per-delivery ban log."""
 
 from __future__ import annotations
 
@@ -11,10 +11,12 @@ from ..contracts import (
     ModerationBanCreatedV1,
     ModerationMuteCreatedV1,
     ModerationVoteKickCreatedV1,
+    ModerationWarnCreatedV1,
     parse_audit_payload,
     parse_ban_payload,
     parse_mute_payload,
     parse_vote_kick_payload,
+    parse_warn_payload,
 )
 from ..protocol_outbound import (
     build_moderation_kick_banned_command,
@@ -48,6 +50,16 @@ class ModerationBus:
             stream="xcore:evt:moderation:mute",
             group_suffix="discord-mute",
             parse_payload=parse_mute_payload,
+            callback=callback,
+        )
+
+    async def consume_warns(
+        self, callback: Callable[[ModerationWarnCreatedV1], Awaitable[None]]
+    ) -> None:
+        await self._transport.consume(
+            stream="xcore:evt:moderation:warn",
+            group_suffix="discord-warn",
+            parse_payload=parse_warn_payload,
             callback=callback,
         )
 

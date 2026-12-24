@@ -105,6 +105,7 @@ stats-hexed-max = { $points ->
 
 stats-ban = 🔨 Бан: { $state }
 stats-mute = 🔇 Мут: { $state }
+stats-warns = ⚠️ Активных варнов: { $count }
 stats-punishments-unavailable = 🔨 Бан и мут: { stats-unavailable }
 stats-punishment-none = нет
 stats-punishment =

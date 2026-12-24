@@ -40,6 +40,7 @@ ACTION_GUARD_SECONDS = 600
 AUDIT_RESOLUTIONS: dict[tuple[str, str | None, str], str] = {
     ("report", "BAN", ""): "banned",
     ("report", "MUTE", ""): "muted",
+    ("report", "WARN", ""): "warned",
     ("appeal", "UNBAN", ""): "unbanned",
     ("appeal", "NOTE", "ban_shortened"): "shortened",
     ("appeal", "NOTE", "ban_ip_released"): "ip_released",
@@ -347,6 +348,7 @@ class CaseActions:
         expected_verb = {
             "banned": "ban",
             "muted": "mute",
+            "warned": "warn",
             "unbanned": "unban",
             "shortened": "shorten",
             "ip_released": "unban_ip",

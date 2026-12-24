@@ -98,6 +98,7 @@ cases-status-rejected = Отклонено
 cases-status-cancelled = Отменено
 cases-resolution-banned = Игрок забанен
 cases-resolution-muted = Игроку выдан мут
+cases-resolution-warned = Игроку выдан варн
 cases-resolution-unbanned = Бан снят
 cases-resolution-shortened = Срок бана сокращён
 cases-resolution-ip_released = IP снят с бана
@@ -118,6 +119,7 @@ cases-button-alts = Связанные аккаунты
 cases-button-refresh = Обновить
 cases-button-ban = Бан
 cases-button-mute = Мут
+cases-button-warn = Варн
 cases-button-unban = Снять бан
 cases-button-shorten = Сократить бан
 cases-button-unban-ip = Снять IP
@@ -194,3 +196,28 @@ alts-kind-device = одно устройство
 alts-kind-ip = один IP
 alts-kind-net = одна подсеть
 alts-kind-household = были в сети вместе с одного IP
+
+## Варны (/warn, /unwarn, /warns и кнопка в деле)
+warns-given = Варн { $warn } выдан игроку `{ $player }`. Активных варнов: { $active }.
+warns-revoked = Варн { $warn } игрока `{ $player }` снят. Активных варнов: { $active }.
+warns-not-found = Активный варн { $warn } не найден.
+warns-invalid-number = Укажите номер варна, например `W-12` или `12`.
+warns-list-title = Активные варны { $player }: { $count }
+warns-list-empty = У игрока нет активных варнов.
+warns-list-line = **{ $warn }** `{ $reason }` — { $admin }, до { $until }
+warns-escalation-applied = { $action ->
+    [ban] Автоматический бан до { $until }.
+   *[mute] Автоматический мут до { $until }.
+}
+warns-escalation-kept = { $action ->
+    [ban] Автоматический бан не понадобился: игрок уже забанен до { $until }.
+   *[mute] Автоматический мут не понадобился: у игрока уже есть мут до { $until }.
+}
+warns-escalation-failed = { $action ->
+    [ban] Автоматический бан не удался: выдайте его вручную.
+   *[mute] Автоматический мут не удался: выдайте его вручную.
+}
+warns-permanent = отмены
+warns-no-server = Ни один игровой сервер не в сети. Варны хранят игровые серверы: повторите, когда хотя бы один заработает.
+warns-failed = Игровой сервер не смог это сделать ({ $code }).
+warns-timeout = Игровой сервер не ответил вовремя. Возможно, он всё же это сделал: проверьте `/warns`, прежде чем повторять.

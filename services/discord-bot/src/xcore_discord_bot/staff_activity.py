@@ -18,7 +18,7 @@ from pymongo.asynchronous.database import AsyncDatabase
 CLOSING_EVENTS = ("action", "rejected")
 # Case events done by staff, for "last action". Openers and the bot are not staff work.
 STAFF_EVENTS = (*CLOSING_EVENTS, "taken", "released", "reopened", "subject_set")
-SANCTIONS = ("BAN", "MUTE", "KICK")
+SANCTIONS = ("BAN", "MUTE", "WARN", "KICK")
 PARDONS = ("UNBAN", "UNMUTE")
 # Fewer active minutes than this, with no counted action, is inactive.
 INACTIVE_MINUTES = 30
@@ -30,6 +30,7 @@ class Counts:
     bans: int = 0
     bans_discord: int = 0
     mutes: int = 0
+    warns: int = 0
     kicks: int = 0
     pardons: int = 0
     minutes: int = 0
@@ -37,7 +38,9 @@ class Counts:
 
     @property
     def actions(self) -> int:
-        return self.cases + self.bans + self.mutes + self.kicks + self.pardons
+        return (
+            self.cases + self.bans + self.mutes + self.warns + self.kicks + self.pardons
+        )
 
     def add(self, other: Counts) -> None:
         for name in self.__dataclass_fields__:
@@ -201,6 +204,8 @@ def _count(counts: Counts, action: str, n: int, discord: bool) -> None:
             counts.bans_discord += n if discord else 0
         case "MUTE":
             counts.mutes += n
+        case "WARN":
+            counts.warns += n
         case "KICK":
             counts.kicks += n
         case _:
@@ -287,7 +292,8 @@ def counts_line(counts: Counts) -> str:
         f" ({counts.bans_discord} via Discord)" if counts.bans_discord else ""
     )
     return (
-        f"cases {counts.cases} · {bans} · mutes {counts.mutes} · kicks {counts.kicks}"
+        f"cases {counts.cases} · {bans} · mutes {counts.mutes}"
+        f" · warns {counts.warns} · kicks {counts.kicks}"
         f" · pardons {counts.pardons} · {_hours(counts.minutes)}"
         f" (staff {_hours(counts.staff_minutes)})"
     )
@@ -327,7 +333,7 @@ def summary_lines(
         (p for p in roster if not p.inactive),
         key=lambda p: (
             p.total.cases,
-            p.total.bans + p.total.mutes + p.total.kicks,
+            p.total.bans + p.total.mutes + p.total.warns + p.total.kicks,
             p.total.minutes,
         ),
         reverse=True,

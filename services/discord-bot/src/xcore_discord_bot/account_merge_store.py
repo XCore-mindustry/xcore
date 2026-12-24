@@ -1,7 +1,7 @@
 """Merging two player accounts into one.
 
-The merge rewrites the players, the recorded games, both accounts' bans and mutes and the
-moderation audit in a single transaction.
+The merge rewrites the players, the recorded games, both accounts' bans, mutes and warns
+and the moderation audit in a single transaction.
 """
 
 from __future__ import annotations
@@ -28,6 +28,7 @@ from .friendship_merge import merge_friendships
 from .mongo_store import MongoStore, to_int
 from .punishment_store import PunishmentStore
 from .store_mappers import player_record_from_doc
+from .warn_merge import merge_warns
 
 logger = logging.getLogger(__name__)
 # The server error a standalone MongoDB returns for a transaction.
@@ -342,6 +343,7 @@ class AccountMergeStore:
 
         games_transferred = 0
         punishment_transfers = {"bans": False, "mutes": False}
+        warns_moved = 0
         if plan.source_uuid and plan.target_uuid:
             match_res = await db["games_v2"].update_many(
                 {"player_stats.uuid": plan.source_uuid},
@@ -376,6 +378,15 @@ class AccountMergeStore:
                 punishment_transfers[collection] = await self._transfer_punishment(
                     db, session, plan, collection
                 )
+            warns_moved = await merge_warns(
+                db,
+                session,
+                plan.source_uuid,
+                plan.target_uuid,
+                surviving_pid=plan.surviving_pid,
+                target_name=str(target_raw.get("nickname") or "Unknown"),
+                target_pid_changes=plan.keep_pid == MERGE_KEEP_PID_SOURCE,
+            )
 
         grants_revoked = False
         if plan.source_uuid:
@@ -415,6 +426,7 @@ class AccountMergeStore:
                     "games_transferred": games_transferred,
                     "ban_transferred": punishment_transfers["bans"],
                     "mute_transferred": punishment_transfers["mutes"],
+                    "warns_moved": warns_moved,
                     "grants_revoked": grants_revoked,
                     "friendships_changed": friendships_changed,
                     "discord_link_moved": plan.discord_link_moved,

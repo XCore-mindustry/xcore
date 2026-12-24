@@ -33,6 +33,7 @@ class StaffNotes:
 
     ban: BanRecord | None = None
     mute: MuteRecord | None = None
+    active_warns: int = 0
     loaded: bool = True
 
 
@@ -321,6 +322,7 @@ def _staff(player: PlayerRecord, notes: StaffNotes, locale: str) -> str:
     if notes.loaded:
         lines.append(t(locale, "stats-ban", state=_punishment(notes.ban, locale)))
         lines.append(t(locale, "stats-mute", state=_punishment(notes.mute, locale)))
+        lines.append(t(locale, "stats-warns", count=notes.active_warns))
     else:
         lines.append(t(locale, "stats-punishments-unavailable"))
     # The stored values themselves (a language code, "auto", "off") are left as they are.

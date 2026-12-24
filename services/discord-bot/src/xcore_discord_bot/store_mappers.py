@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
-from .dto import BanRecord, MuteRecord, PlayerRecord
+from .dto import BanRecord, MuteRecord, PlayerRecord, WarnRecord
 from .player_pids import NO_PID, or_none
 
 
@@ -124,4 +124,19 @@ def mute_record_from_doc(doc: Mapping[str, object]) -> MuteRecord:
         admin_discord_id=_normalized_optional_str(doc.get("admin_discord_id")),
         reason=_normalized_optional_str(doc.get("reason")) or "Not Specified",
         expire_date=doc.get("expire_date"),
+    )
+
+
+def warn_record_from_doc(doc: Mapping[str, object]) -> WarnRecord:
+    return WarnRecord(
+        warn_id=_int_or_default(doc.get("warn_id")),
+        case_number=_int_or_default(doc.get("case_number")) or None,
+        uuid=_normalized_optional_str(doc.get("uuid")),
+        pid=or_none(_int_or_default(doc.get("pid"), default=NO_PID)),
+        name=_normalized_optional_str(doc.get("name")) or "Unknown",
+        admin_name=_normalized_optional_str(doc.get("admin_name")) or "Unknown",
+        admin_discord_id=_normalized_optional_str(doc.get("admin_discord_id")),
+        reason=_normalized_optional_str(doc.get("reason")) or "Not Specified",
+        expire_date=doc.get("expire_date"),
+        created_at=doc.get("created_at"),
     )

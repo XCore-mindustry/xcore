@@ -96,6 +96,7 @@ cases-status-rejected = Rejected
 cases-status-cancelled = Cancelled
 cases-resolution-banned = Player banned
 cases-resolution-muted = Player muted
+cases-resolution-warned = Player warned
 cases-resolution-unbanned = Ban lifted
 cases-resolution-shortened = Ban shortened
 cases-resolution-ip_released = Ban IP released
@@ -116,6 +117,7 @@ cases-button-alts = Linked accounts
 cases-button-refresh = Refresh
 cases-button-ban = Ban
 cases-button-mute = Mute
+cases-button-warn = Warn
 cases-button-unban = Unban
 cases-button-shorten = Shorten ban
 cases-button-unban-ip = Release IP
@@ -192,3 +194,28 @@ alts-kind-device = same device
 alts-kind-ip = same IP
 alts-kind-net = same subnet
 alts-kind-household = online together from one IP
+
+## Warns (/warn, /unwarn, /warns and the case button)
+warns-given = Warn { $warn } given to `{ $player }`. Active warns: { $active }.
+warns-revoked = Warn { $warn } of `{ $player }` taken back. Active warns: { $active }.
+warns-not-found = No active warn { $warn }.
+warns-invalid-number = Give a warn number such as `W-12` or `12`.
+warns-list-title = Active warns of { $player }: { $count }
+warns-list-empty = This player has no active warns.
+warns-list-line = **{ $warn }** `{ $reason }` — { $admin }, until { $until }
+warns-escalation-applied = { $action ->
+    [ban] Automatic ban until { $until }.
+   *[mute] Automatic mute until { $until }.
+}
+warns-escalation-kept = { $action ->
+    [ban] An automatic ban was not needed: the player is already banned until { $until }.
+   *[mute] An automatic mute was not needed: the player is already muted until { $until }.
+}
+warns-escalation-failed = { $action ->
+    [ban] The automatic ban failed: give it by hand.
+   *[mute] The automatic mute failed: give it by hand.
+}
+warns-permanent = further notice
+warns-no-server = No game server is online. Warns are kept by the game servers, so try again when one is up.
+warns-failed = The game server could not do it ({ $code }).
+warns-timeout = The game server did not answer in time. It may still have done it: check `/warns` before repeating.

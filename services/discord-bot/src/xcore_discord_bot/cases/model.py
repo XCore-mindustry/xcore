@@ -47,7 +47,7 @@ TRANSITIONS = {
     CaseStatus.CANCELLED: frozenset(),
 }
 RESOLUTIONS = {
-    CaseKind.REPORT: frozenset({"banned", "muted", "rejected"}),
+    CaseKind.REPORT: frozenset({"banned", "muted", "warned", "rejected"}),
     CaseKind.APPEAL: frozenset(
         {
             "unbanned",

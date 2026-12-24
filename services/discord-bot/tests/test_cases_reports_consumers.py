@@ -1,4 +1,4 @@
-"""B5: the ban and mute streams reach the report flow (9.1 step 12)."""
+"""B5: the ban, mute and warn streams reach the report flow (9.1 step 12)."""
 
 from __future__ import annotations
 
@@ -8,9 +8,20 @@ from unittest.mock import AsyncMock
 import pytest
 from cases_reports_fakes import moderation, open_report, reports_core
 from test_cases_transport_runtime import bot_for, once, service
+from warn_fakes import warn_event
 
 from xcore_discord_bot import runtime_consumers
+from xcore_discord_bot.cases.flows import reports
 from xcore_discord_bot.cases.model import CaseKind, CaseStatus
+
+HOOKS = {
+    "mute": runtime_consumers.CASE_MUTE_EVENT,
+    "warn": runtime_consumers.CASE_WARN_EVENT,
+}
+
+
+def sanction_event(verb):
+    return warn_event() if verb == "warn" else moderation(verb)
 
 
 async def stream_bot(cases, verb, event, *, mutes_channel_id=0):
@@ -22,33 +33,32 @@ async def stream_bot(cases, verb, event, *, mutes_channel_id=0):
     return bot
 
 
-@pytest.mark.parametrize("verb", ["ban", "mute"])
-async def test_a_ban_or_mute_from_the_stream_closes_the_open_report(verb, monkeypatch):
+@pytest.mark.parametrize("verb", ["ban", "mute", "warn"])
+async def test_a_sanction_from_the_stream_closes_the_open_report(verb, monkeypatch):
     cases, _, _ = await reports_core()
     case = await open_report(cases)
     monkeypatch.setattr(runtime_consumers, "run_consumer_forever", once)
-    bot = await stream_bot(cases, verb, moderation(verb))
+    bot = await stream_bot(cases, verb, sanction_event(verb))
     await getattr(runtime_consumers, f"consume_{verb}s")(bot)
     closed = await cases.get(case.number)
     assert closed.status == CaseStatus.RESOLVED
-    assert closed.resolution.code == {"ban": "banned", "mute": "muted"}[verb]
+    assert closed.resolution.code == reports.EXTERNAL_RESOLUTIONS[verb.upper()]
 
 
-async def test_a_failing_mute_hook_is_logged_and_the_log_is_not_posted_twice(
-    monkeypatch, caplog
+@pytest.mark.parametrize("verb", list(HOOKS))
+async def test_a_failing_hook_is_logged_and_the_log_is_not_posted_twice(
+    verb, monkeypatch, caplog
 ):
     cases = service()
     hook = AsyncMock(side_effect=RuntimeError("case store unavailable"))
-    cases.registry.require(CaseKind.REPORT).event_hooks[
-        runtime_consumers.CASE_MUTE_EVENT
-    ] = hook
+    cases.registry.require(CaseKind.REPORT).event_hooks[HOOKS[verb]] = hook
     monkeypatch.setattr(runtime_consumers, "run_consumer_forever", once)
     log = AsyncMock()
-    monkeypatch.setattr(runtime_consumers, "post_mute_log", log)
-    event = moderation("mute")
+    monkeypatch.setattr(runtime_consumers, f"post_{verb}_log", log)
+    event = sanction_event(verb)
     bot = await stream_bot(
         cases,
-        "mute",
+        verb,
         event,
         mutes_channel_id=20,
     )
@@ -56,32 +66,30 @@ async def test_a_failing_mute_hook_is_logged_and_the_log_is_not_posted_twice(
         runtime_consumers, "_player_pid_for_uuid", AsyncMock(return_value=-5)
     )
     with caplog.at_level(logging.ERROR):
-        await runtime_consumers.consume_mutes(bot)
+        await getattr(runtime_consumers, f"consume_{verb}s")(bot)
     hook.assert_awaited_once_with(cases, event)
     log.assert_awaited_once()
-    assert "Case hooks failed for a mute event" in caplog.text
+    assert f"Case hooks failed for a {verb} event" in caplog.text
 
 
-async def test_with_cases_off_a_mute_reaches_no_hook(monkeypatch):
+@pytest.mark.parametrize("verb", list(HOOKS))
+async def test_with_cases_off_a_sanction_reaches_no_hook(verb, monkeypatch):
     cases = service(flag=False)
     hook = AsyncMock()
-    cases.registry.require(CaseKind.REPORT).event_hooks[
-        runtime_consumers.CASE_MUTE_EVENT
-    ] = hook
+    cases.registry.require(CaseKind.REPORT).event_hooks[HOOKS[verb]] = hook
     monkeypatch.setattr(runtime_consumers, "run_consumer_forever", once)
-    await runtime_consumers.consume_mutes(
-        await stream_bot(cases, "mute", moderation("mute"))
+    await getattr(runtime_consumers, f"consume_{verb}s")(
+        await stream_bot(cases, verb, sanction_event(verb))
     )
     hook.assert_not_awaited()
 
 
-async def test_without_storage_a_mute_reaches_no_hook(monkeypatch):
+@pytest.mark.parametrize("verb", list(HOOKS))
+async def test_without_storage_a_sanction_reaches_no_hook(verb, monkeypatch):
     cases = service(storage=False)
     hook = AsyncMock()
-    cases.registry.require(CaseKind.REPORT).event_hooks[
-        runtime_consumers.CASE_MUTE_EVENT
-    ] = hook
+    cases.registry.require(CaseKind.REPORT).event_hooks[HOOKS[verb]] = hook
     monkeypatch.setattr(runtime_consumers, "run_consumer_forever", once)
-    bot = await stream_bot(cases, "mute", moderation("mute"))
-    await runtime_consumers.consume_mutes(bot)
+    bot = await stream_bot(cases, verb, sanction_event(verb))
+    await getattr(runtime_consumers, f"consume_{verb}s")(bot)
     hook.assert_not_awaited()

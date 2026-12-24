@@ -196,6 +196,7 @@ async def test_supervisor_installs_only_configured_report_task(
         "consume_server_actions",
         "consume_bans",
         "consume_mutes",
+        "consume_warns",
         "consume_vote_kicks",
         "consume_season_started",
         "consume_season_ending_soon",
@@ -212,7 +213,7 @@ async def test_supervisor_installs_only_configured_report_task(
         supervisor.start()
         assert len(supervisor._tasks) == len(names)
         assert ("redis-case-report-consumer" in names) is expected
-        assert len(names) == 13 + int(expected)
+        assert len(names) == 14 + int(expected)
     finally:
         await supervisor.stop()
 

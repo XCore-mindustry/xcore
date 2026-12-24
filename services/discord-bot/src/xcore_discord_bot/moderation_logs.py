@@ -1,4 +1,7 @@
-"""The embeds posted to the ban, mute and kick log channels; staff kicks share the vote-kick channel."""
+"""The embeds posted to the ban, mute and kick log channels.
+
+Warns share the mute channel, staff kicks the vote-kick channel.
+"""
 
 from __future__ import annotations
 
@@ -6,7 +9,12 @@ from datetime import datetime
 from typing import TYPE_CHECKING
 
 import discord
-from xcore_protocol.generated.shared import VoteKickParticipantV1
+from xcore_protocol.generated.moderation import ModerationWarnCreatedV1
+from xcore_protocol.generated.shared import (
+    VoteKickParticipantV1,
+    WarnEscalationV1,
+    WarnEscalationV1Outcome,
+)
 
 from .cases.cards import case_secrets, safe_text
 from .dto import record_identifiers
@@ -109,7 +117,7 @@ async def _log_texts(
     case_number: int | None,
     privacy_secrets: tuple[str, ...],
 ) -> tuple[str, str, str]:
-    """The violator, admin and reason of a ban or mute log, with a case's secrets masked."""
+    """The violator, admin and reason of a ban, mute or warn log, with a case's secrets masked."""
     if case_number is None:
         safe_name = (
             strip_mindustry_colors(str(name).replace("`", "")).strip() or "Unknown"
@@ -250,6 +258,55 @@ async def post_mute_log(
     embed.add_field(name="Admin", value=admin_value, inline=False)
     embed.add_field(name="Reason", value=safe_reason, inline=False)
     embed.add_field(name="Expires", value=unmute_value, inline=False)
+    await channel.send(embed=embed)
+
+
+def _escalation_text(escalation: WarnEscalationV1) -> str:
+    action = escalation.action.value.capitalize()
+    if escalation.outcome == WarnEscalationV1Outcome.FAILED:
+        return f"{action} failed: give it by hand"
+    until = _expiry_text(
+        datetime.fromisoformat(escalation.expiresAt) if escalation.expiresAt else None
+    )
+    if escalation.outcome == WarnEscalationV1Outcome.KEPT:
+        return f"{action} not needed: one is in force ({until})"
+    return f"{action}: {until}"
+
+
+async def post_warn_log(bot: XCoreDiscordBot, event: ModerationWarnCreatedV1) -> None:
+    """The log of a warn, wherever it was given: every warn arrives as this event."""
+    channel_id = bot.settings.discord_mutes_channel_id
+    if not channel_id:
+        return
+    channel = await bot.resolve_channel(channel_id, context="warn logs")
+    if channel is None:
+        return
+
+    name, admin, reason = await _log_texts(
+        bot,
+        name=event.target.playerName,
+        admin_name=event.actor.actorName,
+        admin_discord_id=event.actor.actorDiscordId,
+        reason=event.reason,
+        case_number=event.caseNumber,
+        privacy_secrets=(event.target.playerUuid,),
+    )
+    pid = or_none(event.target.playerPid)
+    expires = event.expiration.expiresAt
+    fields = [
+        ("Warn", f"W-{event.warnId}"),
+        ("Case", f"#{event.caseNumber}" if event.caseNumber is not None else None),
+        ("Violator", name if pid is None else f"{name} (pid={pid})"),
+        ("Admin", admin),
+        ("Reason", reason),
+        ("Expires", _expiry_text(datetime.fromisoformat(expires) if expires else None)),
+        ("Active warns", str(event.activeWarns)),
+        ("Automatic", _escalation_text(event.escalation) if event.escalation else None),
+    ]
+    embed = discord.Embed(title="Warn Issued", color=discord.Color.gold())
+    for label, value in fields:
+        if value is not None:
+            embed.add_field(name=label, value=value, inline=False)
     await channel.send(embed=embed)
 
 

@@ -121,6 +121,7 @@ async def test_load_counts_each_source_by_discord_id() -> None:
                 audit("BAN", "1"),
                 audit("BAN", "1", origin={"channel": "DISCORD"}),
                 audit("MUTE", "2"),
+                audit("WARN", "2"),
                 audit("KICK", "2"),
                 audit("UNBAN", "2"),
                 audit("NOTE", "2"),
@@ -163,9 +164,10 @@ async def test_load_counts_each_source_by_discord_id() -> None:
         assert (
             two.total.cases,
             two.total.mutes,
+            two.total.warns,
             two.total.kicks,
             two.total.pardons,
-        ) == (0, 1, 1, 1)
+        ) == (0, 1, 1, 1, 1)
         assert two.total.minutes == 0
         assert two.last_seen == date(2026, 10, 1)
         assert report.person("1").last_action == day

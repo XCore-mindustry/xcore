@@ -2,7 +2,7 @@
 
 A report from the game arrives as ``cases.report.submitted``; one from Discord through the panel
 form. Both open a case on the reported player, and a second report on a player who already has
-an open one joins it. Staff ban or mute from the card, or reject with a reason code. A sanction
+an open one joins it. Staff ban, mute or warn from the card, or reject with a reason code. A sanction
 issued anywhere else while the report is open closes it as handled.
 
 What this module keeps outside the case, in ``case_report_limits``: one row per reporter for the
@@ -27,6 +27,7 @@ from xcore_protocol.generated.cases import CasesReportSubmittedV1
 from xcore_protocol.generated.moderation import (
     ModerationBanCreatedV1,
     ModerationMuteCreatedV1,
+    ModerationWarnCreatedV1,
 )
 from xcore_protocol.generated.shared import PlayerRefV1
 
@@ -36,6 +37,7 @@ from ...player_pids import is_assigned, or_none
 from ...staff_actions import InvalidDuration, perform_ban, perform_mute
 from ...utils.duration import parse_duration
 from ...utils.mindustry_colors import strip_mindustry_colors
+from ...warns import RPC_FAILURES, failure_text, perform_warn
 from ..cards import add_sanctions, base_card, case_secrets, party_text, safe_text
 from ..modals import OpenCaseModal
 from ..model import (
@@ -69,6 +71,9 @@ logger = logging.getLogger(__name__)
 REPORT_EVENT = "cases.report.submitted"
 BAN_EVENT = "moderation.ban.created"
 MUTE_EVENT = "moderation.mute.created"
+WARN_EVENT = "moderation.warn.created"
+# How a sanction issued outside the card closes the report, by its audit action.
+EXTERNAL_RESOLUTIONS = {"BAN": "banned", "MUTE": "muted", "WARN": "warned"}
 REASON_CODES = ("no_violation", "no_evidence", "already_handled", "duplicate", "abuse")
 REJECT_REASONS = tuple(
     Choice(code, "reports-reject-" + code.replace("_", "-")) for code in REASON_CODES
@@ -787,6 +792,11 @@ def outcomes(case: Case) -> list[Outcome]:
 # --- card buttons -------------------------------------------------------------------------------
 
 
+def warn_form(case: Case, locale: str) -> tuple[FormField, ...]:
+    """As ``sanction_form``, but the game servers decide how long a warn counts."""
+    return tuple(f for f in sanction_form(case, locale) if f.name != "duration")
+
+
 def sanction_form(case: Case, locale: str) -> tuple[FormField, ...]:
     pid = case.subject.player_pid if case.subject else None
     reason = " · ".join(
@@ -835,12 +845,70 @@ async def _refuse_open_report(context: ActionContext, uuid: str) -> None:
         )
 
 
-async def sanction(context: ActionContext) -> Case | None:
-    """Ban and Mute: the same form and steps, a different helper."""
+def _duration(context: ActionContext) -> timedelta:
     try:
-        duration = parse_duration(context.values["duration"])
+        return parse_duration(context.values["duration"])
     except ValueError as error:
         raise InvalidDuration(str(error)) from error
+
+
+async def _warn(
+    context: ActionContext, case: Case, player: PlayerRecord, token: str
+) -> Resolution:
+    # One warn per report and reopening: pressing again after a timeout finds the first one.
+    reopened = sum(entry["type"] == "reopened" for entry in case.events)
+    try:
+        warn = await perform_warn(
+            context.service.bot,
+            player,
+            context.values["reason"],
+            context.actor,
+            request_id=f"case-{case.number}-{reopened}",
+            case_number=case.number,
+            case_action_token=token,
+        )
+    except RPC_FAILURES as error:
+        raise ActionFailed(failure_text(context.locale, error)) from error
+    return Resolution("warned", audit_id=warn.auditId)
+
+
+async def _ban_or_mute(
+    context: ActionContext, case: Case, player: PlayerRecord, token: str
+) -> Resolution:
+    duration = _duration(context)
+    duration_ms = int(duration.total_seconds() * 1000)
+    if context.verb == "ban":
+        banned = await perform_ban(
+            context.service.bot,
+            player=player,
+            duration=duration,
+            reason=context.values["reason"],
+            actor=context.actor,
+            case_number=case.number,
+            case_action_token=token,
+        )
+        return Resolution(
+            "banned",
+            audit_id=banned.audit_id,
+            ban_id=banned.ban.ban_id,
+            duration_ms=duration_ms,
+        )
+    muted = await perform_mute(
+        context.service.bot,
+        player,
+        duration,
+        context.values["reason"],
+        context.actor,
+        case.number,
+        case_action_token=token,
+    )
+    return Resolution("muted", audit_id=muted.audit_id, duration_ms=duration_ms)
+
+
+async def sanction(context: ActionContext) -> Case | None:
+    """Ban, Mute and Warn: the same steps, a different helper."""
+    if context.verb != "warn":
+        _duration(context)
     player = await _target(context)
     if context.values.get("confirmed") != "yes":
         await context.confirm(
@@ -849,7 +917,7 @@ async def sanction(context: ActionContext) -> Case | None:
                     context.locale,
                     f"reports-confirm-{context.verb}",
                     player=party_text(_player_party(player), context.locale),
-                    duration=context.values["duration"],
+                    duration=context.values.get("duration", ""),
                 ),
                 secrets=(*case_secrets(context.case), player.uuid),
                 limit=1900,
@@ -885,33 +953,8 @@ async def sanction(context: ActionContext) -> Case | None:
         elif case.subject.player_uuid != player.uuid:
             raise ActionFailed(t(context.locale, "reports-error-other-player"))
         await service.authorize(case, context.member, context.verb)
-        duration_ms = int(duration.total_seconds() * 1000)
-        if context.verb == "ban":
-            banned = await perform_ban(
-                service.bot,
-                player=fresh,
-                duration=duration,
-                reason=context.values["reason"],
-                actor=context.actor,
-                case_number=case.number,
-                case_action_token=token,
-            )
-            return Resolution(
-                "banned",
-                audit_id=banned.audit_id,
-                ban_id=banned.ban.ban_id,
-                duration_ms=duration_ms,
-            )
-        muted = await perform_mute(
-            service.bot,
-            fresh,
-            duration,
-            context.values["reason"],
-            context.actor,
-            case.number,
-            case_action_token=token,
-        )
-        return Resolution("muted", audit_id=muted.audit_id, duration_ms=duration_ms)
+        issue = _warn if context.verb == "warn" else _ban_or_mute
+        return await issue(context, case, fresh, token)
 
     return await context.run(staff_action)
 
@@ -1005,40 +1048,54 @@ async def _handled(service, case: Case, resolution: Resolution) -> None:
 
 
 async def sanctioned(
-    service, event: ModerationBanCreatedV1 | ModerationMuteCreatedV1
+    service,
+    event: ModerationBanCreatedV1 | ModerationMuteCreatedV1 | ModerationWarnCreatedV1,
 ) -> None:
-    """A ban or mute issued in game for a player with an open report (9.1 step 12)."""
+    """A ban, mute or warn issued in game for a player with an open report (9.1 step 12)."""
     case = await service.store.by_dedup(
         CaseKind.REPORT, f"report:{event.target.playerUuid}"
     )
-    if case is None or not case.actionable:
+    if case is None or not case.actionable or _from_card(case, event):
         return
+    action, ban_id = "MUTE", None
+    if isinstance(event, ModerationBanCreatedV1):
+        action, ban_id = "BAN", event.banId
+    elif isinstance(event, ModerationWarnCreatedV1):
+        action = "WARN"
     occurred_at = _date(event.occurredAt)
     if occurred_at is None:
         # Legacy or malformed timestamps are unknown, never the processing time.
-        await reconcile(
-            service,
-            case,
-            action="BAN" if isinstance(event, ModerationBanCreatedV1) else "MUTE",
-            ban_id=event.banId if isinstance(event, ModerationBanCreatedV1) else None,
-        )
+        await reconcile(service, case, action=action, ban_id=ban_id)
         return
     if occurred_at < _since(case):
         return
-    banned = isinstance(event, ModerationBanCreatedV1)
     await _handled(
         service,
         case,
         Resolution(
-            "banned" if banned else "muted",
+            EXTERNAL_RESOLUTIONS[action],
             reason_code=EXTERNAL,
             reason_text=_plain(event.reason, 300) or None,
             by_discord_id=event.actor.actorDiscordId,
             by_name=_plain(event.actor.actorName, 64) or None,
-            ban_id=event.banId if banned else None,
+            ban_id=ban_id,
             at=occurred_at,
         ),
     )
+
+
+def _from_card(
+    case: Case,
+    event: ModerationBanCreatedV1 | ModerationMuteCreatedV1 | ModerationWarnCreatedV1,
+) -> bool:
+    """Whether the event may come from the Warn button of this card.
+
+    The warn itself names the case; the mute or ban the warn ladder adds does not, so while the
+    button is at work nothing is taken as external. If it was, the repair pass finds it.
+    """
+    if isinstance(event, ModerationWarnCreatedV1) and event.caseNumber == case.number:
+        return True
+    return (case.pending_action or {}).get("verb") == "warn"
 
 
 async def reconcile(
@@ -1046,7 +1103,7 @@ async def reconcile(
 ) -> None:
     """The same from the audit trail, which also holds sanctions issued by slash command.
 
-    The newest ban or mute of the reported player since the report was filed closes it. A
+    The newest ban, mute or warn of the reported player since the report was filed closes it. A
     record of this case's own card action is the core's: its recovery closes the case from
     it, or the case stays open for staff to inspect.
     """
@@ -1055,7 +1112,7 @@ async def reconcile(
     since = int(_since(case).timestamp() * 1000)
     query = {
         "target.uuid": case.subject.player_uuid,
-        "action": action or {"$in": ["BAN", "MUTE"]},
+        "action": action or {"$in": list(EXTERNAL_RESOLUTIONS)},
         "created_at_epoch_ms": {"$gte": since},
         "details.extra.case": {"$ne": str(case.number)},
     }
@@ -1073,20 +1130,19 @@ async def reconcile(
             return
         actor = row.get("actor", {})
         extra = row.get("details", {}).get("extra", {})
-        banned = row["action"] == "BAN"
         ban_id = extra.get("ban_id")
         await _handled(
             service,
             case,
             Resolution(
-                "banned" if banned else "muted",
+                EXTERNAL_RESOLUTIONS[row["action"]],
                 reason_code=EXTERNAL,
                 reason_text=_plain(row.get("reason"), 300) or None,
                 by_discord_id=actor.get("discord_id"),
                 by_name=_plain(actor.get("name_snapshot"), 64) or None,
                 at=at,
                 audit_id=row.get("audit_id"),
-                ban_id=int(ban_id) if banned and str(ban_id or "").isdigit() else None,
+                ban_id=int(ban_id) if str(ban_id or "").isdigit() else None,
             ),
         )
 
@@ -1111,6 +1167,13 @@ REPORT_FLOW = flow_registry.register(
                 style=discord.ButtonStyle.primary,
                 fields=sanction_form,
             ),
+            Action(
+                "warn",
+                "cases-button-warn",
+                sanction,
+                style=discord.ButtonStyle.primary,
+                fields=warn_form,
+            ),
             Action("history", "cases-button-history", history, visible=_known_subject),
             Action("alts", "cases-button-alts", alts, visible=has_subject),
             Action("refresh", "cases-button-refresh", refresh, visible=_known_subject),
@@ -1126,6 +1189,7 @@ REPORT_FLOW = flow_registry.register(
             REPORT_EVENT: submitted,
             BAN_EVENT: sanctioned,
             MUTE_EVENT: sanctioned,
+            WARN_EVENT: sanctioned,
         },
     )
 )

@@ -94,7 +94,6 @@ src/xcore_discord_bot/cases/flows/reports.py:0: error: Item "None" of "Party | N
 src/xcore_discord_bot/cases/flows/reports.py:0: error: Item "None" of "Party | None" has no attribute "player_name"  [union-attr]
 src/xcore_discord_bot/cases/flows/reports.py:0: error: Item "None" of "Party | None" has no attribute "player_uuid"  [union-attr]
 src/xcore_discord_bot/cases/flows/reports.py:0: error: Argument 2 to "_sanctions" has incompatible type "str | Any | None"; expected "str"  [arg-type]
-src/xcore_discord_bot/cases/flows/reports.py:0: error: Item "ModerationMuteCreatedV1" of "ModerationBanCreatedV1 | ModerationMuteCreatedV1" has no attribute "banId"  [union-attr]
 src/xcore_discord_bot/cases/flows/reports.py:0: error: Item "None" of "Party | None" has no attribute "player_uuid"  [union-attr]
 src/xcore_discord_bot/cases/flows/appeals.py:0: error: Argument 2 to "_same_subject" has incompatible type "BanRecord | None"; expected "BanRecord"  [arg-type]
 src/xcore_discord_bot/cases/flows/appeals.py:0: error: Item "None" of "BanRecord | None" has no attribute "ban_id"  [union-attr]

@@ -323,7 +323,7 @@ class Response:
     async def defer(self, **kwargs):
         self.events.append(("defer", kwargs))
 
-    async def send_message(self, content, **kwargs):
+    async def send_message(self, content=None, **kwargs):
         self.events.append(("message", content, kwargs))
 
     async def send_modal(self, modal):
