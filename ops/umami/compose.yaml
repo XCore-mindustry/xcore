@@ -1,0 +1,33 @@
+# Visit statistics of x-core.org. Set up by hand, see ops/README.md.
+services:
+  umami:
+    image: ghcr.io/umami-software/umami:3.5.1
+    restart: unless-stopped
+    init: true
+    mem_limit: 512m
+    ports: ['127.0.0.1:3200:3000']
+    environment:
+      DATABASE_URL: postgresql://umami:${POSTGRES_PASSWORD:?}@db:5432/umami
+      APP_SECRET: ${APP_SECRET:?}
+      TWO_FACTOR_ENCRYPTION_KEY: ${TWO_FACTOR_ENCRYPTION_KEY:?}
+      # Caddy overwrites this header; the others Umami would read first can be sent by any visitor.
+      CLIENT_IP_HEADER: x-forwarded-for
+      DISABLE_TELEMETRY: 1
+    depends_on:
+      db: {condition: service_healthy}
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    mem_limit: 256m
+    environment:
+      POSTGRES_USER: umami
+      POSTGRES_DB: umami
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+    volumes: ['db:/var/lib/postgresql/data']
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -U umami]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+volumes:
+  db:

@@ -11,3 +11,8 @@ scrape_configs:
     static_configs:
       - targets:
           - gateway:9100
+
+  - job_name: xcore-web
+    static_configs:
+      - targets:
+          - web:9102

@@ -64,6 +64,7 @@ services:
     ports: ['127.0.0.1:3100:3000']
     environment:
       WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:3100}
+      METRICS_PORT: 9102
       DISCORD_CLIENT_ID: ${DISCORD_CLIENT_ID:-}
       DISCORD_CLIENT_SECRET: ${DISCORD_CLIENT_SECRET:-}
       GAME_MONGO_URI: mongodb://mongo:27017/?replicaSet=rs0

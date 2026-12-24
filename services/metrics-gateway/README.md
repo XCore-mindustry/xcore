@@ -129,6 +129,7 @@ Provisioned assets:
 - Grafana datasource provisioning: `ops/grafana/provisioning/datasources/prometheus.yml`
 - Grafana dashboard provisioning: `ops/grafana/provisioning/dashboards/default.yml`
 - Default dashboard: `ops/grafana/dashboards/xcore-overview.json`
+- Website dashboard: `ops/grafana/dashboards/xcore-website.json` (metrics from [web](../../web/README.md#visits-and-metrics))
 - Prometheus recording/alerting rules: `ops/prometheus/xcore.rules.yml`
 
 ### Metrics contract

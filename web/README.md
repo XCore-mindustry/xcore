@@ -54,6 +54,14 @@ Login, stored sessions and statistics use Mongo and remain independent of Redis,
 
 The TypeScript account contract is generated in `../protocol/typescript` in this monorepo. Do not hand-edit generated payload types; update the canonical spec and regenerate them.
 
+## Visits and metrics
+
+Visits are counted by [Umami](https://umami.is) on the same server ([../ops/umami](../ops/umami)), without cookies. The root layout loads its script, which only reports from `x-core.org`. `src/lib/visits.ts` replaces account link codes, operation IDs and search words with `***` before a visit is sent. Caddy serves the script and its endpoint under `/u/`.
+
+The state of the site itself goes to Grafana. With `METRICS_PORT` set, the website serves Prometheus metrics on that port, on the interface named by `HOSTNAME`. It is a separate port because Caddy publishes every path of the main one. The Grafana dashboard is `../services/metrics-gateway/ops/grafana/dashboards/xcore-website.json`.
+
+- Every request is timed by route and status class, and errors thrown while rendering are counted by route (`src/lib/server/metrics.ts`). A new page or route handler needs its name in the lists there; `tests/metrics.test.ts` fails without it.
+
 ## Checks
 
 ```bash

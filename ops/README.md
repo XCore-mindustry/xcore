@@ -21,6 +21,15 @@ whose user has passwordless sudo, and keep it out of `all`:
 ops/deploy <sudo-host> grafana
 ```
 
+The scrape jobs are set on the server by hand. The website needs this
+job in `/etc/prometheus/prometheus.yml`:
+
+```yaml
+  - job_name: xcore-web
+    static_configs:
+      - targets: [127.0.0.1:9102]
+```
+
 Change the dashboards in the repository, not in the Grafana UI: the next deploy
 overwrites them.
 
@@ -70,3 +79,53 @@ systemctl --user restart xcore-metrics-gateway
 
 The same works for `xcore-metrics-gateway` and `xcore-web`. After editing an env
 file, restart the service.
+
+## Umami
+
+[Umami](https://umami.is) counts the visits of the website. It runs in Docker with its own
+PostgreSQL, on 127.0.0.1:3200, and is set up by hand as root:
+
+```sh
+mkdir -p /opt/umami && cd /opt/umami     # copy ops/umami/compose.yaml here
+(umask 077; for key in POSTGRES_PASSWORD APP_SECRET TWO_FACTOR_ENCRYPTION_KEY; do
+  echo "$key=$(openssl rand -hex 32)"; done > .env)
+docker compose up -d
+```
+
+It starts with the login `admin` / `umami`. Change the password before Caddy publishes it
+(`ssh -L 3200:127.0.0.1:3200 <host>`, then http://localhost:3200), and add the website with the
+ID that `web/src/app/[lang]/layout.tsx` sends:
+
+```sh
+token=$(curl -s localhost:3200/api/auth/login -H 'Content-Type: application/json' \
+  -d '{"username":"admin","password":"<password>"}' | jq -r .token)
+curl -s localhost:3200/api/websites -H "Authorization: Bearer $token" -H 'Content-Type: application/json' \
+  -d '{"id":"94752f95-3fc0-494a-8928-d9d01eab34ca","name":"XCore","domain":"x-core.org"}'
+```
+
+Then in `/etc/caddy/Caddyfile`:
+
+```caddyfile
+x-core.org {
+	encode zstd gzip
+	@umami path /u/script.js /u/api/send
+	handle @umami {
+		uri strip_prefix /u
+		reverse_proxy localhost:3200 {
+			header_up -Cookie
+		}
+	}
+	handle {
+		reverse_proxy localhost:3100
+	}
+}
+
+stats.x-core.org {
+	encode zstd gzip
+	reverse_proxy localhost:3200
+}
+```
+
+To update, change the version in `compose.yaml`, copy it and run `docker compose up -d`; Umami
+migrates its database when it starts, so take a dump first:
+`docker compose exec db pg_dump -U umami umami | gzip > umami-$(date +%F).sql.gz`.

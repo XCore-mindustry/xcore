@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Fira_Code, Golos_Text, Tektur } from "next/font/google";
 import localFont from "next/font/local";
+import Script from "next/script";
 import { notFound } from "next/navigation";
 import { getDictionary } from "@/i18n";
 import { hasLocale, locales } from "@/i18n/config";
@@ -35,7 +36,18 @@ export default async function RootLayout({ children, params }: LayoutProps<"/[la
 
   return (
     <html lang={lang} data-scroll-behavior="smooth" className={`${display.variable} ${body.variable} ${code.variable} ${icons.variable}`}>
-      <body>{children}</body>
+      <body>
+        {children}
+        {/* Umami; src/lib/visits.ts hides link codes before anything is sent. */}
+        <Script
+          src="/u/script.js"
+          data-website-id="94752f95-3fc0-494a-8928-d9d01eab34ca"
+          data-domains="x-core.org"
+          data-before-send="xcoreBeforeSend"
+          data-exclude-hash="true"
+          data-performance="true"
+        />
+      </body>
     </html>
   );
 }
