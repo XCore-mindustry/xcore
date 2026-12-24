@@ -18,6 +18,7 @@ import {
   previewLink,
   previewUnlink,
 } from "../src/lib/server/accounts";
+import { countMatches, filteredFeed, PLAYED, wholeFeed } from "../src/lib/server/match-feed";
 import {
   getLeaderboard,
   getLinkedProfiles,
@@ -229,7 +230,8 @@ describe.skipIf(process.env.XCORE_WEB_INTEGRATION !== "1")(
     });
 
     test("the combined feed includes rating-only matches once, with real Mongo pagination and canonical PvP filters", async () => {
-      const before = await listMatches({ pageSize: 1 });
+      // The total on a page may be up to a minute old; the count itself is exact.
+      const before = await countMatches(await getGameDb());
       const matchId = "20000000-0000-4000-8000-000000000003";
       const ratings = (await getGameDb()).collection("rating_matches");
       await ratings.insertOne({
@@ -248,7 +250,7 @@ describe.skipIf(process.env.XCORE_WEB_INTEGRATION !== "1")(
           listMatches({ ladder: "minipvp" }),
           getMatchDetail(matchId, "minipvp"),
         ]);
-        expect(all.total).toBe(before.total + 1);
+        expect(await countMatches(await getGameDb())).toBe(before + 1);
         expect(all.items.map(row => row.matchId)).toEqual([matchId]);
         expect(personal.items[0]?.matchId).toBe(matchId);
         expect(personal.items[0]?.playerOutcome?.ratingDelta).toBe(9);
@@ -262,11 +264,58 @@ describe.skipIf(process.env.XCORE_WEB_INTEGRATION !== "1")(
       }
     });
 
+    test("the feed read from the newest start is the feed read from the whole history", async () => {
+      const db = (await getGameDb()).client.db(`${process.env.MONGO_DB_NAME}_feed`);
+      await db.dropDatabase();
+      let seed = 7;
+      const random = (below: number) => (seed = (seed * 48_271) % 2_147_483_647) % below;
+      const start = Date.UTC(2026, 0, 1);
+      const games = [], ratings = [];
+      for (let i = 0; i < 400; i++) {
+        const match_id = `match-${String(random(1_000_000)).padStart(6, "0")}-${i}`;
+        // Few distinct times, so many matches tie and a page often ends inside a tie.
+        const time = start + random(60) * 60_000;
+        const kind = random(10);
+        if (kind !== 0) games.push({
+          ...(random(12) ? { match_id } : {}),
+          ...(random(8) ? { started_at: [time, time, time, time, 0, null, "unknown"][random(7)] } : {}),
+          ...(random(6) ? { created_at: time + 1_000 } : {}),
+          ended_at: time + 2_000,
+          player_stats: random(9) ? [{ uuid: "a" }] : [],
+        });
+        for (const ladder of kind < 3 ? ["minipvp"] : kind === 3 ? ["minipvp", "hexed"] : []) ratings.push({
+          ladder, match_id, ...(random(8) ? { started_at: new Date(time + random(3) * 60_000) } : {}), ended_at: new Date(time),
+        });
+      }
+      try {
+        await db.collection("games_v2").insertMany(games);
+        await db.collection("rating_matches").insertMany(ratings);
+        for (const step of ["no index", "indexed", "plain games"]) {
+          if (step === "indexed") for (const name of ["games_v2", "rating_matches"]) await db.collection(name).createIndex({ started_at: -1 });
+          // Rated matches and games without a start fill a page and would hide a game wrongly left out.
+          if (step === "plain games") {
+            await db.collection("rating_matches").deleteMany({});
+            await db.collection("games_v2").deleteMany({ started_at: { $not: { $gt: 0 } } });
+          }
+          expect((await filteredFeed(db, PLAYED, {}, 0, 1)).total).toBe(await countMatches(db));
+          for (const size of [1, 7, 25]) {
+            const pages = Math.ceil((await countMatches(db)) / size);
+            for (let page = 0; page <= pages; page += size === 1 ? 13 : 1) {
+              expect((await wholeFeed(db, page * size, size)).matchIds)
+                .toEqual((await filteredFeed(db, PLAYED, {}, page * size, size)).matchIds);
+            }
+          }
+        }
+      } finally {
+        await db.dropDatabase();
+      }
+    });
+
     test("special PIDs link like any other and empty games stay out of the feed", async () => {
       const db = await getGameDb();
       const uuid = "fixture-private-special-pid";
       const emptyId = "20000000-0000-4000-8000-000000000004";
-      const before = await listMatches({ pageSize: 1 });
+      const before = await countMatches(db);
       await db.collection("players").insertOne({ uuid, pid: -1488, nickname: "QA Special", total_play_time: 999_999 });
       await db.collection("games_v2").insertOne({
         match_id: emptyId, stats_category: "EVENT", counted_in_stats: true,
@@ -282,7 +331,7 @@ describe.skipIf(process.env.XCORE_WEB_INTEGRATION !== "1")(
         expect(top.items[0]?.pid).toBe(-1488);
         expect(profile?.nickname).toBe("QA Special");
         expect(found.items.map((row) => row.pid)).toEqual([-1488]);
-        expect(all.total).toBe(before.total);
+        expect(await countMatches(db)).toBe(before);
         expect(all.items[0]?.matchId).not.toBe(emptyId);
       } finally {
         await db.collection("players").deleteOne({ uuid });

@@ -673,6 +673,33 @@ describe("XCore Stats Service - Safe Public DTO Privacy and Queries", () => {
       expect(resMin.pageSize).toBe(25);
     });
 
+    it("counts matches only when the page does not already tell the total", async () => {
+      let counts = 0;
+      const players = createMockCollection(
+        Array.from({ length: 5 }, (_, i) => ({ pid: i + 1, nickname: `Fox ${i}`, total_play_time: i })),
+      );
+      const countDocuments = players.countDocuments;
+      players.countDocuments = (filter) => {
+        counts++;
+        return countDocuments(filter);
+      };
+      const foxes = { collection: () => players } as unknown as Db;
+
+      // [query, page, page size, items on the page, total, counts needed]
+      for (const [query, page, size, items, total, needed] of [
+        ["Fox", 1, 25, 5, 5, 0],
+        ["Fox", 3, 2, 1, 5, 0],
+        ["Wolf", 1, 25, 0, 0, 0],
+        ["Fox", 1, 2, 2, 5, 1],
+        ["Fox", 1, 5, 5, 5, 1],
+        ["Fox", 9, 2, 0, 5, 1],
+      ] as const) {
+        counts = 0;
+        const res = await searchPlayers(query, page, size, foxes);
+        expect([res.items.length, res.total, res.totalPages, counts]).toEqual([items, total, Math.ceil(total / size), needed]);
+      }
+    });
+
     it("returns empty result on blank query", async () => {
       const res = await searchPlayers("   ", 1, 25, db);
       expect(res.items).toBeEmpty();

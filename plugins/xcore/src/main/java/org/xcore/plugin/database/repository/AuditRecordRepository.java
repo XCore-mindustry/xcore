@@ -55,6 +55,8 @@ public class AuditRecordRepository extends DataRepository<AuditRecord> {
                 .append("audit_id", -1));
         collection.createIndex(new Document("origin.request_id", 1));
         collection.createIndex(new Document("details.extra.ban_id", 1), new IndexOptions().sparse(true));
+        // The other indexes only end with audit_id, so opening one record by id could not use them.
+        collection.createIndex(new Document("audit_id", 1));
         collection.createIndex(new Document("related_audit_id", 1));
         collection.createIndex(new Document("supersedes_audit_id", 1));
         collection.createIndex(new Document("integrity.dedupe_key", 1));

@@ -50,6 +50,12 @@ public class MongoMatchStore implements MatchStore {
                     .append("ended_at", -1).append("_id", -1));
             collection.createIndex(new Document("ladder", 1).append("ended_at", -1),
                     new IndexOptions().name("ladder_ended_at"));
+            // The website opens a match by its id and lists a player's matches without naming a ladder,
+            // and an account merge rewrites them in every ladder: the indexes above start with the ladder.
+            collection.createIndex(new Document("match_id", 1));
+            collection.createIndex(new Document("participants.uuid", 1));
+            // The website lists all matches from the newest start, next to the games of games_v2.
+            collection.createIndex(new Document("started_at", -1));
         }
     }
 

@@ -1,0 +1,109 @@
+import "server-only";
+import type { Db, Document, MongoClient } from "mongodb";
+
+const PAGE_TIMEOUT_MS = 2_000;
+const COUNT_TIMEOUT_MS = 10_000;
+/** How old the total of the whole feed may get before a visit counts it again. */
+const TOTAL_FRESH_MS = 60_000;
+
+/** A server with nobody online can still cycle through games; those are not matches anyone played. */
+export const PLAYED = { "player_stats.0": { $exists: true } };
+
+const MATCH_ID = { $ifNull: ["$match_id", { $toString: "$_id" }] };
+const SORT_TIME = { $convert: {
+  input: { $ifNull: ["$started_at", { $ifNull: ["$created_at", "$ended_at"] }] },
+  to: "date", onError: null, onNull: null,
+} };
+
+type FeedPage = { matchIds: string[]; total: number };
+
+/** The games and the rated matches in one stream; the same match may be in both. A null filter leaves its side out. */
+function bothSides(games: Document | null, ratings: Document | null, fields: Document): Document[] {
+  const project = { $project: { _id: 0, ...fields } };
+  const stages: Document[] = [{ $match: games ?? { _id: { $exists: false } } }, project];
+  if (ratings) stages.push({ $unionWith: { coll: "rating_matches", pipeline: [{ $match: ratings }, project] } });
+  return stages;
+}
+
+function newestFirst(games: Document | null, ratings: Document | null): Document[] {
+  return [
+    ...bothSides(games, ratings, { matchId: MATCH_ID, sortTime: SORT_TIME }),
+    { $group: { _id: "$matchId", sortTime: { $max: "$sortTime" } } },
+    { $sort: { sortTime: -1, _id: 1 } },
+  ];
+}
+
+/** A page of the matches the filters keep. Reads every one of them, so it suits one player's matches, not all. */
+export async function filteredFeed(
+  db: Db, games: Document | null, ratings: Document | null, skip: number, size: number,
+): Promise<FeedPage> {
+  const [selected] = await db.collection("games_v2").aggregate<{
+    items: { _id: string }[]; total: { value: number }[];
+  }>([
+    ...newestFirst(games, ratings),
+    { $facet: { items: [{ $skip: skip }, { $limit: size }], total: [{ $count: "value" }] } },
+  ], { allowDiskUse: true, timeoutMS: PAGE_TIMEOUT_MS }).toArray();
+  return { matchIds: selected?.items.map((row) => row._id) ?? [], total: selected?.total[0]?.value ?? 0 };
+}
+
+/**
+ * A page of all matches. The matches are always read live; the total may be up to a minute old.
+ *
+ * Each game is another match, so when `skip + size` games started at or after some time, no match that
+ * started before it can be on the page. Rows known to be older are left out before the grouping. `$not $lt`
+ * keeps a row without a usable start, which sorts by another field.
+ */
+export async function wholeFeed(db: Db, skip: number, size: number): Promise<FeedPage> {
+  const games = db.collection("games_v2");
+  const readPage = async () => {
+    const [last] = await games
+      .find({ ...PLAYED, started_at: { $gt: 0 } }, { projection: { _id: 0, started_at: 1 }, timeoutMS: PAGE_TIMEOUT_MS })
+      .sort({ started_at: -1 }).skip(skip + size - 1).limit(1).toArray();
+    const since = (time: unknown) => (last ? { started_at: { $not: { $lt: time } } } : {});
+    const rows = await games.aggregate<{ _id: string }>([
+      ...newestFirst({ ...PLAYED, ...since(last?.started_at) }, since(new Date(last?.started_at))),
+      { $skip: skip }, { $limit: size },
+    ], { allowDiskUse: true, timeoutMS: PAGE_TIMEOUT_MS }).toArray();
+    return rows.map((row) => row._id);
+  };
+  const [matchIds, counted] = await Promise.all([readPage(), recentTotal(db)]);
+  // Matches on the page may be newer than the count.
+  return { matchIds, total: matchIds.length ? Math.max(counted, skip + matchIds.length) : counted };
+}
+
+export async function countMatches(db: Db): Promise<number> {
+  const [counted] = await db.collection("games_v2").aggregate<{ value: number }>([
+    ...bothSides(PLAYED, {}, { matchId: MATCH_ID }),
+    { $group: { _id: "$matchId" } },
+    { $count: "value" },
+  ], { allowDiskUse: true, timeoutMS: COUNT_TIMEOUT_MS }).toArray();
+  return counted?.value ?? 0;
+}
+
+type Total = { value?: number; readAt: number; pending?: Promise<number> };
+/** By client and database name: the driver makes a new `Db` for every call. */
+const totals = new WeakMap<MongoClient, Map<string, Total>>();
+
+function totalOf(db: Db): Total {
+  const byName = totals.get(db.client) ?? new Map<string, Total>();
+  totals.set(db.client, byName);
+  const total = byName.get(db.databaseName) ?? { readAt: 0 };
+  byName.set(db.databaseName, total);
+  return total;
+}
+
+/** Only the first visit waits for the count. Later ones get the last total while one query refreshes it. */
+async function recentTotal(db: Db): Promise<number> {
+  const total = totalOf(db);
+  if (!total.pending && (total.value === undefined || Date.now() - total.readAt >= TOTAL_FRESH_MS)) {
+    total.pending = countMatches(db)
+      .then((value) => {
+        total.readAt = Date.now();
+        return (total.value = value);
+      })
+      .finally(() => (total.pending = undefined));
+    // A failed refresh keeps the last total and the next visit tries again; a visit that has none awaits the same promise and sees the error.
+    total.pending.catch(() => {});
+  }
+  return total.value ?? total.pending!;
+}

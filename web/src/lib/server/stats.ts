@@ -2,6 +2,7 @@ import "server-only";
 import { overviewFromTotals, readTotals } from "./player-totals";
 import { ObjectId, type Db, type Document } from "mongodb";
 import { getGameDb } from "./db";
+import { filteredFeed, PLAYED, wholeFeed } from "./match-feed";
 import type {
   LeaderboardCategory,
   LeaderboardEntry,
@@ -175,15 +176,21 @@ export async function searchPlayers(
     _id: 0,
   };
 
-  const total = await playersCol.countDocuments(filter, { timeoutMS: PUBLIC_QUERY_TIMEOUT_MS });
-  const totalPages = Math.ceil(total / clampedSize);
-
+  const skipped = (clampedPage - 1) * clampedSize;
   const docs = await playersCol
     .find(filter, { projection, timeoutMS: PUBLIC_QUERY_TIMEOUT_MS })
     .sort({ total_play_time: -1, pid: 1 })
-    .skip((clampedPage - 1) * clampedSize)
+    .skip(skipped)
     .limit(clampedSize)
     .toArray();
+
+  // A page that is not full ends the results, so it already tells the total. An empty later page may
+  // lie past the end and does not. Counting repeats the regex scan over every player.
+  const endsResults = docs.length < clampedSize && (docs.length > 0 || skipped === 0);
+  const total = endsResults
+    ? skipped + docs.length
+    : await playersCol.countDocuments(filter, { timeoutMS: PUBLIC_QUERY_TIMEOUT_MS });
+  const totalPages = Math.ceil(total / clampedSize);
 
   const items: PlayerSearchResult[] = docs.map((doc) => ({
     pid: safeInt(doc.pid),
@@ -374,12 +381,13 @@ export async function getPlayerProfile(pid: number, db?: Db): Promise<PlayerProf
     const discoveredLadders = await seasonsCol.distinct("ladder");
     const activeLadders = Array.from(new Set([...discoveredLadders, "pvp", "minipvp", "hexed"])).filter(Boolean);
 
-    for (const ladder of activeLadders) {
+    // Ladders are independent; the results keep the order of activeLadders.
+    const standings = await Promise.all(activeLadders.map(async (ladder) => {
       // Find current active season or latest season (properly awaited fallback)
       const activeSeason = await seasonsCol.findOne({ ladder, status: "ACTIVE" }, { sort: { number: -1 } });
       const season = activeSeason ?? (await seasonsCol.findOne({ ladder }, { sort: { number: -1 } }));
 
-      if (!season) continue;
+      if (!season) return null;
 
       const seasonNumber = safeInt(season.number, 1);
       const standing = await standingsCol.findOne({
@@ -388,27 +396,25 @@ export async function getPlayerProfile(pid: number, db?: Db): Promise<PlayerProf
         player_uuid: playerUuid,
       });
 
-      if (!standing) continue;
+      if (!standing) return null;
 
       const rating = safeInt(standing.rating);
       const peakRating = Math.max(rating, safeInt(standing.peak_rating));
 
       // Tie-breaking rank calculation: rating DESC, player_uuid ASC
-      const ahead = await standingsCol.countDocuments({
-        ladder,
-        season: seasonNumber,
-        $or: [
-          { rating: { $gt: rating } },
-          { rating, player_uuid: { $lt: playerUuid } },
-        ],
-      });
+      const [ahead, participants] = await Promise.all([
+        standingsCol.countDocuments({
+          ladder,
+          season: seasonNumber,
+          $or: [
+            { rating: { $gt: rating } },
+            { rating, player_uuid: { $lt: playerUuid } },
+          ],
+        }),
+        standingsCol.countDocuments({ ladder, season: seasonNumber }),
+      ]);
 
-      const participants = await standingsCol.countDocuments({
-        ladder,
-        season: seasonNumber,
-      });
-
-      ladderStandings.push({
+      return {
         ladder,
         seasonNumber,
         seasonName: String(season.name ?? `Season ${seasonNumber}`),
@@ -419,8 +425,9 @@ export async function getPlayerProfile(pid: number, db?: Db): Promise<PlayerProf
         top3: standing.stats?.top3 == null ? null : safeInt(standing.stats.top3),
         rank: ahead + 1,
         participants,
-      });
-    }
+      };
+    }));
+    ladderStandings.push(...standings.filter((standing) => standing !== null));
   }
 
   const badges = Array.isArray(playerDoc.unlocked_badges)
@@ -659,15 +666,16 @@ export async function listMatches(
       ratingQuery["participants.uuid"] = targetUuid;
     }
 
-    const total = await ratingCol.countDocuments(ratingQuery);
+    const [total, ratingDocs] = await Promise.all([
+      ratingCol.countDocuments(ratingQuery),
+      ratingCol
+        .find(ratingQuery)
+        .sort({ ended_at: -1, _id: -1 })
+        .skip((clampedPage - 1) * clampedSize)
+        .limit(clampedSize)
+        .toArray(),
+    ]);
     const totalPages = Math.ceil(total / clampedSize);
-
-    const ratingDocs = await ratingCol
-      .find(ratingQuery)
-      .sort({ ended_at: -1, _id: -1 })
-      .skip((clampedPage - 1) * clampedSize)
-      .limit(clampedSize)
-      .toArray();
 
     const matchIds = ratingDocs.map((r) => String(r.match_id ?? r.matchId ?? "")).filter(Boolean);
     const gameDocs =
@@ -778,9 +786,7 @@ export async function listMatches(
     };
   }
 
-  // Deduplicate the full history before pagination; time out rather than return partial results.
-  // A server with nobody online can still cycle through games; those are not matches anyone played.
-  const gameQuery: Record<string, unknown> = { "player_stats.0": { $exists: true } };
+  const gameQuery: Record<string, unknown> = { ...PLAYED };
   if (targetUuid) {
     gameQuery["player_stats.uuid"] = targetUuid;
   }
@@ -792,35 +798,18 @@ export async function listMatches(
   if (filters.season) ratingQuery.season = filters.season;
   const categoryLadder = filters.category === "PVP" ? "minipvp" : filters.category === "HEXED" ? "hexed" : null;
   if (categoryLadder) ratingQuery.ladder = categoryLadder;
-  const indexProjection = {
-    _id: 0,
-    matchId: { $ifNull: ["$match_id", { $toString: "$_id" }] },
-    sortTime: { $convert: {
-      input: { $ifNull: ["$started_at", { $ifNull: ["$created_at", "$ended_at"] }] },
-      to: "date", onError: null, onNull: null,
-    } },
-  };
-  const pipeline: Document[] = [
-    { $match: filters.season ? { _id: { $exists: false } } : gameQuery },
-    { $project: indexProjection },
-  ];
-  if (!filters.category || categoryLadder) pipeline.push({ $unionWith: {
-    coll: "rating_matches", pipeline: [{ $match: ratingQuery }, { $project: indexProjection }],
-  } });
-  pipeline.push(
-    { $group: { _id: "$matchId", sortTime: { $max: "$sortTime" } } },
-    { $sort: { sortTime: -1, _id: 1 } },
-    { $facet: {
-      items: [{ $skip: (clampedPage - 1) * clampedSize }, { $limit: clampedSize }],
-      total: [{ $count: "value" }],
-    } },
-  );
-  const [selected] = await gamesCol.aggregate<{
-    items: { _id: string }[]; total: { value: number }[];
-  }>(pipeline, { allowDiskUse: true, timeoutMS: PUBLIC_QUERY_TIMEOUT_MS }).toArray();
-  const total = selected?.total[0]?.value ?? 0;
+
+  const skipped = (clampedPage - 1) * clampedSize;
+  const { matchIds, total } = targetUuid || filters.category || filters.season
+    ? await filteredFeed(
+        database,
+        filters.season ? null : gameQuery,
+        !filters.category || categoryLadder ? ratingQuery : null,
+        skipped,
+        clampedSize,
+      )
+    : await wholeFeed(database, skipped, clampedSize);
   const totalPages = Math.ceil(total / clampedSize);
-  const matchIds = selected?.items.map(row => row._id) ?? [];
   const storedGames = matchIds.length ? await gamesCol.find({ $or: [
     { match_id: { $in: matchIds } },
     { _id: { $in: matchIds.filter(isObjectIdHex).map(id => new ObjectId(id)) } },
