@@ -21,8 +21,10 @@ import java.util.concurrent.CompletableFuture;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -57,7 +59,8 @@ class ChatTranslationServiceTest {
     private ChatTranslationService service() {
         config.translation.normalize();
         return new ChatTranslationService(config, pipeline, redisCache, new TranslationMemoryCache(config, System::nanoTime),
-                new TranslationPrefilter(config), new TranslationAdmission(config, System::nanoTime), mock(TranslationMetricsService.class));
+                new TranslationPrefilter(config), new TranslationAdmission(config, System::nanoTime),
+                new AuthorLanguages(), mock(TranslationMetricsService.class));
     }
 
     /** Translates every target to {@code [target] text}. */
@@ -240,5 +243,63 @@ class ChatTranslationServiceTest {
         assertThat(ChatTranslationService.sameLanguage("zh-CN", "zh")).isTrue();
         assertThat(ChatTranslationService.sameLanguage("uk_UA", "UK")).isTrue();
         assertThat(ChatTranslationService.sameLanguage("en", "ru")).isFalse();
+    }
+
+    @Test
+    @DisplayName("a language is done when its own answer is in, not when the slowest one is")
+    void translate_completesEachTargetOnItsOwnAnswer() {
+        answerImmediately = false;
+        ChatTranslationService service = service();
+
+        var results = service.translate("a", "hello there", List.of("ru", "de"));
+        TranslationProvider.Request request = requests.getFirst();
+        request.onTranslated().accept(new TranslationOutcome("en", Map.of("ru", "привет"), Map.of()));
+
+        assertThat(result(results, "ru")).isEqualTo(new ChatTranslation.Translated("привет"));
+        assertThat(results.get("de")).isNotDone();
+
+        pending.getFirst().complete(outcome(request, "en"));
+        assertThat(result(results, "de")).isEqualTo(new ChatTranslation.Translated("[de] hello there"));
+        assertThat(requests).hasSize(1);
+        verify(redisCache, times(1)).putAsync(anyString(), eq("ru"), anyString(), anyString(), anyString(), anyString());
+        verify(redisCache, times(1)).putAsync(anyString(), eq("de"), anyString(), anyString(), anyString(), anyString());
+        assertThat(service.inFlightCount()).isZero();
+    }
+
+    @Test
+    @DisplayName("the answer to an author's line tells the language of the next one")
+    void isLikelyIn_learnsFromAnswers() {
+        givenAnswer("ru", "привет всем");
+        ChatTranslationService service = service();
+
+        assertThat(service.isLikelyIn("a", "en", "ещё строка", "ru")).isFalse();
+        service.translate("a", "привет всем", List.of("ru"));
+
+        assertThat(service.isLikelyIn("a", "en", "[red]ещё строка", "ru")).isTrue();
+        assertThat(service.isLikelyIn("a", "en", "another line", "ru")).isFalse();
+        assertThat(service.isLikelyIn("a", "en", "ещё строка", "uk")).isFalse();
+        assertThat(service.isLikelyIn("b", "en", "ещё строка", "ru")).isFalse();
+
+        givenAnswer("uk", "доброе утро");
+        service.translate("a", "доброго ранку", List.of("ru"));
+        assertThat(service.isLikelyIn("a", "en", "ещё строка", "ru")).isFalse();
+    }
+
+    @Test
+    @DisplayName("text that is the same in every language, and an answer without a language, teach nothing")
+    void isLikelyIn_ignoresAnswersWithoutEvidence() {
+        ChatTranslationService service = service();
+
+        givenAnswer("pl", "Rosco");
+        service.translate("a", "Rosco", List.of("ru"));
+        givenAnswer(null, "Bob here");
+        service.translate("a", "Bob here", List.of("ru"));
+
+        assertThat(service.isLikelyIn("a", "en", "build a wall", "ru")).isFalse();
+    }
+
+    private void givenAnswer(String detected, String russian) {
+        when(pipeline.translate(any(TranslationProvider.Request.class))).thenReturn(CompletableFuture.completedFuture(
+                new TranslationOutcome(detected, Map.of("ru", russian), Map.of())));
     }
 }

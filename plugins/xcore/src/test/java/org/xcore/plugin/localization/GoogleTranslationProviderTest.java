@@ -14,10 +14,14 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -96,6 +100,40 @@ class GoogleTranslationProviderTest {
             for (String target : targets) {
                 assertThat(outcome.translations()).containsEntry(target, target + ":message " + i);
             }
+        }
+    }
+
+    @Test
+    @DisplayName("each translated target is reported without waiting for the others, and in one call each")
+    void translate_reportsEachTargetWhenItIsIn() throws Exception {
+        CountDownLatch slow = new CountDownLatch(1);
+        AtomicInteger calls = new AtomicInteger();
+        GoogleTranslationProvider provider = provider(form -> {
+            calls.incrementAndGet();
+            if ("de".equals(form.get("tl"))) {
+                awaitQuietly(slow);
+            }
+            return "fr".equals(form.get("tl")) ? null : "[[\"" + form.get("tl") + "\",\"en\"]]";
+        });
+
+        BlockingQueue<TranslationOutcome> reported = new LinkedBlockingQueue<>();
+        CompletableFuture<TranslationOutcome> all = provider.translate(new TranslationProvider.Request(
+                "hello", "auto", List.of("de", "ru", "fr"), reported::add)).toCompletableFuture();
+
+        assertThat(reported.poll(5, TimeUnit.SECONDS).translations()).containsOnlyKeys("ru");
+        assertThat(all).isNotDone();
+
+        slow.countDown();
+        assertThat(all.get(5, TimeUnit.SECONDS).translations()).containsOnlyKeys("ru", "de");
+        assertThat(reported).singleElement().satisfies(last -> assertThat(last.translations()).containsOnlyKeys("de"));
+        assertThat(calls).hasValue(3);
+    }
+
+    private static void awaitQuietly(CountDownLatch latch) {
+        try {
+            latch.await(10, TimeUnit.SECONDS);
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
         }
     }
 

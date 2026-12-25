@@ -109,6 +109,8 @@ public class TranslationStatsController implements CloudServerController {
                 longValue(totals, "delivery_deadline_missed_total"),
                 longValue(totals, "late_translation_sent_total"),
                 longValue(totals, "late_translation_dropped_total"));
+        Log.info("  own_language_sent_total=@ own_language_wrong_total=@",
+                longValue(totals, "own_language_sent_total"), longValue(totals, "own_language_wrong_total"));
 
         Log.info(" Providers:");
     }

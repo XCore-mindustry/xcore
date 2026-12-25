@@ -41,6 +41,10 @@ import java.util.function.Predicate;
  *   <li>{@code wait}: the translated line, or the original after {@code late_translation_millis}.</li>
  * </ul>
  *
+ * <p>In {@code deadline} mode a line that is probably in the group's own language already does
+ * not wait: the original goes out in its turn, and if the guess was wrong the translation comes
+ * as a follow-up line.
+ *
  * <p>Each language group is a lane: lines leave it in the order the messages were sent, so a
  * cached reply cannot overtake the message it answers. A line waits for earlier ones at most
  * until its own deadline. A failed translation always delivers the original.
@@ -152,7 +156,6 @@ public class ChatDeliveryService {
         Map<String, CompletableFuture<ChatTranslation>> futures =
                 translations.translate(line.authorKey(), line.text(), byLanguage.keySet());
         long now = nanoTime.getAsLong();
-        long deadlineMillis = deadlineMillis();
         for (var entry : byLanguage.entrySet()) {
             String language = entry.getKey();
             CompletableFuture<ChatTranslation> translation = futures.get(language);
@@ -162,8 +165,10 @@ public class ChatDeliveryService {
                 continue;
             }
 
+            boolean ownLanguage = isLikelyIn(line, language);
+            long deadlineMillis = ownLanguage ? 0L : deadlineMillis();
             lane.addLast(new PendingLine(line, entry.getValue(), translation, now,
-                    now + TimeUnit.MILLISECONDS.toNanos(deadlineMillis)));
+                    now + TimeUnit.MILLISECONDS.toNanos(deadlineMillis), ownLanguage));
             translation.whenComplete((ignored, error) -> async.main(() -> drain(language)));
             if (deadlineMillis > 0) {
                 scheduledTasks.after(deadlineMillis / 1000f, () -> drain(language));
@@ -171,6 +176,12 @@ public class ChatDeliveryService {
                 drain(language);
             }
         }
+    }
+
+    private boolean isLikelyIn(ChatLine line, String language) {
+        return TranslationDeliveryConfig.MODE_DEADLINE.equals(config.translation.delivery.mode)
+                && translations.isLikelyIn(line.authorKey(), line.author() == null ? null : line.author().locale,
+                line.text(), language);
     }
 
     private void drain(String language) {
@@ -187,7 +198,7 @@ public class ChatDeliveryService {
                 sendResolved(head.line, head.recipients, head.translation.join());
             } else if (now - head.deadlineAt >= 0) {
                 lane.pollFirst();
-                metrics.incrementGlobal("delivery_deadline_missed_total");
+                metrics.incrementGlobal(head.ownLanguage ? "own_language_sent_total" : "delivery_deadline_missed_total");
                 head.recipients.forEach(recipient -> sendOriginal(head.line, recipient));
                 followUpLate(head);
             } else {
@@ -216,7 +227,7 @@ public class ChatDeliveryService {
                 return;
             }
 
-            metrics.incrementGlobal("late_translation_sent_total");
+            metrics.incrementGlobal(pending.ownLanguage ? "own_language_wrong_total" : "late_translation_sent_total");
             String followUp = "[lightgray]» " + escape(pending.line.authorName()) + ": " + escape(translated);
             for (Recipient recipient : pending.recipients) {
                 if (Async.isPlayerOnline(recipient.session.player)) {
@@ -292,6 +303,7 @@ public class ChatDeliveryService {
                                List<Recipient> recipients,
                                CompletableFuture<ChatTranslation> translation,
                                long createdAt,
-                               long deadlineAt) {
+                               long deadlineAt,
+                               boolean ownLanguage) {
     }
 }
