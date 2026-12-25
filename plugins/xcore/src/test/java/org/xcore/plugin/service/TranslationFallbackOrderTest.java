@@ -256,7 +256,8 @@ class TranslationFallbackOrderTest {
     }
 
     private static Map<String, String> translate(TranslationFallbackService service, String... targets) {
-        return service.translate(request(targets)).toCompletableFuture().join().translations();
+        return service.translate(request(targets)).toCompletableFuture()
+                .orTimeout(5, TimeUnit.SECONDS).join().translations();
     }
 
     private static TranslationProvider.Request request(String... targets) {
