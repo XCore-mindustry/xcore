@@ -4,6 +4,9 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Changed
+- The map list that Discord asks a server for (`/maps`, map removal, map name suggestions) reads the installed maps' records together, in a few queries. It asked one to four queries per map, one after another, so a server with many maps could answer after the bot had given up.
+
 ## [5.19.0] - 2026-12-24
 
 ### Added

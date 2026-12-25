@@ -209,7 +209,9 @@ public class MapDataRepository extends DataRepository<MapData> {
         if (maps.isEmpty()) return List.of();
         var index = new MapRecordIndex(database.getCollection("maps")
                 .find(regex("game_mode", "^" + Pattern.quote(gameMode) + "$", "i"))
-                .projection(Projections.include("name", "author", "file_name", "game_mode")), gameMode);
+                .projection(Projections.include("name", "author", "file_name", "game_mode"))
+                // The default first batch of 101 records would cost another round trip.
+                .batchSize(10_000), gameMode);
         List<Object> ids = new ArrayList<>(maps.size());
         for (InstalledMap map : maps) ids.add(index.find(map, this::customMapInstalled));
 
@@ -217,7 +219,8 @@ public class MapDataRepository extends DataRepository<MapData> {
         var records = new HashMap<Object, MapData>();
         if (!wanted.isEmpty()) {
             var codec = collection.getCodecRegistry().get(MapData.class);
-            for (var raw : collection.withDocumentClass(RawBsonDocument.class).find(in("_id", wanted))) {
+            for (var raw : collection.withDocumentClass(RawBsonDocument.class)
+                    .find(in("_id", wanted)).batchSize(wanted.size() + 1)) {
                 try {
                     MapData record = raw.decode(codec);
                     records.put(record.id, record);

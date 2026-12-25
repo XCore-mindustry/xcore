@@ -38,7 +38,7 @@ class MapDataInstalledLookupIntegrationTest {
     @Container
     private static final GenericContainer<?> MONGO = new GenericContainer<>("mongo:7.0").withExposedPorts(27017);
 
-    private static final AtomicInteger finds = new AtomicInteger();
+    private static final AtomicInteger reads = new AtomicInteger();
     private static MongoClient client;
     private MongoDatabase database;
     private MapDataRepository maps;
@@ -53,7 +53,7 @@ class MapDataInstalledLookupIntegrationTest {
                 .addCommandListener(new CommandListener() {
                     @Override
                     public void commandStarted(CommandStartedEvent event) {
-                        if (event.getCommandName().equals("find")) finds.incrementAndGet();
+                        if (List.of("find", "getMore").contains(event.getCommandName())) reads.incrementAndGet();
                     }
                 }).build());
     }
@@ -75,7 +75,7 @@ class MapDataInstalledLookupIntegrationTest {
 
     @Test
     void readsTwiceHoweverManyMapsAreInstalled() {
-        for (int installed : new int[]{1, 10, 200}) {
+        for (int installed : new int[]{1, 10, 500}) {
             // Half of the files have no record, which cost the most queries one by one.
             database.getCollection("maps").drop();
             database.getCollection("maps").insertMany(IntStream.rangeClosed(0, installed / 2)
@@ -83,10 +83,10 @@ class MapDataInstalledLookupIntegrationTest {
             var wanted = IntStream.range(0, installed)
                     .mapToObj(i -> new InstalledMap("map-" + i + ".msav", "Map " + i, "somebody")).toList();
 
-            finds.set(0);
+            reads.set(0);
             var found = maps.findInstalled(wanted, "pvp");
 
-            assertThat(finds.get()).as("finds for %s maps", installed).isEqualTo(2);
+            assertThat(reads.get()).as("reads for %s maps", installed).isEqualTo(2);
             assertThat(found).hasSize(installed);
             assertThat(found.getFirst().fileName).isEqualTo("map-0.msav");
         }
