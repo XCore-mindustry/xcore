@@ -16,12 +16,15 @@ from collections.abc import AsyncIterator
 from typing import Any
 
 import discord
+from aiohttp import ClientError
 
 from .access import check_access
 from .model import AccessDenied, Case, CaseKind
 
 logger = logging.getLogger(__name__)
 LIST_PAGE = 100
+# Discord does not answer at all: asking for each thread would fail as well.
+OUTAGE = (discord.DiscordServerError, ClientError, OSError)
 
 
 class _Assignees:
@@ -117,8 +120,10 @@ async def _threads(service, wanted: set[int]) -> AsyncIterator[tuple[int, Any]]:
             try:
                 parent = await service.threads.channel(parent_id)
                 found = await _list_archived(parent, missing)
-            except (discord.Forbidden, discord.NotFound):
-                continue  # ask for each thread instead
+            except OUTAGE:
+                raise
+            except Exception:  # noqa: BLE001 -- no right to list, or not a text channel
+                continue  # ask for each thread instead: the check must not end with the list
             for thread in found:
                 missing.discard(thread.id)
                 yield thread.id, thread

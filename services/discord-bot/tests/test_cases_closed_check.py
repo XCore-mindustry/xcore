@@ -364,31 +364,44 @@ async def test_other_archives_of_the_channel_do_not_make_one_case_expensive():
     assert requests.fetched == [private(bot, case).id]
 
 
-async def test_without_the_right_to_list_each_thread_is_asked_for():
+@pytest.mark.parametrize(
+    "error",
+    [
+        http_error(discord.Forbidden, 403),
+        http_error(discord.HTTPException, 400),
+        TypeError("a forum has no private archives"),
+    ],
+)
+async def test_without_a_usable_list_each_thread_is_asked_for(error):
     service, db, bot, case = await closed_report()
     await many(service, db, case, 3)
     requests = Requests(bot)
-    requests.listing_error = http_error(discord.Forbidden, 403)
+    requests.listing_error = error
     victim = await service.get(5001)
     delete(bot, private(bot, victim))
     await reconcile_cases(service)
     assert (await service.get(5001)).user_threads != victim.user_threads
 
 
-async def test_a_discord_outage_changes_nothing_and_the_next_pass_repairs(caplog):
+@pytest.mark.parametrize(
+    "error", [http_error(discord.DiscordServerError, 503), ConnectionResetError()]
+)
+async def test_a_discord_outage_changes_nothing_and_the_next_pass_repairs(
+    caplog, error
+):
     service, db, bot, case = await closed_report()
     await many(service, db, case, 3)
     requests = Requests(bot)
     victim = await service.get(5001)
     delete(bot, private(bot, victim))
-    requests.listing_error = http_error(discord.DiscordServerError, 503)
+    requests.listing_error = error
     before = [(await service.get(n)).revision for n in (case.number, 5000, 5001)]
     caplog.set_level(logging.WARNING)
     await reconcile_cases(service)
     assert before == [
         (await service.get(n)).revision for n in (case.number, 5000, 5001)
     ]
-    assert "Cannot check the threads of closed cases: DiscordServerError" in caplog.text
+    assert "Cannot check the threads of closed cases" in caplog.text
     assert requests.fetched == []
     requests.listing_error = None
     await reconcile_cases(service)
