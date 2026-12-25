@@ -4,12 +4,14 @@ import asyncio
 import logging
 from collections.abc import Awaitable, Callable
 from datetime import datetime
+from functools import partial
 from typing import TYPE_CHECKING
 
 from discord.abc import Messageable
 from redis.exceptions import RedisError
 from xcore_protocol.generated import ModerationAuditAppendedV1EntryType
 
+from .bus.lanes import ServerLanes
 from .cases.model import CaseKind
 from .contracts import (
     ChatGlobalV1,
@@ -101,6 +103,19 @@ async def _server_channel(
     return await bot.resolve_channel(channel_id, context=context)
 
 
+async def _run_bridge(
+    bot: XCoreDiscordBot,
+    label: str,
+    consume: Callable[..., Awaitable[None]],
+    dispatch: Callable[..., Awaitable[None]],
+) -> None:
+    """Post servers' events to their channels; one busy channel does not hold up the rest."""
+    async with ServerLanes() as lanes:
+        await run_consumer_forever(
+            bot.bus, label, partial(consume, lanes=lanes), dispatch
+        )
+
+
 async def consume_game_chat(bot: XCoreDiscordBot) -> None:
     async def dispatch(event: ChatMessageV1) -> None:
         channel = await _server_channel(bot, event.server, context="game chat")
@@ -111,8 +126,8 @@ async def consume_game_chat(bot: XCoreDiscordBot) -> None:
         safe_message = strip_mindustry_colors(str(event.message).replace("`", ""))
         await channel.send(f"`{safe_author}: {safe_message}`")
 
-    await run_consumer_forever(
-        bot.bus, "Game chat", bot.container.chat_bus.consume_game_chat, dispatch
+    await _run_bridge(
+        bot, "Game chat", bot.container.chat_bus.consume_game_chat, dispatch
     )
 
 
@@ -127,8 +142,8 @@ async def consume_global_chat(bot: XCoreDiscordBot) -> None:
         safe_server = str(event.server).replace("`", "")
         await channel.send(f"`[GLOBAL:{safe_server}] {safe_author}: {safe_message}`")
 
-    await run_consumer_forever(
-        bot.bus, "Global chat", bot.container.chat_bus.consume_global_chat, dispatch
+    await _run_bridge(
+        bot, "Global chat", bot.container.chat_bus.consume_global_chat, dispatch
     )
 
 
@@ -154,8 +169,8 @@ async def consume_join_leave(bot: XCoreDiscordBot) -> None:
         safe_player = strip_mindustry_colors(str(event.playerName).replace("`", ""))
         await channel.send(f"`{safe_player}` {action}")
 
-    await run_consumer_forever(
-        bot.bus,
+    await _run_bridge(
+        bot,
         "Join/leave",
         bot.container.chat_bus.consume_player_join_leave,
         dispatch,
@@ -171,8 +186,8 @@ async def consume_server_actions(bot: XCoreDiscordBot) -> None:
         safe_message = strip_mindustry_colors(str(event.message).replace("`", ""))
         await channel.send(safe_message)
 
-    await run_consumer_forever(
-        bot.bus,
+    await _run_bridge(
+        bot,
         "Server action",
         bot.container.chat_bus.consume_server_actions,
         dispatch,
