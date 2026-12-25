@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 ## [Unreleased]
 
 ### Changed
-- A map change packs the new world once for all players instead of once per player, so the server no longer stands still for seconds on a full server. `disable-feature shared-world` brings the old way back at run time. Other plugins can use `SharedWorldReloader` in place of Mindustry's `WorldReloader`.
+- A map change packs the new world for all players at once (under fog for each team) instead of for each player in turn, so the pause is shorter the more players there are. Loading the map takes as long as before, and maps with external assets are still sent player by player. `disable-feature shared-world` brings the old way back at run time. Other plugins can use `SharedWorldReloader` in place of Mindustry's `WorldReloader`.
 
 ## [5.19.0] - 2026-12-24
 
