@@ -182,14 +182,11 @@ public final class RedisNetworkBackend {
         }
     }
 
+    /** Subscribes to an event type. While Redis is down the subscription waits, and starts when it is back. */
     public <T> Subscription<T> subscribe(Class<T> type, Cons<T> listener) {
         if (!supportsSubscribeType(type)) {
             throw new UnsupportedOperationException("Redis subscribe does not support type: " + type.getName());
         }
-        if (!ensureConnected()) {
-            throw new IllegalStateException("Redis backend is unavailable for subscribe");
-        }
-
         List<String> streams = router.subscribeStreamsFor(type, config.server.name);
         if (streams.isEmpty()) {
             throw new UnsupportedOperationException("Redis subscribe has no stream mapping for type: " + type.getName());
@@ -376,9 +373,8 @@ public final class RedisNetworkBackend {
     }
 
     /**
-     * Ensures an active connection, attempting to (re)connect when needed.
-     * Public so callers can degrade gracefully (deferred subscriptions)
-     * instead of failing hard while the backend is down.
+     * Returns whether Redis is connected; if not, it is connected in the background.
+     * Only the first call, made while the server boots, waits for the attempt.
      */
     public boolean ensureConnected() {
         return connectionManager.ensureConnected();

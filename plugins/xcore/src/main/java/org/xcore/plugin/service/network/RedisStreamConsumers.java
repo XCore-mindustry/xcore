@@ -64,27 +64,44 @@ final class RedisStreamConsumers {
         for (String stream : streams) {
             Thread thread = Thread.ofVirtual()
                     .name("redis-sub-" + type.getSimpleName() + "-" + stream)
-                    .start(() -> consumeLoop(stream, type, listener));
+                    .start(() -> keepRunning("consume", stream, () -> consumeLoop(stream, type, listener)));
             registerSubscriberThread(subscription, thread);
 
             if (config.transport.redis.reclaim.enabled) {
                 String group = streamSupport.groupFor(type, stream);
                 Thread reclaimThread = Thread.ofVirtual()
                         .name("redis-reclaim-" + type.getSimpleName() + "-" + stream)
-                        .start(() -> reclaimLoop(stream, group, type, listener));
+                        .start(() -> keepRunning("reclaim", stream, () -> reclaimLoop(stream, group, type, listener)));
                 registerSubscriberThread(subscription, reclaimThread);
             }
         }
         return subscription;
     }
 
-    private <T> void consumeLoop(String stream, Class<T> type, Cons<T> listener) {
-        var client = connectionManager.client();
-        if (client == null) {
-            return;
-        }
+    private interface StreamLoop {
+        void run() throws InterruptedException;
+    }
 
-        try (StatefulRedisConnection<String, String> subConnection = client.connect()) {
+    /** Starts a loop again when Redis went away before the loop was running, until the subscription ends. */
+    private void keepRunning(String loopType, String stream, StreamLoop loop) {
+        boolean warned = false;
+        while (!Thread.currentThread().isInterrupted()) {
+            try {
+                loop.run();
+            } catch (InterruptedException e) {
+                return;
+            } catch (Exception e) {
+                if (!warned) {
+                    warned = true;
+                    Log.warn("Redis @ loop stopped for stream @, starting it again: @", loopType, stream, e.getMessage());
+                }
+                if (!sleepBeforeRetry()) return;
+            }
+        }
+    }
+
+    private <T> void consumeLoop(String stream, Class<T> type, Cons<T> listener) throws InterruptedException {
+        try (StatefulRedisConnection<String, String> subConnection = connectionManager.awaitClient().connect()) {
             RedisCommands<String, String> subCommands = subConnection.sync();
             String group = streamSupport.groupFor(type, stream);
             streamSupport.ensureGroup(subCommands, stream, group);
@@ -117,18 +134,11 @@ final class RedisStreamConsumers {
                     return;
                 }
             }
-        } catch (Exception e) {
-            Log.warn("Redis consume loop stopped for stream @: @", stream, e.getMessage());
         }
     }
 
-    private <T> void reclaimLoop(String stream, String group, Class<T> type, Cons<T> listener) {
-        var client = connectionManager.client();
-        if (client == null) {
-            return;
-        }
-
-        try (StatefulRedisConnection<String, String> reclaimConnection = client.connect()) {
+    private <T> void reclaimLoop(String stream, String group, Class<T> type, Cons<T> listener) throws InterruptedException {
+        try (StatefulRedisConnection<String, String> reclaimConnection = connectionManager.awaitClient().connect()) {
             RedisCommands<String, String> reclaimCommands = reclaimConnection.sync();
             streamSupport.ensureGroup(reclaimCommands, stream, group);
             String cursor = "0-0";
@@ -170,8 +180,6 @@ final class RedisStreamConsumers {
                     continue;
                 }
             }
-        } catch (Exception e) {
-            Log.warn("Redis reclaim loop stopped for stream @: @", stream, e.getMessage());
         }
     }
 
@@ -195,6 +203,11 @@ final class RedisStreamConsumers {
 
     private boolean sleepWithBackoff(String loopType, String stream, Exception e) {
         Log.warn("Redis @ loop transient failure on stream @: @", loopType, stream, e.getMessage());
+        return sleepBeforeRetry();
+    }
+
+    /** Returns false when the thread was interrupted, which ends its subscription. */
+    private boolean sleepBeforeRetry() {
         try {
             Thread.sleep(2000L);
             return true;

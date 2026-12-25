@@ -27,23 +27,25 @@ public class NetworkService {
 
     @PostConstruct
     public void init() {
-        safeConnect();
+        backend.ensureConnected();
     }
 
-    public void safeConnect() {
-        try {
-            backend.connect();
-            deferredNoticeLogged = false;
-        } catch (Exception e) {
-            PLog.err("Failed to connect transport backend", e);
-        }
-    }
-
+    /**
+     * Blocking: closes the connection to Redis and makes a new one with the current settings.
+     * When Redis does not answer, the subscriptions are registered anyway and wait for it.
+     */
     public synchronized boolean reloadBackend() {
         backend.disconnect();
+        deferredNoticeLogged = false;
         try {
             backend.connect();
-            deferredNoticeLogged = false;
+        } catch (Exception e) {
+            PLog.err("Failed to reload Redis transport backend", e);
+            backend.disconnect();
+            replayReconnectHooks();
+            return false;
+        }
+        try {
             replayReconnectHooks();
             return true;
         } catch (Exception e) {
@@ -83,19 +85,10 @@ public class NetworkService {
     }
 
     public <T> Subscription<T> subscribe(Class<T> type, Cons<T> listener) {
-        if (!backend.ensureConnected()) {
+        if (backend.ensureConnected()) {
+            deferredNoticeLogged = false;
+        } else {
             logDeferred("subscription", type.getSimpleName());
-            return new Subscription<>() {
-                @Override
-                public void call(T object) {
-                    // no-op: backend unavailable, listener deferred until reconnect
-                }
-
-                @Override
-                public boolean unsubscribe() {
-                    return false;
-                }
-            };
         }
         return backend.subscribe(type, listener);
     }
@@ -127,9 +120,9 @@ public class NetworkService {
         deferredNoticeLogged = true;
         PLog.errTag(
                 "Transport",
-                "Redis transport unavailable: @ for '@' is skipped. "
+                "Redis transport unavailable: @ for '@' is not active. "
                         + "Cross-server chat, Discord moderation/badge sync and map sync are DISABLED "
-                        + "until the backend is restored. Start Redis and run 'transport-reload'.",
+                        + "until Redis answers. The server keeps trying to connect.",
                 kind,
                 typeName);
     }
