@@ -311,6 +311,57 @@ describe.skipIf(process.env.XCORE_WEB_INTEGRATION !== "1")(
       }
     });
 
+    test("a ladder's list has the same rows, order and total with any of its indexes, and reads one page", async () => {
+      const db = (await getGameDb()).client.db(`${process.env.MONGO_DB_NAME}_ladder`);
+      await db.dropDatabase();
+      const ratings = db.collection<{ _id: string; ladder: string; ended_at: Date }>("rating_matches");
+      const MATCHES = 300, SIZE = 25;
+      // Four matches share each end time, so a page ends inside a tie. The IDs do not follow the insertion order.
+      const rows = Array.from({ length: MATCHES }, (_, i) => {
+        const match_id = `match-${String((i * 37) % MATCHES).padStart(4, "0")}`;
+        return {
+          _id: `minipvp:${match_id}`, ladder: "minipvp", match_id, season: 1, rated: true,
+          started_at: new Date(1_000 + i), ended_at: new Date(2_000 + Math.floor(i / 4)),
+          participants: ["a", "b", "c", "d"].map((uuid) => ({ uuid, win: true, delta: 1 })),
+        };
+      });
+      const expected = [...rows]
+        .sort((x, y) => y.ended_at.getTime() - x.ended_at.getTime() || (x._id < y._id ? 1 : -1))
+        .map((row) => row.match_id);
+      const before = { ladder: 1, ended_at: -1 } as const, now = { ladder: 1, ended_at: -1, _id: -1 } as const;
+      const pages = async () => {
+        for (let page = 1; page <= MATCHES / SIZE + 1; page++) {
+          const list = await listMatches({ ladder: "minipvp", page, pageSize: SIZE }, db);
+          expect(list.items.map((row) => row.matchId)).toEqual(expected.slice((page - 1) * SIZE, page * SIZE));
+          expect(list.total).toBe(MATCHES);
+        }
+      };
+      try {
+        await ratings.insertMany([...rows, { ...rows[0]!, _id: "hexed:other", ladder: "hexed" }]);
+        await pages();
+        await ratings.createIndex({ ladder: 1, "participants.uuid": 1, ended_at: -1, _id: -1 });
+        await ratings.createIndex(before);
+        await pages();
+        await ratings.createIndex(now);
+        await pages();
+        await ratings.dropIndex("ladder_1_ended_at_-1");
+        await pages();
+
+        await db.command({ profile: 2 });
+        await listMatches({ ladder: "minipvp", pageSize: SIZE }, db);
+        await db.command({ profile: 0 });
+        const read = await db.collection("system.profile").find({ ns: ratings.namespace }).toArray();
+        const page = read.find((op) => op.op === "query"), count = read.find((op) => op.command?.aggregate);
+        expect(page?.docsExamined).toBe(SIZE);
+        expect(count?.docsExamined).toBe(0);
+        // One entry for each match, not one for each participant.
+        expect(count?.keysExamined).toBeLessThanOrEqual(MATCHES + 1);
+      } finally {
+        await db.command({ profile: 0 });
+        await db.dropDatabase();
+      }
+    });
+
     test("special PIDs link like any other and empty games stay out of the feed", async () => {
       const db = await getGameDb();
       const uuid = "fixture-private-special-pid";

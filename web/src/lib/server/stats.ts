@@ -666,8 +666,12 @@ export async function listMatches(
       ratingQuery["participants.uuid"] = targetUuid;
     }
 
+    // Every match has an end. Naming it keeps MongoDB from counting on the index of the participants, which
+    // has an entry for each player of a match.
+    const counted = targetUuid ? ratingQuery : { ...ratingQuery, ended_at: { $gte: new Date(0) } };
+
     const [total, ratingDocs] = await Promise.all([
-      ratingCol.countDocuments(ratingQuery),
+      ratingCol.countDocuments(counted),
       ratingCol
         .find(ratingQuery)
         .sort({ ended_at: -1, _id: -1 })
