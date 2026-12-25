@@ -6,6 +6,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.xcore.plugin.config.TomlXcoreConfig;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
@@ -30,7 +31,7 @@ class GameStateServiceTest {
     @Test
     @DisplayName("reloadWorld with null action is no-op and does not throw")
     void reloadWorld_withNullAction_doesNotThrow() {
-        GameStateService service = new GameStateService();
+        GameStateService service = new GameStateService(new TomlXcoreConfig());
 
         assertThatCode(() -> service.reloadWorld(null)).doesNotThrowAnyException();
     }
@@ -38,7 +39,7 @@ class GameStateServiceTest {
     @Test
     @DisplayName("loadMap with null map logs error and does not throw NPE")
     void loadMap_withNullMap_doesNotThrow() {
-        GameStateService service = new GameStateService();
+        GameStateService service = new GameStateService(new TomlXcoreConfig());
 
         assertThatCode(() -> service.loadMap(null)).doesNotThrowAnyException();
     }
@@ -47,7 +48,7 @@ class GameStateServiceTest {
     @DisplayName("loadMap with invalid gamemode setting falls back to survival safely")
     void loadMap_withInvalidGamemode_fallsBackSafely() {
         when(Core.settings.getString("lastServerMode", "survival")).thenReturn("INVALID_GAMEMODE_XYZ");
-        GameStateService service = new GameStateService();
+        GameStateService service = new GameStateService(new TomlXcoreConfig());
 
         // Should not throw IllegalArgumentException on unknown gamemode string
         assertThatCode(() -> service.loadMap(null)).doesNotThrowAnyException();
