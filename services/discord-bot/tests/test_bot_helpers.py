@@ -8,14 +8,23 @@ from typing import Any
 
 import discord
 import pytest
-from backends import GameServer, connected_bus, published, real_bot, redis_connections
+from backends import (
+    GameServer,
+    connected_bus,
+    published,
+    real_bot,
+    redis_connections,
+    unplug,
+)
 from bot_fakes import make_bot, make_settings
 from bson.datetime_ms import DatetimeMS
 from discord import app_commands
+from redis.exceptions import RedisError
 from test_ban_identity import NOW
 from test_staff_actions import PLAYER, _action_bot, _assert_audit
 
 from xcore_discord_bot.bot import XCoreDiscordBot
+from xcore_discord_bot.bus.transport import RedisTransport
 from xcore_discord_bot.command_helpers import claim_mutation
 from xcore_discord_bot.handlers_moderation import (
     cmd_pardon,
@@ -508,13 +517,13 @@ async def test_run_consumer_forever_restarts_after_failure(
     async def callback() -> None:
         return None
 
-    with redis_connections() as opened, pytest.raises(asyncio.CancelledError):
+    client = bus.redis
+    with pytest.raises(asyncio.CancelledError):
         await run_consumer_forever(bus, "Test", consume, callback)
 
     assert calls["n"] == 2
-    # The consumer resumed on a new connection.
-    assert len(opened) == 1
-    assert bus.redis is opened[0]
+    # The other consumers share the client, so it was not replaced.
+    assert bus.redis is client
 
 
 @pytest.mark.asyncio
@@ -542,13 +551,30 @@ async def test_run_consumer_forever_retries_when_reconnect_fails(
     async def callback() -> None:
         return None
 
-    with redis_connections(down=2) as opened, pytest.raises(asyncio.CancelledError):
+    client = bus.redis
+    unplug(bus)
+    with pytest.raises(asyncio.CancelledError):
         await run_consumer_forever(bus, "Test", consume, callback)
 
     assert calls["n"] == 2
     # Redis stayed down through both attempts; the consumer waited and ran again.
-    assert len(opened) == 2
     assert sleep_calls == [2, 2.0, 2]
+    assert bus.redis is client
+
+
+@pytest.mark.asyncio
+async def test_a_bus_that_never_connected_connects_once_redis_is_up() -> None:
+    bus = RedisTransport(make_settings())
+    with redis_connections(down=1) as opened:
+        with pytest.raises(RedisError):
+            await bus.connect()
+        with pytest.raises(RuntimeError, match="not connected"):
+            _ = bus.redis
+
+        await asyncio.gather(bus.reconnect(), bus.reconnect())
+
+    assert len(opened) == 2
+    assert bus.redis is opened[1]
 
 
 @dataclass
