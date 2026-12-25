@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 import discord
 
@@ -60,6 +60,9 @@ class CaseThreads:
         self.settings = settings
         # Two messages in a row must not both read the notice before either edits it.
         self._notice_lock = asyncio.Lock()
+        # When the bot archived a closed complaint's thread after removing its subject. The
+        # subject is looked for again once the thread was opened since, or after a restart.
+        self.subject_excluded_at: dict[int, datetime] = {}
 
     async def channel(self, channel_id: int | str):
         channel = self.bot.get_channel(int(channel_id))
@@ -487,7 +490,11 @@ class CaseThreads:
                         },
                     )
                 if not case.active and (not thread.archived or not thread.locked):
-                    await thread.edit(archived=True, locked=True)
+                    thread = await thread.edit(archived=True, locked=True)
+                    if case.kind == CaseKind.COMPLAINT:
+                        self.subject_excluded_at[int(thread_id)] = (
+                            thread.archive_timestamp
+                        )
             except Exception as error:  # noqa: BLE001 -- collected; the caller records the step for a retry
                 errors.append(error)
         if errors:

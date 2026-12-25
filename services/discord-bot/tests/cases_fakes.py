@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -214,16 +214,21 @@ class Thread(TextChannel):
         self.parent_id = parent.id
         self.owner_id = 999
         self.archived = self.locked = False
+        self.archive_timestamp = NOW
         self.private = private
         self.members, self.applied_tags, self.edits = set(), [], []
 
     async def edit(self, **changes):
         self.bot.failures.hit("thread_edit")
         self.bot.calls.append(("thread_edit", self.id))
+        if changes.get("archived", self.archived) != self.archived:
+            # Discord moves this time whenever a thread is archived or opened.
+            self.archive_timestamp += timedelta(seconds=1)
         for key, value in changes.items():
             setattr(self, key, value)
         self.edits.append(changes)
         self.bot.failures.hit("thread_edit", after=True)
+        return self
 
     async def add_user(self, user):
         self.bot.failures.hit("user_add")

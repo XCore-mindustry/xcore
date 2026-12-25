@@ -1,27 +1,29 @@
 """The periodic repair task (design spec 8.8).
 
-It reads only the cases that can need something: active ones, closed ones whose closing is not
-recorded as finished, closed ones still holding chat evidence past retention, and closed map
-cases waiting for a badge. A healthy case costs one cached channel lookup and no write; a flow
-with ``reconcile_open`` adds what its own check of an open case costs.
+Active cases come first. Then the closed cases that have work left: a closing not recorded as
+finished, chat evidence past retention, a map waiting for a badge. Last come the finished
+cases with private threads; ``closed.cases_to_repair`` checks those many at a time and names
+the few that need a repair. A healthy open case costs one cached channel lookup and no write;
+a flow with ``reconcile_open`` adds what its own check of an open case costs.
 """
 
 from __future__ import annotations
 
 import logging
 from datetime import timedelta
+from typing import Any
 
 import discord
 
 from ._privacy import log_failure
-from .model import Case, CaseKind, CaseRace, CaseStatus
+from .closed import cases_to_repair
+from .model import CLOSED_STATUSES, Case, CaseKind, CaseRace, CaseStatus
 
 logger = logging.getLogger(__name__)
 CREATION_GRACE = timedelta(minutes=1)
 GIVE_UP_AFTER = timedelta(hours=24)
 PENDING_BADGE_WINDOW = timedelta(days=30)
 PAGE = 200
-CLOSED = (CaseStatus.RESOLVED.value, CaseStatus.REJECTED.value)
 
 
 async def reconcile_cases(service) -> None:
@@ -30,23 +32,18 @@ async def reconcile_cases(service) -> None:
         return
     now = service.now()
     retention = timedelta(days=service.settings.cases_evidence_retention_days)
-    query = {
+    await _reconcile_all(service, {"kind": {"$in": kinds}, "active": True})
+    unfinished = {
         "kind": {"$in": kinds},
+        "active": {"$ne": True},
         "$or": [
-            {"active": True},
             {
                 "kind": CaseKind.COMPLAINT.value,
                 "progress.complaint_history_pending": True,
             },
-            {"status": {"$in": list(CLOSED)}, "progress.closed_done": {"$ne": True}},
             {
-                "status": {"$in": list(CLOSED)},
-                "$or": [
-                    {"origin.source": "discord"},
-                    {"co_openers.source": "discord"},
-                    {"discord.user_thread_id": {"$exists": True}},
-                    {"discord.reporter_threads.0": {"$exists": True}},
-                ],
+                "status": {"$in": list(CLOSED_STATUSES)},
+                "progress.closed_done": {"$ne": True},
             },
             {
                 "closed_at": {"$lte": now - retention},
@@ -59,13 +56,16 @@ async def reconcile_cases(service) -> None:
             {
                 "kind": CaseKind.APPLICATION.value,
                 "progress.retention_done": {"$ne": True},
-                "$or": [
-                    {"closed_at": {"$lte": now - retention}},
-                    {"active": True, "created_at": {"$lte": now - retention}},
-                ],
+                "closed_at": {"$lte": now - retention},
             },
         ],
     }
+    await _reconcile_all(service, unfinished)
+    async for case in cases_to_repair(service, kinds):
+        await _reconcile_one(service, case, audited=False)
+
+
+async def _reconcile_all(service, query: dict[str, Any]) -> None:
     last = 0
     while True:
         cases = await service.store.list_cases(
@@ -78,12 +78,16 @@ async def reconcile_cases(service) -> None:
         )
         for case in cases:
             last = case.number
-            try:
-                await reconcile_case(service, case, audited=case.number in audited)
-            except CaseRace:
-                logger.debug("Case #%s changed during reconciliation", case.number)
-            except Exception:  # noqa: BLE001 -- one broken case must not stop the pass
-                log_failure(logger, case.kind, "Cannot reconcile case #%s", case.number)
+            await _reconcile_one(service, case, audited=case.number in audited)
+
+
+async def _reconcile_one(service, case: Case, *, audited: bool) -> None:
+    try:
+        await reconcile_case(service, case, audited=audited)
+    except CaseRace:
+        logger.debug("Case #%s changed during reconciliation", case.number)
+    except Exception:  # noqa: BLE001 -- one broken case must not stop the pass
+        log_failure(logger, case.kind, "Cannot reconcile case #%s", case.number)
 
 
 async def reconcile_case(service, case: Case, *, audited: bool) -> None:  # noqa: C901
@@ -105,7 +109,7 @@ async def reconcile_case(service, case: Case, *, audited: bool) -> None:  # noqa
             await service.release_abandoned_action(number)
             return
         await _repair_post(service, case)
-    elif case.status.value in CLOSED:
+    elif case.status.value in CLOSED_STATUSES:
         # Failed deliveries and owned threads remain repairable, even after a day.
         await service.finish_close(number)
     case = await service.get(number)
