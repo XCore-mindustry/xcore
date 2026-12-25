@@ -142,7 +142,10 @@
     "rating_matches": {
       "writers": {"plugin": ["plugins/xcore/src/main/java/org/xcore/plugin/rating/match/MongoMatchStore.java"]},
       "readers": {"plugin": ["plugins/xcore/src/main/java/org/xcore/plugin/rating/match/MongoMatchStore.java"], "web": ["web/src/lib/server/ratings.ts", "web/src/lib/server/stats.ts"]},
-      "notes": ["The website reads both snake_case and camelCase names (match_id/matchId, rating_after/ratingAfter, team_sizes/teamSizes)."]
+      "notes": [
+        "The website reads both snake_case and camelCase names (match_id/matchId, rating_after/ratingAfter, team_sizes/teamSizes).",
+        "ended_at is always a date: the website sorts a ladder's matches by it and counts only those that have it."
+      ]
     },
     "rating_prize_grants": {
       "writers": {"plugin": ["plugins/xcore/src/main/java/org/xcore/plugin/rating/prize/MongoPrizeGrantRepository.java"]},
