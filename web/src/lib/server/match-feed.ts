@@ -5,6 +5,9 @@ const PAGE_TIMEOUT_MS = 2_000;
 const COUNT_TIMEOUT_MS = 10_000;
 /** How old the total of the whole feed may get before a visit counts it again. */
 const TOTAL_FRESH_MS = 60_000;
+/** Below this many matches one query over all of a player's matches is quick enough. */
+const SMALL_ACCOUNT = 1_000;
+const DAY_MS = 86_400_000;
 
 /** A server with nobody online can still cycle through games; those are not matches anyone played. */
 export const PLAYED = { "player_stats.0": { $exists: true } };
@@ -47,6 +50,46 @@ export async function filteredFeed(
 }
 
 /**
+ * A page of one player's matches: the same rows, order and total as `filteredFeed`. With `counted` off the
+ * total only covers the page.
+ *
+ * Like `wholeFeed` it leaves out the matches known to be too old for the page. The indexes of a player's
+ * matches end with `ended_at`, so that is what is compared: a match that ended before some time also started
+ * before it. The day is for a clock set back during a game. Rows without a usable start or end stay in.
+ */
+export async function playerFeed(db: Db, uuid: string, skip: number, size: number, counted = true): Promise<FeedPage> {
+  const games = db.collection("games_v2"), ratings = db.collection("rating_matches");
+  const played = { ...PLAYED, "player_stats.uuid": uuid }, rated = { "participants.uuid": uuid };
+  const timeoutMS = PAGE_TIMEOUT_MS, upTo = counted ? {} : { limit: SMALL_ACCOUNT };
+  const [newest, ladders, gameCount, ratingCount] = await Promise.all([
+    games.find({ ...played, started_at: { $gt: 0 } }, { projection: { _id: 0, started_at: 1 }, timeoutMS })
+      .sort({ ended_at: -1 }).limit(skip + size).toArray(),
+    ratings.distinct("ladder", {}, { timeoutMS }),
+    games.countDocuments({ "player_stats.uuid": uuid }, { ...upTo, timeoutMS }),
+    ratings.countDocuments(rated, { ...upTo, timeoutMS }),
+  ]);
+  if (gameCount + ratingCount < SMALL_ACCOUNT || newest.length < skip + size) return filteredFeed(db, played, rated, skip, size);
+
+  const since = newest.reduce((time, game) => Math.min(time, Number(game.started_at)), Infinity) - DAY_MS;
+  const readPage = async () => {
+    const rows = await games.aggregate<{ _id: string }>([
+      ...newestFirst(
+        { $or: [{ ended_at: { $gte: since } }, { ended_at: { $not: { $gt: 0 } } }, { started_at: { $not: { $gt: 0 } } }]
+          .map((kept) => ({ ...played, ...kept })) },
+        { $or: [{ $gte: new Date(since) }, { $not: { $gt: new Date(0) } }]
+          .map((ended_at) => ({ ladder: { $in: [...ladders, null] }, ...rated, ended_at })) },
+      ),
+      { $skip: skip }, { $limit: size },
+    ], { allowDiskUse: true, timeoutMS }).toArray();
+    return rows.map((row) => row._id);
+  };
+  const [matchIds, total] = await Promise.all([
+    readPage(), counted ? playerTotal(db, uuid, gameCount, ratingCount, () => countMatches(db, played, rated)) : 0,
+  ]);
+  return { matchIds, total: Math.max(total, skip + matchIds.length) };
+}
+
+/**
  * A page of all matches. The matches are always read live; the total may be up to a minute old.
  *
  * Each game is another match, so when `skip + size` games started at or after some time, no match that
@@ -71,9 +114,9 @@ export async function wholeFeed(db: Db, skip: number, size: number): Promise<Fee
   return { matchIds, total: matchIds.length ? Math.max(counted, skip + matchIds.length) : counted };
 }
 
-export async function countMatches(db: Db): Promise<number> {
+export async function countMatches(db: Db, games: Document = PLAYED, ratings: Document = {}): Promise<number> {
   const [counted] = await db.collection("games_v2").aggregate<{ value: number }>([
-    ...bothSides(PLAYED, {}, { matchId: MATCH_ID }),
+    ...bothSides(games, ratings, { matchId: MATCH_ID }),
     { $group: { _id: "$matchId" } },
     { $count: "value" },
   ], { allowDiskUse: true, timeoutMS: COUNT_TIMEOUT_MS }).toArray();
@@ -106,4 +149,20 @@ async function recentTotal(db: Db): Promise<number> {
     total.pending.catch(() => {});
   }
   return total.value ?? total.pending!;
+}
+
+type PlayerTotal = { games: number; ratings: number; total: Promise<number> };
+const playerTotals = new WeakMap<MongoClient, Map<string, PlayerTotal>>();
+
+/** Counts again only when the player has another number of games or rated matches than at the last count. */
+function playerTotal(db: Db, uuid: string, games: number, ratings: number, count: () => Promise<number>): Promise<number> {
+  const byPlayer = playerTotals.get(db.client) ?? new Map<string, PlayerTotal>();
+  playerTotals.set(db.client, byPlayer);
+  const key = `${db.databaseName}/${uuid}`, known = byPlayer.get(key);
+  if (known?.games === games && known.ratings === ratings) return known.total;
+  const counted = { games, ratings, total: count() };
+  byPlayer.set(key, counted);
+  // Visits that wait for this count see its error; the next one counts again.
+  counted.total.catch(() => { if (byPlayer.get(key) === counted) byPlayer.delete(key); });
+  return counted.total;
 }

@@ -118,6 +118,8 @@ export type LeaderboardResult = PaginatedResult<LeaderboardEntry> & {
 };
 
 export type MatchFilters = {
+  /** For a caller that shows only the rows of one player's list: skips the count, so the total may only cover the page. */
+  uncounted?: boolean;
   pid?: number;
   ladder?: string;
   category?: string; // stats_category from games_v2 e.g. "PVP", "SURVIVAL", "HEXED", "TOWER_DEFENSE", "RVSB"

@@ -40,7 +40,7 @@ async function Player({ lang, pid }: { lang: Locale; pid: number }) {
   try {
     [profile, matches] = await Promise.all([
       getPlayerProfile(pid),
-      listMatches({ pid, pageSize: 10 }).then((page) => page.items),
+      listMatches({ pid, pageSize: 10, uncounted: true }).then((page) => page.items),
     ]);
   } catch {
     return (

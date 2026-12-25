@@ -2,7 +2,7 @@ import "server-only";
 import { overviewFromTotals, readTotals } from "./player-totals";
 import { ObjectId, type Db, type Document } from "mongodb";
 import { getGameDb } from "./db";
-import { filteredFeed, PLAYED, wholeFeed } from "./match-feed";
+import { filteredFeed, PLAYED, playerFeed, wholeFeed } from "./match-feed";
 import type {
   LeaderboardCategory,
   LeaderboardEntry,
@@ -800,7 +800,9 @@ export async function listMatches(
   if (categoryLadder) ratingQuery.ladder = categoryLadder;
 
   const skipped = (clampedPage - 1) * clampedSize;
-  const { matchIds, total } = targetUuid || filters.category || filters.season
+  const { matchIds, total } = targetUuid && !filters.category && !filters.season
+    ? await playerFeed(database, targetUuid, skipped, clampedSize, !filters.uncounted)
+    : filters.category || filters.season
     ? await filteredFeed(
         database,
         filters.season ? null : gameQuery,
