@@ -62,9 +62,8 @@ async def test_idempotency_survives_a_real_redis_reconnection() -> None:
 async def _shared_bus(name: str) -> tuple[RedisTransport, Redis]:
     """A bus whose connections carry ``name``, and a client of its own to kill them with."""
     url = os.environ["XCORE_TEST_REDIS_URL"]
-    transport = RedisTransport(
-        make_settings(redis_url=f"{url}?client_name={name}", redis_group_prefix=name)
-    )
+    named = f"{url}{'&' if '?' in url else '?'}client_name={name}"
+    transport = RedisTransport(make_settings(redis_url=named, redis_group_prefix=name))
     await transport.connect()
     return transport, Redis.from_url(url, decode_responses=True)
 
@@ -105,14 +104,15 @@ async def test_a_dropped_connection_stops_one_consumer_and_no_rpc(
         # A game server that never answers: the RPC waits for its whole timeout.
         rpc = asyncio.create_task(transport.rpc_request(name, "test", {}, 1500))
         waiting: list[str] = []
-        while len(waiting) < len(streams):
+        rpc_waits = False
+        while len(waiting) < len(streams) or not rpc_waits:
             await real_sleep(0.01)
-            waiting = [
-                client["addr"]
-                for client in await admin.client_list()
-                if client["name"] == name and client["cmd"].startswith("xreadgroup")
-            ]
+            assert not rpc.done()
+            clients = [c for c in await admin.client_list() if c["name"] == name]
+            waiting = [c["addr"] for c in clients if c["cmd"].startswith("xreadgroup")]
+            rpc_waits = any(c["cmd"].split("|")[0] == "xread" for c in clients)
         await admin.client_kill(waiting[0])
+        assert not rpc.done()
 
         with pytest.raises(TimeoutError, match="RPC timeout"):
             await rpc
