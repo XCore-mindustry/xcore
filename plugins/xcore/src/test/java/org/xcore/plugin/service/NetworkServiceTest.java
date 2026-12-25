@@ -51,9 +51,10 @@ class NetworkServiceTest {
         var inOrder = inOrder(backend, hook);
         inOrder.verify(backend).disconnect();
         inOrder.verify(backend).connect();
-        inOrder.verify(backend).disconnect();
         inOrder.verify(hook).run();
         verify(hook).run();
+        // A second disconnect would end the attempts to connect that go on in the background.
+        verify(backend).disconnect();
     }
 
     @Test

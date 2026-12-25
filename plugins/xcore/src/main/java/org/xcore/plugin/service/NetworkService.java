@@ -37,17 +37,16 @@ public class NetworkService {
     public synchronized boolean reloadBackend() {
         backend.disconnect();
         deferredNoticeLogged = false;
+        boolean connected = true;
         try {
             backend.connect();
         } catch (Exception e) {
-            PLog.err("Failed to reload Redis transport backend", e);
-            backend.disconnect();
-            replayReconnectHooks();
-            return false;
+            PLog.err("Failed to connect to Redis", e);
+            connected = false;
         }
         try {
             replayReconnectHooks();
-            return true;
+            return connected;
         } catch (Exception e) {
             PLog.err("Failed to reload Redis transport backend", e);
             backend.disconnect();
