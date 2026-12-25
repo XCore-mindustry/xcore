@@ -91,7 +91,7 @@ MONGO_DB_NAME=xcore_web_test_game \
 WEB_MONGO_DB_NAME=xcore_web_test_auth \
 REDIS_URL=redis://127.0.0.1:6388 \
 WEB_ORIGIN=http://localhost:3000 XCORE_ACCOUNT_SERVERS=qa-game \
-bun test tests/integration.test.ts tests/applications.integration.test.ts
+bun test tests/integration.test.ts tests/applications.integration.test.ts tests/player-feed.integration.test.ts
 ```
 
 These tests seed their own `players`/games/rating fixtures and simulate the executor's canonical Redis response. They do not use production data or perform real Discord authorization.
