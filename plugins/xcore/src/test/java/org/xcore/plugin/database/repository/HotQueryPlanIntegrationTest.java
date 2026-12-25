@@ -105,6 +105,44 @@ class HotQueryPlanIntegrationTest {
         assertThat(since.getInteger("totalDocsExamined")).isEqualTo(25);
     }
 
+    /**
+     * The reads of one ladder's list: {@code listMatches} in {@code web/src/lib/server/stats.ts} and
+     * {@link MongoMatchStore#recent}.
+     */
+    @Test
+    void newestMatchesOfALadderAreReadWithoutItsHistory() {
+        var ratings = database.getCollection("rating_matches");
+        // Four matches share each end time, so a page ends inside a tie. The IDs do not follow the insertion order.
+        ratings.insertMany(IntStream.range(0, DOCUMENTS).mapToObj(i -> new Document("_id", "duel:" + (i * 37) % DOCUMENTS)
+                .append("ladder", "duel").append("ended_at", new Date(1_000L + i / 4))
+                .append("participants", List.of(new Document("uuid", "a"), new Document("uuid", "b" + i)))).toList());
+        var newestFirst = new Document("ended_at", -1).append("_id", -1);
+        var ladder = new Document("ladder", "duel");
+
+        var page = ratings.find(ladder).sort(newestFirst).limit(25)
+                .explain(ExplainVerbosity.EXECUTION_STATS).get("executionStats", Document.class);
+        // countDocuments runs this aggregation. A match has one entry in an index without the participants.
+        var count = database.runCommand(new Document("explain", new Document("aggregate", "rating_matches")
+                .append("pipeline", List.of(
+                        new Document("$match", new Document(ladder).append("ended_at", new Document("$gte", new Date(0)))),
+                        new Document("$group", new Document("_id", 1).append("n", new Document("$sum", 1)))))
+                .append("cursor", new Document())).append("verbosity", "executionStats"));
+
+        assertThat(page.getInteger("nReturned")).isEqualTo(25);
+        assertThat(page.getInteger("totalDocsExamined")).isEqualTo(25);
+        var counted = executionStats(count);
+        assertThat(counted.getInteger("totalDocsExamined")).isZero();
+        assertThat(counted.getInteger("totalKeysExamined")).isLessThanOrEqualTo(DOCUMENTS + 1);
+    }
+
+    /** An aggregation reports its plan at the top or inside its first stage, by the engine that ran it. */
+    private static Document executionStats(Document explained) {
+        return explained.containsKey("executionStats")
+                ? explained.get("executionStats", Document.class)
+                : explained.getList("stages", Document.class).getFirst().get("$cursor", Document.class)
+                        .get("executionStats", Document.class);
+    }
+
     private static Document document(String field, String value) {
         return field.equals("participants.uuid")
                 ? new Document("participants", List.of(new Document("uuid", value)))
