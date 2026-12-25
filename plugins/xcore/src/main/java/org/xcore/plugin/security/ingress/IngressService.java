@@ -139,10 +139,10 @@ public class IngressService {
     private static PreparedCheck prepare(IngressCheck check, NetConnection con, ConnectPacket packet) {
         try {
             return new PreparedCheck(check, check.prepare(con, packet));
-        } catch (Exception e) {
+        } catch (Throwable e) {
             // The check fails when it is run, by its own posture, like one that throws there.
             return new PreparedCheck(check, () -> {
-                throw e;
+                throw new IllegalStateException("The check could not be prepared", e);
             });
         }
     }

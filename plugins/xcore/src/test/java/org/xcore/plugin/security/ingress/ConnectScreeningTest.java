@@ -50,6 +50,7 @@ import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -233,8 +234,7 @@ class ConnectScreeningTest {
         var first = connect("a", "1.1.1.1");
         var second = connect("a", "1.1.1.2");
         lookup.answer("a", ALLOWED);
-        tick();
-        tick();
+        settle(first, second);
 
         assertThat(List.of(first.answer(), second.answer())).containsExactlyInAnyOrder("joined", "kicked: idInUse");
     }
@@ -255,8 +255,7 @@ class ConnectScreeningTest {
         }
         lookup.answer("a", ALLOWED);
         lookup.answer("b", ALLOWED);
-        tick();
-        tick();
+        settle(con, other);
 
         assertThat(con.player).isNull();
         assertThat(con.answer()).isEqualTo("kicked: banned");
@@ -409,6 +408,7 @@ class ConnectScreeningTest {
         start();
         screening.install();
         var cons = IntStream.range(0, 20).mapToObj(i -> connect("u" + i, "1.1.1." + i)).toList();
+        Thread.sleep(300);
         for (int i = 0; i < ConnectScreening.MAX_RUNNING; i++) next().run();
 
         assertThat(cons.subList(16, 20)).allMatch(con -> con.answer().equals("closed"));
@@ -453,6 +453,10 @@ class ConnectScreeningTest {
     /** Waits for the next verdict and takes in everything that is there. */
     private void tick() throws InterruptedException {
         for (Runnable task = next(); task != null; task = posted.poll(20, TimeUnit.MILLISECONDS)) task.run();
+    }
+
+    private void settle(Connection... cons) throws InterruptedException {
+        while (Stream.of(cons).anyMatch(con -> con.answer().equals("nothing"))) next().run();
     }
 
     private Connection connect(String uuid) {
@@ -537,12 +541,12 @@ class ConnectScreeningTest {
         @Override
         public Callable<AccessResult> prepare(NetConnection con, ConnectPacket packet) {
             preparedOn.add(Thread.currentThread());
-            answers.computeIfAbsent(packet.uuid, _ -> new CompletableFuture<>());
+            var answer = answers.computeIfAbsent(packet.uuid, _ -> new CompletableFuture<>());
             return () -> {
                 started.computeIfAbsent(packet.uuid, _ -> new CompletableFuture<>()).complete(Thread.currentThread());
                 mostAtOnce.accumulateAndGet(atOnce.incrementAndGet(), Math::max);
                 try {
-                    return fixed != null ? fixed.call() : answers.get(packet.uuid).get();
+                    return fixed != null ? fixed.call() : answer.get();
                 } finally {
                     atOnce.decrementAndGet();
                 }

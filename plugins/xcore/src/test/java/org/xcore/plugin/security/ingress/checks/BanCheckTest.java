@@ -27,9 +27,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @DisplayName("BanCheck")
@@ -142,6 +144,23 @@ class BanCheckTest {
         verify(admins).unbanPlayerIP(con.address);
         // The row delete is not game state, so it stays on the ingress thread.
         verify(banDataRepository).delete(packet.uuid, con.address);
+    }
+
+    @Test
+    @DisplayName("the admin registry is read when the check is prepared, not when it runs beside the game thread")
+    void registryIsReadOnTheGameThread() throws Exception {
+        var con = new IngressChecksTestSupport.DummyConnection("1.1.1.1");
+        var packet = IngressChecksTestSupport.newPacket();
+        when(admins.isIDBanned(packet.uuid)).thenReturn(true);
+
+        var prepared = check.prepare(con, packet);
+        verify(admins).isIDBanned(packet.uuid);
+        verify(banDataRepository, never()).find(packet.uuid, con.address);
+        clearInvocations(admins);
+
+        assertThat(prepared.call()).isInstanceOfSatisfying(AccessResult.Denied.class, denied ->
+                assertThat(denied.reason()).isEqualTo("ban-content"));
+        verifyNoInteractions(admins);
     }
 
     @Test

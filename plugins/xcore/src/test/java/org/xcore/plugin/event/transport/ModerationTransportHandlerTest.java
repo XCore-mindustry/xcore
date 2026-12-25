@@ -18,6 +18,7 @@ import org.xcore.plugin.rating.ladder.LadderService;
 import org.xcore.plugin.security.ingress.ConnectScreening;
 import org.xcore.plugin.service.NetworkService;
 import org.xcore.plugin.service.PlayerDisplayService;
+import org.xcore.plugin.service.network.ModerationProtocolMapper;
 import org.xcore.plugin.service.network.RedisNetworkBackend;
 import org.xcore.plugin.session.Session;
 import org.xcore.plugin.session.SessionFixture;
@@ -27,6 +28,7 @@ import org.xcore.protocol.generated.messages.identity.IdentityMessages.PlayerAct
 import org.xcore.protocol.generated.messages.identity.IdentityMessages.PlayerBadgeInventoryChangedCommandV1;
 import org.xcore.protocol.generated.messages.identity.IdentityMessages.PlayerBadgeSymbolColorModeChangedCommandV1;
 import org.xcore.protocol.generated.messages.identity.IdentityMessages.PlayerCustomNicknameChangedCommandV1;
+import org.xcore.protocol.generated.messages.moderation.ModerationMessages.ModerationKickBannedCommandV1;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -186,6 +188,24 @@ class ModerationTransportHandlerTest {
 
         assertThat(playerData.activeBadge).isEqualTo("translator");
         verify(playerDisplayService, times(1)).refresh(session);
+    }
+
+    @Test
+    @DisplayName("a new ban also reaches a connection whose join checks are still running")
+    void kickBanned_refusesHeldConnections() {
+        mindustry.gen.Groups.init();
+        NetworkService network = mock(NetworkService.class);
+        ConnectScreening screening = mock(ConnectScreening.class);
+        Map<Class<?>, Cons<?>> listeners = new HashMap<>();
+        captureListeners(network, listeners);
+        new ModerationTransportHandler(network, mock(SessionService.class), new TomlXcoreConfig(),
+                mock(PlayerDisplayService.class), mock(LadderService.class), async,
+                new org.xcore.plugin.permission.RemoteConsoleScope(), screening).registerListeners();
+
+        listener(listeners, ModerationKickBannedCommandV1.class).get(ModerationProtocolMapper.toKickBannedCommand(
+                "uuid-1", 1, "Player", "1.1.1.1", "survival", java.time.Instant.EPOCH));
+
+        verify(screening).refuseBanned("uuid-1", "1.1.1.1");
     }
 
     private static void captureListeners(NetworkService network, Map<Class<?>, Cons<?>> listeners) {

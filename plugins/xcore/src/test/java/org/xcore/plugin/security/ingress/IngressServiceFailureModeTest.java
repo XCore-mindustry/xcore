@@ -8,6 +8,7 @@ import org.xcore.plugin.metrics.MetricsService;
 import org.xcore.plugin.config.TomlXcoreConfig;
 
 import java.util.List;
+import java.util.concurrent.Callable;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -53,6 +54,29 @@ class IngressServiceFailureModeTest {
         IngressService service = new IngressService(List.of(exploding), metrics(), config());
 
         assertThat(service.validate(connection(), packet())).isInstanceOf(AccessResult.Allowed.class);
+    }
+
+    @Test
+    @DisplayName("a check that cannot be prepared fails like one that throws: closed, unless it declared otherwise")
+    void unpreparedCheck_failsByItsPosture() {
+        assertThat(new IngressService(List.of(unprepared(FailureMode.FAIL_CLOSED)), metrics(), config())
+                .validate(connection(), packet())).isInstanceOf(AccessResult.Denied.class);
+        assertThat(new IngressService(List.of(unprepared(FailureMode.FAIL_OPEN)), metrics(), config())
+                .validate(connection(), packet())).isInstanceOf(AccessResult.Allowed.class);
+    }
+
+    private static IngressCheck unprepared(FailureMode mode) {
+        return new StubCheck("unprepared", mode) {
+            @Override
+            public Callable<AccessResult> prepare(NetConnection con, ConnectPacket packet) {
+                throw new NoClassDefFoundError("boom");
+            }
+
+            @Override
+            public AccessResult check(NetConnection con, ConnectPacket packet) {
+                return AccessResult.Allowed.INSTANCE;
+            }
+        };
     }
 
     @Test
