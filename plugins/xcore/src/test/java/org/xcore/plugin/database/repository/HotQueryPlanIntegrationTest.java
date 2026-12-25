@@ -124,7 +124,7 @@ class HotQueryPlanIntegrationTest {
         // countDocuments runs this aggregation. A match has one entry in an index without the participants.
         var count = database.runCommand(new Document("explain", new Document("aggregate", "rating_matches")
                 .append("pipeline", List.of(
-                        new Document("$match", new Document(ladder).append("ended_at", new Document("$gte", new Date(0)))),
+                        new Document("$match", new Document(ladder).append("ended_at", new Document("$gte", new Date(-8_640_000_000_000_000L)))),
                         new Document("$group", new Document("_id", 1).append("n", new Document("$sum", 1)))))
                 .append("cursor", new Document())).append("verbosity", "executionStats"));
 

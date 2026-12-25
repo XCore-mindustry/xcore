@@ -23,6 +23,8 @@ const MAX_PAGE_SIZE = 50;
 const DEFAULT_PAGE_SIZE = 25;
 const MAX_PAGE_NUMBER = 1_000;
 const PUBLIC_QUERY_TIMEOUT_MS = 2_000;
+/** The earliest date a Date can hold: matches every date and nothing else. */
+const EARLIEST_DATE = new Date(-8.64e15);
 
 export function escapeRegex(text: string): string {
   return text.replace(/[-\\/\\^$*+?.()|[\]{}]/g, "\\$&");
@@ -668,7 +670,7 @@ export async function listMatches(
 
     // Every match has an end. Naming it keeps MongoDB from counting on the index of the participants, which
     // has an entry for each player of a match.
-    const counted = targetUuid ? ratingQuery : { ...ratingQuery, ended_at: { $gte: new Date(0) } };
+    const counted = targetUuid ? ratingQuery : { ...ratingQuery, ended_at: { $gte: EARLIEST_DATE } };
 
     const [total, ratingDocs] = await Promise.all([
       ratingCol.countDocuments(counted),

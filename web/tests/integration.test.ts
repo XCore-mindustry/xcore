@@ -316,12 +316,13 @@ describe.skipIf(process.env.XCORE_WEB_INTEGRATION !== "1")(
       await db.dropDatabase();
       const ratings = db.collection<{ _id: string; ladder: string; ended_at: Date }>("rating_matches");
       const MATCHES = 300, SIZE = 25;
-      // Four matches share each end time, so a page ends inside a tie. The IDs do not follow the insertion order.
+      // Four matches share each end time, so a page ends inside a tie. The first four end before 1970, where only
+      // a wrong count would lose them. The IDs do not follow the insertion order.
       const rows = Array.from({ length: MATCHES }, (_, i) => {
         const match_id = `match-${String((i * 37) % MATCHES).padStart(4, "0")}`;
         return {
           _id: `minipvp:${match_id}`, ladder: "minipvp", match_id, season: 1, rated: true,
-          started_at: new Date(1_000 + i), ended_at: new Date(2_000 + Math.floor(i / 4)),
+          started_at: new Date(1_000 + i), ended_at: new Date(Math.floor(i / 4) - 1),
           participants: ["a", "b", "c", "d"].map((uuid) => ({ uuid, win: true, delta: 1 })),
         };
       });
