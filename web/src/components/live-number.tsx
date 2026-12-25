@@ -39,7 +39,8 @@ export function LiveNumber({ value, lang }: { value: number; lang: Locale }) {
         {value.toLocaleString(lang)}
       </span>
       {change.by ? (
-        <span key={change.at} className="cx-live-change" data-sign={Math.sign(change.by)} aria-hidden>
+        // Its sibling's key is a bare number too: two equal keys make React throw and lose the page.
+        <span key={`change-${change.at}`} className="cx-live-change" data-sign={Math.sign(change.by)} aria-hidden>
           {change.by > 0 ? "+" : "−"}
           {Math.abs(change.by).toLocaleString(lang)}
         </span>
