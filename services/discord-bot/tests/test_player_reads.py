@@ -201,3 +201,22 @@ async def test_linked_players_do_not_load_whole_documents(
 
     assert read["nreturned"] == 50
     assert read["responseLength"] < 50 * 100
+
+
+@live
+async def test_linked_players_arrive_in_batches_without_losing_any(
+    live_store: MongoStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("xcore_discord_bot.mongo_store.LINKED_PLAYERS_BATCH", 20)
+    await live_store.database["players"].insert_many(
+        [{"uuid": f"u{n}", "discord_id": f"{n}"} for n in range(50)]
+    )
+    linked: list[LinkedPlayer] = []
+
+    async def read() -> None:
+        linked.extend(await live_store.find_linked_players())
+
+    reads = await profiled(live_store, read())
+
+    assert [read["nreturned"] for read in reads] == [20, 20, 10]
+    assert [player.uuid for player in linked] == [f"u{n}" for n in range(50)]

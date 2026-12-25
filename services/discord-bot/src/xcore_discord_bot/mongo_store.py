@@ -26,6 +26,8 @@ logger = logging.getLogger(__name__)
 # Rows read to find two players with a name: a bracketed group that is not a colour tag
 # also matches the query, and the check after it drops those.
 EXACT_NAME_CANDIDATES = 10
+# Linked players decoded in one go. Other work runs between batches.
+LINKED_PLAYERS_BATCH = 1000
 
 
 def to_int(value: Any, default: int = 0) -> int:
@@ -191,16 +193,15 @@ class MongoStore:
     async def find_linked_players(self) -> list[LinkedPlayer]:
         """Every player with a linked Discord account, for a pass over all of them.
 
-        Only the two fields the pass needs: decoding whole documents of thousands of
-        players would hold up everything else the bot does.
+        Only the two fields the pass needs, a batch at a time: decoding everything about
+        thousands of players at once would hold up everything else the bot does.
         """
         cursor = self._db_required()["players"].find(
             {"discord_id": {"$type": "string", "$nin": ["", None]}},
             {"_id": 0, "uuid": 1, "discord_id": 1},
+            batch_size=LINKED_PLAYERS_BATCH,
         )
-        return [
-            linked_player_from_doc(row) for row in await cursor.to_list(length=None)
-        ]
+        return [linked_player_from_doc(row) async for row in cursor]
 
     async def find_players_by_discord_id(self, discord_id: str) -> list[PlayerRecord]:
         cursor = (
