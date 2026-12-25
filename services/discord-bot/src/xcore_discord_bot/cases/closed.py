@@ -122,8 +122,13 @@ async def _threads(service, wanted: set[int]) -> AsyncIterator[tuple[int, Any]]:
                 found = await _list_archived(parent, missing)
             except OUTAGE:
                 raise
-            except Exception:  # noqa: BLE001 -- no right to list, or not a text channel
-                continue  # ask for each thread instead: the check must not end with the list
+            except Exception as error:  # noqa: BLE001 -- no right to list, or not a text channel
+                logger.warning(
+                    "Cannot list the archived threads of channel %s (%s); asking for each",
+                    parent_id,
+                    type(error).__name__,
+                )
+                continue
             for thread in found:
                 missing.discard(thread.id)
                 yield thread.id, thread
