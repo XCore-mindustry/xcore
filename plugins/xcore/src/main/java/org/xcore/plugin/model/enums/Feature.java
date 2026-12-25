@@ -8,7 +8,9 @@ public enum Feature {
     /** The connection ledger: recording, join checks and lookups. */
     ALTS("alts"),
     /** Only keeping evaders out: with it disabled the ledger still records and notifies. */
-    ALTS_ENFORCE("alts-enforce");
+    ALTS_ENFORCE("alts-enforce"),
+    /** Snapshots and plan previews go to a few players each tick instead of to everyone in one tick. */
+    SPREAD_SYNC("spread-sync");
 
     private final String key;
 

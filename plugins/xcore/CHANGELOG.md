@@ -4,6 +4,9 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Changed
+- Unit positions and plan previews go to a few players each tick instead of to everyone in the same one, so a full server no longer stutters several times a second. Each player gets them as often as before (`snapshotInterval`). A player without plans costs no packets. `disable-feature spread-sync` gives the sending back to Mindustry at run time.
+
 ## [5.19.0] - 2026-12-24
 
 ### Added
