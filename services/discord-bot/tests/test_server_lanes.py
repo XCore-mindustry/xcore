@@ -39,14 +39,16 @@ class _Channel:
 
     def __init__(self) -> None:
         self.sent: list[str] = []
+        self.nonces: list[str | None] = []
         self.open = asyncio.Event()
         self.open.set()
         self.error: Exception | None = None
         self.on_send: Callable[[], None] = lambda: None
         self.attempts = self.sending = self.most_sending = 0
 
-    async def send(self, content: str) -> None:
+    async def send(self, content: str, *, nonce: str | None = None) -> None:
         self.attempts += 1
+        self.nonces.append(nonce)
         self.sending += 1
         self.most_sending = max(self.most_sending, self.sending)
         try:
@@ -245,6 +247,7 @@ async def test_lines_held_at_a_stop_stay_pending_and_go_out_after_the_restart(
     with pytest.raises(asyncio.CancelledError):
         await task
 
+    [cut_off] = channels["busy"].nonces
     assert asyncio.all_tasks() == before  # No lane is left behind.
     assert channels["busy"].sending == 0
     assert await _pending(bot) == 3
@@ -253,6 +256,10 @@ async def test_lines_held_at_a_stop_stay_pending_and_go_out_after_the_restart(
     await _say(bot, "busy", "4")
     await consumed(bot.bus, consume_game_chat(bot), CHAT)
     assert channels["busy"].sent == ["1", "2", "3", "4"]
+    # Discord may have posted the line that was cut off: the same nonce posts it once.
+    nonces = channels["busy"].nonces
+    assert cut_off is not None and len(cut_off) <= 25
+    assert nonces[1] == cut_off and len(set(nonces)) == 4
 
 
 async def test_a_line_sent_just_before_redis_is_lost_is_not_sent_again(
