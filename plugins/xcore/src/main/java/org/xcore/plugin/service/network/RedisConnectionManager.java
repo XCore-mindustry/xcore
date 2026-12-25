@@ -14,6 +14,8 @@ import java.time.Duration;
 /**
  * Owns the connection to Redis. Every attempt to connect runs on one background thread, which keeps
  * trying until Redis answers: an attempt takes 10 s when the host never does, so nobody else makes one.
+ * {@link #disconnect} abandons an attempt that is under way: it may take up to its own timeouts to end,
+ * and what it opens is closed, never used.
  * The game thread may call everything here except {@link #connect}, {@link #disconnect} and
  * {@link #awaitClient}.
  */

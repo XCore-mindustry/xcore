@@ -84,9 +84,7 @@ public class NetworkService {
     }
 
     public <T> Subscription<T> subscribe(Class<T> type, Cons<T> listener) {
-        if (backend.ensureConnected()) {
-            deferredNoticeLogged = false;
-        } else {
+        if (!backend.ensureConnected()) {
             logDeferred("subscription", type.getSimpleName());
         }
         return backend.subscribe(type, listener);
@@ -109,7 +107,7 @@ public class NetworkService {
      * Logs the first degraded subscription loudly (operators must know which
      * systems stop functioning without Redis) and stays quiet afterwards —
      * every handler would otherwise repeat the same wall of warnings at boot.
-     * The flag resets on any successful (re)connect.
+     * The flag resets on a reload.
      */
     private void logDeferred(String kind, String typeName) {
         if (deferredNoticeLogged) {
