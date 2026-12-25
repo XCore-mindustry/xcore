@@ -60,6 +60,11 @@ public class DuplicateCheck implements IngressCheck {
         return -70;
     }
 
+    @Override
+    public boolean repeatedOnAdmission() {
+        return true;
+    }
+
     /** Local and pure: no I/O, no shared state, so a defect here is not a security event. */
     @Override
     public FailureMode failureMode() {

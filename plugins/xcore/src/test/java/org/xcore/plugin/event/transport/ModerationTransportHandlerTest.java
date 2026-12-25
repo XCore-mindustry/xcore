@@ -15,6 +15,7 @@ import org.xcore.plugin.concurrent.MainThreadDispatcher;
 import org.xcore.plugin.concurrent.RealStorageExecutor;
 import org.xcore.plugin.model.PlayerData;
 import org.xcore.plugin.rating.ladder.LadderService;
+import org.xcore.plugin.security.ingress.ConnectScreening;
 import org.xcore.plugin.service.NetworkService;
 import org.xcore.plugin.service.PlayerDisplayService;
 import org.xcore.plugin.service.network.RedisNetworkBackend;
@@ -76,7 +77,7 @@ class ModerationTransportHandlerTest {
 
         ModerationTransportHandler handler = new ModerationTransportHandler(
                 network, sessionService, config, playerDisplayService, mock(LadderService.class), async,
-                new org.xcore.plugin.permission.RemoteConsoleScope());
+                new org.xcore.plugin.permission.RemoteConsoleScope(), mock(ConnectScreening.class));
 
         Map<Class<?>, Cons<?>> listeners = new HashMap<>();
         captureListeners(network, listeners);
@@ -116,7 +117,7 @@ class ModerationTransportHandlerTest {
 
         ModerationTransportHandler handler = new ModerationTransportHandler(
                 network, sessionService, config, playerDisplayService, mock(LadderService.class), async,
-                new org.xcore.plugin.permission.RemoteConsoleScope());
+                new org.xcore.plugin.permission.RemoteConsoleScope(), mock(ConnectScreening.class));
 
         Map<Class<?>, Cons<?>> listeners = new HashMap<>();
         captureListeners(network, listeners);
@@ -156,7 +157,7 @@ class ModerationTransportHandlerTest {
         ModerationTransportHandler handler = new ModerationTransportHandler(
                 network, sessionService, config, playerDisplayService,
                 mock(LadderService.class), new Async(RealStorageExecutor.create(), deferred),
-                new org.xcore.plugin.permission.RemoteConsoleScope());
+                new org.xcore.plugin.permission.RemoteConsoleScope(), mock(ConnectScreening.class));
 
         Map<Class<?>, Cons<?>> listeners = new HashMap<>();
         captureListeners(network, listeners);

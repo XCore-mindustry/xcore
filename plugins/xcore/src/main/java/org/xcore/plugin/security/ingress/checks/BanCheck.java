@@ -19,6 +19,7 @@ import org.xcore.plugin.security.ingress.IngressCheck;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
@@ -28,8 +29,9 @@ import static com.ospx.flubundle.Bundle.args;
 import static mindustry.Vars.netServer;
 
 /**
- * Refuses banned players. Runs on an ingress executor, so the MongoDB lookup may block. Lifting an
- * expired ban writes to the administration registry, which the game thread owns, and is posted there.
+ * Refuses banned players. Runs on an ingress executor, so the MongoDB lookup may block. The
+ * administration registry belongs to the game thread: it is read in {@link #prepare}, and lifting an
+ * expired ban, which writes to it, is posted there.
  *
  * <p>With the alts ledger on, a refused connection is written down for later matching, and an account
  * flagged as a banned player's new one is refused with that ban's text while the ban holds.
@@ -52,6 +54,22 @@ public class BanCheck implements IngressCheck {
 
     @Override
     public AccessResult check(NetConnection con, ConnectPacket packet) {
+        return check(con, packet, inRegistry(con, packet));
+    }
+
+    @Override
+    public Callable<AccessResult> prepare(NetConnection con, ConnectPacket packet) {
+        boolean inRegistry = inRegistry(con, packet);
+        return () -> check(con, packet, inRegistry);
+    }
+
+    private static boolean inRegistry(NetConnection con, ConnectPacket packet) {
+        return netServer.admins.isIPBanned(con.address)
+                || netServer.admins.isSubnetBanned(con.address)
+                || netServer.admins.isIDBanned(packet.uuid);
+    }
+
+    private AccessResult check(NetConnection con, ConnectPacket packet, boolean inRegistry) {
         long started = System.nanoTime();
         String uuid = packet.uuid;
         String ip = con.address;
@@ -73,21 +91,14 @@ public class BanCheck implements IngressCheck {
         if (ban != null) {
             // Expired bans are lifted asynchronously: the registry write belongs on the game
             // thread. The row delete stays here so it happens even if the player disconnects
-            // before the game thread next drains. The registry still holds the old entries
-            // until then, so it is not read on this path; the flag gate below still is.
+            // before the game thread next drains. The registry still held the old entries
+            // when it was read, so it does not count on this path; the flag gate below still does.
             async.main(() -> {
                 netServer.admins.unbanPlayerID(uuid);
                 netServer.admins.unbanPlayerIP(ip);
             });
             banDataRepository.delete(ban.uuid, ip);
-        } else if (netServer.admins.isIPBanned(ip) ||
-                // Read off the game thread on purpose. Waiting for a tick here would stall every
-                // connection, and a stall denies it, as this check fails closed. The only concurrent
-                // writer is the expired-ban unban above, so the worst case is missing an unban that
-                // lands a frame later.
-                netServer.admins.isSubnetBanned(ip) ||
-                netServer.admins.isIDBanned(uuid)) {
-
+        } else if (inRegistry) {
             recordRefused(uuid, packet, ip);
             Integer pid = banDataRepository.findPlayerPid(uuid);
             String reason = bundle.format(bundle.locale(packet), "ban-content", args(

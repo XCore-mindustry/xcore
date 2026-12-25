@@ -13,6 +13,7 @@ import org.xcore.plugin.model.PlayerData;
 import org.xcore.plugin.permission.Actor;
 import org.xcore.plugin.permission.RemoteConsoleScope;
 import org.xcore.plugin.rating.ladder.LadderService;
+import org.xcore.plugin.security.ingress.ConnectScreening;
 import org.xcore.plugin.service.NetworkService;
 import org.xcore.plugin.service.PlayerDisplayService;
 import org.xcore.plugin.session.SessionService;
@@ -41,6 +42,7 @@ public class ModerationTransportHandler {
     private final LadderService ladderService;
     private final Async async;
     private final RemoteConsoleScope remoteConsole;
+    private final ConnectScreening connectScreening;
 
     @Inject
     public ModerationTransportHandler(NetworkService network,
@@ -49,7 +51,8 @@ public class ModerationTransportHandler {
                                       PlayerDisplayService playerDisplayService,
                                       LadderService ladderService,
                                       Async async,
-                                      RemoteConsoleScope remoteConsole) {
+                                      RemoteConsoleScope remoteConsole,
+                                      ConnectScreening connectScreening) {
         this.network = network;
         this.sessionService = sessionService;
         this.config = config;
@@ -57,6 +60,7 @@ public class ModerationTransportHandler {
         this.ladderService = ladderService;
         this.async = async;
         this.remoteConsole = remoteConsole;
+        this.connectScreening = connectScreening;
     }
 
     /**
@@ -71,6 +75,7 @@ public class ModerationTransportHandler {
         // Groups.player and Player.kick are game state.
         network.subscribe(ModerationKickBannedCommandV1.class, e -> async.main(() -> {
             var target = e.target();
+            connectScreening.refuseBanned(target.playerUuid(), target.ip());
             Groups.player.each(
                     p -> p.uuid().equals(target.playerUuid())
                             || (target.ip() != null && target.ip().equals(p.ip())),

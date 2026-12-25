@@ -17,11 +17,13 @@ import org.xcore.plugin.permission.PermissionService;
 import org.xcore.plugin.service.TopMenuCacheService;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
@@ -38,8 +40,9 @@ public class SessionService {
     /**
      * In-memory cache of online players.
      * Key: player UUID, Value: player data
+     * Changed on the game thread; the join checks and storage tasks read it beside that thread.
      */
-    private final ObjectMap<String, Session> sessionCache = new ObjectMap<>();
+    private final Map<String, Session> sessionCache = new ConcurrentHashMap<>();
 
     /**
      * Gets cached player data by player instance.
@@ -177,7 +180,7 @@ public class SessionService {
                     // A player who disconnected while the queries ran must not be
                     // resurrected in the cache, and the cache is left untouched on
                     // failure so a bad reload cannot log everyone out.
-                    ObjectMap<String, Session> rebuilt = new ObjectMap<>();
+                    Map<String, Session> rebuilt = new HashMap<>();
                     for (Player player : online) {
                         if (!Async.isPlayerOnline(player)) {
                             continue;
@@ -200,7 +203,7 @@ public class SessionService {
 
                     sessionCache.clear();
                     sessionCache.putAll(rebuilt);
-                    PLog.info("Player cache reloaded: @ players", sessionCache.size);
+                    PLog.info("Player cache reloaded: @ players", sessionCache.size());
                 });
         });
     }
@@ -227,15 +230,11 @@ public class SessionService {
      * @return count of cached players
      */
     public int getCachedCount() {
-        return sessionCache.size;
+        return sessionCache.size();
     }
 
     public List<Session> getAllCachedSnapshot() {
-        var sessions = new ArrayList<Session>(sessionCache.size);
-        for (var session : sessionCache.values()) {
-            sessions.add(session);
-        }
-        return sessions;
+        return new ArrayList<>(sessionCache.values());
     }
 
     public Stream<Session> streamCached() {

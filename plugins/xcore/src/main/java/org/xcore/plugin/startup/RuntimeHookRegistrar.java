@@ -11,6 +11,7 @@ import mindustry.gen.AdminRequestCallPacket;
 import mindustry.net.ArcNetProvider;
 import org.xcore.plugin.event.net.admin.AdminRequestHandler;
 import org.xcore.plugin.event.net.chat.ChatMessageHandler;
+import org.xcore.plugin.security.ingress.ConnectScreening;
 import org.xcore.plugin.service.ServerDiscoveryService;
 
 import java.io.IOException;
@@ -24,13 +25,15 @@ public class RuntimeHookRegistrar {
     private final ChatMessageHandler chatMessageHandler;
     private final AdminRequestHandler adminRequestHandler;
     private final ServerDiscoveryService discoveryService;
+    private final ConnectScreening connectScreening;
 
     @Inject
     public RuntimeHookRegistrar(ChatMessageHandler chatMessageHandler, AdminRequestHandler adminRequestHandler,
-                                ServerDiscoveryService discoveryService) {
+                                ServerDiscoveryService discoveryService, ConnectScreening connectScreening) {
         this.chatMessageHandler = chatMessageHandler;
         this.adminRequestHandler = adminRequestHandler;
         this.discoveryService = discoveryService;
+        this.connectScreening = connectScreening;
     }
 
     public void register() {
@@ -52,6 +55,7 @@ public class RuntimeHookRegistrar {
         });
 
         netServer.admins.addChatFilter(chatMessageHandler::handle);
+        connectScreening.install();
         Vars.net.handleServer(AdminRequestCallPacket.class, adminRequestHandler::handle);
     }
 }

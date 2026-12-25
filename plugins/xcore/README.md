@@ -296,7 +296,7 @@ Configuration is split into two TOML files:
 | `server.game_started_timer` | `true` | Whether the game-start timer is active. |
 | `server.auto_start` | `false` | Host a random map one frame after the server finishes loading, as the vanilla `host` command does. |
 | `server.auto_start_gamemode` | `survival` | Gamemode for auto-start (`survival`, `attack`, `pvp`, `sandbox`). |
-| `server.ingress_handshake_budget_millis` | `2000` | Most time one connection handshake may hold the game thread while join checks run. |
+| `server.ingress_handshake_budget_millis` | `2000` | Longest the slow join checks (the ban lookup, checks of other plugins) of one connection may take. After that it is refused; the game does not wait. A connection that waited as long for its turn is refused too. |
 | `server.ingress_failure_mode` | `closed` | `closed`: each join check fails the way it declares. `open`: a failed check admits the connection. |
 | `pvp.balance.enabled` | `true` | MiniPvP: place players by rating when a map starts and when someone joins a running round. A reconnecting player returns to their team. |
 | `pvp.balance.shadow` | `false` | Work the line-ups out and log them, but leave the teams as the game makes them. |

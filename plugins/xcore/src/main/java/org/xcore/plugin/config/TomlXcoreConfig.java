@@ -77,9 +77,8 @@ public class TomlXcoreConfig implements SelfNormalizing {
         public boolean autoStart = false;
         public String autoStartGamemode = "survival";
         /**
-         * Hard ceiling on how long one connection handshake may hold the tick thread while slow
-         * ingress checks run. It is per connection, so a connection wave multiplies the cost;
-         * keep it well under a second and raise it only against measured check latency.
+         * The longest the slow ingress checks of one connection may take before it is refused. They
+         * run beside the game thread, so this is the connecting player's wait, not the server's.
          */
         public int ingressHandshakeBudgetMillis = 2000;
         /**

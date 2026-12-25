@@ -3,12 +3,15 @@ package org.xcore.plugin.security.ingress;
 import mindustry.net.NetConnection;
 import mindustry.net.Packets.ConnectPacket;
 
+import java.util.concurrent.Callable;
+
 /**
  * Interface for connection security checks.<br>
  *<br>
  * Priority system:<br>
- * - Negative priorities: Fast, synchronous checks (run first, sequentially)<br>
- * - Zero/Positive priorities: Potentially slow checks (can be parallelized)<br>
+ * - Negative priorities: Fast, synchronous checks (run first, sequentially, on the game thread)<br>
+ * - Zero/Positive priorities: Potentially slow checks (can be parallelized). They run beside the game
+ *   thread, which goes on ticking: read game state in {@link #prepare}, not in {@link #check}<br>
  *<br>
  * Lower priority number = runs earlier.<br>
  */
@@ -22,6 +25,22 @@ public interface IngressCheck {
      * @return AccessResult.Allowed if check passes, AccessResult.Denied if connection should be rejected
      */
     AccessResult check(NetConnection con, ConnectPacket packet);
+
+    /**
+     * Called on the game thread right before a slow check is started; the result is run off it.
+     * Override it to read game state the check needs, such as {@code Administration}.
+     */
+    default Callable<AccessResult> prepare(NetConnection con, ConnectPacket packet) {
+        return () -> check(con, packet);
+    }
+
+    /**
+     * Whether a fast check is asked again once the slow checks are done, because its answer can
+     * change while they run. It must then have no side effects when it allows.
+     */
+    default boolean repeatedOnAdmission() {
+        return false;
+    }
 
     /**
      * Priority determines execution order.<br>
