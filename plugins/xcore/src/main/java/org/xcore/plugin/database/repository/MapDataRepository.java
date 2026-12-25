@@ -4,12 +4,14 @@ import arc.util.Strings;
 import com.mongodb.MongoWriteException;
 import com.mongodb.client.MongoDatabase;
 import com.mongodb.client.model.FindOneAndUpdateOptions;
+import com.mongodb.client.model.Projections;
 import com.mongodb.client.model.ReturnDocument;
 import com.mongodb.client.model.UpdateOptions;
 import com.mongodb.client.model.Updates;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import org.bson.Document;
+import org.bson.RawBsonDocument;
 import org.bson.types.ObjectId;
 import org.xcore.plugin.common.PLog;
 import org.xcore.plugin.config.TomlSecretsConfig;
@@ -19,7 +21,9 @@ import org.xcore.plugin.model.MapData;
 
 import java.util.Optional;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Objects;
 import java.util.function.Predicate;
 import java.util.regex.Pattern;
 
@@ -82,8 +86,11 @@ public class MapDataRepository extends DataRepository<MapData> {
      * (legacy, or {@code "Unknown"}) and records of renamed or removed files stay usable.
      */
     static boolean aliasAllowed(MapData record, String fileName, Predicate<String> installed) {
-        if (record == null) return false;
-        String owner = record.fileName;
+        return record != null && aliasAllowed(record.fileName, fileName, installed);
+    }
+
+    /** {@link #aliasAllowed(MapData, String, Predicate)} for a record stored under {@code owner}. */
+    static boolean aliasAllowed(String owner, String fileName, Predicate<String> installed) {
         if (owner == null || owner.isBlank() || "Unknown".equals(owner)) return true;
         if (fileName != null && owner.equalsIgnoreCase(fileName)) return true;
         return !installed.test(owner);
@@ -186,6 +193,43 @@ public class MapDataRepository extends DataRepository<MapData> {
         }
 
         return Optional.ofNullable(doc);
+    }
+
+    /** An installed map file with the plain name and author the engine shows for it. */
+    public record InstalledMap(String fileName, String name, String author) {
+    }
+
+    /**
+     * The record of each of {@code maps} in {@code gameMode}, in the same order and {@code null}
+     * where there is none: {@link #findByFileName(String, String)}, then
+     * {@link #find(String, String, String, String)}, in two reads however many maps there are.
+     * A record that cannot be decoded counts as missing and does not cost the other maps theirs.
+     */
+    public List<MapData> findInstalled(List<InstalledMap> maps, String gameMode) {
+        if (maps.isEmpty()) return List.of();
+        var index = new MapRecordIndex(database.getCollection("maps")
+                .find(regex("game_mode", "^" + Pattern.quote(gameMode) + "$", "i"))
+                .projection(Projections.include("name", "author", "file_name", "game_mode")), gameMode);
+        List<Object> ids = new ArrayList<>(maps.size());
+        for (InstalledMap map : maps) ids.add(index.find(map, this::customMapInstalled));
+
+        var wanted = ids.stream().filter(Objects::nonNull).distinct().toList();
+        var records = new HashMap<Object, MapData>();
+        if (!wanted.isEmpty()) {
+            var codec = collection.getCodecRegistry().get(MapData.class);
+            for (var raw : collection.withDocumentClass(RawBsonDocument.class).find(in("_id", wanted))) {
+                try {
+                    MapData record = raw.decode(codec);
+                    records.put(record.id, record);
+                } catch (RuntimeException unreadable) {
+                    PLog.err("Map record @ cannot be read: @", raw.get("_id"), unreadable);
+                }
+            }
+        }
+        // Not List.of: a map without a record is a null entry.
+        List<MapData> found = new ArrayList<>(maps.size());
+        for (Object id : ids) found.add(records.get(id));
+        return found;
     }
 
     public Optional<MapData> findByFileName(String fileName) {
