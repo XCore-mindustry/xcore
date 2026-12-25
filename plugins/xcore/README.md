@@ -340,14 +340,14 @@ Configuration is split into two TOML files:
 | Field | Default | Description |
 |-------|---------|-------------|
 | `translation.enabled` | `true` | Master switch for the translation pipeline. |
-| `translation.pipeline` | `["google"]` | Ordered list of provider IDs to try (for example `["google", "openai"]`). A provider that fails 3 times in a row is asked last until it answers again; it is tried every 30 seconds. While another working provider follows, a provider has `translation.delivery.late_translation_millis` to answer. |
+| `translation.pipeline` | `["google"]` | Ordered list of provider IDs to try (for example `["google", "openai"]`). |
 | `translation.delivery.mode` | `deadline` | When translated players see a message. `deadline`: the translated line if it is ready within `deadline_millis`, otherwise the original and the translation as a follow-up line `» Name: …` if it arrives within `late_translation_millis`. `original-first`: always the original at once, the translation as a follow-up. `wait`: the translated line, or the original after `late_translation_millis`. A failed translation always delivers the original. |
 | `translation.delivery.deadline_millis` | `1500` | How long `deadline` mode waits before sending the original. |
 | `translation.delivery.late_translation_millis` | `10000` | Follow-up lines for translations later than this are dropped. |
 | `translation.limits.max_concurrent_requests` | `16` | Provider calls in flight at once; messages beyond that are delivered untranslated. Applied at startup. |
 | `translation.limits.author_burst` | `5` | Messages one author can have translated in a burst. |
 | `translation.limits.author_refill_per_minute` | `30` | Translated messages an author regains per minute. |
-| `translation.limits.request_timeout_seconds` | `45` | Upper bound for one pipeline run across all providers and retries. |
+| `translation.limits.request_timeout_seconds` | `45` | Upper bound for one pipeline run across all providers and retries. A provider that fails 3 times in a row is asked last until it answers again; it is tried every 30 seconds. While another working provider follows, a provider has `translation.delivery.late_translation_millis` to answer. |
 | `translation.prefilter.enabled` | `true` | Skip messages that need no translation. |
 | `translation.prefilter.min_letters` | `2` | Messages with fewer letters (after colour tags and icons) are not translated. |
 | `translation.prefilter.skip_words` | `["gg", "wp", "ok", "lol", …]` | Whole messages that read the same in every language. |
