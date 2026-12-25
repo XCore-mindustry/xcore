@@ -44,6 +44,14 @@ class PlayerRecord:
 
 
 @dataclass(frozen=True, kw_only=True)
+class LinkedPlayer:
+    """A player and the Discord account linked to them, without the rest of the record."""
+
+    uuid: str | None
+    discord_id: str | None
+
+
+@dataclass(frozen=True, kw_only=True)
 class BanRecord:
     ban_id: int | None = None
     case_number: int | None = None

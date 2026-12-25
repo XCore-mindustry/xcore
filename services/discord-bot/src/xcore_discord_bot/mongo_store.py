@@ -11,11 +11,13 @@ from pymongo.asynchronous.database import AsyncDatabase
 from pymongo.errors import PyMongoError
 
 from .dto import (
+    LinkedPlayer,
     PlayerRecord,
 )
-from .player_pids import is_assigned
+from .player_pids import is_assigned, pid_prefix_filter
 from .settings import Settings
 from .store_mappers import (
+    linked_player_from_doc,
     player_record_from_doc,
 )
 from .utils.mindustry_colors import strip_mindustry_colors
@@ -186,12 +188,18 @@ class MongoStore:
             return None
         return player_record_from_doc(raw)
 
-    async def find_linked_players(self) -> list[PlayerRecord]:
+    async def find_linked_players(self) -> list[LinkedPlayer]:
+        """Every player with a linked Discord account, for a pass over all of them.
+
+        Only the two fields the pass needs: decoding whole documents of thousands of
+        players would hold up everything else the bot does.
+        """
         cursor = self._db_required()["players"].find(
-            {"discord_id": {"$type": "string", "$nin": ["", None]}}
+            {"discord_id": {"$type": "string", "$nin": ["", None]}},
+            {"_id": 0, "uuid": 1, "discord_id": 1},
         )
         return [
-            player_record_from_doc(row) for row in await cursor.to_list(length=None)
+            linked_player_from_doc(row) for row in await cursor.to_list(length=None)
         ]
 
     async def find_players_by_discord_id(self, discord_id: str) -> list[PlayerRecord]:
@@ -225,28 +233,10 @@ class MongoStore:
         if not normalized:
             return []
 
-        players = self._db_required()["players"]
         # A PID as it is typed in the game: 12, -12, #12 or #-12.
         typed_pid = normalized.removeprefix("#")
         if re.fullmatch(r"-?\d+|-", typed_pid):
-            pid_cursor = await players.aggregate(
-                [
-                    {
-                        "$match": {
-                            "$expr": {
-                                "$regexMatch": {
-                                    "input": {"$toString": {"$ifNull": ["$pid", ""]}},
-                                    "regex": f"^{re.escape(typed_pid)}",
-                                }
-                            }
-                        }
-                    },
-                    {"$sort": {"pid": -1}},
-                    {"$limit": limit},
-                    {"$project": {"_id": 0, "pid": 1, "nickname": 1, "username": 1}},
-                ]
-            )
-            rows = await pid_cursor.to_list(length=limit)
+            query_filter = pid_prefix_filter(typed_pid)
         else:
             # A name as it is typed in the game: part of a nickname, or a @username.
             typed_username = re.escape(normalized.removeprefix("@"))
@@ -256,17 +246,18 @@ class MongoStore:
             by_nickname = {
                 "nickname": {"$regex": re.escape(normalized), "$options": "i"}
             }
-            cursor = (
-                players.find(
-                    by_username
-                    if normalized.startswith("@")
-                    else {"$or": [by_nickname, by_username]},
-                    {"_id": 0, "pid": 1, "nickname": 1, "username": 1},
-                )
-                .sort("pid", DESCENDING)
-                .limit(limit)
+            query_filter = (
+                by_username
+                if normalized.startswith("@")
+                else {"$or": [by_nickname, by_username]}
             )
-            rows = await cursor.to_list(length=limit)
+        cursor = (
+            self._db_required()["players"]
+            .find(query_filter, {"_id": 0, "pid": 1, "nickname": 1, "username": 1})
+            .sort("pid", DESCENDING)
+            .limit(limit)
+        )
+        rows = await cursor.to_list(length=limit)
 
         records = [player_record_from_doc(row) for row in rows]
         return [record for record in records if is_assigned(record.pid)]
