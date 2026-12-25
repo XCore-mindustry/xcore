@@ -73,7 +73,7 @@ describe.skipIf(process.env.XCORE_WEB_INTEGRATION !== "1")("a player with many m
   }, 60_000);
 
   test("a page reads its own matches, and the total is counted again only after a new match", async () => {
-    const MATCHES = 1_500, SIZE = 25;
+    const MATCHES = 4_000, SIZE = 25;
     const match = (i: number) => ({
       match_id: `match-${i}`, started_at: START + i * 60 * MINUTE, ended_at: START + i * 60 * MINUTE + 20 * MINUTE,
       player_stats: [{ uuid: "a" }],
@@ -95,8 +95,8 @@ describe.skipIf(process.env.XCORE_WEB_INTEGRATION !== "1")("a player with many m
     };
     const list = () => listMatches({ pid: 7, pageSize: SIZE }, db);
 
-    // The page's games are read twice, its rated matches once, both with the day before them, then the rows shown.
-    const page = 12 * SIZE;
+    // At most the 500 matches of a small account from each side and again for the rows; the whole history is 8,000 and more.
+    const page = 2_000;
     expect(await documentsRead(() => listMatches({ pid: 7, pageSize: SIZE, uncounted: true }, db))).toBeLessThan(page);
     expect((await list()).total).toBe(MATCHES);
     expect(await documentsRead(list)).toBeLessThan(page);
@@ -104,7 +104,7 @@ describe.skipIf(process.env.XCORE_WEB_INTEGRATION !== "1")("a player with many m
     await db.collection("games_v2").insertOne(match(MATCHES));
     const after = await list();
     expect(after.total).toBe(MATCHES + 1);
-    expect(after.totalPages).toBe(61);
+    expect(after.totalPages).toBe(161);
     expect(after.items[0]?.matchId).toBe(`match-${MATCHES}`);
   });
 });

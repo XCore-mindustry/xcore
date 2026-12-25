@@ -5,8 +5,8 @@ const PAGE_TIMEOUT_MS = 2_000;
 const COUNT_TIMEOUT_MS = 10_000;
 /** How old the total of the whole feed may get before a visit counts it again. */
 const TOTAL_FRESH_MS = 60_000;
-/** Below this many matches one query over all of a player's matches is quick enough. */
-const SMALL_ACCOUNT = 1_000;
+/** With fewer games and fewer rated matches than this, one query over all of a player's matches is quick enough. */
+const SMALL_ACCOUNT = 500;
 const DAY_MS = 86_400_000;
 
 /** A server with nobody online can still cycle through games; those are not matches anyone played. */
@@ -21,29 +21,32 @@ const SORT_TIME = { $convert: {
 type FeedPage = { matchIds: string[]; total: number };
 
 /** The games and the rated matches in one stream; the same match may be in both. A null filter leaves its side out. */
-function bothSides(games: Document | null, ratings: Document | null, fields: Document): Document[] {
-  const project = { $project: { _id: 0, ...fields } };
-  const stages: Document[] = [{ $match: games ?? { _id: { $exists: false } } }, project];
-  if (ratings) stages.push({ $unionWith: { coll: "rating_matches", pipeline: [{ $match: ratings }, project] } });
+function bothSides(games: Document | null, ratings: Document | null, fields: Document, limit?: number): Document[] {
+  const read = [...(limit ? [{ $limit: limit }] : []), { $project: { _id: 0, ...fields } }];
+  const stages: Document[] = [{ $match: games ?? { _id: { $exists: false } } }, ...read];
+  if (ratings) stages.push({ $unionWith: { coll: "rating_matches", pipeline: [{ $match: ratings }, ...read] } });
   return stages;
 }
 
-function newestFirst(games: Document | null, ratings: Document | null): Document[] {
+function newestFirst(games: Document | null, ratings: Document | null, limit?: number): Document[] {
   return [
-    ...bothSides(games, ratings, { matchId: MATCH_ID, sortTime: SORT_TIME }),
+    ...bothSides(games, ratings, { matchId: MATCH_ID, sortTime: SORT_TIME }, limit),
     { $group: { _id: "$matchId", sortTime: { $max: "$sortTime" } } },
     { $sort: { sortTime: -1, _id: 1 } },
   ];
 }
 
-/** A page of the matches the filters keep. Reads every one of them, so it suits one player's matches, not all. */
+/**
+ * A page of the matches the filters keep. Reads every one of them, so it suits one player's matches, not all.
+ * With a `limit` it reads no more than that from either side.
+ */
 export async function filteredFeed(
-  db: Db, games: Document | null, ratings: Document | null, skip: number, size: number,
+  db: Db, games: Document | null, ratings: Document | null, skip: number, size: number, limit?: number,
 ): Promise<FeedPage> {
   const [selected] = await db.collection("games_v2").aggregate<{
     items: { _id: string }[]; total: { value: number }[];
   }>([
-    ...newestFirst(games, ratings),
+    ...newestFirst(games, ratings, limit),
     { $facet: { items: [{ $skip: skip }, { $limit: size }], total: [{ $count: "value" }] } },
   ], { allowDiskUse: true, timeoutMS: PAGE_TIMEOUT_MS }).toArray();
   return { matchIds: selected?.items.map((row) => row._id) ?? [], total: selected?.total[0]?.value ?? 0 };
@@ -60,17 +63,26 @@ export async function filteredFeed(
 export async function playerFeed(db: Db, uuid: string, skip: number, size: number, counted = true): Promise<FeedPage> {
   const games = db.collection("games_v2"), ratings = db.collection("rating_matches");
   const played = { ...PLAYED, "player_stats.uuid": uuid }, rated = { "participants.uuid": uuid };
-  const timeoutMS = PAGE_TIMEOUT_MS, upTo = counted ? {} : { limit: SMALL_ACCOUNT };
-  const [newest, ladders, gameCount, ratingCount] = await Promise.all([
-    games.find({ ...played, started_at: { $gt: 0 } }, { projection: { _id: 0, started_at: 1 }, timeoutMS })
-      .sort({ ended_at: -1 }).limit(skip + size).toArray(),
-    ratings.distinct("ladder", {}, { timeoutMS }),
+  const timeoutMS = PAGE_TIMEOUT_MS, needed = skip + size;
+  const upTo = counted ? {} : { limit: Math.max(SMALL_ACCOUNT, needed) };
+  const [feed, gameCount, ratingCount] = await Promise.all([
+    filteredFeed(db, played, rated, skip, size, SMALL_ACCOUNT),
     games.countDocuments({ "player_stats.uuid": uuid }, { ...upTo, timeoutMS }),
     ratings.countDocuments(rated, { ...upTo, timeoutMS }),
   ]);
-  if (gameCount + ratingCount < SMALL_ACCOUNT || newest.length < skip + size) return filteredFeed(db, played, rated, skip, size);
+  if (gameCount < SMALL_ACCOUNT && ratingCount < SMALL_ACCOUNT) return feed;
+  if (gameCount < needed) return filteredFeed(db, played, rated, skip, size);
 
-  const since = newest.reduce((time, game) => Math.min(time, Number(game.started_at)), Infinity) - DAY_MS;
+  const [[newest], ladders] = await Promise.all([
+    games.aggregate<{ count: number; start: number }>([
+      { $match: { ...played, started_at: { $gt: 0 } } }, { $sort: { ended_at: -1 } }, { $limit: needed },
+      { $group: { _id: null, count: { $sum: 1 }, start: { $min: "$started_at" } } },
+    ], { allowDiskUse: true, timeoutMS }).toArray(),
+    ratings.distinct("ladder", {}, { timeoutMS }),
+  ]);
+  if (!newest || newest.count < needed) return filteredFeed(db, played, rated, skip, size);
+
+  const since = Number(newest.start) - DAY_MS;
   const readPage = async () => {
     const rows = await games.aggregate<{ _id: string }>([
       ...newestFirst(
