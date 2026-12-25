@@ -8,6 +8,7 @@ import java.time.Instant;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
+import java.util.regex.Pattern;
 
 /**
  * How long a ban given by staff lasts: up to {@link #MAX_DAYS} days, or forever.
@@ -23,14 +24,20 @@ public record BanTerm(@Nullable Duration duration) {
     /** The message for a term {@link #parse} refused; takes {@link #errorArgs}. */
     public static final String ERROR_KEY = "error-wrong-ban-period";
 
+    /** The whole term, as {@code TimeService} skips what it does not know: it reads {@code 1mo} as one minute. */
+    private static final Pattern TERM = Pattern.compile("\\d+|(\\d+[smhdwy])+");
+    /** As in the ban menu and AdminTools. The pattern overflows the stack on thousands of characters, which a packet can hold. */
+    private static final int MAX_LENGTH = 64;
     private static final Set<String> PERMANENT_WORDS = Set.of(PERMANENT_WORD, "permanent");
 
     /** Reads {@code 1d}, {@code 12h}, {@code 30} (days) or {@code perm}; null for anything else and for a term out of range. */
     public static @Nullable BanTerm parse(@Nullable String text, TimeService time) {
         if (text == null) return null;
-        if (PERMANENT_WORDS.contains(text.strip().toLowerCase())) return PERMANENT;
+        String term = text.strip().toLowerCase();
+        if (PERMANENT_WORDS.contains(term)) return PERMANENT;
+        if (term.length() > MAX_LENGTH || !TERM.matcher(term).matches()) return null;
         try {
-            Instant period = time.parsePeriod(text, TimeUnit.DAYS);
+            Instant period = time.parsePeriod(term, TimeUnit.DAYS);
             if (period == null) return null;
             Duration duration = Duration.ofMillis(period.toEpochMilli());
             return duration.isPositive() && duration.compareTo(Duration.ofDays(MAX_DAYS)) <= 0 ? new BanTerm(duration) : null;
