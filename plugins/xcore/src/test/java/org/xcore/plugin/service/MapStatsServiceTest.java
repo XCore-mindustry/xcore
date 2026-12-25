@@ -23,11 +23,14 @@ import org.xcore.plugin.model.MapData;
 import org.xcore.testkit.fixtures.HeadlessWorld;
 import org.xcore.testkit.fixtures.junit.WithHeadlessWorld;
 
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyDouble;
@@ -170,6 +173,35 @@ class MapStatsServiceTest {
 
         assertThat(repository.plays()).isEqualTo(2);
         assertThat(repository.stored.averageGameTime).isEqualTo(400_000);
+    }
+
+    @Test
+    @Timeout(20)
+    @DisplayName("shutdown waits for a game that is still being written")
+    void drainWaitsForAnUnfinishedWrite() throws Exception {
+        var storage = RealStorageExecutor.create();
+        var lookedUp = new CountDownLatch(1);
+        var mongoAnswers = new CountDownLatch(1);
+        var repository = new StoredMap(() -> {
+            lookedUp.countDown();
+            await(mongoAnswers, 9_000);
+        });
+        var service = new MapStatsService(repository.mock, new Async(storage, Runnable::run));
+        try {
+            service.registerCompletedGame("Arena", "arena.msav", "Author", "pvp", 300_000, true);
+            assertThat(lookedUp.await(5, TimeUnit.SECONDS)).isTrue();
+
+            var drained = CompletableFuture.supplyAsync(() -> {
+                service.drain();
+                return repository.plays();
+            });
+            assertThatThrownBy(() -> drained.get(200, TimeUnit.MILLISECONDS)).isInstanceOf(TimeoutException.class);
+            mongoAnswers.countDown();
+
+            assertThat(drained.get(5, TimeUnit.SECONDS)).isEqualTo(1);
+        } finally {
+            storage.shutdown();
+        }
     }
 
     @Test
