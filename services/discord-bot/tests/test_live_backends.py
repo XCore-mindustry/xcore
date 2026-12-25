@@ -117,8 +117,12 @@ async def test_a_dropped_connection_stops_one_consumer_and_no_rpc(
         with pytest.raises(TimeoutError, match="RPC timeout"):
             await rpc
         await every_consumer_answers()
-        crashes = [r for r in caplog.records if "consumer crashed" in r.getMessage()]
-        assert len(crashes) == 1
+        crashed = [r for r in caplog.records if "consumer crashed" in r.getMessage()]
+        assert len(crashed) == 1
+
+        # A Redis that restarts without its data has lost the consumer groups too.
+        await admin.delete(*streams)
+        await every_consumer_answers()
     finally:
         for task in consumers:
             task.cancel()
