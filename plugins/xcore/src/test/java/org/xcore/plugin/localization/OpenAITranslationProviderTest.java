@@ -7,6 +7,8 @@ import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.xcore.plugin.config.TomlSecretsConfig;
 import org.xcore.plugin.config.TomlXcoreConfig;
 import org.xcore.plugin.service.TranslationSafetyService;
@@ -178,6 +180,32 @@ class OpenAITranslationProviderTest {
         assertThat(result.translations()).containsEntry("ru", "Привет");
         assertThat(attempts.get()).isEqualTo(2);
         assertThat(TimeUnit.NANOSECONDS.toMillis(secondAttemptAt.get() - firstAttemptAt.get())).isGreaterThanOrEqualTo(900L);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"401, true", "429, true", "503, true", "400, false", "422, false"})
+    @DisplayName("an error status says whether the provider or this one text is the problem")
+    void translate_tellsProviderFailuresFromTextFailures(int statusCode, boolean providerDown) throws Exception {
+        String baseUrl = startServer("/v1/responses", exchange -> writeJson(exchange, statusCode, "{}"));
+
+        TranslationFailure failure = translateWith(baseUrl);
+
+        assertThat(failure.providerDown()).isEqualTo(providerDown);
+    }
+
+    @Test
+    @DisplayName("a refused connection is the provider's failure, an unusable answer is not")
+    void translate_tellsRefusedFromUnusable() throws Exception {
+        assertThat(translateWith("http://127.0.0.1:1/v1").providerDown()).isTrue();
+
+        String baseUrl = startServer("/v1/responses", exchange -> writeJson(exchange, 200, "{\"output_text\":\"nonsense\"}"));
+        assertThat(translateWith(baseUrl).providerDown()).isFalse();
+    }
+
+    private TranslationFailure translateWith(String baseUrl) throws Exception {
+        OpenAITranslationProvider provider = new OpenAITranslationProvider(
+                "openai-main", providerConfig(baseUrl, "responses"), translationSafetyService(true), translationExecutor);
+        return translate(provider, TranslationProvider.Request.single("Hello", "en", "ru")).failures().get("ru");
     }
 
     private String startServer(String path, ThrowingHandler handler) throws IOException {

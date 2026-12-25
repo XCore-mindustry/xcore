@@ -76,6 +76,7 @@ class GoogleTranslationProviderTest {
 
         assertThat(outcome.translations()).containsOnlyKeys("ru");
         assertThat(outcome.failures().get("de").reason()).contains("HTTP 500");
+        assertThat(outcome.failures().get("de").providerDown()).isTrue();
     }
 
     @Test

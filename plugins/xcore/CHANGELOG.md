@@ -4,6 +4,9 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+- With two or more translation providers in `translation.pipeline`, one that hangs no longer takes the translations of the others with it. A provider that fails 3 times in a row is asked last until it answers again, tried every 30 seconds beside a normal message, and one that is not the last gets at most `translation.delivery.late_translation_millis` for a message. Nothing changes with a single provider.
+
 ## [5.19.0] - 2026-12-24
 
 ### Added

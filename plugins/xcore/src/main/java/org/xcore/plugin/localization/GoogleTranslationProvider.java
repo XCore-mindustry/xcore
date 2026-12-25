@@ -72,8 +72,7 @@ public final class GoogleTranslationProvider implements TranslationProvider {
 
             HttpResponse<String> response = client.send(httpRequest, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
             if (response.statusCode() < 200 || response.statusCode() >= 300) {
-                return failed(targetLanguage, TranslationFailure.unavailable(name(),
-                        "translation request failed (HTTP %d)".formatted(response.statusCode())));
+                return failed(targetLanguage, TranslationFailure.http(name(), response.statusCode()));
             }
 
             // JsonReader keeps parse state in instance fields, so one per request: a shared

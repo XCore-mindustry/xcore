@@ -106,7 +106,13 @@ public final class OpenAITranslationProvider implements TranslationProvider {
             return translationSafetyService.validate(name(), preparedRequest, rawOutput, allowPlainText);
         } catch (RateLimitFailureException exception) {
             return TranslationOutcome.failed(request.targetLanguages(),
-                    TranslationFailure.unavailable(name(), "translation rate limit exceeded"));
+                    TranslationFailure.down(name(), "translation rate limit exceeded"));
+        } catch (HttpFailureException exception) {
+            return TranslationOutcome.failed(request.targetLanguages(),
+                    TranslationFailure.http(name(), exception.statusCode()));
+        } catch (TransportFailureException exception) {
+            return TranslationOutcome.failed(request.targetLanguages(),
+                    TranslationFailure.down(name(), "translation request failed (io)"));
         } catch (RuntimeException exception) {
             return TranslationOutcome.failed(request.targetLanguages(),
                     TranslationFailure.unavailable(name(), sanitizeFailureReason(exception)));
@@ -185,14 +191,6 @@ public final class OpenAITranslationProvider implements TranslationProvider {
     }
 
     private String sanitizeFailureReason(RuntimeException exception) {
-        if (exception instanceof HttpFailureException httpFailureException) {
-            return "translation request failed (HTTP %d)".formatted(httpFailureException.statusCode());
-        }
-
-        if (exception instanceof TransportFailureException) {
-            return "translation request failed (io)";
-        }
-
         if (exception instanceof RequestInterruptedException) {
             return "translation request failed (interrupted)";
         }

@@ -340,7 +340,7 @@ Configuration is split into two TOML files:
 | Field | Default | Description |
 |-------|---------|-------------|
 | `translation.enabled` | `true` | Master switch for the translation pipeline. |
-| `translation.pipeline` | `["google"]` | Ordered list of provider IDs to try (for example `["google", "openai"]`). |
+| `translation.pipeline` | `["google"]` | Ordered list of provider IDs to try (for example `["google", "openai"]`). A provider that fails 3 times in a row is asked last until it answers again; it is tried every 30 seconds. While another working provider follows, a provider has `translation.delivery.late_translation_millis` to answer. |
 | `translation.delivery.mode` | `deadline` | When translated players see a message. `deadline`: the translated line if it is ready within `deadline_millis`, otherwise the original and the translation as a follow-up line `» Name: …` if it arrives within `late_translation_millis`. `original-first`: always the original at once, the translation as a follow-up. `wait`: the translated line, or the original after `late_translation_millis`. A failed translation always delivers the original. |
 | `translation.delivery.deadline_millis` | `1500` | How long `deadline` mode waits before sending the original. |
 | `translation.delivery.late_translation_millis` | `10000` | Follow-up lines for translations later than this are dropped. |

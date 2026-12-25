@@ -2,6 +2,7 @@ package org.xcore.plugin.service;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.xcore.plugin.config.TomlXcoreConfig;
 import org.xcore.plugin.localization.TranslationFailure;
 import org.xcore.plugin.localization.TranslationOutcome;
 import org.xcore.plugin.localization.TranslationProvider;
@@ -125,7 +126,9 @@ class TranslationFallbackServiceTest {
     private static TranslationFallbackService service(TranslationProvider... providers) {
         return new TranslationFallbackService(
                 new TranslationProviderPipeline(List.of(providers)),
-                mock(TranslationMetricsService.class)
+                mock(TranslationMetricsService.class),
+                new TomlXcoreConfig(),
+                System::nanoTime
         );
     }
 

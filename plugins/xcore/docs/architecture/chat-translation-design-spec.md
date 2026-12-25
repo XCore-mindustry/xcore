@@ -237,6 +237,15 @@ All phases are implemented. Where the code differs from §3, this section wins.
   author never makes another author's message untranslated.
 - Admission rejects instead of queueing: a queued chat translation is
   useless by the time it would run.
+- A provider that fails 3 times in a row (no connection, no answer, 429, 5xx,
+  rejected key; not an unusable answer or one language of several) moves to the
+  end of the order instead of being left out, so a sole provider and the case
+  where all fail work as before. Every 30 s it gets a copy of a request that
+  another provider already serves, so no line waits for the trial.
+- A provider followed by a working one gets `late_translation_millis` per
+  message: chat never shows a later answer. A shorter limit alone would let
+  every line wait for it as long as the provider hangs, and would cut off slow
+  models whose answers are still shown.
 - `max_concurrent_requests` is read at startup; the other settings apply on
   the next message after `xconfig` changes them.
 - Ordering lanes are per target language, not per recipient. A team message
