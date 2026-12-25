@@ -35,6 +35,7 @@ public class SharedWorldReloader extends WorldReloader {
     @Override
     public void begin() {
         if (began) return;
+        players.clear();
         if (net.server()) {
             for (Player player : Groups.player) {
                 if (!player.isLocal()) players.add(player);
