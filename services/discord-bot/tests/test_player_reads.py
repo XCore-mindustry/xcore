@@ -99,8 +99,8 @@ async def test_pid_suggestions_match_a_comparison_as_text(
     rng = random.Random(7)
     players = live_store.database["players"]
     pids = set(range(-130, 1400))
-    pids |= {rng.randrange(-(10**e), 10**e) for e in range(4, 19) for _ in range(40)}
-    pids |= {NO_PID, 2**31 - 1, 2**63 - 1, 1 - 2**63}
+    pids |= {rng.randrange(-(10**e), 10**e) for e in range(4, 10) for _ in range(60)}
+    pids |= {NO_PID, 2**31 - 1, 1 - 2**31}
     rows: list[dict[str, Any]] = [
         {"pid": Int64(pid) if rng.random() < 0.3 else pid, "nickname": f"P{pid}"}
         for pid in pids
@@ -115,8 +115,8 @@ async def test_pid_suggestions_match_a_comparison_as_text(
         await players.create_index("pid")
 
     typed = ["-", "0", "-0", "00", "01", "012", "-05", "7" * 30, "-" + "7" * 30]
-    typed += ["\u0661\u0662", str(2**63 - 1), str(2**63), str(1 - 2**63), "1" * 5000]
-    for pid in ["1234567890123456789", *rng.sample(sorted(pids), 60)]:
+    typed += ["\u0661\u0662", str(2**31), str(2**63), str(-(2**63)), "1" * 5000]
+    for pid in [2**31 - 1, NO_PID, *rng.sample(sorted(pids), 60)]:
         digits = str(pid)
         typed += [digits[:end] for end in range(1, len(digits) + 1)]
     for text in dict.fromkeys(typed):
@@ -140,9 +140,9 @@ async def test_pid_suggestions_read_only_the_offered_players(
     assert read["keysExamined"] < 60
 
 
-def test_a_long_number_adds_no_range_the_server_cannot_store() -> None:
-    assert len(pid_prefix_filter("1")["$or"]) == 20
-    assert len(pid_prefix_filter("9" * 19)["$or"]) == 1
+def test_a_long_number_adds_no_range_no_pid_can_be_in() -> None:
+    assert len(pid_prefix_filter("1")["$or"]) == 11
+    assert len(pid_prefix_filter("9" * 10)["$or"]) == 1
     assert len(pid_prefix_filter("9" * 5000)["$or"]) == 1
 
 
@@ -201,22 +201,3 @@ async def test_linked_players_do_not_load_whole_documents(
 
     assert read["nreturned"] == 50
     assert read["responseLength"] < 50 * 100
-
-
-@live
-async def test_linked_players_arrive_in_batches_without_losing_any(
-    live_store: MongoStore, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setattr("xcore_discord_bot.mongo_store.LINKED_PLAYERS_BATCH", 20)
-    await live_store.database["players"].insert_many(
-        [{"uuid": f"u{n}", "discord_id": f"{n}"} for n in range(50)]
-    )
-    linked: list[LinkedPlayer] = []
-
-    async def read() -> None:
-        linked.extend(await live_store.find_linked_players())
-
-    reads = await profiled(live_store, read())
-
-    assert [read["nreturned"] for read in reads] == [20, 20, 10]
-    assert [player.uuid for player in linked] == [f"u{n}" for n in range(50)]

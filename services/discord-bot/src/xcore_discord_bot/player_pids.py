@@ -11,8 +11,8 @@ import re
 from typing import Any
 
 NO_PID = -(2**31)
-# The largest integer MongoDB stores.
-MAX_STORED = 2**63 - 1
+# The game stores PIDs as 32-bit integers.
+MAX_PID = 2**31 - 1
 
 
 def is_assigned(pid: int | None) -> bool:
@@ -38,11 +38,11 @@ def pid_prefix_filter(typed: str) -> dict[str, Any]:
     elif typed == "0":
         options.append({"pid": 0})
     # No number begins with "-0" or "01", and Python also takes digits of other scripts.
-    elif re.fullmatch(r"-?[1-9][0-9]{0,18}", typed):
+    elif re.fullmatch(r"-?[1-9][0-9]{0,9}", typed):
         low = abs(int(typed))
         high = low
-        while low <= MAX_STORED:
-            bounds = (low, min(high, MAX_STORED))
+        while low <= MAX_PID:
+            bounds = (low, min(high, MAX_PID))
             if typed.startswith("-"):
                 bounds = (-bounds[1], -bounds[0])
             options.append({"pid": {"$gte": bounds[0], "$lte": bounds[1]}})
