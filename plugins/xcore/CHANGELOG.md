@@ -4,6 +4,9 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Changed
+- Opening `/maps` no longer holds up the server when it has many maps and stored map records, most of all when many of the maps have no record yet. The list is not sent a second time when its votes have not changed.
+
 ## [5.19.0] - 2026-12-24
 
 ### Added
