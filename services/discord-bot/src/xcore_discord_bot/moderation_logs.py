@@ -142,7 +142,7 @@ async def _log_texts(
     return safe_name, admin_value, safe_reason or "No reason provided"
 
 
-def _expiry_text(expire: datetime | None) -> str:
+def expiry_text(expire: object) -> str:
     if expire is None:
         return "Permanent"
     return format_ban_expire_date(expire)
@@ -199,7 +199,7 @@ async def post_ban_log(
     violator_value = (
         f"{safe_name} (pid={safe_pid})" if safe_pid is not None else safe_name
     )
-    unban_value = _expiry_text(expire)
+    unban_value = expiry_text(expire)
 
     embed = discord.Embed(title=title, color=discord.Color.red())
     if ban_id is not None:
@@ -249,7 +249,7 @@ async def post_mute_log(
     violator_value = (
         f"{safe_name} (pid={safe_pid})" if safe_pid is not None else safe_name
     )
-    unmute_value = _expiry_text(expire)
+    unmute_value = expiry_text(expire)
 
     embed = discord.Embed(title=title, color=discord.Color.orange())
     if case_number is not None:
@@ -265,7 +265,7 @@ def _escalation_text(escalation: WarnEscalationV1) -> str:
     action = escalation.action.value.capitalize()
     if escalation.outcome == WarnEscalationV1Outcome.FAILED:
         return f"{action} failed: give it by hand"
-    until = _expiry_text(
+    until = expiry_text(
         datetime.fromisoformat(escalation.expiresAt) if escalation.expiresAt else None
     )
     if escalation.outcome == WarnEscalationV1Outcome.KEPT:
@@ -299,7 +299,7 @@ async def post_warn_log(bot: XCoreDiscordBot, event: ModerationWarnCreatedV1) ->
         ("Violator", name if pid is None else f"{name} (pid={pid})"),
         ("Admin", admin),
         ("Reason", reason),
-        ("Expires", _expiry_text(datetime.fromisoformat(expires) if expires else None)),
+        ("Expires", expiry_text(datetime.fromisoformat(expires) if expires else None)),
         ("Active warns", str(event.activeWarns)),
         ("Automatic", _escalation_text(event.escalation) if event.escalation else None),
     ]

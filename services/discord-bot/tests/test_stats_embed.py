@@ -3,6 +3,8 @@ from __future__ import annotations
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
+import pytest
+
 from xcore_discord_bot.dto import BanRecord, MuteRecord, PlayerRecord
 from xcore_discord_bot.game_stats import GameStats, ModeStats
 from xcore_discord_bot.leagues import LEAGUES, league_for, next_league
@@ -277,6 +279,27 @@ def test_staff_notes_show_only_the_punishments_still_running() -> None:
         build_stats_embed(StatsView(player=player, staff=StaffNotes(loaded=False)))
     )["🔒 Staff notes"]
     assert "🔨 Ban and mute: Unavailable right now" in failed
+
+
+@pytest.mark.parametrize(
+    ("locale", "text"), [("en", "permanently"), ("ru", "навсегда"), ("uk", "назавжди")]
+)
+def test_staff_notes_call_a_ban_without_an_expiry_permanent(locale, text) -> None:
+    ban = BanRecord(name="Ann", admin_name="Mod", reason="grief", expire_date=None)
+    embed = build_stats_embed(
+        StatsView(
+            player=PlayerRecord(pid=5, nickname="Ann"),
+            staff=StaffNotes(ban=ban),
+            locale=locale,
+        )
+    )
+    [line] = [
+        line
+        for field in embed.fields
+        for line in field.value.splitlines()
+        if line.startswith("🔨")
+    ]
+    assert line.endswith(f": {text}")
 
 
 def test_stats_embed_keeps_a_long_name_and_bio_inside_the_limits() -> None:

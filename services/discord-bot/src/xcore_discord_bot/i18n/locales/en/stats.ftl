@@ -90,6 +90,9 @@ stats-punishment-none = none
 stats-punishment =
     until { $until }
     └ `{ $reason }` by { $admin }
+stats-punishment-permanent =
+    permanently
+    └ `{ $reason }` by { $admin }
 stats-language = 🌐 Language: `{ $language }` · translator: `{ $translator }`
 stats-hidden = 🙈 Hidden from the leaderboards
 
