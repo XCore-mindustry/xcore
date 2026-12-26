@@ -298,6 +298,22 @@ class ChatTranslationServiceTest {
         assertThat(service.isLikelyIn("a", "build a wall on the left", "ru")).isFalse();
     }
 
+    @Test
+    @DisplayName("a line answered from memory tells the language of its author too")
+    void isLikelyIn_learnsFromMemoryHits() {
+        ChatTranslationService service = service();
+        givenAnswer("ru", "нужен кремний на базу");
+        service.translate("a", "нужен кремний на базу", List.of("ru"));
+        givenAnswer("uk", "доброе утро всем игрокам");
+        service.translate("b", "доброго ранку всім гравцям", List.of("ru"));
+        assertThat(service.isLikelyIn("a", "волна уже близко, помогите", "ru")).isTrue();
+
+        service.translate("a", "доброго ранку всім гравцям", List.of("ru"));
+
+        verify(pipeline, times(2)).translate(any(TranslationProvider.Request.class));
+        assertThat(service.isLikelyIn("a", "волна уже близко, помогите", "ru")).isFalse();
+    }
+
     private void givenAnswer(String detected, String russian) {
         when(pipeline.translate(any(TranslationProvider.Request.class))).thenReturn(CompletableFuture.completedFuture(
                 new TranslationOutcome(detected, Map.of("ru", russian), Map.of())));

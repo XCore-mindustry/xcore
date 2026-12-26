@@ -118,7 +118,9 @@ public class ChatTranslationService {
                 if (cached != null) {
                     metrics.incrementGlobal("cache_hits_total");
                     metrics.incrementGlobal("memory_cache_hits_total");
-                    results.put(target, CompletableFuture.completedFuture(toChatTranslation(prepared, cached)));
+                    ChatTranslation result = toChatTranslation(prepared, cached);
+                    authorLanguages.record(authorKey, prepared, detected, target, result instanceof ChatTranslation.Translated);
+                    results.put(target, CompletableFuture.completedFuture(result));
                 } else {
                     pending.add(target);
                 }
@@ -279,13 +281,8 @@ public class ChatTranslationService {
             memoryCache.putTranslation(signature, target, text, translated);
             redisCache.putAsync(SOURCE_LANGUAGE, target, text, signature, translated, "pipeline");
             ChatTranslation result = toChatTranslation(text, translated);
-            String detected = outcome.detectedSourceLanguage();
-            if (result instanceof ChatTranslation.Translated) {
-                authorLanguages.record(authorKey, text, target, false);
-            } else if (detected != null && sameLanguage(detected, target)) {
-                // Names and the like come back unchanged in every language and say nothing.
-                authorLanguages.record(authorKey, text, target, true);
-            }
+            authorLanguages.record(authorKey, text, outcome.detectedSourceLanguage(), target,
+                    result instanceof ChatTranslation.Translated);
             future.complete(result);
         });
     }
