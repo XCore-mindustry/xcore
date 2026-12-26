@@ -173,9 +173,9 @@ async def test_after_a_silent_loss_a_reconnect_leaves_no_dead_connection() -> No
 
     proxy = await asyncio.start_server(link, "127.0.0.1", 0)
     port = proxy.sockets[0].getsockname()[1]
-    transport = RedisTransport(
-        make_settings(redis_url=url._replace(netloc=f"127.0.0.1:{port}").geturl())
-    )
+    login = "".join(url.netloc.rpartition("@")[:2])
+    through_proxy = url._replace(netloc=f"{login}127.0.0.1:{port}")
+    transport = RedisTransport(make_settings(redis_url=through_proxy.geturl()))
     try:
         await transport.connect()
         await asyncio.gather(*(transport.redis.ping() for _ in range(5)))
