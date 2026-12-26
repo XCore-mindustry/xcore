@@ -108,7 +108,7 @@ public class TranslationFallbackService implements TranslationProvider {
         Log.debug("[Translation] Trying provider '@' (type='@') for @", translationProvider.name(), translationProvider.type(), supported);
         translationMetricsService.incrementProvider(translationProvider.name(), "attempts_total");
         long startNanos = System.nanoTime();
-        Request providerRequest = new Request(request.text(), request.sourceLanguage(), supported);
+        Request providerRequest = new Request(request.text(), request.sourceLanguage(), supported, request.onTranslated());
 
         return invoke(translationProvider, providerRequest)
                 .thenCompose(outcome -> {

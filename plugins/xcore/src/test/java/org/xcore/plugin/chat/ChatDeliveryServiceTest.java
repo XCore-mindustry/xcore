@@ -31,6 +31,7 @@ import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.anyFloat;
@@ -195,7 +196,7 @@ class ChatDeliveryServiceTest {
         InOrder order = inOrder(russian);
         order.verify(russian).sendMessage("<first> [white]([lightgray]первое[])", author, "first (первое)");
         order.verify(russian).sendMessage("<second> [white]([lightgray]второе[])", author, "second (второе)");
-        org.assertj.core.api.Assertions.assertThat(service.pendingCount()).isZero();
+        assertThat(service.pendingCount()).isZero();
     }
 
     @Test
@@ -310,5 +311,97 @@ class ChatDeliveryServiceTest {
         verify(off).sendMessage("[mini] Bob: hi all");
         verify(russian).sendMessage("[mini] Bob: hi all [white]([lightgray]всем привет[])");
         verify(translations).translate(eq("remote:mini:Bob"), eq("hi all"), anyCollection());
+    }
+
+    private void givenLikelyIn(String text, String language) {
+        when(translations.isLikelyIn("author-uuid", text, language)).thenReturn(true);
+    }
+
+    @Test
+    @DisplayName("a line probably in the reader's own language does not wait for the provider")
+    void deliverGlobal_sendsOwnLanguageAtOnce() {
+        Player russian = recipient("ru");
+        Player english = recipient("en");
+        givenGlobalRecipients();
+        givenLikelyIn("привет", "ru");
+        ChatDeliveryService service = service();
+
+        service.deliverGlobal(author, "привет");
+
+        verify(russian).sendMessage("<привет>", author, "привет");
+        verify(english, never()).sendMessage(anyString(), any(Player.class), anyString());
+
+        futures.get("привет|ru").complete(new ChatTranslation.Untranslated(Reason.SAME_LANGUAGE));
+        verify(russian).sendMessage(anyString(), any(Player.class), anyString());
+        verify(russian, never()).sendMessage(anyString());
+    }
+
+    @Test
+    @DisplayName("a wrong guess is followed by the translation, once")
+    void deliverGlobal_followsUpWrongGuess() {
+        Player russian = recipient("ru");
+        givenGlobalRecipients();
+        givenLikelyIn("доброго ранку", "ru");
+        ChatDeliveryService service = service();
+
+        service.deliverGlobal(author, "доброго ранку");
+        translate("доброго ранку", "ru", "доброе утро");
+        passDeadline();
+
+        verify(russian).sendMessage("<доброго ранку>", author, "доброго ранку");
+        verify(russian).sendMessage("[lightgray]» Author: доброе утро");
+    }
+
+    @Test
+    @DisplayName("an own-language line still waits for the lines before it")
+    void deliverGlobal_ownLanguageKeepsMessageOrder() {
+        Player russian = recipient("ru");
+        givenGlobalRecipients();
+        givenLikelyIn("привет", "ru");
+        ChatDeliveryService service = service();
+
+        service.deliverGlobal(author, "hello");
+        service.deliverGlobal(author, "привет");
+        verify(russian, never()).sendMessage(anyString(), any(Player.class), anyString());
+
+        translate("hello", "ru", "здравствуйте");
+
+        InOrder order = inOrder(russian);
+        order.verify(russian).sendMessage("<hello> [white]([lightgray]здравствуйте[])", author, "hello (здравствуйте)");
+        order.verify(russian).sendMessage("<привет>", author, "привет");
+        assertThat(service.pendingCount()).isZero();
+    }
+
+    @Test
+    @DisplayName("wait mode has no follow-up line for a wrong guess, so it does not guess")
+    void deliverGlobal_waitModeDoesNotGuess() {
+        config.translation.delivery.mode = "wait";
+        Player russian = recipient("ru");
+        givenGlobalRecipients();
+        givenLikelyIn("доброго ранку", "ru");
+
+        service().deliverGlobal(author, "доброго ранку");
+        verify(russian, never()).sendMessage(anyString(), any(Player.class), anyString());
+
+        translate("доброго ранку", "ru", "доброе утро");
+        verify(russian).sendMessage("<доброго ранку> [white]([lightgray]доброе утро[])", author, "доброго ранку (доброе утро)");
+    }
+
+    @Test
+    @DisplayName("a wrong guess queued before a switch to wait mode is still followed by the translation")
+    void deliverGlobal_followsUpGuessQueuedBeforeWaitMode() {
+        Player russian = recipient("ru");
+        givenGlobalRecipients();
+        givenLikelyIn("доброго ранку", "ru");
+        ChatDeliveryService service = service();
+
+        service.deliverGlobal(author, "hello");
+        service.deliverGlobal(author, "доброго ранку");
+        config.translation.delivery.mode = "wait";
+        translate("hello", "ru", "здравствуйте");
+        verify(russian).sendMessage("<доброго ранку>", author, "доброго ранку");
+
+        translate("доброго ранку", "ru", "доброе утро");
+        verify(russian).sendMessage("[lightgray]» Author: доброе утро");
     }
 }
