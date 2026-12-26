@@ -53,11 +53,14 @@ reports-outcome-closed = Ваша жалоба #{ $number } рассмотрен
 # Ban, Mute, History and Refresh.
 reports-form-pid = ID игрока
 reports-form-length = Срок (30m, 12h, 7d)
+reports-form-ban-length = Срок (12h, 7d или perm)
 reports-case-reference = дело #{ $number }
 reports-confirm-ban = Забанить игрока { $player } на { $duration }?
+reports-confirm-ban-permanent = Забанить игрока { $player } навсегда?
 reports-confirm-mute = Выдать мут игроку { $player } на { $duration }?
 reports-confirm-warn = Выдать варн игроку { $player }?
 reports-error-other-player = Этот ID принадлежит другому игроку, а не тому, на кого подана жалоба.
+reports-error-ban-duration = Введите срок бана до { $days } дней, например 12h или 7d, либо perm — навсегда.
 reports-error-open-report = На этого игрока уже открыта жалоба #{ $number }. Сначала решите или закройте её.
 reports-history-title = Последние записи об игроке { $player }:
 reports-history-empty = Записей об этом игроке нет.

@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+- `perm` instead of a duration bans permanently: in `/ban`, the ban menu, AdminTools and the console `tempban`.
+
+### Changed
+- A ban with a term given by staff is at most 1000 days; a longer, zero or unreadable one is refused with a message that says so. The whole text has to be a duration without spaces: `1mo` used to ban for one minute and `1.5d` for five days. The warn ladder keeps its own limit of ten years, and bans already given are not changed.
+
 ### Fixed
 - A Redis host that does not answer no longer holds up the start of a server for minutes, or freezes a running one for up to 10 seconds at a time. The server waits for Redis for at most 10 seconds at the start and then keeps trying to connect in the background.
 - Chat, moderation, map and other listeners that could not start because Redis was down start by themselves when it is back, without `transport-reload`. `transport-reload` and `redis-reload` no longer stop the game while they connect.

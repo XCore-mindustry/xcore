@@ -17,6 +17,7 @@ from .. import (
 )
 from ..access import Permission
 from ..dto import MERGE_KEEP_PID_SOURCE, MERGE_KEEP_PID_TARGET
+from ..utils.duration import MAX_BAN_DAYS, PERMANENT
 from ..warns import REASON_LIMIT
 from .autocomplete import autocomplete_badge_id, autocomplete_player_id
 from .checks import require
@@ -38,6 +39,7 @@ _PERIOD_PRESETS: tuple[tuple[str, str], ...] = (
     ("90d", "3 months"),
     ("1y", "1 year"),
 )
+_BAN_PERIOD_PRESETS = (*_PERIOD_PRESETS, (PERMANENT, "permanent"))
 
 
 async def _autocomplete_period(
@@ -45,10 +47,24 @@ async def _autocomplete_period(
     current: str,
 ) -> list[app_commands.Choice[str]]:
     del interaction
+    return _period_choices(_PERIOD_PRESETS, current)
+
+
+async def _autocomplete_ban_period(
+    interaction: Interaction,
+    current: str,
+) -> list[app_commands.Choice[str]]:
+    del interaction
+    return _period_choices(_BAN_PERIOD_PRESETS, current)
+
+
+def _period_choices(
+    presets: tuple[tuple[str, str], ...], current: str
+) -> list[app_commands.Choice[str]]:
     current_norm = current.strip().lower()
     choices: list[app_commands.Choice[str]] = []
 
-    for value, label in _PERIOD_PRESETS:
+    for value, label in presets:
         preset_text = f"{value} - {label}"
         if current_norm and current_norm not in preset_text.lower():
             continue
@@ -89,11 +105,11 @@ class AdminCog(commands.Cog):
     @app_commands.command(name="ban", description="Ban a player (staff)")
     @app_commands.describe(
         player_id="Numeric player ID",
-        period="Duration e.g. 1d, 2w, 1y",
+        period=f"Duration up to {MAX_BAN_DAYS} days e.g. 1d, 2w, 1y, or {PERMANENT}",
         reason="Ban reason",
     )
     @app_commands.autocomplete(player_id=autocomplete_player_id)
-    @app_commands.autocomplete(period=_autocomplete_period)
+    @app_commands.autocomplete(period=_autocomplete_ban_period)
     @require(Permission.MODERATION_BAN)
     async def cmd_ban(
         self,

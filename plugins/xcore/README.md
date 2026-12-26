@@ -173,7 +173,7 @@ Each command needs the permission node shown; staff get nodes from their roles a
 
 | Command | Node | Description |
 |---------|------|-------------|
-| `/ban <target> <period> [reason]` | `xcore.moderation.ban` | Ban a player by `#ID`. The period defaults to days. |
+| `/ban <target> <period> [reason]` | `xcore.moderation.ban` | Ban a player by `#ID`. The period defaults to days and is at most 1000 days; `perm` bans permanently. |
 | `/unban <target>` | `xcore.moderation.unban` | Unban a player by `#ID`. |
 | `/unbanip <ban>` | `xcore.moderation.unban` | Lift only the IP of ban `B-123`; the banned account stays banned by UUID. |
 | `/mute <target> <period> [reason]` | `xcore.moderation.mute` | Mute a player by `#ID`. The period defaults to hours. |
@@ -227,7 +227,7 @@ Each command needs the permission node shown; staff get nodes from their roles a
 | `info <query>` | Find player info by name/IP/UUID/`#ID`. |
 | `help [query]` | Show command help. |
 | `trstats` | Show translation pipeline metrics. |
-| `tempban <target> <period> [reason]` | Temporarily ban by name/UUID/IP/`#ID`. |
+| `tempban <target> <period> [reason]` | Ban by name/UUID/IP/`#ID` for up to 1000 days, or permanently with `perm`. |
 | `tempunban <type> <value>` | Unban by `uuid`, `ip`, or `id`. |
 | `unbanip <ban>` | Lift only the IP of ban `B-123`; the UUID stays banned. |
 | `tempbans [search]` | List active temporary bans with their ban number and IP; the search filters the list. |

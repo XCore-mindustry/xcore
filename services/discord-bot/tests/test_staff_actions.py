@@ -163,6 +163,26 @@ async def test_perform_ban_allocates_identity_audits_kicks_and_logs_case() -> No
     assert result.message.startswith("Banned `Target` until")
 
 
+async def test_perform_ban_without_a_duration_is_permanent() -> None:
+    bot, db, game, channel = await _action_bot()
+    result = await perform_ban(
+        bot,
+        player=PLAYER,
+        duration=None,
+        reason="griefing",
+        actor=ACTOR,
+        period="perm",
+        request_id="request-1",
+    )
+    assert db["bans"].docs[0]["expire_date"] is None
+    assert result.ban.expire_date is None
+    _assert_audit(db["moderation_audit"].docs[0], action="BAN", extra={"ban_id": "1"})
+    assert await game.kicks() == [("uuid-42", "1.2.3.4")]
+    fields = {field.name: field.value for field in channel.embeds[0].fields}
+    assert fields["Expires"] == "Permanent"
+    assert result.message == "Banned `Target` permanently"
+
+
 async def test_perform_ban_duplicate_is_a_typed_error_without_extra_side_effects() -> (
     None
 ):
