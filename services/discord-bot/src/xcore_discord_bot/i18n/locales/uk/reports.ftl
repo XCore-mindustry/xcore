@@ -53,11 +53,14 @@ reports-outcome-closed = Вашу скаргу #{ $number } розглянуто
 # Ban, Mute, History and Refresh.
 reports-form-pid = ID гравця
 reports-form-length = Термін (30m, 12h, 7d)
+reports-form-ban-length = Термін (12h, 7d або perm)
 reports-case-reference = справа #{ $number }
 reports-confirm-ban = Забанити гравця { $player } на { $duration }?
+reports-confirm-ban-permanent = Забанити гравця { $player } назавжди?
 reports-confirm-mute = Видати мут гравцю { $player } на { $duration }?
 reports-confirm-warn = Видати варн гравцю { $player }?
 reports-error-other-player = Цей ID належить іншому гравцеві, а не тому, на кого подано скаргу.
+reports-error-ban-duration = Введіть термін бана до { $days } днів, наприклад 12h або 7d, чи perm — назавжди.
 reports-error-open-report = На цього гравця вже відкрито скаргу #{ $number }. Спочатку вирішіть або закрийте її.
 reports-history-title = Останні записи про гравця { $player }:
 reports-history-empty = Записів про цього гравця немає.

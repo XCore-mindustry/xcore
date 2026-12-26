@@ -80,7 +80,7 @@ commands-help-page-description = Нумар старонкі для адлюст
 commands-login-password-description = Ваш пароль адміністратара
 # ban
 commands-ban-id-description = ID гульца для бана
-commands-ban-period-description = Працягласць бана (напрыклад: 1d, 2h, 30m)
+commands-ban-period-description = Працягласць бана (напрыклад: 1d, 2h, 30m, perm)
 commands-ban-reason-description = Прычына бана
 # unban
 commands-unban-id-description = ID гульца для разбана
@@ -1056,6 +1056,7 @@ error-map-not-event = [scarlet]⚠ Карта не ўваходзіць у бя�
 error-map-not-found = [scarlet]⚠ Карта не знойдзена! [accent]Выкарыстайце [cyan]/maps[], каб убачыць усе даступныя карты.
 error-event-not-found = [scarlet]⚠ Падзея не знойдзена! [accent]Выкарыстайце [cyan]/events[], каб убачыць даступныя падзеі.
 error-wrong-period-format = [scarlet]⚠ Няправільны фармат перыяду. Прыклад: 1h 30m, 30 ({ hours })
+error-wrong-ban-period = [scarlet]⚠ Няправільны тэрмін бана. Не больш за { $days } дзён, напрыклад 1d, 12h, 30m, або perm — назаўсёды.
 error-admin-password-too-short = [scarlet]⚠ пароль адміністратара павінен быць не карацейшы за 8 сімвалаў.
 error-wrong-admin-password = [scarlet]⚠ Няправільны пароль адміна.
 error-internal = [scarlet]Унутраная памылка.
@@ -1072,7 +1073,7 @@ error-private-message-not-found = [scarlet]⚠ Паведамленне не з�
 error-private-message-block-self = [scarlet]⚠ Нельга заблакаваць самога сябе.
 error-private-message-block-limit = [scarlet]⚠ Дасягнуты ліміт спісу заблакаваных ({ $limit }).
 ban-menu-duration-title = [orange]{ -xcore } - Тэрмін блакіроўкі
-ban-menu-duration-message = Увядзіце тэрмін блакіроўкі для { $nickname }. Прыклад: 1d, 12h, 30m
+ban-menu-duration-message = Увядзіце тэрмін блакіроўкі для { $nickname }. Прыклад: 1d, 12h, 30m, perm
 ban-menu-reason-title = [orange]{ -xcore } - Прычына блакіроўкі
 ban-menu-reason-message = Увядзіце прычыну блакіроўкі для { $nickname }. Пакіньце пустым для прычыны па змаўчанні.
 ban-menu-confirm-title = [orange]{ -xcore } - Пацвердзіць блакіроўку
