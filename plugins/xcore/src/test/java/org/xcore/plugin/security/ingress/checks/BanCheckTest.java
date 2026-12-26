@@ -105,7 +105,7 @@ class BanCheckTest {
         assertThat(result).isSameAs(AccessResult.Allowed.INSTANCE);
         verify(admins).unbanPlayerID(packet.uuid);
         verify(admins).unbanPlayerIP(con.address);
-        verify(banDataRepository).delete(packet.uuid, con.address);
+        verify(banDataRepository).deleteExpired(packet.uuid, con.address);
     }
 
     @Test
@@ -143,7 +143,22 @@ class BanCheckTest {
         verify(admins).unbanPlayerID(packet.uuid);
         verify(admins).unbanPlayerIP(con.address);
         // The row delete is not game state, so it stays on the ingress thread.
-        verify(banDataRepository).delete(packet.uuid, con.address);
+        verify(banDataRepository).deleteExpired(packet.uuid, con.address);
+    }
+
+    @Test
+    @DisplayName("a ban that holds beside an expired one refuses the player, and Mindustry's list keeps them")
+    void activeBanBehindAnExpiredOne() {
+        var con = new IngressChecksTestSupport.DummyConnection("1.1.1.1");
+        var packet = IngressChecksTestSupport.newPacket();
+        when(banDataRepository.find(packet.uuid, con.address)).thenReturn(BanData.builder().uuid(packet.uuid)
+                .expireDate(Instant.now().minusSeconds(1)).build());
+        when(banDataRepository.findActive(packet.uuid, con.address)).thenReturn(BanData.builder().uuid(packet.uuid).build());
+
+        assertThat(check.check(con, packet)).isInstanceOfSatisfying(AccessResult.Denied.class,
+                denied -> assertThat(denied.reason()).isEqualTo("tempban-content"));
+        verify(admins, never()).unbanPlayerID(any());
+        verify(admins, never()).unbanPlayerIP(any());
     }
 
     @Test
@@ -269,7 +284,7 @@ class BanCheckTest {
         when(altsGuard.heldBy(eq(packet.uuid), any())).thenReturn(root);
 
         assertThat(check.check(con, packet)).isInstanceOf(AccessResult.Denied.class);
-        verify(banDataRepository).delete(packet.uuid, con.address);
+        verify(banDataRepository).deleteExpired(packet.uuid, con.address);
     }
 
     @Test

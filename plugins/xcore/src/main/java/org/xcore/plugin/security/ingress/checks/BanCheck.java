@@ -75,8 +75,15 @@ public class BanCheck implements IngressCheck {
         String ip = con.address;
 
         BanData ban = banDataRepository.find(uuid, ip);
+        boolean expired = ban != null && ban.expired();
+        if (expired) {
+            // The clean-up stays here so it happens even if the player disconnects before the game
+            // thread next drains. A ban that holds may stand beside the expired one, or be new.
+            banDataRepository.deleteExpired(uuid, ip);
+            ban = banDataRepository.findActive(uuid, ip);
+        }
 
-        if (ban != null && !ban.expired()) {
+        if (ban != null) {
             banDataRepository.assignBanIdIfMissing(ban);
             recordRefused(uuid, packet, ip);
 
@@ -88,16 +95,14 @@ public class BanCheck implements IngressCheck {
             return new AccessResult.Denied(reason, false, 0);
         }
 
-        if (ban != null) {
+        if (expired) {
             // Expired bans are lifted asynchronously: the registry write belongs on the game
-            // thread. The row delete stays here so it happens even if the player disconnects
-            // before the game thread next drains. The registry still held the old entries
-            // when it was read, so it does not count on this path; the flag gate below still does.
+            // thread. The registry still held the old entries when it was read, so it does not
+            // count on this path; the flag gate below still does.
             async.main(() -> {
                 netServer.admins.unbanPlayerID(uuid);
                 netServer.admins.unbanPlayerIP(ip);
             });
-            banDataRepository.delete(ban.uuid, ip);
         } else if (inRegistry) {
             recordRefused(uuid, packet, ip);
             Integer pid = banDataRepository.findPlayerPid(uuid);

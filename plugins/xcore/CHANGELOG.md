@@ -11,6 +11,7 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 - A new ban also kicks a player whose join is still being checked or who is loading the world. They used to stay in the game until they reconnected.
+- An expired ban no longer hides or removes a ban that still holds. When an expired ban is cleaned up at a join, only expired bans of that account or address are deleted.
 
 ## [5.19.0] - 2026-12-24
 

@@ -143,6 +143,7 @@ class ConnectScreeningComparisonTest {
         private final List<String> recorded = new CopyOnWriteArrayList<>();
         private final Map<String, BanData> flagged = new ConcurrentHashMap<>();
         private final List<Connection> online = new ArrayList<>();
+        private final List<BanData> holding = new ArrayList<>();
         private int hangs = 1;
 
         private Server(long seed, boolean beside, int budgetMillis) {
@@ -321,6 +322,7 @@ class ConnectScreeningComparisonTest {
 
         private void playCrowd() throws Exception {
             for (int i = 0; i < 8; i++) change();
+            for (int i = 0; i < 4; i++) bans.rows.add(0, ban(account(), address(), ENDED));
             config.server.ingressFailureMode = "closed";
             config.server.playerLimit = random.nextInt(3) == 0 ? 1 + random.nextInt(8) : 0;
             clearKicks();
@@ -334,6 +336,7 @@ class ConnectScreeningComparisonTest {
                 if (random.nextBoolean()) e.player.add(); // the others are still loading the world
             });
 
+            holding.addAll(bans.rows.stream().filter(ban -> !ban.expired()).toList());
             var crowd = new ArrayList<Connection>();
             Set<String> touched = new HashSet<>();
             boolean allBeside = true;
@@ -380,7 +383,7 @@ class ConnectScreeningComparisonTest {
                     }
                     case 9 -> {
                         var con = pick(crowd);
-                        if (con != null && con.player == null) {
+                        if (con != null && held().containsKey(con)) {
                             touched.add(con.account);
                             con.gone = true;
                             receive(con, packet("second"));
@@ -402,6 +405,7 @@ class ConnectScreeningComparisonTest {
             settle();
 
             assertThat(wrongly).isEmpty();
+            assertThat(bans.rows).as("no ban that holds is ever deleted").containsAll(holding);
             for (var con : crowd) {
                 if (con.gone) assertThat(con.player).as("%s left or asked twice", con.account).isNull();
                 var ban = bans.lookup(con.account, con.address);
@@ -430,7 +434,9 @@ class ConnectScreeningComparisonTest {
                 }
                 case 1 -> admins().addSubnetBan(con.address);
                 default -> {
-                    bans.rows.add(account ? ban(con.account, null, FAR) : ban("someone else", con.address, null));
+                    var ban = account ? ban(con.account, null, FAR) : ban("someone else", con.address, null);
+                    bans.rows.add(ban);
+                    holding.add(ban);
                     screening.kickBanned(account ? con.account : "someone else", account ? null : con.address);
                 }
             }
@@ -530,21 +536,25 @@ class ConnectScreeningComparisonTest {
         private volatile boolean holding;
         private volatile CompletableFuture<Void> asked = new CompletableFuture<>();
 
-        /** A ban that holds goes before an expired one. MongoDB returns either when a player matches both. */
+        /** A ban that holds goes before an expired one. */
         private BanData lookup(String uuid, String ip) {
-            return rows.stream().filter(ban -> ban.uuid.equals(uuid) || ban.ip != null && ban.ip.equals(ip))
-                    .min(Comparator.comparing(BanData::expired)).orElse(null);
+            return rows.stream().filter(ban -> matches(ban, uuid, ip)).min(Comparator.comparing(BanData::expired)).orElse(null);
+        }
+
+        private static boolean matches(BanData ban, String uuid, String ip) {
+            return ban.uuid.equals(uuid) || ban.ip != null && ban.ip.equals(ip);
         }
 
         private BanDataRepository repository() {
             var repository = mock(BanDataRepository.class, withSettings().stubOnly());
             when(repository.find(any(), any())).thenAnswer(call -> find(call.getArgument(0), call.getArgument(1)));
             when(repository.findPlayerPid(any())).thenReturn(7);
-            when(repository.delete(any(), any())).thenAnswer(call -> {
-                String uuid = call.getArgument(0);
-                String ip = call.getArgument(1);
-                return rows.removeIf(ban -> ban.uuid.equals(uuid) || ban.ip != null && ban.ip.equals(ip));
+            when(repository.findActive(any(), any())).thenAnswer(call -> {
+                BanData ban = lookup(call.getArgument(0), call.getArgument(1));
+                return ban == null || ban.expired() ? null : ban;
             });
+            doAnswer(call -> rows.removeIf(ban -> matches(ban, call.getArgument(0), call.getArgument(1)) && ban.expired()))
+                    .when(repository).deleteExpired(any(), any());
             return repository;
         }
 
@@ -558,7 +568,8 @@ class ConnectScreeningComparisonTest {
                 }
             }
             // The answer is as old as the question: whatever is stored while it is on its way is not in it.
-            BanData answer = lookup(uuid, ip);
+            // MongoDB may return any row that matches, so an expired ban can hide one that holds.
+            BanData answer = rows.stream().filter(ban -> matches(ban, uuid, ip)).findFirst().orElse(null);
             asked.complete(null);
             CompletableFuture<Void> ticket = null;
             synchronized (waiting) {
