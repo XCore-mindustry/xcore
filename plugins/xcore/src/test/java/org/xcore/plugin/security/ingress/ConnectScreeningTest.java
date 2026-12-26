@@ -215,6 +215,8 @@ class ConnectScreeningTest {
         var firstLookup = lookup.answers.remove("a");
         lookup.started.remove("a");
         first.close();
+        var given = new ArrayList<NetConnection>();
+        Events.on(ConnectPacketEvent.class, e -> given.add(e.connection));
 
         var second = connect("a");
         firstLookup.complete(ALLOWED);
@@ -225,6 +227,7 @@ class ConnectScreeningTest {
         lookup.answer("a", BANNED);
         tick();
         assertThat(second.answer()).isEqualTo("kicked: you are banned");
+        assertThat(given).as("Mindustry never hears of the first one").containsExactly(second);
     }
 
     @Test

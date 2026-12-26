@@ -110,7 +110,7 @@ public class ConnectScreening {
             return;
         }
         if (con.kicked) return;
-        if (con.hasBegunConnecting || pending.remove(con) != null) {
+        if (pending.remove(con) != null) {
             // A client connects once. Mindustry says the same to a second attempt.
             con.kick(KickReason.idInUse);
             return;
