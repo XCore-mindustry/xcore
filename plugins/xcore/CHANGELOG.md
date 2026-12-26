@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+- `perm` instead of a duration bans permanently: in `/ban`, the ban menu, AdminTools and the console `tempban`.
+
+### Changed
+- A ban with a term given by staff is at most 1000 days; a longer, zero or unreadable one is refused with a message that says so. The whole text has to be a duration without spaces: `1mo` used to ban for one minute and `1.5d` for five days. The warn ladder keeps its own limit of ten years, and bans already given are not changed.
+
 ### Fixed
 - The server no longer stops at a game over, or once an hour, while it waits for MongoDB: a finished game's map statistics and the map popularity decay are written off the game thread. With MongoDB unreachable each of these froze the game for 30 seconds or more.
 

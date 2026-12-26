@@ -48,6 +48,10 @@ final class BanControllerTest implements UiSession.DeliveryGateway, ControllerCo
         session.dispatch(BanController.Cancel.INSTANCE);
     }
 
+    private static String span(String action, Long duration) {
+        return BanView.span(new BanModel.Past(action, "", "", duration, 0), "forever");
+    }
+
     private static MenuResult form(String action, String reason, String duration, boolean rollback) {
         MenuResult result = new MenuResult(action);
         result.values.put("ban.reason", reason);
@@ -80,7 +84,8 @@ final class BanControllerTest implements UiSession.DeliveryGateway, ControllerCo
 
     @ParameterizedTest
     @ValueSource(strings = {"", " ", "0", "0d", "4m0s", "-3d", "1.5", "x1h", "1h2", "2w3days",
-            "1d 2h", "9999999999", "2147483647y", "200000000y200000000y", "1h\n2h"})
+            "1d 2h", "9999999999", "2147483647y", "200000000y200000000y", "1h\n2h",
+            "1001d", "1001", "1000d1s", "3y", "perm1d", "permanently"})
     void badDurationLeavesFormOpenAndDoesNotRollback(String duration) {
         session.open();
         session.handle(form("ban.submit", "reason", duration, true));
@@ -103,7 +108,7 @@ final class BanControllerTest implements UiSession.DeliveryGateway, ControllerCo
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"3", "1s", "1h30m", "2w3d6h20m1s", "1y"})
+    @ValueSource(strings = {"3", "1s", "1h30m", "2w3d6h20m1s", "1y", "1000d", "1000"})
     void oneSubmissionWithRollbackEvenAfterDoubleClickAndHidden(String duration) {
         session.open();
         var result = form("ban.submit", "   quote \" and \\   ", duration, true);
@@ -126,6 +131,40 @@ final class BanControllerTest implements UiSession.DeliveryGateway, ControllerCo
         assertEquals(duration, retry.draft().duration());
         assertFalse(retry.draft().rollback());
         assertNotNull(retry.message());
+    }
+
+    @Test
+    void permanentBanNeedsItsOwnConfirmation() {
+        session.open();
+        var form = form("ban.submit", "reason", " PERM ", true);
+        session.handle(form);
+        session.handle(form);
+        assertTrue(session.isActive());
+        assertTrue(session.model().confirming());
+        assertTrue(commands.isEmpty(), "neither one press nor a double click sends a permanent ban");
+
+        session.handle(new MenuResult("ban.back"));
+        assertFalse(session.model().confirming());
+        assertEquals(new Draft("reason", "perm", true), session.model().draft());
+
+        session.handle(form);
+        session.handle(form("ban.confirm", "reason", "perm", true));
+        assertEquals(1, commands.size());
+        assertTrue(commands.get(0).startsWith("take_ban_data "));
+        assertEquals("perm", JsonParser.parseString(commands.get(0).substring("take_ban_data ".length()))
+                .getAsJsonObject().get("duration").getAsString());
+    }
+
+    @Test
+    void aTermTypedOverAPermanentBanIsNotSentByTheConfirmation() {
+        session.open();
+        session.handle(form("ban.submit", "reason", "perm", false));
+        session.handle(form("ban.confirm", "reason", "3d", false));
+        assertTrue(session.isActive());
+        assertFalse(session.model().confirming());
+        assertTrue(commands.isEmpty());
+        session.handle(form("ban.submit", "reason", "3d", false));
+        assertEquals(1, commands.size());
     }
 
     @Test
@@ -214,7 +253,9 @@ final class BanControllerTest implements UiSession.DeliveryGateway, ControllerCo
         // A broken list never blocks the form itself.
         assertEquals(List.of(), BanTransport.decode("{\"pid\":7,\"history\":[{\"action\":[]}]}").history());
         assertEquals(List.of(), BanTransport.decode("{\"pid\":7}").history());
-        assertEquals("1d", BanView.span(86_400_000L, "forever"));
-        assertEquals("forever", BanView.span(3650L * 86_400_000L, "forever"));
+        assertEquals("1d", span("BAN", 86_400_000L));
+        assertEquals("forever", span("BAN", 3650L * 86_400_000L));
+        assertEquals("forever", span("BAN", null));
+        assertEquals("", span("KICK", null));
     }
 }
