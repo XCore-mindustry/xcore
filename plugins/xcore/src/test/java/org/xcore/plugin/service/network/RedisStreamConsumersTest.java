@@ -44,9 +44,8 @@ class RedisStreamConsumersTest {
         });
         var consumers = consumers();
         consumers.subscribe(List.of("stream"), ChatGlobalV1.class, _ -> { });
-        verify(commands, timeout(5_000)).xautoclaim(anyString(), any());
+        verify(commands, timeout(5_000).atLeastOnce()).xautoclaim(anyString(), any());
         verify(connection, timeout(5_000)).close();
-        Thread.sleep(200);
 
         consumers.interruptSubscribers();
 
@@ -79,8 +78,13 @@ class RedisStreamConsumersTest {
 
         consumers.interruptSubscribers();
 
-        for (int i = 0; i < 100 && waiting.get() > 0; i++) Thread.sleep(50);
-        assertThat(waiting).hasValue(0);
+        // A thread that was not reached may still be on its way to the wait, so one look is not enough.
+        int quiet = 0;
+        for (int i = 0; i < 100 && quiet < 10; i++) {
+            Thread.sleep(50);
+            quiet = waiting.get() == 0 ? quiet + 1 : 0;
+        }
+        assertThat(quiet).as("looks in a row without a waiting listener").isEqualTo(10);
         assertThat(consumers.metrics().threads()).isZero();
     }
 
