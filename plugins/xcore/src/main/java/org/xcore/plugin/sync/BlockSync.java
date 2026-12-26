@@ -46,10 +46,15 @@ final class BlockSync {
         if (!holdMindustry(now)) return;
 
         long elapsed = now - cycleStart;
+        int blocks = count();
+        while (sends < SLOTS && blocks > sends * BLOCKS_PER_SEND) sends *= 2;
         int due = SLOTS;
         if (elapsed < INTERVAL) {
-            divide(count());
             due = (int) (elapsed * sends / INTERVAL) * (SLOTS / sends);
+        } else if (shrink(blocks)) {
+            // Fewer sends come later in the cycle, so a block already sent in this one would wait
+            // up to twice the interval for the next: it goes out again now.
+            sent = 0;
         }
         if (due > sent) {
             if (!Groups.player.isEmpty()) send(sent, due);
@@ -88,9 +93,10 @@ final class BlockSync {
     }
 
     /** Shrinks late, so that a count around a limit does not move the blocks to and fro. */
-    private void divide(int blocks) {
-        while (sends < SLOTS && blocks > sends * BLOCKS_PER_SEND) sends *= 2;
+    private boolean shrink(int blocks) {
+        int before = sends;
         while (sends > 1 && blocks < sends * BLOCKS_PER_SEND / 16) sends /= 2;
+        return sends < before;
     }
 
     private static int count() {

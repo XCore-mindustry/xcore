@@ -119,6 +119,26 @@ class BlockSyncTest {
     }
 
     @Test
+    @DisplayName("while a big base is destroyed, no block that is left waits longer than one cycle")
+    void survivorsOfABigBaseKeepTheirPace() throws IOException {
+        for (int left : new int[]{10, 100, 700}) {
+            build(0, 5000);
+            runCycle();
+            runCycle();
+            // In the middle of a cycle, when a part of the survivors has been sent already.
+            for (long t = 0; t < BlockSync.INTERVAL / 2; t += TICK) tick();
+            for (int i = left; i < 5000; i++) world.setAir(i % WIDTH, i / WIDTH);
+            lastSent.keySet().removeIf(pos -> Vars.world.build(pos) == null);
+            assertThat(lastSent).hasSize(left);
+
+            for (long t = 0; t < 4 * BlockSync.INTERVAL; t += TICK) {
+                tick();
+                assertThat(lastSent.values()).allMatch(at -> now - at <= BlockSync.INTERVAL + 2 * TICK);
+            }
+        }
+    }
+
+    @Test
     @DisplayName("while blocks are built and destroyed, none waits longer than one cycle and none is sent after its end")
     void blocksComeAndGo() throws IOException {
         var random = new Random(4);
