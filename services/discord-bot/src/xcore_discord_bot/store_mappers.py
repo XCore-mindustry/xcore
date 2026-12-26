@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
-from .dto import BanRecord, MuteRecord, PlayerRecord, WarnRecord
+from .dto import BanRecord, LinkedPlayer, MuteRecord, PlayerRecord, WarnRecord
 from .player_pids import NO_PID, or_none
 
 
@@ -96,6 +96,13 @@ def player_record_from_doc(doc: Mapping[str, object]) -> PlayerRecord:
         online_server=_normalized_optional_str(doc.get("online_server")),
         created_at=doc.get("created_at"),
         updated_at=doc.get("updated_at"),
+    )
+
+
+def linked_player_from_doc(doc: Mapping[str, object]) -> LinkedPlayer:
+    return LinkedPlayer(
+        uuid=_normalized_optional_str(doc.get("uuid")),
+        discord_id=_normalized_optional_str(doc.get("discord_id")),
     )
 
 
