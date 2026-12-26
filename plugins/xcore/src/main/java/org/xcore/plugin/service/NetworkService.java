@@ -27,25 +27,26 @@ public class NetworkService {
 
     @PostConstruct
     public void init() {
-        safeConnect();
+        backend.ensureConnected();
     }
 
-    public void safeConnect() {
-        try {
-            backend.connect();
-            deferredNoticeLogged = false;
-        } catch (Exception e) {
-            PLog.err("Failed to connect transport backend", e);
-        }
-    }
-
+    /**
+     * Blocking: closes the connection to Redis and makes a new one with the current settings.
+     * When Redis does not answer, the subscriptions are registered anyway and wait for it.
+     */
     public synchronized boolean reloadBackend() {
         backend.disconnect();
+        deferredNoticeLogged = false;
+        boolean connected = true;
         try {
             backend.connect();
-            deferredNoticeLogged = false;
+        } catch (Exception e) {
+            PLog.err("Failed to connect to Redis", e);
+            connected = false;
+        }
+        try {
             replayReconnectHooks();
-            return true;
+            return connected;
         } catch (Exception e) {
             PLog.err("Failed to reload Redis transport backend", e);
             backend.disconnect();
@@ -85,17 +86,6 @@ public class NetworkService {
     public <T> Subscription<T> subscribe(Class<T> type, Cons<T> listener) {
         if (!backend.ensureConnected()) {
             logDeferred("subscription", type.getSimpleName());
-            return new Subscription<>() {
-                @Override
-                public void call(T object) {
-                    // no-op: backend unavailable, listener deferred until reconnect
-                }
-
-                @Override
-                public boolean unsubscribe() {
-                    return false;
-                }
-            };
         }
         return backend.subscribe(type, listener);
     }
@@ -117,7 +107,7 @@ public class NetworkService {
      * Logs the first degraded subscription loudly (operators must know which
      * systems stop functioning without Redis) and stays quiet afterwards —
      * every handler would otherwise repeat the same wall of warnings at boot.
-     * The flag resets on any successful (re)connect.
+     * The flag resets on a reload.
      */
     private void logDeferred(String kind, String typeName) {
         if (deferredNoticeLogged) {
@@ -127,9 +117,9 @@ public class NetworkService {
         deferredNoticeLogged = true;
         PLog.errTag(
                 "Transport",
-                "Redis transport unavailable: @ for '@' is skipped. "
+                "Redis transport unavailable: @ for '@' is not active. "
                         + "Cross-server chat, Discord moderation/badge sync and map sync are DISABLED "
-                        + "until the backend is restored. Start Redis and run 'transport-reload'.",
+                        + "until Redis answers. The server keeps trying to connect.",
                 kind,
                 typeName);
     }
