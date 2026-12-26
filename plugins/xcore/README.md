@@ -216,7 +216,7 @@ Each command needs the permission node shown; staff get nodes from their roles a
 | `alts-mark <first> <second> confirm\|dismiss\|clear [reason]` | Mark two accounts as one person, as unrelated (also drops the join flags between them), or remove the mark. |
 | `alts-report [days]` | What the ledger links and what `enforce` would do, over the last days (default 30). Read-only; use it to pick a mode. |
 | `alts-status` | Whether the ledger runs here, its mode, key id and size. |
-| `disable-feature <feature>` | Disable a feature (`rtv`, `vnw`, `alts`, `alts-enforce`). |
+| `disable-feature <feature>` | Disable a feature (`rtv`, `vnw`, `alts`, `alts-enforce`, `background-join-checks`). |
 | `enable-feature <feature>` | Re-enable a disabled feature. |
 | `disabled-features` | List disabled features. |
 | `xconfig` | Show current server-local XCore configuration. |
@@ -296,7 +296,7 @@ Configuration is split into two TOML files:
 | `server.game_started_timer` | `true` | Whether the game-start timer is active. |
 | `server.auto_start` | `false` | Host a random map one frame after the server finishes loading, as the vanilla `host` command does. |
 | `server.auto_start_gamemode` | `survival` | Gamemode for auto-start (`survival`, `attack`, `pvp`, `sandbox`). |
-| `server.ingress_handshake_budget_millis` | `2000` | Most time one connection handshake may hold the game thread while join checks run. |
+| `server.ingress_handshake_budget_millis` | `2000` | Longest the slow join checks (the ban lookup, checks of other plugins) of one connection may take. After that `server.ingress_failure_mode` decides. The game goes on meanwhile, except with `background-join-checks` disabled or more than 32 connections in check at once: then it waits. |
 | `server.ingress_failure_mode` | `closed` | `closed`: each join check fails the way it declares. `open`: a failed check admits the connection. |
 | `pvp.balance.enabled` | `true` | MiniPvP: place players by rating when a map starts and when someone joins a running round. A reconnecting player returns to their team. |
 | `pvp.balance.shadow` | `false` | Work the line-ups out and log them, but leave the teams as the game makes them. |
@@ -319,7 +319,7 @@ Configuration is split into two TOML files:
 | `transport.redis.dlq.max_delivery_attempts` | `3` | Maximum delivery attempts before a message is moved to the DLQ. |
 | `transport.redis.dlq.prefix` | `xcore:dlq` | Redis key prefix for the dead-letter queue. |
 | `runtime.disabled_commands` | `[]` | Command paths disabled at runtime (for example `["rtv"]`). Prefer dedicated toggle commands for editing this list at runtime. |
-| `runtime.disabled_features` | `[]` | Disabled feature keys (`rtv`, `vnw`). Prefer dedicated toggle commands for editing this list at runtime. |
+| `runtime.disabled_features` | `[]` | Disabled feature keys (`rtv`, `vnw`, `alts`, `alts-enforce`, `background-join-checks`). Prefer dedicated toggle commands for editing this list at runtime. |
 | `event_hub.enabled` | `false` | Whether the current map is the event hub. |
 | `event_hub.map_id` | `""` | Internal map identifier for the event hub. |
 | `telemetry.enabled` | `false` | Publish telemetry snapshots to Redis for the metrics gateway. |

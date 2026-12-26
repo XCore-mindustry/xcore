@@ -3,9 +3,7 @@ package org.xcore.plugin.event.transport;
 import arc.util.Log;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
-import mindustry.gen.Groups;
 import mindustry.net.Administration;
-import mindustry.net.Packets;
 import mindustry.server.ServerControl;
 import org.xcore.plugin.config.TomlXcoreConfig;
 import org.xcore.plugin.concurrent.Async;
@@ -13,6 +11,7 @@ import org.xcore.plugin.model.PlayerData;
 import org.xcore.plugin.permission.Actor;
 import org.xcore.plugin.permission.RemoteConsoleScope;
 import org.xcore.plugin.rating.ladder.LadderService;
+import org.xcore.plugin.security.ingress.ConnectScreening;
 import org.xcore.plugin.service.NetworkService;
 import org.xcore.plugin.service.PlayerDisplayService;
 import org.xcore.plugin.session.SessionService;
@@ -41,6 +40,7 @@ public class ModerationTransportHandler {
     private final LadderService ladderService;
     private final Async async;
     private final RemoteConsoleScope remoteConsole;
+    private final ConnectScreening connectScreening;
 
     @Inject
     public ModerationTransportHandler(NetworkService network,
@@ -49,7 +49,8 @@ public class ModerationTransportHandler {
                                       PlayerDisplayService playerDisplayService,
                                       LadderService ladderService,
                                       Async async,
-                                      RemoteConsoleScope remoteConsole) {
+                                      RemoteConsoleScope remoteConsole,
+                                      ConnectScreening connectScreening) {
         this.network = network;
         this.sessionService = sessionService;
         this.config = config;
@@ -57,6 +58,7 @@ public class ModerationTransportHandler {
         this.ladderService = ladderService;
         this.async = async;
         this.remoteConsole = remoteConsole;
+        this.connectScreening = connectScreening;
     }
 
     /**
@@ -68,15 +70,9 @@ public class ModerationTransportHandler {
      * subscriber thread, because their database calls must not stall the game loop.
      */
     public void registerListeners() {
-        // Groups.player and Player.kick are game state.
-        network.subscribe(ModerationKickBannedCommandV1.class, e -> async.main(() -> {
-            var target = e.target();
-            Groups.player.each(
-                    p -> p.uuid().equals(target.playerUuid())
-                            || (target.ip() != null && target.ip().equals(p.ip())),
-                    p -> p.kick(Packets.KickReason.banned)
-            );
-        }));
+        // Connections are game state.
+        network.subscribe(ModerationKickBannedCommandV1.class, e -> async.main(() ->
+                connectScreening.kickBanned(e.target().playerUuid(), e.target().ip())));
 
         // Administration is main-thread state: the admin registry is read during auth
         // and the kick list is scanned on every connection.

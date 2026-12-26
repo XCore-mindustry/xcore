@@ -34,6 +34,7 @@ import static com.mongodb.client.model.Filters.eq;
 import static com.mongodb.client.model.Filters.exists;
 import static com.mongodb.client.model.Filters.gt;
 import static com.mongodb.client.model.Filters.in;
+import static com.mongodb.client.model.Filters.lte;
 import static com.mongodb.client.model.Filters.ne;
 import static com.mongodb.client.model.Filters.or;
 import static com.mongodb.client.model.Updates.set;
@@ -225,6 +226,27 @@ public class BanDataRepository extends DataRepository<BanData> {
             return false;
         }
         return collection.deleteMany(filter).getDeletedCount() > 0;
+    }
+
+    /**
+     * The ban of this account or address that holds now, or null. {@link #find} returns any row that
+     * matches, so there an expired ban can hide the one that holds.
+     */
+    public BanData findActive(String uuid, String ip) {
+        var filter = identifierFilter(uuid, ip);
+        if (filter == null) {
+            return null;
+        }
+        return collection.find(and(filter, or(eq("expire_date", null), gt("expire_date", Instant.now())))).first();
+    }
+
+    /** Deletes the bans of this account or address that have expired by now, and no other, however new it is. */
+    public void deleteExpired(String uuid, String ip) {
+        var filter = identifierFilter(uuid, ip);
+        if (filter == null || isReadOnly()) {
+            return;
+        }
+        collection.deleteMany(and(filter, lte("expire_date", Instant.now())));
     }
 
     /**

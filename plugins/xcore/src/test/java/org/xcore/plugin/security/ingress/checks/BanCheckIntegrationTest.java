@@ -16,6 +16,9 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -25,9 +28,11 @@ import org.xcore.plugin.concurrent.StorageExecutor;
 import org.xcore.plugin.config.TomlSecretsConfig;
 import org.xcore.plugin.database.repository.BanDataRepository;
 import org.xcore.plugin.database.repository.BanDataRepositoryFixture;
+import org.xcore.plugin.model.BanData;
 import org.xcore.plugin.security.ingress.AccessResult;
 
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.Date;
 import java.util.Locale;
 
@@ -35,7 +40,12 @@ import static com.mongodb.MongoClientSettings.getDefaultCodecRegistry;
 import static org.bson.codecs.configuration.CodecRegistries.fromProviders;
 import static org.bson.codecs.configuration.CodecRegistries.fromRegistries;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @Testcontainers(disabledWithoutDocker = true)
@@ -47,6 +57,7 @@ class BanCheckIntegrationTest {
     private static MongoClient client;
     private MongoDatabase database;
     private BanDataRepository repository;
+    private TomlSecretsConfig config;
     private BanCheck check;
     private IngressChecksTestSupport.VarsState varsState;
     private StorageExecutor storage;
@@ -72,12 +83,12 @@ class BanCheckIntegrationTest {
         database = client.getDatabase("ban_check_identity_test").withCodecRegistry(fromRegistries(
                 getDefaultCodecRegistry(), fromProviders(PojoCodecProvider.builder().automatic(true).build())));
         database.drop();
-        var config = new TomlSecretsConfig();
+        config = new TomlSecretsConfig();
         config.externalLinks.discordUrl = "https://discord.example";
         var fixture = new BanDataRepositoryFixture();
         fixture.database = database;
         fixture.secrets = config;
-        repository = fixture.build();
+        repository = spy(fixture.build());
         database.getCollection("players").insertOne(new Document("uuid", "uuid-1").append("pid", 567));
         var bundle = new Bundle(Locale.ENGLISH);
         bundle.addSource(new Fi("src/main/resources/bundles"));
@@ -144,11 +155,88 @@ class BanCheckIntegrationTest {
         assertThat(reason()).contains("Player ID: -");
     }
 
+    @ParameterizedTest
+    @CsvSource(nullValues = "-", value = {
+            "uuid-1, -,       uuid-1, -", // both on the account
+            "-,      1.2.3.4, uuid-1, -", // expired on the address
+            "uuid-1, -,       -,      1.2.3.4", // expired on the account
+            "-,      1.2.3.4, -,      1.2.3.4"})
+    void aBanThatHoldsBesideAnExpiredOneRefusesAndStays(String oldUuid, String oldIp, String uuid, String ip) {
+        for (var until : Arrays.asList(null, Date.from(Instant.now().plusSeconds(3600)))) {
+            var bans = database.getCollection("bans");
+            bans.deleteMany(new Document());
+            bans.insertOne(expiredBan(oldUuid).append("ip", oldIp));
+            bans.insertOne(legacyBan(uuid).append("ip", ip).append("reason", "Still holds").append("expire_date", until));
+
+            assertThat(reason()).contains("Still holds");
+            assertThat(reason()).contains("Still holds");
+            verify(admins, never()).unbanPlayerID(any());
+            verify(admins, never()).unbanPlayerIP(any());
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void aBanStoredBetweenTheLookupAndTheCleanUpRefusesAndStays(boolean inPlaceOfTheOld) {
+        var bans = database.getCollection("bans");
+        bans.insertOne(expiredBan("uuid-1"));
+        doAnswer(lookup -> {
+            var read = lookup.callRealMethod();
+            if (inPlaceOfTheOld) repository.save(BanData.builder().uuid("uuid-1").reason("New").build());
+            else bans.insertOne(legacyBan(null).append("ip", "1.2.3.4").append("reason", "New"));
+            return read;
+        }).when(repository).find(any(), any());
+
+        assertThat(reason()).contains("New");
+        assertThat(bans.find()).extracting(ban -> ban.getString("reason")).containsExactly("New");
+    }
+
+    @Test
+    void anExpiredBanAloneIsDeletedAndRefusesNobody() {
+        database.getCollection("bans").insertOne(expiredBan("uuid-1"));
+        when(admins.isIDBanned("uuid-1")).thenReturn(true);
+
+        assertThat(join()).isSameAs(AccessResult.Allowed.INSTANCE);
+        verify(admins).unbanPlayerID("uuid-1");
+        assertThat(database.getCollection("bans").countDocuments()).isZero();
+    }
+
+    @Test
+    void anExpiredBanOfSomebodyElsesAddressLeavesTheBanOfTheirAccount() {
+        var bans = database.getCollection("bans");
+        bans.insertOne(expiredBan("other").append("ip", "1.2.3.4"));
+        bans.insertOne(legacyBan("other").append("reason", "Still holds"));
+
+        assertThat(join()).isSameAs(AccessResult.Allowed.INSTANCE);
+        assertThat(bans.find()).extracting(ban -> ban.getString("reason")).containsExactly("Still holds");
+    }
+
+    @Test
+    void readOnlyAnExpiredBanStaysAndRefusesNobodyWhileOneThatHoldsDoes() {
+        config.database.readOnly = true;
+        var bans = database.getCollection("bans");
+        bans.insertOne(expiredBan("uuid-1"));
+
+        assertThat(join()).isSameAs(AccessResult.Allowed.INSTANCE);
+        assertThat(bans.countDocuments()).isEqualTo(1);
+
+        bans.insertOne(legacyBan("uuid-1").append("reason", "Still holds"));
+        assertThat(reason()).contains("Still holds");
+        assertThat(bans.countDocuments()).isEqualTo(2);
+    }
+
+    private AccessResult join() {
+        return check.check(new IngressChecksTestSupport.DummyConnection("1.2.3.4"), IngressChecksTestSupport.newPacket());
+    }
+
     private String reason() {
-        var result = check.check(new IngressChecksTestSupport.DummyConnection("1.2.3.4"),
-                IngressChecksTestSupport.newPacket());
+        var result = join();
         assertThat(result).isInstanceOf(AccessResult.Denied.class);
         return Strings.stripColors(((AccessResult.Denied) result).reason());
+    }
+
+    private static Document expiredBan(String uuid) {
+        return legacyBan(uuid).append("expire_date", Date.from(Instant.now().minusSeconds(1)));
     }
 
     private static Document legacyBan(String uuid) {

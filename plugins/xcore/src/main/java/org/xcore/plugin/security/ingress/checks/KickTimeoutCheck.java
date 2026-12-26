@@ -50,6 +50,11 @@ public class KickTimeoutCheck implements IngressCheck {
         return -60;
     }
 
+    @Override
+    public boolean repeatedOnAdmission() {
+        return true;
+    }
+
     /** Local and pure: no I/O, no shared state, so a defect here is not a security event. */
     @Override
     public FailureMode failureMode() {

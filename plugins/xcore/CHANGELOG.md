@@ -9,6 +9,13 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 - A ban with a term given by staff is at most 1000 days; a longer, zero or unreadable one is refused with a message that says so. The whole text has to be a duration without spaces: `1mo` used to ban for one minute and `1.5d` for five days. The warn ladder keeps its own limit of ten years, and bans already given are not changed.
+- The game no longer stands still while a connecting player's ban is looked up. The slow join checks run beside the game thread, and Mindustry handles the connection when the verdict is in. Decisions, messages and the 2 second limit are the same. `disable-feature background-join-checks` brings the old way back at run time.
+- The first player on an empty server no longer waits up to 250 ms for the world to start loading.
+- Slow join checks (`IngressCheck` with priority 0 or more) of other plugins now run while the game goes on. One that reads game state has to do it in the new `IngressCheck.prepare`, on the game thread.
+
+### Fixed
+- A new ban also kicks a player whose join is still being checked or who is loading the world. They used to stay in the game until they reconnected.
+- An expired ban no longer hides or removes a ban that still holds. When an expired ban is cleaned up at a join, only expired bans of that account or address are deleted.
 
 ## [5.19.0] - 2026-12-24
 

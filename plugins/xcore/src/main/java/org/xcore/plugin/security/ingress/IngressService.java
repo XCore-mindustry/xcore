@@ -15,6 +15,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.concurrent.*;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Supplier;
 
 /**
  * Orchestrates all ingress security checks for incoming connections.
@@ -82,8 +83,27 @@ public class IngressService {
         virtualExecutor.shutdownNow();
     }
 
+    /**
+     * Every check, on the calling thread, which waits for the slow ones. {@link ConnectScreening}
+     * spares the game thread that wait; this is what is left when it could not screen a connection.
+     */
     public AccessResult validate(NetConnection con, ConnectPacket packet) {
-        for (IngressCheck check : fastChecks) {
+        AccessResult fast = runFastChecks(con, packet);
+        return fast instanceof AccessResult.Denied ? fast : prepareSlowChecks(con, packet).get();
+    }
+
+    /** Game thread. */
+    AccessResult runFastChecks(NetConnection con, ConnectPacket packet) {
+        return runInOrder(fastChecks, con, packet);
+    }
+
+    /** Game thread. The fast checks whose answer may have changed since {@link #runFastChecks}. */
+    AccessResult repeatFastChecks(NetConnection con, ConnectPacket packet) {
+        return runInOrder(fastChecks.stream().filter(IngressCheck::repeatedOnAdmission).toList(), con, packet);
+    }
+
+    private AccessResult runInOrder(List<IngressCheck> checks, NetConnection con, ConnectPacket packet) {
+        for (IngressCheck check : checks) {
             try {
                 AccessResult result = check.check(con, packet);
                 if (result instanceof AccessResult.Denied denied) {
@@ -101,23 +121,42 @@ public class IngressService {
             }
         }
 
-        if (!slowChecks.isEmpty()) {
-            return runParallelChecks(con, packet);
-        }
-
         return AccessResult.Allowed.INSTANCE;
     }
 
-    private AccessResult runParallelChecks(NetConnection con, ConnectPacket packet) {
+    /**
+     * Game thread. Lets the slow checks read what they need of the game; the result runs them in
+     * parallel and waits for the verdict, for at most the handshake budget, on whatever thread calls it.
+     */
+    Supplier<AccessResult> prepareSlowChecks(NetConnection con, ConnectPacket packet) {
+        List<PreparedCheck> checks = new ArrayList<>();
+        for (IngressCheck check : slowChecks) {
+            checks.add(prepare(check, con, packet));
+        }
+        return () -> runParallelChecks(checks);
+    }
+
+    private static PreparedCheck prepare(IngressCheck check, NetConnection con, ConnectPacket packet) {
+        try {
+            return new PreparedCheck(check, check.prepare(con, packet));
+        } catch (Throwable e) {
+            // The check fails when it is run, by its own posture, like one that throws there.
+            return new PreparedCheck(check, () -> {
+                throw new IllegalStateException("The check could not be prepared", e);
+            });
+        }
+    }
+
+    private AccessResult runParallelChecks(List<PreparedCheck> checks) {
         CompletionService<CheckOutcome> completionService = new ExecutorCompletionService<>(virtualExecutor);
-        List<IngressCheck> checks = List.copyOf(slowChecks);
         List<Future<CheckOutcome>> futures = new ArrayList<>(checks.size());
         CheckOutcome deniedResult = null;
 
-        for (IngressCheck check : checks) {
+        for (PreparedCheck prepared : checks) {
+            IngressCheck check = prepared.check();
             futures.add(completionService.submit(() -> {
                 try {
-                    return new CheckOutcome(check, check.check(con, packet));
+                    return new CheckOutcome(check, prepared.task().call());
                 } catch (Exception e) {
                     recordCheckError(check, "slow");
                     PLog.errTag("Ingress", "'@' error, failure-mode=@", check.name(), failureMode(check));
@@ -129,9 +168,7 @@ public class IngressService {
             }));
         }
 
-        // One absolute deadline for the whole handshake. A per-check timeout, multiplied by the
-        // check count and re-entered once per connecting client, let a connection wave hold the
-        // tick thread for as long as the wave kept arriving.
+        // One absolute deadline for the whole handshake, not one per check.
         final long deadline = System.nanoTime() + handshakeBudgetNanos;
         boolean budgetExceeded = false;
         // A check that died with an Error rather than an Exception never produced a verdict.
@@ -176,11 +213,8 @@ public class IngressService {
                         recordDenied(outcome.check(), denied);
                         deniedResult = outcome;
                     }
-                    // Stop here. The handshake runs on the game thread, so continuing to
-                    // poll siblings after we already know the answer is pure stall: a
-                    // banned client would hold the tick loop for the rest of the budget
-                    // instead of being rejected immediately. The finally block cancels
-                    // whatever is still in flight.
+                    // Stop here: a banned client is rejected immediately, not after the rest of
+                    // the budget. The finally block cancels whatever is still in flight.
                     break;
                 }
             }
@@ -245,8 +279,8 @@ public class IngressService {
      * as the subject for the metric and the posture. A null result means "unknown", which
      * the caller treats as fail-closed.
      */
-    private IngressCheck firstSubmitted(List<IngressCheck> checks) {
-        return checks == null || checks.isEmpty() ? null : checks.get(0);
+    private IngressCheck firstSubmitted(List<PreparedCheck> checks) {
+        return checks.isEmpty() ? null : checks.get(0).check();
     }
 
     private void cancelRemaining(List<Future<CheckOutcome>> futures) {
@@ -272,6 +306,9 @@ public class IngressService {
                 XcoreMetrics.INGRESS_CHECK_ERRORS_TOTAL,
                 Tags.of("check", check.name(), "phase", phase)
         );
+    }
+
+    private record PreparedCheck(IngressCheck check, Callable<AccessResult> task) {
     }
 
     private record CheckOutcome(IngressCheck check, AccessResult result) {
