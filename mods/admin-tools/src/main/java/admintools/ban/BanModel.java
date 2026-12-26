@@ -3,8 +3,15 @@ package admintools.ban;
 import java.util.List;
 
 public record BanModel(Target target, Draft draft, String message) {
-    static final List<String> DURATIONS = List.of("1h", "1d", "3d", "7d", "30d");
+    static final List<String> DURATIONS = List.of("1h", "1d", "3d", "7d", "30d", BanDuration.PERMANENT);
     static final List<String> REASONS = List.of("1", "2", "3", "4", "5", "6");
+
+    /** Shown instead of sending a permanent ban, until the admin confirms it with a button of its own. */
+    static final String CONFIRM_PERMANENT = "admintools.ban.confirm_permanent";
+
+    boolean confirming() {
+        return CONFIRM_PERMANENT.equals(message);
+    }
 
     public record Target(int pid, String name, String reason, String duration, List<Past> history) {
         public Target(int pid, String name, String reason, String duration) {
@@ -12,7 +19,7 @@ public record BanModel(Target target, Draft draft, String message) {
         }
     }
 
-    /** A sanction the server already gave the target; {@code duration} is null for kicks and warnings. */
+    /** A sanction the server already gave the target; {@code duration} is null for kicks, warnings and permanent bans. */
     public record Past(String action, String reason, String admin, Long duration, long at) {}
     public record Draft(String reason, String duration, boolean rollback) {}
 

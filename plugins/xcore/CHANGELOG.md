@@ -4,7 +4,11 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+- `perm` instead of a duration bans permanently: in `/ban`, the ban menu, AdminTools and the console `tempban`.
+
 ### Changed
+- A ban with a term given by staff is at most 1000 days; a longer, zero or unreadable one is refused with a message that says so. The whole text has to be a duration without spaces: `1mo` used to ban for one minute and `1.5d` for five days. The warn ladder keeps its own limit of ten years, and bans already given are not changed.
 - A map change packs the new world for all players at once (under fog for each team) instead of for each player in turn, so the pause is shorter the more players there are. Loading the map takes as long as before, and maps with external assets are still sent player by player. `disable-feature shared-world` brings the old way back at run time. Other plugins can use `SharedWorldReloader` in place of Mindustry's `WorldReloader`.
 
 ## [5.19.0] - 2026-12-24
