@@ -8,7 +8,9 @@ public enum Feature {
     /** The connection ledger: recording, join checks and lookups. */
     ALTS("alts"),
     /** Only keeping evaders out: with it disabled the ledger still records and notifies. */
-    ALTS_ENFORCE("alts-enforce");
+    ALTS_ENFORCE("alts-enforce"),
+    /** Packing the world once for everyone at a map change instead of once per player. */
+    SHARED_WORLD("shared-world");
 
     private final String key;
 

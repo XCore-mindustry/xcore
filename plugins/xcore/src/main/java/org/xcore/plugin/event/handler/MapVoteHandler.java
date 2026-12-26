@@ -17,6 +17,7 @@ import org.xcore.plugin.concurrent.Async;
 import org.xcore.plugin.database.repository.MapDataRepository;
 import org.xcore.plugin.model.MapData;
 import org.xcore.plugin.service.GameDataService;
+import org.xcore.plugin.service.GameStateService;
 import org.xcore.plugin.service.MapService;
 import org.xcore.plugin.service.MatchStartService;
 import org.xcore.plugin.ui.menu.MapMenu;
@@ -33,7 +34,7 @@ public class MapVoteHandler {
     private final MatchStartService matchStarts;
     private final Async async;
     private final MapService mapService;
-
+    private final GameStateService gameStateService;
 
     @Inject
     public MapVoteHandler(MapDataRepository mapDataRepository,
@@ -41,13 +42,15 @@ public class MapVoteHandler {
                           GameDataService gameDataService,
                           MatchStartService matchStarts,
                           Async async,
-                          MapService mapService) {
+                          MapService mapService,
+                          GameStateService gameStateService) {
         this.mapDataRepository = mapDataRepository;
         this.mapMenu = mapMenu;
         this.gameDataService = gameDataService;
         this.matchStarts = matchStarts;
         this.async = async;
         this.mapService = mapService;
+        this.gameStateService = gameStateService;
     }
 
     public Cons<GameOverEvent> getGameOverListener() {
@@ -74,7 +77,7 @@ public class MapVoteHandler {
                 CompletableFuture<MapData> nextRecord = matchStarts.start(nextMap, state.rules.modeName, mode);
                 showGameOverMenu(state.map, nextMap, nextRecord, event.winner, mode);
 
-                ServerControl.instance.play(() -> {
+                gameStateService.playNextMap(() -> {
                     String nextMapName = nextMap.plainName();
                     String nextMapFile = nextMap.file == null ? "<null>" : nextMap.file.name();
                     String nextMapAuthor = nextMap.author();
