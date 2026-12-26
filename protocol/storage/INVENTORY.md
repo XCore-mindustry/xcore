@@ -304,6 +304,7 @@ No schema yet.
 - **web**: [`ratings.ts`](../../web/src/lib/server/ratings.ts), [`stats.ts`](../../web/src/lib/server/stats.ts)
 
 - The website reads both snake_case and camelCase names (match_id/matchId, rating_after/ratingAfter, team_sizes/teamSizes).
+- ended_at is always a date: the website sorts a ladder's matches by it and counts only those that have it.
 
 ## `rating_prize_grants`
 
