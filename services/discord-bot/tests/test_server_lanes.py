@@ -262,6 +262,33 @@ async def test_lines_held_at_a_stop_stay_pending_and_go_out_after_the_restart(
     assert nonces[1] == cut_off and len(set(nonces)) == 4
 
 
+async def test_after_a_quick_restart_held_lines_go_out_before_newer_ones() -> None:
+    """They have not been idle long enough for the reclaim."""
+    bot, channels = await _bot("busy")
+    channel = channels["busy"]
+    channel.open.clear()
+    # More than one read of 50.
+    lines = [str(n) for n in range(130)]
+    await _say(bot, "busy", *lines)
+
+    async def all_held() -> bool:
+        return bool(channel.sending) and await _pending(bot) == len(lines)
+
+    await run_until(consume_game_chat(bot), all_held)
+    channel.open.set()
+    await _say(bot, "busy", "new")
+    # One was trimmed from the stream meanwhile, but is still owed.
+    redis = bot.bus.redis
+    [(trimmed, _)] = await redis.xrange(CHAT, count=1)
+    await redis.xdel(CHAT, trimmed)
+
+    async def new_is_out() -> bool:
+        return "new" in channel.sent
+
+    await run_until(consume_game_chat(bot), new_is_out)
+    assert channel.sent == [*lines[1:], "new"]
+
+
 async def test_a_line_sent_just_before_redis_is_lost_is_not_sent_again(
     retry_at_once: None,
 ) -> None:

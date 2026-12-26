@@ -110,7 +110,7 @@ class RedisTransport:
             await cast(Any, redis).ping()
             self._redis = redis
 
-    async def consume(
+    async def consume(  # noqa: C901
         self,
         *,
         stream: str,
@@ -140,6 +140,21 @@ class RedisTransport:
         while is_active is not None and not is_active():
             await asyncio.sleep(1)
         await self._ensure_group(stream=stream, group=group)
+        handle = partial(
+            process,
+            group=group,
+            callback=callback,
+            parse_payload=parse_payload,
+            parse_fields=parse_fields,
+            skip_discord_producer=skip_discord_producer,
+            max_attempts=max_attempts,
+            source="live",
+            private=private,
+        )
+        if lanes is not None:
+            # Lanes hold many entries, which a restart leaves pending. They are older than
+            # anything new, so they come first.
+            await self._handle_owed(stream, group, consumer, handle)
 
         while True:
             if is_active is not None and not is_active():
@@ -182,19 +197,35 @@ class RedisTransport:
                         # A flag may change while XREADGROUP is blocked. Leave this
                         # batch pending, without counting failures or ACKing it.
                         break
-                    await process(
+                    await handle(
                         stream=cast(Any, found_stream),
-                        group=group,
                         message_id=message_id,
                         fields=fields,
-                        callback=callback,
-                        parse_payload=parse_payload,
-                        parse_fields=parse_fields,
-                        skip_discord_producer=skip_discord_producer,
-                        max_attempts=max_attempts,
-                        source="live",
-                        private=private,
                     )
+
+    async def _handle_owed(
+        self,
+        stream: str,
+        group: str,
+        consumer: str,
+        handle: Callable[..., Awaitable[None]],
+    ) -> None:
+        """Handle the entries this consumer was given and has not acknowledged, however recent."""
+        last = "0"
+        while True:
+            data = await self._require_redis().xreadgroup(
+                groupname=group,
+                consumername=consumer,
+                streams={stream: last},
+                count=50,
+            )
+            entries = cast(Any, data)[0][1] if data else []
+            if not entries:
+                return
+            for message_id, fields in entries:
+                if fields:  # Else it was trimmed from the stream: the reclaim drops it.
+                    await handle(stream=stream, message_id=message_id, fields=fields)
+            last = entries[-1][0]
 
     async def _reclaim_pending(
         self,
