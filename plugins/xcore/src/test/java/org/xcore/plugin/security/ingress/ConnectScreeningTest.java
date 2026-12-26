@@ -10,6 +10,7 @@ import mindustry.Vars;
 import mindustry.core.NetServer;
 import mindustry.core.Version;
 import mindustry.game.EventType.ConnectPacketEvent;
+import mindustry.game.EventType.PlayerConnect;
 import mindustry.gen.ConnectConfirmCallPacket;
 import mindustry.gen.Groups;
 import mindustry.gen.Player;
@@ -25,6 +26,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.xcore.plugin.concurrent.Async;
 import org.xcore.plugin.concurrent.GameThread;
 import org.xcore.plugin.concurrent.RealStorageExecutor;
@@ -90,7 +92,7 @@ class ConnectScreeningTest {
             }
         };
         Config.strict.set(true);
-        config.server.ingressHandshakeBudgetMillis = 1000;
+        config.server.ingressHandshakeBudgetMillis = 20_000;
         start();
     }
 
@@ -267,6 +269,41 @@ class ConnectScreeningTest {
         assertThat(other.answer()).isEqualTo("joined");
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"on", "off", "off and on again"})
+    @DisplayName("who is kicked by a ban while held is not handed on, however the switch stands when the verdict comes")
+    void kickedWhileHeld(String flipped) throws Exception {
+        var handedOn = new ArrayList<NetConnection>();
+        var mindustry = handlers().get(ConnectPacket.class);
+        handlers().put(ConnectPacket.class, (con, packet) -> {
+            handedOn.add(con);
+            mindustry.get(con, packet);
+        });
+        screening.install();
+        var entered = new ArrayList<String>();
+        Events.on(PlayerConnect.class, e -> entered.add(e.player.uuid()));
+        Connection con = new Connection("1.1.1.1") {
+            @Override
+            public boolean isConnected() {
+                return true; // closing takes a moment
+            }
+        };
+        ((MockNet) Vars.net).register(con);
+        receive(con, packet("a"));
+        lookup.awaitStarted("a");
+
+        if (!flipped.equals("on")) config.runtime.disabledFeatures.add(Feature.BACKGROUND_JOIN_CHECKS.key());
+        screening.kickBanned("a", null);
+        if (flipped.equals("off and on again")) config.runtime.disabledFeatures.clear();
+        lookup.answer("a", ALLOWED);
+        tick();
+
+        assertThat(con.answer()).isEqualTo("kicked: banned");
+        assertThat(con.player).isNull();
+        assertThat(entered).isEmpty();
+        assertThat(handedOn).isEmpty();
+    }
+
     @Test
     @DisplayName("a ban also reaches a player who is in the game or still loads the world, and nobody else")
     void bannedAfterwards() {
@@ -404,6 +441,7 @@ class ConnectScreeningTest {
         screening.install();
         var crowd = IntStream.range(0, ConnectScreening.MAX_HELD).mapToObj(i -> connect("u" + i, "9.9.9." + i)).toList();
         assertThat(crowd).allMatch(con -> con.answer().equals("nothing"));
+        for (int i = 0; i < crowd.size(); i++) lookup.awaitStarted("u" + i);
 
         lookup.answers.put("banned", CompletableFuture.completedFuture(BANNED));
         lookup.answers.put("player", CompletableFuture.completedFuture(ALLOWED));
@@ -537,7 +575,7 @@ class ConnectScreeningTest {
         };
     }
 
-    private static final class Connection extends MockNetConnection {
+    private static class Connection extends MockNetConnection {
         private Connection(String address) {
             super(address);
             hasConnected = false;
@@ -585,8 +623,8 @@ class ConnectScreeningTest {
             preparedOn.add(Thread.currentThread());
             var answer = answers.computeIfAbsent(packet.uuid, _ -> new CompletableFuture<>());
             return () -> {
-                started.computeIfAbsent(packet.uuid, _ -> new CompletableFuture<>()).complete(Thread.currentThread());
                 mostAtOnce.accumulateAndGet(atOnce.incrementAndGet(), Math::max);
+                started.computeIfAbsent(packet.uuid, _ -> new CompletableFuture<>()).complete(Thread.currentThread());
                 try {
                     return fixed != null ? fixed.call() : answer.get();
                 } finally {

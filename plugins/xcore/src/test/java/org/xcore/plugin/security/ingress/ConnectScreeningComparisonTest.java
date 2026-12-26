@@ -336,6 +336,7 @@ class ConnectScreeningComparisonTest {
 
             var crowd = new ArrayList<Connection>();
             Set<String> touched = new HashSet<>();
+            boolean allBeside = true;
             int left = 1 + random.nextInt(random.nextInt(3) == 0 ? 45 : 12);
             while (left > 0) {
                 switch (random.nextInt(14)) {
@@ -355,6 +356,8 @@ class ConnectScreeningComparisonTest {
                         packet.usid = "usid-" + account;
                         // Who has no place is checked on the spot: this thread cannot answer then.
                         bans.holding = enabled() && held().size() < ConnectScreening.MAX_HELD;
+                        allBeside &= bans.holding;
+                        con.listed = inRegistry(account, con.address);
                         receive(con, packet);
                         bans.holding = enabled();
                     }
@@ -388,6 +391,7 @@ class ConnectScreeningComparisonTest {
                             if (!config.runtime.disabledFeatures.remove(Feature.BACKGROUND_JOIN_CHECKS.key()))
                                 config.runtime.disabledFeatures.add(Feature.BACKGROUND_JOIN_CHECKS.key());
                             bans.holding = enabled();
+                            allBeside = false;
                         }
                     }
                     case 11, 12 -> bans.releaseOne(random);
@@ -403,8 +407,9 @@ class ConnectScreeningComparisonTest {
                 var ban = bans.lookup(con.account, con.address);
                 boolean banned = ban != null && !ban.expired();
                 if (banned) assertThat(con.answer()).as("%s is banned", con.account).isNotEqualTo("joined");
-                if (!con.gone && !inRegistry(con.account, con.address)) assertThat(con.answer()).as(con.account).isNotIn("nothing", "closed");
-                if (config.server.playerLimit == 0 && !touched.contains(con.account) && !inRegistry(con.account, con.address)
+                // On the spot, Mindustry itself leaves an address on its list without an answer.
+                if (!con.gone && (allBeside || !con.listed)) assertThat(con.answer()).as(con.account).isNotIn("nothing", "closed");
+                if (config.server.playerLimit == 0 && !touched.contains(con.account) && !con.listed
                         && ban == null && con.address.startsWith("10.1.")) {
                     assertThat(con.answer()).as(con.account).isEqualTo("joined");
                 }
@@ -429,6 +434,7 @@ class ConnectScreeningComparisonTest {
                     screening.kickBanned(account ? con.account : "someone else", account ? null : con.address);
                 }
             }
+            for (var each : crowd) each.listed |= inRegistry(each.account, each.address);
         }
 
         /** Why this player must not be here. Asked at the moment Mindustry lets them in. */
@@ -615,6 +621,8 @@ class ConnectScreeningComparisonTest {
         private String account;
         /** It left, or asked twice. */
         private boolean gone;
+        /** It was on Mindustry's own ban list. An expired ban may have been lifted since. */
+        private boolean listed;
 
         private Connection(String address) {
             super(address);
