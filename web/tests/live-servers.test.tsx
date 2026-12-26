@@ -6,7 +6,7 @@ import { locales } from "../src/i18n/config";
 import { communityCopy } from "../src/i18n/community";
 import { ratingCopy } from "../src/i18n/rating";
 import { uiCopy } from "../src/i18n/ui";
-import { afterRequest, type LiveServers } from "../src/lib/live-servers";
+import { afterRequest, firstView, type LiveServers, NewestList } from "../src/lib/live-servers";
 import * as redis from "../src/lib/server/redis";
 
 let restore = () => {};
@@ -67,29 +67,47 @@ describe("/api/servers", () => {
 });
 
 describe("the view after a request", () => {
-  const first = { live: list(1_000, "hexed"), stale: false, turn: 0 };
+  const hexed = list(1_000, "hexed");
+  const first = firstView(hexed);
 
   test("a list replaces the one on the page, a server that left included", () => {
     const next = list(2_000, "attack");
-    expect(afterRequest(first, 1, next)).toEqual({ live: next, stale: false, turn: 1 });
+    expect(afterRequest(first, hexed, 1, next)).toEqual({ live: next, stale: false, turn: 1, initial: hexed });
   });
 
   test("an unreadable list takes the old one off the page, and the next answer brings it back", () => {
-    const down = afterRequest(first, 1, null);
-    expect(down).toEqual({ live: null, stale: false, turn: 1 });
-    expect(afterRequest(down, 2, first.live)).toEqual({ live: first.live, stale: false, turn: 2 });
+    const down = afterRequest(first, hexed, 1, null);
+    expect(down).toEqual({ live: null, stale: false, turn: 1, initial: hexed });
+    expect(afterRequest(down, hexed, 2, hexed)).toEqual({ live: hexed, stale: false, turn: 2, initial: hexed });
   });
 
   test("no answer keeps the old list and marks it until one arrives", () => {
-    const lost = afterRequest(first, 1, undefined);
-    expect(lost).toEqual({ live: first.live, stale: true, turn: 1 });
-    expect(afterRequest(lost, 2, list(3_000, "hexed")).stale).toBe(false);
+    const lost = afterRequest(first, hexed, 1, undefined);
+    expect(lost).toEqual({ live: hexed, stale: true, turn: 1, initial: hexed });
+    expect(afterRequest(lost, hexed, 2, list(3_000, "hexed")).stale).toBe(false);
   });
 
   test("a late answer or a late failure never replaces a newer answer", () => {
-    const newer = afterRequest(first, 2, list(2_000, "attack"));
-    for (const late of [list(1_500, "hexed"), null, undefined]) expect(afterRequest(newer, 1, late)).toBe(newer);
+    const newer = afterRequest(first, hexed, 2, list(2_000, "attack"));
+    for (const late of [list(1_500, "hexed"), null, undefined]) expect(afterRequest(newer, hexed, 1, late)).toBe(newer);
   });
+
+  test("a request made before the visitor left changes nothing on the page they came back to", () => {
+    const back = firstView(list(5_000, "attack"));
+    for (const late of [list(4_000, "hexed"), null, undefined]) expect(afterRequest(back, hexed, 5, late)).toBe(back);
+  });
+});
+
+test("only a list this tab has not had before is as new as the page that brings it", () => {
+  const newest = new NewestList();
+  const initial = list(1_000, "hexed");
+  expect(newest.add(initial)).toBe(true);
+  // Back soon after: the same list again. After some rounds: one older than the newest.
+  expect(newest.add(initial)).toBe(false);
+  expect(newest.add(list(9_000, "hexed"))).toBe(true);
+  expect(newest.add(initial)).toBe(false);
+  expect(newest.add(null)).toBe(false);
+  expect(newest.add(list(10_000, "hexed"))).toBe(true);
 });
 
 test.each([...locales])("without a readable list the %s page says so and still keeps itself current", (lang) => {

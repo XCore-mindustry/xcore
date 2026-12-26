@@ -1,20 +1,19 @@
 "use client";
-import { useCallback, useRef, useState } from "react";
-import { afterRequest, type LiveServers, type ServersView } from "@/lib/live-servers";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { afterRequest, firstView, type LiveServers, NewestList } from "@/lib/live-servers";
 
 /** A lost connection may never report itself. Longer than a round, so a slow network still gets its list. */
 const TIMEOUT_MS = 30_000;
 
+/** Outlives the page: a visitor who comes back by Back gets a new one. */
+const newest = new NewestList();
+
 /** The server list the page came with, and `refresh` to ask for the current one. */
 export function useLiveServers(initial: LiveServers | null) {
-  const [from, setFrom] = useState(initial);
-  const [view, setView] = useState<ServersView>({ live: initial, stale: false, turn: 0 });
+  const [view, setView] = useState(() => firstView(initial));
   const turns = useRef(0);
   // Coming back to this page by a link keeps the state but brings a newer list.
-  if (from !== initial) {
-    setFrom(initial);
-    setView({ live: initial, stale: false, turn: view.turn });
-  }
+  if (view.initial !== initial) setView(firstView(initial));
 
   const refresh = useCallback(async () => {
     const turn = ++turns.current;
@@ -28,8 +27,14 @@ export function useLiveServers(initial: LiveServers | null) {
     } catch {
       /* No answer: the last list stays, marked, and the next round tries again. */
     }
-    setView((current) => afterRequest(current, turn, live));
-  }, []);
+    if (live) newest.add(live);
+    setView((current) => afterRequest(current, initial, turn, live));
+  }, [initial]);
+
+  // Also runs when a kept page is shown again.
+  useEffect(() => {
+    if (!newest.add(initial)) void refresh();
+  }, [initial, refresh]);
 
   return { live: view.live, stale: view.stale, refresh };
 }
