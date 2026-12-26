@@ -104,11 +104,13 @@ class RedisTransport:
         """Returns once Redis answers again, and raises while it does not.
 
         The client is kept: every consumer and RPC shares it, so closing it would cut all
-        of them off because one lost its connection. Its pool replaces the dead ones.
+        of them off because one lost its connection. Its pool replaces the ones it can see
+        are closed. One that died silently looks alive, so the idle ones are all dropped here.
         """
         if self._redis is None:
             await self.connect()
             return
+        await self._redis.connection_pool.disconnect(inuse_connections=False)
         await cast(Any, self._redis).ping()
 
     async def consume(

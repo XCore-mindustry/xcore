@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import os
 from pathlib import Path
+from urllib.parse import urlsplit
 from uuid import uuid4
 
 import pytest
@@ -148,6 +149,47 @@ async def test_connections_closed_while_idle_fail_no_command() -> None:
     finally:
         await admin.aclose()
         await transport.close()
+
+
+@pytest.mark.skipif(not os.getenv("XCORE_TEST_REDIS_URL"), reason="No test Redis")
+async def test_after_a_silent_loss_a_reconnect_leaves_no_dead_connection() -> None:
+    """A firewall that forgets connections closes none of them: they only stop answering."""
+    url = urlsplit(os.environ["XCORE_TEST_REDIS_URL"])
+    dead: set[asyncio.StreamWriter] = set()
+    links: set[asyncio.StreamWriter] = set()
+
+    async def pump(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+        while data := await reader.read(65536):
+            if writer not in dead:
+                writer.write(data)
+        writer.close()
+
+    async def link(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+        far_reader, far_writer = await asyncio.open_connection(
+            url.hostname, url.port or 6379
+        )
+        links.update((writer, far_writer))
+        await asyncio.gather(pump(reader, far_writer), pump(far_reader, writer))
+
+    proxy = await asyncio.start_server(link, "127.0.0.1", 0)
+    port = proxy.sockets[0].getsockname()[1]
+    transport = RedisTransport(
+        make_settings(redis_url=url._replace(netloc=f"127.0.0.1:{port}").geturl())
+    )
+    try:
+        await transport.connect()
+        await asyncio.gather(*(transport.redis.ping() for _ in range(5)))
+        assert len(links) == 10
+        dead |= links
+
+        async with asyncio.timeout(2):
+            await transport.reconnect()
+            await asyncio.gather(*(transport.redis.ping() for _ in range(5)))
+    finally:
+        await transport.close()
+        proxy.close()
+        for writer in links:
+            writer.close()
 
 
 @pytest.mark.skipif(not os.getenv("XCORE_TEST_MONGO_URL"), reason="No test MongoDB")
