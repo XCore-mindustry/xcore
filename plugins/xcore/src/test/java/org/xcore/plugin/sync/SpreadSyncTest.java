@@ -5,16 +5,19 @@ import arc.Graphics;
 import arc.struct.IntSeq;
 import arc.struct.Seq;
 import arc.util.Log;
+import arc.util.Reflect;
+import arc.util.Timekeeper;
 import mindustry.Vars;
+import mindustry.ai.BlockIndexer;
 import mindustry.content.Blocks;
 import mindustry.content.UnitTypes;
 import mindustry.core.GameState;
 import mindustry.core.NetServer;
-import mindustry.entities.units.BuildPlan;
 import mindustry.game.FogControl;
 import mindustry.game.Team;
 import mindustry.game.Universe;
-import mindustry.gen.ClientPlanSnapshotReceivedCallPacket;
+import mindustry.gen.BlockSnapshotCallPacket;
+import mindustry.gen.Building;
 import mindustry.gen.EntitySnapshotCallPacket;
 import mindustry.gen.Groups;
 import mindustry.gen.HiddenSnapshotCallPacket;
@@ -23,6 +26,7 @@ import mindustry.gen.StateSnapshotCallPacket;
 import mindustry.gen.WorldLabel;
 import mindustry.net.Administration.Config;
 import mindustry.net.NetConnection;
+import mindustry.world.meta.BlockFlag;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -44,13 +48,12 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.when;
 
 class SpreadSyncTest {
     /** Long enough that Mindustry's own clock, which the test cannot turn, never runs it out. */
     private static final int INTERVAL = 60_000;
     private static final int TICKS = 12;
-    /** Ticks of this length in one round of plan previews, which is always half a second. */
-    private static final int PLAN_TICKS = 30;
 
     private final TomlXcoreConfig config = new TomlXcoreConfig();
     private final FogControl previousFog = Vars.fogControl;
@@ -58,8 +61,9 @@ class SpreadSyncTest {
     private final Graphics previousGraphics = Core.graphics;
     private final Log.LogHandler previousLog = Log.logger;
     private final List<String> errors = new ArrayList<>();
-    private final List<Object> reliable = new ArrayList<>();
+    private final BlockIndexer previousIndexer = Vars.indexer;
     private HeadlessWorld world;
+    private Building core;
     private SpreadSync sync;
     private long nanos = 1L << 50;
 
@@ -69,7 +73,6 @@ class SpreadSyncTest {
         Vars.net = new MockNet() {
             @Override
             public void send(Object object, Iterable<NetConnection> connections, boolean isReliable) {
-                if (isReliable) reliable.add(object);
                 if (object instanceof HiddenSnapshotCallPacket hidden) {
                     var copy = new HiddenSnapshotCallPacket(); // the server reuses the list
                     copy.ids = new IntSeq(hidden.ids);
@@ -86,7 +89,11 @@ class SpreadSyncTest {
         Log.logger = (level, text) -> {
             if (level == Log.LogLevel.err) errors.add(text);
         };
-        world.addCore(Team.sharded, 25, 25);
+        core = world.addCore(Team.sharded, 25, 25);
+        Core.settings.defaults("blocksync", true);
+        Vars.indexer = mock(BlockIndexer.class);
+        when(Vars.indexer.getFlagged(any(), any())).thenReturn(new Seq<>());
+        when(Vars.indexer.getFlagged(Team.sharded, BlockFlag.synced)).thenReturn(Seq.with(core));
         Vars.state.rules.unitCap = 100;
         for (int i = 0; i < 60; i++) {
             world.spawnUnit(UnitTypes.dagger, i % 2 == 0 ? Team.sharded : Team.crux, 40 + i * 4, 200);
@@ -99,6 +106,7 @@ class SpreadSyncTest {
         Vars.fogControl = previousFog;
         Vars.universe = previousUniverse;
         Core.graphics = previousGraphics;
+        Vars.indexer = previousIndexer;
         Log.logger = previousLog;
         world.close();
     }
@@ -188,87 +196,6 @@ class SpreadSyncTest {
     }
 
     @Test
-    @DisplayName("nobody plans anything: no plan packets at all")
-    void noPlansNoPackets() {
-        List<MockPlayer> players = addPlayers(20);
-        settle();
-
-        for (int tick = 0; tick < 2 * PLAN_TICKS; tick++) planTick();
-
-        assertThat(players).allSatisfy(p -> assertThat(planPackets(p)).isEmpty());
-    }
-
-    @Test
-    @DisplayName("teammates see plans appear and change every round, and their end comes once and reliably")
-    void plansAppearChangeAndEnd() {
-        List<MockPlayer> players = addPlayers(5);
-        MockPlayer enemy = players.get(4);
-        enemy.setTeam(Team.crux);
-        settle();
-        Player builder = players.getFirst().player();
-
-        builder.previewPlansCurrent.set(plans(80));
-        planRound();
-        for (MockPlayer mate : players.subList(1, 4)) {
-            assertThat(planPackets(mate)).extracting(p -> p.plans.size).containsExactly(75, 5);
-            assertThat(planPackets(mate)).allMatch(p -> p.player == builder && p.groupId == planPackets(mate).getFirst().groupId);
-        }
-        int firstGroup = planPackets(players.get(1)).getFirst().groupId;
-        assertThat(reliable).isEmpty();
-
-        forget(players);
-        builder.previewPlansCurrent.set(plans(2));
-        planRound();
-        ClientPlanSnapshotReceivedCallPacket changed = planPackets(players.get(1)).getFirst();
-        assertThat(changed.plans.size).isEqualTo(2);
-        assertThat(changed.groupId).isGreaterThan(firstGroup);
-
-        forget(players);
-        builder.previewPlansCurrent.clear();
-        for (int round = 0; round < 4; round++) planRound();
-        for (MockPlayer mate : players.subList(1, 4)) {
-            assertThat(planPackets(mate)).hasSize(1).allMatch(p -> p.plans == null && p.groupId > changed.groupId);
-        }
-        assertThat(reliable).hasSize(1);
-        assertThat(planPackets(enemy)).isEmpty();
-        assertThat(planPackets(players.getFirst())).isEmpty();
-    }
-
-    @Test
-    @DisplayName("a player who left the team and comes back learns that the plans they saw are gone")
-    void endOfPlansReachesReturningTeammate() {
-        List<MockPlayer> players = addPlayers(3);
-        MockPlayer viewer = players.get(1);
-        settle();
-        players.getFirst().player().previewPlansCurrent.set(plans(3));
-        planRound();
-
-        viewer.setTeam(Team.crux);
-        players.getFirst().player().previewPlansCurrent.clear();
-        forget(players);
-        planRound();
-        assertThat(planPackets(viewer)).isEmpty();
-
-        viewer.setTeam(Team.sharded);
-        planRound();
-        assertThat(planPackets(viewer)).hasSize(1).allMatch(p -> p.plans == null);
-    }
-
-    @Test
-    @DisplayName("plans Mindustry showed before are ended too")
-    void endsPlansShownByMindustry() {
-        List<MockPlayer> players = addPlayers(3);
-        config.runtime.disabledFeatures.add(Feature.SPREAD_SYNC.key());
-        tick();
-        config.runtime.disabledFeatures.clear();
-
-        planRound();
-
-        assertThat(players).allSatisfy(p ->
-                assertThat(planPackets(p)).hasSize(2).allMatch(packet -> packet.plans == null));
-    }
-
-    @Test
     @DisplayName("switched off at run time, Mindustry sends to everyone from the next tick")
     void canBeSwitchedOff() {
         List<MockPlayer> players = addPlayers(24);
@@ -313,25 +240,74 @@ class SpreadSyncTest {
         List<MockPlayer> players = addPlayers(3);
         Config.snapshotInterval.set(20);
         for (int i = 0; i < 30; i++) sync.update();
+        assertThat(Vars.netServer.snapshotSyncTime).isZero();
+        assertThat(Core.settings.getBool("blocksync")).as("blocks have their own interval").isFalse();
         Config.snapshotInterval.set(INTERVAL);
         Vars.state.set(GameState.State.menu);
         for (int i = 0; i < 30; i++) sync.update();
 
         assertThat(players).allMatch(p -> p.sentPackets().isEmpty());
         assertThat(Vars.netServer.snapshotSyncTime).isZero();
+        assertThat(Core.settings.getBool("blocksync")).isTrue();
+    }
+
+    @Test
+    @DisplayName("Mindustry sends no block snapshot while this works, and all blocks one tick after the switch is turned")
+    void blocksAreSentByOneOfTheTwo() {
+        List<MockPlayer> players = addPlayers(3);
+        tick();
+        forget(players);
+
+        mindustrysBlocksAreDue();
+        tick();
+        assertThat(players).allMatch(p -> blockSnapshots(p) == 0);
+
+        config.runtime.disabledFeatures.add(Feature.SPREAD_SYNC.key());
+        tick();
+        assertThat(players).allMatch(p -> blockSnapshots(p) == 0);
+        tick();
+        assertThat(players).allMatch(p -> blockSnapshots(p) == 1);
+    }
+
+    @Test
+    @DisplayName("the plugin stops: Mindustry sends units and blocks again")
+    void stopping() {
+        List<MockPlayer> players = addPlayers(3);
+        settle();
+        mindustrysBlocksAreDue();
+
+        sync.stop();
+        tick();
+        tick();
+
+        assertThat(players).allMatch(p -> blockSnapshots(p) == 1 && !snapshot(p).isEmpty());
+        assertThat(Core.settings.getBool("blocksync")).isTrue();
+    }
+
+    @Test
+    @DisplayName("a block that cannot be written gives units and blocks back to Mindustry")
+    void fallsBackOnABrokenBlock() {
+        List<MockPlayer> players = addPlayers(3);
+        settle();
+        mindustrysBlocksAreDue();
+        Building broken = spy(core);
+        doThrow(new IllegalStateException("broken")).doCallRealMethod().when(broken).writeSync(any());
+        when(Vars.indexer.getFlagged(Team.sharded, BlockFlag.synced)).thenReturn(Seq.with(broken));
+
+        nanos += BlockSync.INTERVAL * 1_000_000;
+        sync.update();
+        assertThat(errors).hasSize(1);
+        assertThat(Core.settings.getBool("blocksync")).isTrue();
+        forget(players);
+        tick();
+
+        assertThat(players).allMatch(p -> blockSnapshots(p) == 1 && !snapshot(p).isEmpty());
+        assertThat(errors).hasSize(1);
     }
 
     /** One tick of the server: Mindustry's part, then the plugin's. */
     private void tick() {
         tick(INTERVAL / TICKS);
-    }
-
-    private void planTick() {
-        tick(500 / PLAN_TICKS + 1);
-    }
-
-    private void planRound() {
-        for (int tick = 0; tick < PLAN_TICKS; tick++) planTick();
     }
 
     private void tick(long millis) {
@@ -345,7 +321,15 @@ class SpreadSyncTest {
     private void settle() {
         for (int tick = 0; tick < 3 * TICKS; tick++) tick();
         Groups.player.each(p -> ((MockNetConnection) p.con).clearTranscript());
-        reliable.clear();
+    }
+
+    /** Turns Mindustry's own clock for blocks, which the test cannot wait for. */
+    private static void mindustrysBlocksAreDue() {
+        Reflect.set(Reflect.<Timekeeper>get(NetServer.class, "blockSyncTime"), "lastTime", 0L);
+    }
+
+    private static int blockSnapshots(MockPlayer player) {
+        return player.sentPackets(BlockSnapshotCallPacket.class).size();
     }
 
     private void sendAsMindustry() {
@@ -361,16 +345,6 @@ class SpreadSyncTest {
 
     private static void forget(List<MockPlayer> players) {
         players.forEach(p -> p.con().clearTranscript());
-    }
-
-    private static Seq<BuildPlan> plans(int count) {
-        var plans = new Seq<BuildPlan>();
-        for (int i = 0; i < count; i++) plans.add(new BuildPlan(i % 50, i / 50, 0, Blocks.conveyor));
-        return plans;
-    }
-
-    private static List<ClientPlanSnapshotReceivedCallPacket> planPackets(MockPlayer player) {
-        return player.sentPackets(ClientPlanSnapshotReceivedCallPacket.class);
     }
 
     private static List<String> snapshot(MockPlayer player) {

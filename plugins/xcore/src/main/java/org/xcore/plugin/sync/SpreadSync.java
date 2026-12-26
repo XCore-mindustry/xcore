@@ -24,11 +24,12 @@ import java.util.List;
 import java.util.function.LongSupplier;
 
 /**
- * Sends entity snapshots and plan previews to a few players each tick. {@code NetServer.sync} sends
- * them to everyone in the same tick, which on a full server makes that tick several times too long.
+ * Sends entity snapshots to a few players each tick, and block states a few blocks each tick.
+ * {@code NetServer.sync} sends everything to everyone in the same tick, which with many units,
+ * buildings and players makes that tick several times too long.
  *
- * <p>Mindustry's timers are pushed forward every tick, so its own code stays quiet only while this
- * class works. When this stops for any reason, Mindustry sends again by itself.
+ * <p>Mindustry's own sending is held back only while this class works. When it is switched off, fails
+ * or stops, Mindustry sends again from the next tick on.
  */
 @Singleton
 public class SpreadSync implements ApplicationListener {
@@ -38,7 +39,7 @@ public class SpreadSync implements ApplicationListener {
     private final TomlXcoreConfig config;
     private final LongSupplier nanoTime;
     private final PlayerRotation rotation = new PlayerRotation();
-    private PlanRelay plans;
+    private final BlockSync blocks = new BlockSync();
     /** What this class last left in {@code NetServer.snapshotSyncTime}; any other value is Mindustry's. */
     private long held;
     private long stateSent;
@@ -63,28 +64,34 @@ public class SpreadSync implements ApplicationListener {
 
     @Override
     public void update() {
-        int interval = Config.snapshotInterval.num();
-        if (stopped || interval < MIN_INTERVAL || !Vars.state.isGame() || !Vars.net.server()
+        if (stopped || !Vars.state.isGame() || !Vars.net.server()
                 || config.runtime.disabledFeatures.contains(Feature.SPREAD_SYNC.key())) {
             release();
             return;
         }
         try {
-            if (plans == null) plans = new PlanRelay();
             long now = nanoTime.getAsLong() / 1_000_000;
-            sendSnapshots(Vars.netServer, now, interval);
-            plans.update(now, Groups.player.copy().list());
+            int interval = Config.snapshotInterval.num();
+            if (interval < MIN_INTERVAL) releaseSnapshots();
+            else sendSnapshots(Vars.netServer, now, interval);
+            blocks.update(now);
         } catch (IOException | RuntimeException | LinkageError e) {
             stopped = true;
             release();
-            Log.err("Cannot spread the snapshots over the ticks; Mindustry sends them until the next restart", e);
+            Log.err("Cannot spread the synchronisation over the ticks; Mindustry sends everything itself until the next restart", e);
         }
     }
 
-    /** Lets Mindustry send to everyone in the next tick. */
     private void release() {
+        releaseSnapshots();
+        blocks.release();
+    }
+
+    /** Lets Mindustry send to everyone in the next tick. */
+    private void releaseSnapshots() {
         if (active) Vars.netServer.snapshotSyncTime = 0;
         active = false;
+        held = -1;
     }
 
     private void sendSnapshots(NetServer server, long now, int interval) throws IOException {
