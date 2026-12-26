@@ -2,23 +2,21 @@ package org.xcore.plugin.startup;
 
 import arc.util.Log;
 import io.avaje.inject.PreDestroy;
-import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
+import lombok.RequiredArgsConstructor;
+import org.xcore.plugin.concurrent.Async;
 import org.xcore.plugin.concurrent.ScheduledTasks;
 import org.xcore.plugin.database.repository.MapDataRepository;
 
 @Singleton
+@RequiredArgsConstructor
 public class MapDecayScheduler {
 
     private static final float DECAY_INTERVAL_SECONDS = 60f * 60f;
 
     private final MapDataRepository mapDataRepository;
+    private final Async async;
     private final ScheduledTasks tasks = new ScheduledTasks(MapDecayScheduler.class);
-
-    @Inject
-    public MapDecayScheduler(MapDataRepository mapDataRepository) {
-        this.mapDataRepository = mapDataRepository;
-    }
 
     public void initialize() {
         checkMapDecay("Failed to check map decay on init");
@@ -30,11 +28,13 @@ public class MapDecayScheduler {
         tasks.close();
     }
 
+    /** Off the game thread: the daily decay updates every map, and MongoDB may not answer at all. */
     private void checkMapDecay(String failureMessage) {
-        try {
+        async.supply(() -> {
             mapDataRepository.checkMapDecay();
-        } catch (Exception e) {
-            Log.err(failureMessage, e);
-        }
+            return null;
+        }).future().whenComplete((ignored, error) -> {
+            if (error != null) Log.err(failureMessage, error);
+        });
     }
 }
