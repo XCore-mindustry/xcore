@@ -24,7 +24,7 @@ import java.util.List;
 import java.util.function.LongSupplier;
 
 /**
- * Sends entity snapshots to a few players at a time, and block states a few blocks at a time.
+ * Sends entity snapshots and build plans to a few players at a time, and block states a few blocks at a time.
  * {@code NetServer.sync} sends everything to everyone in the same tick, which with many units,
  * buildings and players makes that tick several times too long.
  *
@@ -40,6 +40,8 @@ public class SpreadSync implements ApplicationListener {
     private final LongSupplier nanoTime;
     private final PlayerRotation rotation = new PlayerRotation();
     private final BlockSync blocks = new BlockSync();
+    /** Created in the first tick: it needs a private field of Mindustry, and without it Mindustry goes on alone. */
+    private PlanSync plans;
     /** What this class last left in {@code NetServer.snapshotSyncTime}; any other value is Mindustry's. */
     private long held;
     private long stateSent;
@@ -75,6 +77,8 @@ public class SpreadSync implements ApplicationListener {
             if (interval < MIN_INTERVAL) releaseSnapshots();
             else sendSnapshots(Vars.netServer, now, interval);
             blocks.update(now);
+            if (plans == null) plans = new PlanSync();
+            plans.update(now, Groups.player.copy().list());
         } catch (IOException | RuntimeException | LinkageError e) {
             stopped = true;
             release();

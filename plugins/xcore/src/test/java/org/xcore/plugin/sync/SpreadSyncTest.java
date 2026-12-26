@@ -18,6 +18,7 @@ import mindustry.game.Team;
 import mindustry.game.Universe;
 import mindustry.gen.BlockSnapshotCallPacket;
 import mindustry.gen.Building;
+import mindustry.gen.ClientPlanSnapshotReceivedCallPacket;
 import mindustry.gen.EntitySnapshotCallPacket;
 import mindustry.gen.Groups;
 import mindustry.gen.HiddenSnapshotCallPacket;
@@ -272,6 +273,25 @@ class SpreadSyncTest {
     }
 
     @Test
+    @DisplayName("build plans are sent here, and by Mindustry when this is switched off")
+    void plansAreSentByOneOfTheTwo() {
+        List<MockPlayer> players = addPlayers(3);
+        settle();
+
+        nanos += PlanSync.INTERVAL * 1_000_000;
+        sync.update();
+        assertThat(players).allMatch(p -> planSnapshots(p) == 2);
+        forget(players);
+        Vars.netServer.update();
+        assertThat(players).allMatch(p -> planSnapshots(p) == 0);
+
+        config.runtime.disabledFeatures.add(Feature.SPREAD_SYNC.key());
+        Reflect.set(Reflect.<Timekeeper>get(NetServer.class, "planPreviewSyncTime"), "lastTime", 0L);
+        tick();
+        assertThat(players).allMatch(p -> planSnapshots(p) == 2);
+    }
+
+    @Test
     @DisplayName("the plugin stops: Mindustry sends units and blocks again")
     void stopping() {
         List<MockPlayer> players = addPlayers(3);
@@ -305,6 +325,10 @@ class SpreadSyncTest {
 
         assertThat(players).allMatch(p -> blockSnapshots(p) == 1 && !snapshot(p).isEmpty());
         assertThat(errors).hasSize(1);
+    }
+
+    private static int planSnapshots(MockPlayer player) {
+        return player.sentPackets(ClientPlanSnapshotReceivedCallPacket.class).size();
     }
 
     /** One tick of the server: Mindustry's part, then the plugin's. */
