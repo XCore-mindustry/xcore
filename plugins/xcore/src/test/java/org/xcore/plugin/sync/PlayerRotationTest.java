@@ -39,6 +39,22 @@ class PlayerRotationTest {
     }
 
     @Test
+    @DisplayName("players are served in groups, so that a snapshot is not written once for each of them")
+    void servesGroups() {
+        List<Player> players = players(10);
+        tick(players);
+
+        int turns = 0;
+        int intervals = 50;
+        for (long t = 0; t < intervals * INTERVAL; t += TICK) {
+            List<Player> due = tick(players);
+            assertThat(due.size()).isLessThanOrEqualTo(2 * PlayerRotation.GROUP);
+            if (!due.isEmpty()) turns++;
+        }
+        assertThat(turns).isBetween(2 * intervals, 3 * intervals + 1);
+    }
+
+    @Test
     @DisplayName("nobody waits longer than the interval while players join and leave and ticks are uneven")
     void nobodyWaitsLongerWhileTheLineUpChanges() {
         var random = new Random(5);

@@ -24,7 +24,7 @@ import java.util.List;
 import java.util.function.LongSupplier;
 
 /**
- * Sends entity snapshots to a few players each tick, and block states a few blocks each tick.
+ * Sends entity snapshots to a few players at a time, and block states a few blocks at a time.
  * {@code NetServer.sync} sends everything to everyone in the same tick, which with many units,
  * buildings and players makes that tick several times too long.
  *

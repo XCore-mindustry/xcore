@@ -121,7 +121,7 @@ class SpreadSyncTest {
         players.forEach(_ -> received.add(new ArrayList<>()));
         for (int tick = 0; tick < TICKS; tick++) {
             tick();
-            assertThat(players.stream().filter(p -> !snapshot(p).isEmpty()).count()).isEqualTo(2);
+            assertThat(players.stream().filter(p -> !snapshot(p).isEmpty()).count()).isIn(0L, (long) PlayerRotation.GROUP);
             for (int i = 0; i < players.size(); i++) received.get(i).addAll(snapshot(players.get(i)));
             forget(players);
         }

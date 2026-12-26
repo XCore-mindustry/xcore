@@ -10,11 +10,14 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Gives every player one turn per interval, a few players each tick instead of all of them at once.
+ * Gives every player one turn per interval, a few players at a time instead of all of them at once.
  * Nobody waits longer than the interval: whoever has waited that long goes at once, and a player
  * seen for the first time counts as one who has.
  */
 final class PlayerRotation {
+    /** Players served together: the server writes a snapshot once for all of them. */
+    static final int GROUP = 4;
+
     /** The longest wait first. */
     private final Deque<Player> queue = new ArrayDeque<>();
     /** When each player had their last turn. */
@@ -30,7 +33,8 @@ final class PlayerRotation {
         previous = now;
 
         List<Player> due = new ArrayList<>();
-        while (due.size() < players.size() && (credit >= 1 || now - turns.get(queue.getFirst()) >= interval)) {
+        if (queue.isEmpty() || credit < Math.min(GROUP, queue.size()) && !isLate(now, interval)) return due;
+        while (due.size() < players.size() && (credit >= 1 || isLate(now, interval))) {
             Player player = queue.removeFirst();
             due.add(player);
             credit = Math.max(0, credit - 1);
@@ -47,6 +51,11 @@ final class PlayerRotation {
         turns.replaceAll((_, _) -> now);
         credit = 0;
         previous = now;
+    }
+
+    /** Whether the first player in the queue has waited for the whole interval. */
+    private boolean isLate(long now, long interval) {
+        return now - turns.get(queue.getFirst()) >= interval;
     }
 
     private void follow(List<Player> players, long waitingSince) {
