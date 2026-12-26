@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 ## [Unreleased]
 
 ### Changed
-- Players who use `/tr` see lines that are already in their own language at once, instead of after the translation provider has answered for every language on the server. XCore goes by the language of the author's previous line in the same script, or by the author's client language for their first line. When that is wrong, the original comes at once and the translation follows as `» Name: …`, as it does for a late translation. `trstats` counts both.
+- Players who use `/tr` see lines that are already in their own language at once, instead of after the translation provider has answered for every language on the server. XCore goes by the author's previous lines in the same script, or by the author's client language for the first one. When that is wrong, the original comes at once and the translation follows as `» Name: …`, as it does for a late translation. `trstats` counts both.
 - With Google, a translated line no longer waits for the slowest of the other languages. The number of requests is the same.
 
 ## [5.19.0] - 2026-12-24

@@ -35,6 +35,20 @@ class AuthorLanguagesTest {
     }
 
     @Test
+    @DisplayName("after a line in another language it takes two lines to be sure again")
+    void isLikelyIn_isCarefulAfterSwitch() {
+        languages.record("a", "нужен титан", "ru", true);
+        languages.record("a", "потрібен титан", "ru", false);
+        assertThat(languages.isLikelyIn("a", "ru", "ещё строка", "ru")).isFalse();
+
+        languages.record("a", "нужен кремний", "ru", true);
+        assertThat(languages.isLikelyIn("a", "ru", "ещё строка", "ru")).isFalse();
+
+        languages.record("a", "нужна медь", "ru", true);
+        assertThat(languages.isLikelyIn("a", "ru", "ещё строка", "ru")).isTrue();
+    }
+
+    @Test
     @DisplayName("what is remembered is bounded and goes away with the author")
     void remembersBounded() {
         for (int i = 0; i < AuthorLanguages.MAX_ENTRIES + 50; i++) {
