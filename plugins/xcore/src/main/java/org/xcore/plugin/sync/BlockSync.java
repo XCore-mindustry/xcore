@@ -56,7 +56,7 @@ final class BlockSync {
             sent = due;
         }
         if (elapsed >= INTERVAL) {
-            cycleStart = elapsed < 2 * INTERVAL ? cycleStart + INTERVAL : now;
+            cycleStart = now;
             sent = 0;
         }
     }
@@ -103,7 +103,6 @@ final class BlockSync {
 
     /** What {@code NetServer.writeBlockSnapshots} does, for the blocks in slots {@code from} to {@code to}. */
     private void send(int from, int to) throws IOException {
-        bytes.reset(); // a block that failed to write may have left something
         short amount = 0;
         for (var team : Vars.state.teams.present) {
             for (Building build : Vars.indexer.getFlagged(team.team, BlockFlag.synced)) {

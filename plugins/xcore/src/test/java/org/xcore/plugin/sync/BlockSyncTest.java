@@ -105,6 +105,20 @@ class BlockSyncTest {
     }
 
     @Test
+    @DisplayName("after a big base is gone, the rest is not sent in hundreds of tiny packets")
+    void bigBaseIsDestroyed() throws IOException {
+        build(0, 3000);
+        runCycle();
+        for (int i = 100; i < 3000; i++) world.setAir(i % WIDTH, i / WIDTH);
+        runCycle();
+
+        int packets = 0;
+        for (long t = 0; t < BlockSync.INTERVAL; t += TICK) if (!tick().isEmpty()) packets += lastPackets;
+
+        assertThat(packets).isBetween(3, 10);
+    }
+
+    @Test
     @DisplayName("while blocks are built and destroyed, none waits longer than one cycle and none is sent after its end")
     void blocksComeAndGo() throws IOException {
         var random = new Random(4);

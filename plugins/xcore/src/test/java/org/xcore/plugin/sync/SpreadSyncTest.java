@@ -201,11 +201,13 @@ class SpreadSyncTest {
         List<MockPlayer> players = addPlayers(24);
         settle();
 
+        long lastOwnMark = Vars.netServer.snapshotSyncTime;
         config.runtime.disabledFeatures.add(Feature.SPREAD_SYNC.key());
         tick();
         assertThat(players).allMatch(p -> snapshot(p).isEmpty());
         tick();
         assertThat(players).noneMatch(p -> snapshot(p).isEmpty());
+        Vars.netServer.snapshotSyncTime = lastOwnMark; // Mindustry sent within the same millisecond
 
         // And on again: Mindustry's burst counts, so nobody gets a second one right after it.
         forget(players);
