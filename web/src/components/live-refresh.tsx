@@ -1,36 +1,46 @@
 "use client";
-import { useEffect, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useState } from "react";
 import type { Locale } from "@/i18n/config";
 import { uiCopy } from "@/i18n/ui";
 import { glyph } from "@/content";
 import { Glyph } from "./kit";
 
 /**
- * Re-renders the page's server components on an interval while the tab is visible, and once when
- * it becomes visible again, so a live list never shows a stale minute without a reload. The strip
- * shows the wait running down and lets an impatient visitor skip it.
+ * Calls `refresh` on an interval while the tab is visible, and once when it becomes visible again,
+ * so a live list never shows a stale minute without a reload. The strip shows the wait running
+ * down and lets an impatient visitor skip it.
  */
-export function LiveRefresh({ lang, seconds = 15 }: { lang: Locale; seconds?: number }) {
+export function LiveRefresh({
+  lang,
+  refresh,
+  seconds = 15,
+}: {
+  lang: Locale;
+  refresh: () => Promise<void>;
+  seconds?: number;
+}) {
   const u = uiCopy(lang);
-  const router = useRouter();
-  const [pending, start] = useTransition();
   // Each round restarts the wait, whether the timer, the button or a returning tab began it.
   const [round, setRound] = useState(0);
+  // Not a transition: React holds back link clicks until an async transition ends.
+  const [running, setRunning] = useState(0);
+  const run = useCallback(() => {
+    setRound((n) => n + 1);
+    setRunning((n) => n + 1);
+    void refresh().finally(() => setRunning((n) => n - 1));
+  }, [refresh]);
 
   useEffect(() => {
-    const refresh = () => {
-      if (document.visibilityState !== "visible") return;
-      setRound((n) => n + 1);
-      start(() => router.refresh());
+    const runIfVisible = () => {
+      if (document.visibilityState === "visible") run();
     };
-    const timer = window.setTimeout(refresh, seconds * 1000);
-    document.addEventListener("visibilitychange", refresh);
+    const timer = window.setTimeout(runIfVisible, seconds * 1000);
+    document.addEventListener("visibilitychange", runIfVisible);
     return () => {
       window.clearTimeout(timer);
-      document.removeEventListener("visibilitychange", refresh);
+      document.removeEventListener("visibilitychange", runIfVisible);
     };
-  }, [router, seconds, round]);
+  }, [run, seconds, round]);
 
   return (
     <div className="cx-live">
@@ -41,11 +51,8 @@ export function LiveRefresh({ lang, seconds = 15 }: { lang: Locale; seconds?: nu
       <button
         type="button"
         className="cx-live-now"
-        aria-busy={pending}
-        onClick={() => {
-          setRound((n) => n + 1);
-          start(() => router.refresh());
-        }}
+        aria-busy={running > 0}
+        onClick={run}
       >
         <Glyph c={glyph.refresh} />
         {u.liveNow}

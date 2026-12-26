@@ -11,7 +11,7 @@ export const PAGES = [
 ] as const;
 export const HANDLERS = [
   "/api/accounts/confirm", "/api/applications", "/api/auth/discord", "/api/auth/discord/callback",
-  "/api/auth/logout", "/api/players", "/discord/link",
+  "/api/auth/logout", "/api/players", "/api/servers", "/discord/link",
 ] as const;
 
 /** Label values come from the lists above, never from the address itself: anyone can request any address. */
