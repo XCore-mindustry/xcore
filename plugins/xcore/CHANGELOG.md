@@ -9,6 +9,7 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 - A ban with a term given by staff is at most 1000 days; a longer, zero or unreadable one is refused with a message that says so. The whole text has to be a duration without spaces: `1mo` used to ban for one minute and `1.5d` for five days. The warn ladder keeps its own limit of ten years, and bans already given are not changed.
+- The map list that Discord asks a server for (`/maps`, map removal, map name suggestions) reads the installed maps' records together, in a few queries. It asked one to four queries per map, one after another, so a server with many maps could answer after the bot had given up.
 
 ## [5.19.0] - 2026-12-24
 
