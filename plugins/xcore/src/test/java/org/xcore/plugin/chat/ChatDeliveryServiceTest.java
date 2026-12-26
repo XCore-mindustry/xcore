@@ -386,4 +386,22 @@ class ChatDeliveryServiceTest {
         translate("доброго ранку", "ru", "доброе утро");
         verify(russian).sendMessage("<доброго ранку> [white]([lightgray]доброе утро[])", author, "доброго ранку (доброе утро)");
     }
+
+    @Test
+    @DisplayName("a wrong guess queued before a switch to wait mode is still followed by the translation")
+    void deliverGlobal_followsUpGuessQueuedBeforeWaitMode() {
+        Player russian = recipient("ru");
+        givenGlobalRecipients();
+        givenLikelyIn("доброго ранку", "ru");
+        ChatDeliveryService service = service();
+
+        service.deliverGlobal(author, "hello");
+        service.deliverGlobal(author, "доброго ранку");
+        config.translation.delivery.mode = "wait";
+        translate("hello", "ru", "здравствуйте");
+        verify(russian).sendMessage("<доброго ранку>", author, "доброго ранку");
+
+        translate("доброго ранку", "ru", "доброе утро");
+        verify(russian).sendMessage("[lightgray]» Author: доброе утро");
+    }
 }

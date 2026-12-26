@@ -168,7 +168,8 @@ public class ChatDeliveryService {
             boolean ownLanguage = isLikelyIn(line, language);
             long deadlineMillis = ownLanguage ? 0L : deadlineMillis();
             lane.addLast(new PendingLine(line, entry.getValue(), translation, now,
-                    now + TimeUnit.MILLISECONDS.toNanos(deadlineMillis), ownLanguage));
+                    now + TimeUnit.MILLISECONDS.toNanos(deadlineMillis), ownLanguage,
+                    !TranslationDeliveryConfig.MODE_WAIT.equals(config.translation.delivery.mode)));
             translation.whenComplete((ignored, error) -> async.main(() -> drain(language)));
             if (deadlineMillis > 0) {
                 scheduledTasks.after(deadlineMillis / 1000f, () -> drain(language));
@@ -199,7 +200,7 @@ public class ChatDeliveryService {
                 lane.pollFirst();
                 metrics.incrementGlobal(head.ownLanguage ? "own_language_sent_total" : "delivery_deadline_missed_total");
                 head.recipients.forEach(recipient -> sendOriginal(head.line, recipient));
-                followUpLate(head);
+                if (head.followUp) followUpLate(head);
             } else {
                 break;
             }
@@ -211,10 +212,6 @@ public class ChatDeliveryService {
     }
 
     private void followUpLate(PendingLine pending) {
-        if (TranslationDeliveryConfig.MODE_WAIT.equals(config.translation.delivery.mode)) {
-            return;
-        }
-
         long lateNanos = TimeUnit.MILLISECONDS.toNanos(config.translation.delivery.lateTranslationMillis);
         pending.translation.thenAccept(result -> async.main(() -> {
             if (!(result instanceof ChatTranslation.Translated(var translated))) {
@@ -298,11 +295,13 @@ public class ChatDeliveryService {
         }
     }
 
+    /** @param followUp whether a late translation is sent after the original, by the mode the line was queued in */
     private record PendingLine(ChatLine line,
                                List<Recipient> recipients,
                                CompletableFuture<ChatTranslation> translation,
                                long createdAt,
                                long deadlineAt,
-                               boolean ownLanguage) {
+                               boolean ownLanguage,
+                               boolean followUp) {
     }
 }
