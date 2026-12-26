@@ -31,6 +31,7 @@ import org.xcore.plugin.concurrent.RealStorageExecutor;
 import org.xcore.plugin.config.TomlXcoreConfig;
 import org.xcore.plugin.event.net.connect.ConnectionAccessHandler;
 import org.xcore.plugin.metrics.MetricsService;
+import org.xcore.plugin.model.enums.Feature;
 import org.xcore.plugin.security.ingress.checks.BasicValidationCheck;
 import org.xcore.plugin.security.ingress.checks.DuplicateCheck;
 import org.xcore.plugin.security.ingress.checks.KickTimeoutCheck;
@@ -47,12 +48,14 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -96,8 +99,7 @@ class ConnectScreeningTest {
         ingress = new IngressService(List.of(new BasicValidationCheck(), new DuplicateCheck(),
                 new KickTimeoutCheck(plainBundle()), new PlayerLimitCheck(config), observer, lookup),
                 mock(MetricsService.class), config);
-        screening = new ConnectScreening(ingress, new Async(RealStorageExecutor.create(), posted::add), config,
-                mock(MetricsService.class));
+        screening = new ConnectScreening(ingress, new Async(RealStorageExecutor.create(), posted::add), config);
         var access = new ConnectionAccessHandler(screening);
         Events.clear();
         Events.on(ConnectPacketEvent.class, e -> access.allow(e.connection, e.packet));
@@ -376,67 +378,78 @@ class ConnectScreeningTest {
         assertThat(posted).isEmpty();
     }
 
-    @ParameterizedTest
-    @CsvSource({"closed", "open"})
-    @DisplayName("a crowd is checked 16 at a time, 256 are held, and the rest are refused in either failure mode")
-    void crowd(String mode) throws Exception {
-        config.server.ingressFailureMode = mode;
-        config.server.ingressHandshakeBudgetMillis = 10_000;
-        start();
+    @Test
+    @DisplayName("32 connections are held; the game waits for the ones above, as without the screening")
+    void crowd() throws Exception {
         screening.install();
-        var crowd = IntStream.range(0, 300).mapToObj(i -> connect("u" + i, "9.9." + i / 200 + "." + i % 200)).toList();
+        var crowd = IntStream.range(0, ConnectScreening.MAX_HELD).mapToObj(i -> connect("u" + i, "9.9.9." + i)).toList();
+        assertThat(crowd).allMatch(con -> con.answer().equals("nothing"));
 
-        assertThat(crowd.subList(0, 256)).allMatch(con -> con.answer().equals("nothing"));
-        assertThat(crowd.subList(256, 300)).allMatch(con -> con.answer().equals("closed"));
-        assertThat(lookup.preparedOn).hasSize(ConnectScreening.MAX_RUNNING);
+        lookup.answers.put("banned", CompletableFuture.completedFuture(BANNED));
+        lookup.answers.put("player", CompletableFuture.completedFuture(ALLOWED));
+        assertThat(connect("banned", "3.3.3.3").answer()).isEqualTo("kicked: you are banned");
+        assertThat(connect("player", "3.3.3.4").answer()).isEqualTo("joined");
+        crowd.getFirst().close();
+        assertThat(connect("player2", "3.3.3.5", ALLOWED).answer())
+                .as("the check of a closed connection still runs and keeps its place").isEqualTo("joined");
 
-        crowd.subList(16, 256).forEach(NetConnection::close);
-        var player = connect("player", "3.3.3.3");
-        assertThat(player.answer()).as("closed connections give their places back").isEqualTo("nothing");
-
-        lookup.fixed = () -> ALLOWED;
         lookup.answers.values().forEach(answer -> answer.complete(ALLOWED));
-        for (int i = 0; i < 17; i++) next().run();
-        assertThat(player.answer()).isEqualTo("joined");
-        assertThat(lookup.mostAtOnce.get()).isEqualTo(ConnectScreening.MAX_RUNNING);
-        assertThat(posted.poll(50, TimeUnit.MILLISECONDS)).as("nothing is left to check").isNull();
-    }
-
-    @ParameterizedTest
-    @CsvSource({"closed", "open"})
-    @DisplayName("who waited for a turn as long as a check may take is refused in either failure mode")
-    void waitedTooLong(String mode) throws Exception {
-        config.server.ingressFailureMode = mode;
-        config.server.ingressHandshakeBudgetMillis = 200;
-        start();
-        screening.install();
-        var cons = IntStream.range(0, 20).mapToObj(i -> connect("u" + i, "1.1.1." + i)).toList();
-        Thread.sleep(300);
-        for (int i = 0; i < ConnectScreening.MAX_RUNNING; i++) next().run();
-
-        assertThat(cons.subList(16, 20)).allMatch(con -> con.answer().equals("closed"));
-        assertThat(cons.subList(0, 16)).allMatch(con -> con.answer().equals(mode.equals("open") ? "joined" : "closed"));
+        settle(crowd.toArray(Connection[]::new));
+        assertThat(crowd.subList(1, crowd.size())).allMatch(con -> con.answer().equals("joined"));
+        assertThat(connect("late", "3.3.3.6").answer()).as("places are free again").isEqualTo("nothing");
+        assertThat(lookup.mostAtOnce.get()).isEqualTo(ConnectScreening.MAX_HELD + 1);
     }
 
     @Test
-    @DisplayName("stopping the plugin closes the held connections and gives the handler back")
-    void stop() throws Exception {
-        var mindustry = handlers().get(ConnectPacket.class);
+    @DisplayName("switched off, connections are checked on the spot, and switched on again beside the game")
+    void switchedOff() throws Exception {
         screening.install();
-        var wrapped = handlers().get(ConnectPacket.class);
-        var con = connect("a");
-        screening.stop();
+        config.runtime.disabledFeatures.add(Feature.BACKGROUND_JOIN_CHECKS.key());
+        assertThat(connect("a", "1.1.1.1", BANNED).answer()).isEqualTo("kicked: you are banned");
+        var in = connect("b", "1.1.1.2", ALLOWED);
+        assertThat(in.answer()).isEqualTo("joined");
+        assertThat(posted).isEmpty();
 
-        assertThat(con.answer()).isEqualTo("closed");
-        assertThat(handlers().get(ConnectPacket.class)).isSameAs(mindustry);
-        lookup.answer("a", ALLOWED);
+        config.runtime.disabledFeatures.clear();
+        var held = connect("c", "1.1.1.3");
+        assertThat(held.answer()).isEqualTo("nothing");
+        lookup.answer("c", ALLOWED);
         tick();
-        assertThat(con.player).isNull();
+        assertThat(held.answer()).isEqualTo("joined");
+    }
 
-        // A plugin that wrapped the handler still calls it.
-        handlers().put(ConnectPacket.class, wrapped);
-        lookup.answers.put("b", CompletableFuture.completedFuture(BANNED));
-        assertThat(connect("b").answer()).isEqualTo("kicked: you are banned");
+    @Test
+    @DisplayName("switched off while connections are held, their verdicts are dropped and they are checked on the spot")
+    void switchedOffWhileHeld() throws Exception {
+        screening.install();
+        var allowedBefore = connect("a", "1.1.1.1");
+        var bannedBefore = connect("b", "1.1.1.2");
+        var bannedMeanwhile = connect("c", "1.1.1.3");
+        lookup.awaitStarted("a");
+        lookup.awaitStarted("b");
+        config.runtime.disabledFeatures.add(Feature.BACKGROUND_JOIN_CHECKS.key());
+        screening.refuseBanned("c", null);
+
+        var firstOfA = lookup.answers.put("a", CompletableFuture.completedFuture(BANNED));
+        var firstOfB = lookup.answers.put("b", CompletableFuture.completedFuture(ALLOWED));
+        firstOfA.complete(ALLOWED);
+        firstOfB.complete(BANNED);
+        settle(allowedBefore, bannedBefore);
+
+        assertThat(allowedBefore.answer()).isEqualTo("kicked: you are banned");
+        assertThat(bannedBefore.answer()).isEqualTo("joined");
+        assertThat(bannedMeanwhile.answer()).isEqualTo("kicked: banned");
+    }
+
+    @Test
+    @DisplayName("a check that could not even start is made on the spot, with the outcome it has there")
+    void noVerdict() throws Exception {
+        ingress.shutdown(); // takes no more tasks
+        assertThatThrownBy(() -> connect("before")).isInstanceOf(RejectedExecutionException.class);
+        screening.install();
+        var con = connect("after");
+        assertThatThrownBy(this::tick).isInstanceOf(RejectedExecutionException.class);
+        assertThat(con.player).isNull();
     }
 
     private static Cons2<NetConnection, Object> wrap(Cons2<NetConnection, Object> handler) {
@@ -464,6 +477,12 @@ class ConnectScreeningTest {
 
     private Connection connect(String uuid) {
         return connect(uuid, "1.1.1.1");
+    }
+
+    /** With an answer that is there before the lookup is. */
+    private Connection connect(String uuid, String address, AccessResult answer) {
+        lookup.answers.put(uuid, CompletableFuture.completedFuture(answer));
+        return connect(uuid, address);
     }
 
     private Connection connect(String uuid, String address) {

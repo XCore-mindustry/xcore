@@ -4,7 +4,6 @@ import arc.func.Cons2;
 import arc.net.FrameworkMessage;
 import arc.struct.ObjectMap;
 import arc.util.Reflect;
-import io.avaje.inject.PreDestroy;
 import jakarta.inject.Singleton;
 import lombok.RequiredArgsConstructor;
 import mindustry.Vars;
@@ -16,18 +15,12 @@ import mindustry.net.Packets.KickReason;
 import org.jspecify.annotations.Nullable;
 import org.xcore.plugin.common.PLog;
 import org.xcore.plugin.concurrent.Async;
-import org.xcore.plugin.concurrent.GameThread;
 import org.xcore.plugin.config.TomlXcoreConfig;
-import org.xcore.plugin.metrics.MetricsService;
-import org.xcore.plugin.metrics.Tags;
-import org.xcore.plugin.metrics.XcoreMetrics;
-import org.xcore.plugin.startup.ShutdownOrder;
+import org.xcore.plugin.model.enums.Feature;
 
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
-import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 
 /**
@@ -37,9 +30,9 @@ import java.util.function.Supplier;
  * <p>The packet is held back until the verdict is in and then given to Mindustry's own handler, which
  * runs whole, with all of its checks, on the game thread. The gate stays where it was: that handler
  * fires {@code ConnectPacketEvent}, whose listener asks {@link #verdict}. A held verdict counts there
- * once, for the very packet it was made for. Anything else, such as a plugin that replaced the packet
- * handler, gets every check on the spot, on the game thread, so no way past this class is a way past
- * the checks.
+ * once, for the very packet it was made for. Anything else gets every check on the spot, on the game
+ * thread: a plugin that replaced the packet handler, more than {@link #MAX_HELD} connections at once,
+ * {@code disable-feature background-join-checks}. So no way past this class is a way past the checks.
  *
  * <p>Until then the connection has no player, and Mindustry drops whatever else it sends.
  *
@@ -49,134 +42,75 @@ import java.util.function.Supplier;
 @RequiredArgsConstructor
 public class ConnectScreening {
 
-    /** Connections checked at once. The others wait their turn. */
-    static final int MAX_RUNNING = 16;
-    /** Connections held back at once, checked or waiting. The ones above are refused. */
-    static final int MAX_PENDING = 256;
+    /** Connections held back, and so checked, at once. The game waits for the checks of the ones above. */
+    static final int MAX_HELD = 32;
 
     private final IngressService ingress;
     private final Async async;
     private final TomlXcoreConfig config;
-    private final MetricsService metrics;
 
-    /** In order of arrival. */
-    private final Map<NetConnection, Pending> pending = new LinkedHashMap<>();
-    private int running;
-    private boolean full;
-    private boolean stopped;
+    private final Map<NetConnection, Held> held = new HashMap<>();
     private @Nullable Admission admission;
-
     private Cons2<NetConnection, Object> next;
-    private Cons2<NetConnection, Object> installed;
 
     /** Takes the place of the current handler of {@link ConnectPacket} and passes the packets on to it. */
     public void install() {
         try {
-            next = handlers().get(ConnectPacket.class);
+            ObjectMap<Class<?>, Cons2<NetConnection, Object>> handlers =
+                    Reflect.get(Net.class, Vars.net, "serverListeners");
+            next = Objects.requireNonNull(handlers.get(ConnectPacket.class));
+            handlers.put(ConnectPacket.class, (con, packet) -> onConnectPacket(con, (ConnectPacket) packet));
         } catch (RuntimeException e) {
-            PLog.errTag("Ingress", "Mindustry's packet handlers were not found", e);
+            PLog.errTag("Ingress", "No handler of Mindustry to take over: the game waits for each join check", e);
         }
-        if (next == null) {
-            PLog.warnTag("Ingress", "Cannot hold connections back: the game waits while each one is checked");
-            return;
-        }
-        installed = (con, packet) -> onConnectPacket(con, (ConnectPacket) packet);
-        handlers().put(ConnectPacket.class, installed);
-    }
-
-    @PreDestroy(priority = ShutdownOrder.STOP_PRODUCERS)
-    public void stop() {
-        if (GameThread.isGameThread()) uninstall();
-        else async.main(this::uninstall);
-    }
-
-    private void uninstall() {
-        stopped = true;
-        // A handler that wraps this one stays; its packets are passed on unscreened from now on.
-        if (installed != null && handlers().get(ConnectPacket.class) == installed) {
-            handlers().put(ConnectPacket.class, next);
-        }
-        pending.keySet().forEach(NetConnection::close);
-        pending.clear();
-    }
-
-    private static ObjectMap<Class<?>, Cons2<NetConnection, Object>> handlers() {
-        return Reflect.get(Net.class, Vars.net, "serverListeners");
     }
 
     private void onConnectPacket(NetConnection con, ConnectPacket packet) {
-        if (stopped) {
-            next.get(con, packet);
-            return;
-        }
-        if (con.kicked) return;
-        if (pending.remove(con) != null) {
+        if (held.containsKey(con)) {
             // A client connects once. Mindustry says the same to a second attempt.
             con.kick(KickReason.idInUse);
             return;
         }
+        if (con.kicked || held.size() >= MAX_HELD || !enabled()) {
+            next.get(con, packet);
+            return;
+        }
 
         AccessResult fast = ingress.runFastChecks(con, packet);
+        // Only now: the fast checks correct the name.
+        var connect = new Held(con, packet, packet.uuid, packet.usid, packet.name);
         if (fast instanceof AccessResult.Denied) {
-            admit(new Pending(con, packet), fast);
+            admit(connect, fast);
             return;
         }
 
-        forgetClosed();
-        if (pending.size() >= MAX_PENDING) {
-            if (!full) PLog.warnTag("Ingress", "@ connections are being checked; refusing new ones", MAX_PENDING);
-            full = true;
-            refuseUnchecked(con);
-            return;
-        }
-        pending.put(con, new Pending(con, packet));
-        startWaiting();
-    }
-
-    private void startWaiting() {
-        long budget = TimeUnit.MILLISECONDS.toNanos(config.server.ingressHandshakeBudgetMillis);
-        for (Pending connect : new ArrayList<>(pending.values())) {
-            if (running >= MAX_RUNNING) return;
-            if (connect.started) continue;
-            if (System.nanoTime() - connect.arrived < budget) {
-                start(connect);
-            } else {
-                pending.remove(connect.con);
-                refuseUnchecked(connect.con);
-            }
-        }
-    }
-
-    private void start(Pending connect) {
-        Supplier<AccessResult> checks = ingress.prepareSlowChecks(connect.con, connect.packet);
+        Supplier<AccessResult> checks = ingress.prepareSlowChecks(con, packet);
         Thread.ofVirtual().name("ingress").start(() -> {
             AccessResult verdict = null;
             try {
                 verdict = checks.get();
             } catch (Throwable e) {
-                PLog.errTag("Ingress", "Could not check a connection", e);
+                PLog.errTag("Ingress", "Could not check a connection beside the game; checking it again", e);
             }
             AccessResult result = verdict;
             async.main(() -> finish(connect, result));
         });
-        connect.started = true;
-        running++;
+        held.put(con, connect);
     }
 
-    private void finish(Pending connect, @Nullable AccessResult verdict) {
-        running--;
-        // Not the same entry: refused meanwhile, or the server is stopping.
-        boolean held = pending.remove(connect.con, connect);
-        forgetClosed();
-        startWaiting();
-        full = full && pending.size() >= MAX_PENDING;
-        if (!held || !connect.con.isConnected()) return;
-        if (verdict == null) refuseUnchecked(connect.con);
-        else admit(connect, verdict);
+    private boolean enabled() {
+        return !config.runtime.disabledFeatures.contains(Feature.BACKGROUND_JOIN_CHECKS.key());
+    }
+
+    private void finish(Held connect, @Nullable AccessResult verdict) {
+        held.remove(connect.con);
+        if (connect.con.kicked || !connect.con.isConnected()) return;
+        if (verdict != null && enabled()) admit(connect, verdict);
+        else next.get(connect.con, connect.packet);
     }
 
     /** Hands the packet to Mindustry, whose handler asks {@link #verdict} before it does anything else. */
-    private void admit(Pending connect, AccessResult verdict) {
+    private void admit(Held connect, AccessResult verdict) {
         NetConnection con = connect.con;
         admission = new Admission(connect, verdict);
         try {
@@ -213,48 +147,19 @@ public class ConnectScreening {
      * and it has no player yet that could be kicked.
      */
     public void refuseBanned(@Nullable String uuid, @Nullable String ip) {
-        for (Pending connect : new ArrayList<>(pending.values())) {
+        for (Held connect : held.values()) {
             if (uuid != null && uuid.equals(connect.uuid) || ip != null && ip.equals(connect.con.address)) {
-                pending.remove(connect.con);
                 connect.con.kick(KickReason.banned);
             }
         }
     }
 
-    /**
-     * Refuses a connection the checks never got to, whatever {@code ingress_failure_mode} says: a
-     * crowd of connections must not become a way in.
-     */
-    private void refuseUnchecked(NetConnection con) {
-        metrics.increment(XcoreMetrics.INGRESS_DENIALS_TOTAL, Tags.of("check", "ConnectScreening", "silent", "true"));
-        con.close();
+    private record Admission(Held connect, AccessResult verdict) {
     }
 
-    private void forgetClosed() {
-        pending.keySet().removeIf(con -> !con.isConnected());
-    }
+    /** A connection and its packet, with what the packet said when the checks were given it. */
+    private record Held(NetConnection con, ConnectPacket packet, String uuid, String usid, String name) {
 
-    private record Admission(Pending connect, AccessResult verdict) {
-    }
-
-    private static final class Pending {
-        private final NetConnection con;
-        private final ConnectPacket packet;
-        private final String uuid;
-        private final String usid;
-        private final String name;
-        private final long arrived = System.nanoTime();
-        private boolean started;
-
-        private Pending(NetConnection con, ConnectPacket packet) {
-            this.con = con;
-            this.packet = packet;
-            uuid = packet.uuid;
-            usid = packet.usid;
-            name = packet.name;
-        }
-
-        /** Whether this is the connection and the packet that were checked, and still says the same. */
         private boolean isFor(NetConnection con, ConnectPacket packet) {
             return this.con == con && this.packet == packet && Objects.equals(uuid, packet.uuid)
                     && Objects.equals(usid, packet.usid) && Objects.equals(name, packet.name);

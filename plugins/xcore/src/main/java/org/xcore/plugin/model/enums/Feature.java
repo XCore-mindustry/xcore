@@ -8,7 +8,9 @@ public enum Feature {
     /** The connection ledger: recording, join checks and lookups. */
     ALTS("alts"),
     /** Only keeping evaders out: with it disabled the ledger still records and notifies. */
-    ALTS_ENFORCE("alts-enforce");
+    ALTS_ENFORCE("alts-enforce"),
+    /** Looking a connecting player up beside the game; with it disabled the game waits for each lookup. */
+    BACKGROUND_JOIN_CHECKS("background-join-checks");
 
     private final String key;
 
