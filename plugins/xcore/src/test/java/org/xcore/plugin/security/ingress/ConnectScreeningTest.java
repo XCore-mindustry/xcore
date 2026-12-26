@@ -252,8 +252,8 @@ class ConnectScreeningTest {
         var con = connect("a", "1.1.1.1");
         var other = connect("b", "2.2.2.2");
         switch (kind) {
-            case "account" -> screening.refuseBanned("a", null);
-            case "address" -> screening.refuseBanned(null, "1.1.1.1");
+            case "account" -> screening.kickBanned("a", null);
+            case "address" -> screening.kickBanned(null, "1.1.1.1");
             case "registry account" -> Vars.netServer.admins.banPlayerID("a");
             case "registry address" -> Vars.netServer.admins.banPlayerIP("1.1.1.1");
             default -> Vars.netServer.admins.addSubnetBan("1.1.");
@@ -264,6 +264,26 @@ class ConnectScreeningTest {
 
         assertThat(con.player).isNull();
         assertThat(con.answer()).isEqualTo("kicked: banned");
+        assertThat(other.answer()).isEqualTo("joined");
+    }
+
+    @Test
+    @DisplayName("a ban also reaches a player who is in the game or still loads the world, and nobody else")
+    void bannedAfterwards() {
+        screening.install();
+        config.runtime.disabledFeatures.add(Feature.BACKGROUND_JOIN_CHECKS.key());
+        var loading = connect("a", "1.1.1.1", ALLOWED);
+        var playing = connect("b", "2.2.2.2", ALLOWED);
+        playing.player.add();
+        var sameAddress = connect("c", "1.1.1.1", ALLOWED);
+        var other = connect("d", "3.3.3.3", ALLOWED);
+
+        screening.kickBanned("b", null);
+        screening.kickBanned("somebody", "1.1.1.1");
+
+        assertThat(loading.answer()).isEqualTo("kicked: banned");
+        assertThat(playing.answer()).isEqualTo("kicked: banned");
+        assertThat(sameAddress.answer()).isEqualTo("kicked: banned");
         assertThat(other.answer()).isEqualTo("joined");
     }
 
@@ -428,7 +448,7 @@ class ConnectScreeningTest {
         lookup.awaitStarted("a");
         lookup.awaitStarted("b");
         config.runtime.disabledFeatures.add(Feature.BACKGROUND_JOIN_CHECKS.key());
-        screening.refuseBanned("c", null);
+        screening.kickBanned("c", null);
 
         var firstOfA = lookup.answers.put("a", CompletableFuture.completedFuture(BANNED));
         var firstOfB = lookup.answers.put("b", CompletableFuture.completedFuture(ALLOWED));

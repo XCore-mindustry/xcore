@@ -191,9 +191,8 @@ class ModerationTransportHandlerTest {
     }
 
     @Test
-    @DisplayName("a new ban also reaches a connection whose join checks are still running")
-    void kickBanned_refusesHeldConnections() {
-        mindustry.gen.Groups.init();
+    @DisplayName("a new ban reaches every connection of the account and the address")
+    void kickBanned() {
         NetworkService network = mock(NetworkService.class);
         ConnectScreening screening = mock(ConnectScreening.class);
         Map<Class<?>, Cons<?>> listeners = new HashMap<>();
@@ -205,7 +204,7 @@ class ModerationTransportHandlerTest {
         listener(listeners, ModerationKickBannedCommandV1.class).get(ModerationProtocolMapper.toKickBannedCommand(
                 "uuid-1", 1, "Player", "1.1.1.1", "survival", java.time.Instant.EPOCH));
 
-        verify(screening).refuseBanned("uuid-1", "1.1.1.1");
+        verify(screening).kickBanned("uuid-1", "1.1.1.1");
     }
 
     private static void captureListeners(NetworkService network, Map<Class<?>, Cons<?>> listeners) {

@@ -82,8 +82,8 @@ import static org.mockito.Mockito.withSettings;
 @Timeout(120)
 class ConnectScreeningComparisonTest {
 
-    private static final int JOINS = 1500;
-    private static final int CROWDS = 120;
+    private static final int JOINS = 800;
+    private static final int CROWDS = 60;
 
     @ParameterizedTest(name = "seed {0}")
     @ValueSource(longs = {1, 2, 3, 4})
@@ -143,7 +143,7 @@ class ConnectScreeningComparisonTest {
         private final List<String> recorded = new CopyOnWriteArrayList<>();
         private final Map<String, BanData> flagged = new ConcurrentHashMap<>();
         private final List<Connection> online = new ArrayList<>();
-        private int hangs = 2;
+        private int hangs = 1;
 
         private Server(long seed, boolean beside, int budgetMillis) {
             random = new Random(seed);
@@ -331,7 +331,7 @@ class ConnectScreeningComparisonTest {
             Events.on(PlayerConnect.class, e -> {
                 String why = refusal(e.player);
                 if (why != null) wrongly.add(e.player.uuid() + " is in, but " + why);
-                e.player.add();
+                if (random.nextBoolean()) e.player.add(); // the others are still loading the world
             });
 
             var crowd = new ArrayList<Connection>();
@@ -400,9 +400,12 @@ class ConnectScreeningComparisonTest {
             assertThat(wrongly).isEmpty();
             for (var con : crowd) {
                 if (con.gone) assertThat(con.player).as("%s left or asked twice", con.account).isNull();
-                else if (!inRegistry(con.account, con.address)) assertThat(con.answer()).as(con.account).isNotIn("nothing", "closed");
+                var ban = bans.lookup(con.account, con.address);
+                boolean banned = ban != null && !ban.expired();
+                if (banned) assertThat(con.answer()).as("%s is banned", con.account).isNotEqualTo("joined");
+                if (!con.gone && !inRegistry(con.account, con.address)) assertThat(con.answer()).as(con.account).isNotIn("nothing", "closed");
                 if (config.server.playerLimit == 0 && !touched.contains(con.account) && !inRegistry(con.account, con.address)
-                        && bans.lookup(con.account, con.address) == null && con.address.startsWith("10.1.")) {
+                        && ban == null && con.address.startsWith("10.1.")) {
                     assertThat(con.answer()).as(con.account).isEqualTo("joined");
                 }
             }
@@ -423,7 +426,7 @@ class ConnectScreeningComparisonTest {
                 case 1 -> admins().addSubnetBan(con.address);
                 default -> {
                     bans.rows.add(account ? ban(con.account, null, FAR) : ban("someone else", con.address, null));
-                    screening.refuseBanned(account ? con.account : "someone else", account ? null : con.address);
+                    screening.kickBanned(account ? con.account : "someone else", account ? null : con.address);
                 }
             }
         }

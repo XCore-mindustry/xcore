@@ -143,14 +143,14 @@ public class ConnectScreening {
     }
 
     /**
-     * A ban was stored just now. The checks of a held connection may have read the bans before that,
-     * and it has no player yet that could be kicked.
+     * Kicks whom a ban was stored for just now, however far they have come: in the game, loading the
+     * world, or still in check, where the lookup may have been made before the ban was there.
      */
-    public void refuseBanned(@Nullable String uuid, @Nullable String ip) {
-        for (Held connect : held.values()) {
-            if (uuid != null && uuid.equals(connect.uuid) || ip != null && ip.equals(connect.con.address)) {
-                connect.con.kick(KickReason.banned);
-            }
+    public void kickBanned(@Nullable String uuid, @Nullable String ip) {
+        for (NetConnection con : Vars.net.getConnections()) {
+            Held connect = held.get(con);
+            String account = connect == null ? con.uuid : connect.uuid;
+            if (account.equals(uuid) || con.address.equals(ip)) con.kick(KickReason.banned);
         }
     }
 

@@ -3,9 +3,7 @@ package org.xcore.plugin.event.transport;
 import arc.util.Log;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
-import mindustry.gen.Groups;
 import mindustry.net.Administration;
-import mindustry.net.Packets;
 import mindustry.server.ServerControl;
 import org.xcore.plugin.config.TomlXcoreConfig;
 import org.xcore.plugin.concurrent.Async;
@@ -72,16 +70,9 @@ public class ModerationTransportHandler {
      * subscriber thread, because their database calls must not stall the game loop.
      */
     public void registerListeners() {
-        // Groups.player and Player.kick are game state.
-        network.subscribe(ModerationKickBannedCommandV1.class, e -> async.main(() -> {
-            var target = e.target();
-            connectScreening.refuseBanned(target.playerUuid(), target.ip());
-            Groups.player.each(
-                    p -> p.uuid().equals(target.playerUuid())
-                            || (target.ip() != null && target.ip().equals(p.ip())),
-                    p -> p.kick(Packets.KickReason.banned)
-            );
-        }));
+        // Connections are game state.
+        network.subscribe(ModerationKickBannedCommandV1.class, e -> async.main(() ->
+                connectScreening.kickBanned(e.target().playerUuid(), e.target().ip())));
 
         // Administration is main-thread state: the admin registry is read during auth
         // and the kick list is scanned on every connection.
