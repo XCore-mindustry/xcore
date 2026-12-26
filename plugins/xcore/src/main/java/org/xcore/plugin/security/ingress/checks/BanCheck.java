@@ -77,10 +77,19 @@ public class BanCheck implements IngressCheck {
         BanData ban = banDataRepository.find(uuid, ip);
         boolean expired = ban != null && ban.expired();
         if (expired) {
-            // The clean-up stays here so it happens even if the player disconnects before the game
-            // thread next drains. A ban that holds may stand beside the expired one, or be new.
-            banDataRepository.deleteExpired(uuid, ip);
+            // A ban that holds may stand beside the expired one, or be new.
             ban = banDataRepository.findActive(uuid, ip);
+            if (ban == null) {
+                // The registry write belongs on the game thread. It is posted before the row goes:
+                // without the row nothing would tell a later join that the entry has expired.
+                async.main(() -> {
+                    netServer.admins.unbanPlayerID(uuid);
+                    netServer.admins.unbanPlayerIP(ip);
+                });
+            }
+            // The clean-up stays here so it happens even if the player disconnects before the game
+            // thread next drains.
+            banDataRepository.deleteExpired(uuid, ip);
         }
 
         if (ban != null) {
@@ -95,15 +104,9 @@ public class BanCheck implements IngressCheck {
             return new AccessResult.Denied(reason, false, 0);
         }
 
-        if (expired) {
-            // Expired bans are lifted asynchronously: the registry write belongs on the game
-            // thread. The registry still held the old entries when it was read, so it does not
-            // count on this path; the flag gate below still does.
-            async.main(() -> {
-                netServer.admins.unbanPlayerID(uuid);
-                netServer.admins.unbanPlayerIP(ip);
-            });
-        } else if (inRegistry) {
+        // The registry was read before an expired ban was lifted, so it does not count then; the
+        // flag gate below still does.
+        if (!expired && inRegistry) {
             recordRefused(uuid, packet, ip);
             Integer pid = banDataRepository.findPlayerPid(uuid);
             String reason = bundle.format(bundle.locale(packet), "ban-content", args(

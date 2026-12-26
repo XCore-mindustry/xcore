@@ -24,10 +24,12 @@ import java.util.Locale;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -159,6 +161,26 @@ class BanCheckTest {
                 denied -> assertThat(denied.reason()).isEqualTo("tempban-content"));
         verify(admins, never()).unbanPlayerID(any());
         verify(admins, never()).unbanPlayerIP(any());
+    }
+
+    @Test
+    @DisplayName("a check that fails before Mindustry's list is lifted keeps the expired row, so the next join lifts it")
+    void failedLookupKeepsTheExpiredRow() {
+        var con = new IngressChecksTestSupport.DummyConnection("1.1.1.1");
+        var packet = IngressChecksTestSupport.newPacket();
+        when(admins.isIDBanned(packet.uuid)).thenReturn(true);
+        when(banDataRepository.find(packet.uuid, con.address)).thenReturn(BanData.builder().uuid(packet.uuid)
+                .expireDate(Instant.now().minusSeconds(1)).build());
+        when(banDataRepository.findActive(packet.uuid, con.address))
+                .thenThrow(new IllegalStateException("MongoDB is away")).thenReturn(null);
+
+        assertThatThrownBy(() -> check.check(con, packet)).isInstanceOf(IllegalStateException.class);
+        verify(banDataRepository, never()).deleteExpired(any(), any());
+
+        assertThat(check.check(con, packet)).isSameAs(AccessResult.Allowed.INSTANCE);
+        var inOrder = inOrder(admins, banDataRepository);
+        inOrder.verify(admins).unbanPlayerID(packet.uuid);
+        inOrder.verify(banDataRepository).deleteExpired(packet.uuid, con.address);
     }
 
     @Test
