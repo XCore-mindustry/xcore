@@ -184,7 +184,8 @@ class AdminModIntegrationTest {
             return null;
         }).when(hierarchy).whenAllowed(any(org.xcore.plugin.session.Session.class), eq("target"), any(String.class),
                 any(Runnable.class), any(Runnable.class));
-        when(moderation.parsePeriod(any(), any())).thenReturn(java.time.Duration.ofDays(1));
+        when(moderation.parseBanTerm("1d")).thenReturn(new org.xcore.plugin.service.moderation.BanTerm(java.time.Duration.ofDays(1)));
+        when(moderation.parseBanTerm("perm")).thenReturn(org.xcore.plugin.service.moderation.BanTerm.PERMANENT);
         var result = banSucceeds
                 ? org.xcore.plugin.service.moderation.ModerationResult.success(new org.xcore.plugin.model.BanData())
                 : org.xcore.plugin.service.moderation.ModerationResult.<org.xcore.plugin.model.BanData>failure("no");
@@ -208,6 +209,30 @@ class AdminModIntegrationTest {
         org.assertj.core.api.Assertions.assertThat(rolledBack).isEmpty();
         handler.get(player, "{\"pid\":482,\"name\":\"482\",\"reason\":\"x\",\"duration\":\"1d\",\"rollback\":true}");
         org.assertj.core.api.Assertions.assertThat(rolledBack).containsExactly("target 482");
+    }
+
+    @Test
+    @DisplayName("perm bans for good, and a term the server refuses bans nobody and returns the form")
+    void permanentAndRefusedTerms() {
+        banFlow(true);
+        var previousNet = Vars.net;
+        Vars.net = mock(mindustry.net.Net.class);
+        try {
+            var handler = handler(integration(), "take_ban_data");
+            var player = mock(mindustry.gen.Player.class);
+            player.con = mock(mindustry.net.NetConnection.class);
+            var session = session(player);
+            when(permissions.has(player, org.xcore.plugin.permission.PermissionNodes.MODERATION_BAN)).thenReturn(true);
+
+            handler.get(player, "{\"pid\":482,\"name\":\"482\",\"reason\":\"x\",\"duration\":\"1001d\"}");
+            verify(moderation, org.mockito.Mockito.never()).ban(any(), any(), any(), any(), org.mockito.ArgumentMatchers.anyBoolean());
+            verify(session.locale()).send(eq("error-wrong-ban-period"), any());
+
+            handler.get(player, "{\"pid\":482,\"name\":\"482\",\"reason\":\"x\",\"duration\":\"perm\"}");
+            verify(moderation).ban(any(), any(), eq("x"), org.mockito.ArgumentMatchers.isNull(), eq(true));
+        } finally {
+            Vars.net = previousNet;
+        }
     }
 
     @Test

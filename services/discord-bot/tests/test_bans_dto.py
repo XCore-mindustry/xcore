@@ -70,3 +70,25 @@ async def test_cmd_bans_renders_ban_record_rows() -> None:
     assert "PID: `42`" in embed.fields[0].value
     assert "Admin: Admin (<@123456>)" in embed.fields[0].value
     assert "Reason: griefing" in embed.fields[0].value
+
+
+@pytest.mark.asyncio
+async def test_cmd_bans_calls_only_a_ban_without_an_expiry_permanent() -> None:
+    bot, db = await real_bot()
+    expiry = datetime(2026, 1, 2, tzinfo=UTC)
+    rows = {
+        "Forever": {"uuid": "uuid-1", "expire_date": None},
+        "Missing": {"uuid": "uuid-2"},
+        # A uuid that is not a string fails validation; the expiry must survive that.
+        "Malformed": {"uuid": 3, "expire_date": expiry},
+    }
+    for index, (name, row) in enumerate(rows.items()):
+        await db["bans"].insert_one({"_id": index, "name": name, **row})
+    interaction = _Interaction()
+
+    await cmd_bans(bot, interaction, None)
+
+    fields = interaction.response.sent[0]["embed"].fields
+    shown = {field.name: field.value.partition("Unban: ")[2] for field in fields}
+    assert shown["Forever"] == shown["Missing"] == "Permanent"
+    assert shown["Malformed"].startswith(f"<t:{int(expiry.timestamp())}:f>")

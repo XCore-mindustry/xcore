@@ -37,7 +37,7 @@ from xcore_discord_bot.presentation import (
 )
 from xcore_discord_bot.registry import ServerInfo
 from xcore_discord_bot.runtime_consumers import run_consumer_forever
-from xcore_discord_bot.utils.duration import parse_duration
+from xcore_discord_bot.utils.duration import parse_ban_duration, parse_duration
 from xcore_discord_bot.utils.mindustry_colors import strip_mindustry_colors
 
 
@@ -56,6 +56,23 @@ def test_parse_duration_invalid() -> None:
         parse_duration("1h-30m")
     with pytest.raises(ValueError, match="Invalid period format"):
         parse_duration("10x")
+
+
+def test_parse_ban_duration() -> None:
+    assert parse_ban_duration("1d12h") == timedelta(hours=36)
+    assert parse_ban_duration("1000d") == timedelta(days=1000)
+    assert parse_ban_duration("1000") == timedelta(days=1000)
+    assert parse_ban_duration(" PERM ") is None
+    assert parse_ban_duration("permanent") is None
+
+
+@pytest.mark.parametrize(
+    "token",
+    ["", "0", "0d", "1001d", "1001", "1000d1s", "3y", "9999y", "9" * 30, "1mo", "x"],
+)
+def test_parse_ban_duration_refuses_anything_else(token) -> None:
+    with pytest.raises(ValueError, match="up to 1000 days.*perm"):
+        parse_ban_duration(token)
 
 
 def test_strip_mindustry_colors() -> None:

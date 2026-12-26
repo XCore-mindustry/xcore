@@ -82,7 +82,7 @@ commands-help-page-description = Número da página a ser exibida.
 commands-login-password-description = Sua senha de administrador.
 # ban
 commands-ban-id-description = ID do jogador a ser banido.
-commands-ban-period-description = Duração do banimento (ex.: 1d, 2h, 30m).
+commands-ban-period-description = Duração do banimento (ex.: 1d, 2h, 30m, perm).
 commands-ban-reason-description = Motivo do banimento.
 # unban
 commands-unban-id-description = ID do jogador a ser desbanido.
@@ -1048,6 +1048,7 @@ error-map-not-event = [scarlet]⚠ O mapa não faz parte do evento atual.
 error-map-not-found = [scarlet]⚠ Mapa não encontrado! [accent]Use [cyan]/maps[] para ver todos os mapas disponíveis.
 error-event-not-found = [scarlet]⚠ Evento não encontrado! [accent]Use [cyan]/events[] para ver os eventos disponíveis.
 error-wrong-period-format = [scarlet]⚠ Formato de duração incorreto. Exemplo: 1h 30m, 30 ({ hours })
+error-wrong-ban-period = [scarlet]⚠ Duração do banimento incorreta. No máximo { $days } dias, ex.: 1d, 12h, 30m, ou perm para um banimento permanente.
 error-admin-password-too-short = [scarlet]⚠ A senha de administrador deve ter pelo menos 8 caracteres.
 error-wrong-admin-password = [scarlet]⚠ Senha de admin incorreta.
 error-internal = [scarlet]Erro interno.
@@ -1064,7 +1065,7 @@ error-private-message-not-found = [scarlet]⚠ Mensagem não encontrada.
 error-private-message-block-self = [scarlet]⚠ Você não pode bloquear a si mesmo.
 error-private-message-block-limit = [scarlet]⚠ Limite da lista de bloqueados atingido ({ $limit }).
 ban-menu-duration-title = [orange]{ -xcore } - Duração do banimento
-ban-menu-duration-message = Digite a duração do banimento para { $nickname }. Exemplo: 1d, 12h, 30m
+ban-menu-duration-message = Digite a duração do banimento para { $nickname }. Exemplo: 1d, 12h, 30m, perm
 ban-menu-reason-title = [orange]{ -xcore } - Motivo do banimento
 ban-menu-reason-message = Digite o motivo do banimento para { $nickname }. Deixe em branco para o motivo padrão.
 ban-menu-confirm-title = [orange]{ -xcore } - Confirmar banimento
