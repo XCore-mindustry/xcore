@@ -240,6 +240,13 @@ class Thread(TextChannel):
         self.members.discard(user.id)
         self.bot.failures.hit("user_remove", after=True)
 
+    async def fetch_member(self, id):
+        if id not in self.members:
+            raise discord.NotFound(
+                SimpleNamespace(status=404, reason="Not Found"), "Unknown Member"
+            )
+        return SimpleNamespace(id=id)
+
     async def send(self, content="", **kwargs):
         label = "user_send" if self.private else "post_send"
         self.bot.failures.hit(label)

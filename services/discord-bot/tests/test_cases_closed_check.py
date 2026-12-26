@@ -311,6 +311,32 @@ async def test_a_failed_subject_removal_is_tried_again():
     assert SUBJECT not in private(bot, case).members
 
 
+async def test_a_subject_added_back_during_the_close_is_removed_by_the_next_pass(
+    monkeypatch,
+):
+    service, _, bot, case = await closed_complaint()
+    Requests(bot)
+    thread = private(bot, case)
+    edit = thread.edit
+
+    async def added_just_before_the_archiving(**changes):
+        if changes.get("archived"):
+            thread.members.add(SUBJECT)
+        return await edit(**changes)
+
+    await opened_by_a_moderator(service, bot, case)
+    monkeypatch.setattr(thread, "edit", added_just_before_the_archiving)
+    await reconcile_cases(service)
+    assert SUBJECT in thread.members and thread.archived and thread.locked
+
+    monkeypatch.setattr(thread, "edit", edit)
+    await reconcile_cases(service)
+    assert SUBJECT not in thread.members and thread.archived and thread.locked
+    bot.calls.clear()
+    await reconcile_cases(service)
+    assert bot.calls == []
+
+
 async def test_a_restart_looks_for_the_subject_again():
     service, _, bot, case = await closed_complaint()
     Requests(bot)
