@@ -374,7 +374,7 @@ public final class RedisNetworkBackend {
 
     /**
      * Returns whether Redis is connected; if not, it is connected in the background.
-     * Only the first call, made while the server boots, waits for the attempt.
+     * Only calls made while the server boots wait, for the first attempt.
      */
     public boolean ensureConnected() {
         return connectionManager.ensureConnected();

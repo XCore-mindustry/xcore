@@ -20,6 +20,7 @@ import java.net.ServerSocket;
 import java.net.Socket;
 import java.time.Duration;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.locks.LockSupport;
@@ -69,6 +70,22 @@ class RedisOutageIntegrationTest {
             assertThat(readers(redis.sync().clientList())).isEqualTo(3);
             network.disconnect();
             waitFor(Duration.ofSeconds(5), () -> readers(redis.sync().clientList()) == 0);
+        }
+    }
+
+    @Test
+    @DisplayName("whichever thread asks first, every caller at boot finds a healthy Redis connected")
+    @Timeout(60)
+    void everyCallerAtBootWaitsForTheFirstAttempt() {
+        for (int round = 0; round < 5; round++) {
+            var config = new TomlXcoreConfig();
+            config.transport.redis.url = "redis://" + REDIS.getHost() + ":" + REDIS.getMappedPort(6379);
+            var backend = RedisNetworkBackendFixture.create(config);
+            var telemetry = CompletableFuture.supplyAsync(backend::ensureConnected, Thread::startVirtualThread);
+
+            assertThat(backend.ensureConnected()).isTrue();
+            assertThat(telemetry.join()).isTrue();
+            backend.disconnect();
         }
     }
 

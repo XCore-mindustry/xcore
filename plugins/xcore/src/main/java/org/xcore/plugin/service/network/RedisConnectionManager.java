@@ -66,8 +66,8 @@ public final class RedisConnectionManager {
 
     /**
      * Returns whether Redis is connected and, if not, makes sure that the attempts to connect are
-     * running. Only the first call waits for one, so that a server with a healthy Redis is connected
-     * once it has booted.
+     * running. Until the first attempt is over, every caller waits for it, whichever thread comes first:
+     * a server with a healthy Redis is connected once it has booted.
      */
     public boolean ensureConnected() {
         if (link != null) return true;

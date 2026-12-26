@@ -7,6 +7,7 @@ All notable changes to this project will be documented in this file.
 ### Fixed
 - A Redis host that does not answer no longer holds up the start of a server for minutes, or freezes a running one for up to 10 seconds at a time. The server waits for Redis for at most 10 seconds at the start and then keeps trying to connect in the background.
 - Chat, moderation, map and other listeners that could not start because Redis was down start by themselves when it is back, without `transport-reload`. `transport-reload` and `redis-reload` no longer stop the game while they connect.
+- After `transport-reload` or `redis-reload`, the reclaim loops of the old connection stop. They went on and logged about 20 warnings a second until the server restarted.
 
 ## [5.19.0] - 2026-12-24
 

@@ -47,10 +47,10 @@ final class RedisStreamConsumers {
     private final AtomicLong reclaimedMessages = new AtomicLong();
 
     void interruptSubscribers() {
-        for (Thread thread : new ArrayList<>(subscriberThreads)) {
-            thread.interrupt();
-        }
-        subscriberThreads.clear();
+        // One that is registered meanwhile stays in the list, for the next disconnect to interrupt.
+        List<Thread> stopping = new ArrayList<>(subscriberThreads);
+        stopping.forEach(Thread::interrupt);
+        subscriberThreads.removeAll(stopping);
     }
 
     void reset() {
@@ -169,6 +169,8 @@ final class RedisStreamConsumers {
                     if (!deliverBatch(reclaimCommands, stream, group, messages, type, listener, "reclaim", "reclaim_dispatch_failed")) {
                         return;
                     }
+                } catch (InterruptedException e) {
+                    throw e;
                 } catch (Exception e) {
                     if (streamSupport.isNoGroupError(e)) {
                         streamSupport.ensureGroup(reclaimCommands, stream, group);
