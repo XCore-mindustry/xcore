@@ -78,9 +78,9 @@ public class ChatTranslationService {
      * Whether {@code text} is probably in {@code language} already, judged by the author's earlier
      * lines. A guess: {@link #translate} still finds out.
      */
-    public boolean isLikelyIn(String authorKey, String authorLocale, String text, String language) {
+    public boolean isLikelyIn(String authorKey, String text, String language) {
         String prepared = prefilter.prepare(text);
-        return prepared != null && authorLanguages.isLikelyIn(authorKey, authorLocale, prepared, language);
+        return prepared != null && authorLanguages.isLikelyIn(authorKey, prepared, language);
     }
 
     public Map<String, CompletableFuture<ChatTranslation>> translate(String authorKey,

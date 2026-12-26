@@ -180,8 +180,7 @@ public class ChatDeliveryService {
 
     private boolean isLikelyIn(ChatLine line, String language) {
         return TranslationDeliveryConfig.MODE_DEADLINE.equals(config.translation.delivery.mode)
-                && translations.isLikelyIn(line.authorKey(), line.author() == null ? null : line.author().locale,
-                line.text(), language);
+                && translations.isLikelyIn(line.authorKey(), line.text(), language);
     }
 
     private void drain(String language) {

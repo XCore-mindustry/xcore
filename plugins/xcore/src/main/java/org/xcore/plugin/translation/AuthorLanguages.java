@@ -15,11 +15,10 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
- * Remembers whether an author's last line was already in a reader's language, so that the next
- * one need not wait for a provider to say so again. Kept per script: a player who writes Russian
- * in Cyrillic and English in Latin letters is known for both. One line is enough to start with,
- * but after a line in another language it takes two: a player who mixes languages of one script
- * would otherwise be guessed wrong every time they switch.
+ * Remembers which authors write in a reader's language, so that their next line need not wait
+ * for a provider to say so again. Only an author whose every answered line in a script was in the
+ * language counts: one who mixes languages would be guessed wrong at each switch. Kept per script,
+ * so a player who writes Russian in Cyrillic and English in Latin letters is known for both.
  *
  * <p>Thread-safe: answers are recorded on provider threads and read on the game thread.
  */
@@ -27,11 +26,13 @@ import java.util.stream.Collectors;
 public class AuthorLanguages {
 
     static final int MAX_ENTRIES = 512;
+    /** Providers often take shorter text for another language, so it is neither guessed nor learned from. */
+    static final int MIN_LETTERS = 15;
 
     private final EventSubscriptions subscriptions = new EventSubscriptions();
-    private final Map<Key, Integer> scores = new LinkedHashMap<>(64, 0.75f, true) {
+    private final Map<Key, Boolean> onlyInLanguage = new LinkedHashMap<>(64, 0.75f, true) {
         @Override
-        protected boolean removeEldestEntry(Map.Entry<Key, Integer> eldest) {
+        protected boolean removeEldestEntry(Map.Entry<Key, Boolean> eldest) {
             return size() > MAX_ENTRIES;
         }
     };
@@ -47,31 +48,26 @@ public class AuthorLanguages {
     }
 
     synchronized void record(String authorKey, String text, String language, boolean inLanguage) {
-        scores.merge(new Key(authorKey, script(text), language), inLanguage ? 1 : -1,
-                (score, step) -> inLanguage ? Math.min(1, score + 1) : -1);
+        if (isLongEnough(text)) {
+            onlyInLanguage.merge(new Key(authorKey, script(text), language), inLanguage, Boolean::logicalAnd);
+        }
     }
 
-    /**
-     * An author without an answered line is judged by their client's locale, but only in a script
-     * other than Latin: Latin letters are typed on clients of every language.
-     */
-    synchronized boolean isLikelyIn(String authorKey, String authorLocale, String text, String language) {
-        UnicodeScript script = script(text);
-        Integer score = scores.get(new Key(authorKey, script, language));
-        if (score != null) {
-            return score > 0;
-        }
-
-        return authorLocale != null && script != UnicodeScript.LATIN && script != UnicodeScript.UNKNOWN
-                && ChatTranslationService.sameLanguage(authorLocale, language);
+    synchronized boolean isLikelyIn(String authorKey, String text, String language) {
+        return isLongEnough(text)
+                && onlyInLanguage.getOrDefault(new Key(authorKey, script(text), language), false);
     }
 
     synchronized void forget(String authorKey) {
-        scores.keySet().removeIf(key -> key.authorKey.equals(authorKey));
+        onlyInLanguage.keySet().removeIf(key -> key.authorKey.equals(authorKey));
     }
 
     synchronized int size() {
-        return scores.size();
+        return onlyInLanguage.size();
+    }
+
+    private static boolean isLongEnough(String text) {
+        return text.codePoints().filter(Character::isLetter).count() >= MIN_LETTERS;
     }
 
     /** The script most letters of the text are in. */

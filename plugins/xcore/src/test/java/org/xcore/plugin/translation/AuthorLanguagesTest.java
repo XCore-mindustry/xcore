@@ -12,54 +12,58 @@ class AuthorLanguagesTest {
     @Test
     @DisplayName("an author who writes two languages in two scripts is known for both")
     void isLikelyIn_keepsScriptsApart() {
-        languages.record("a", "нужен кремний", "ru", true);
-        languages.record("a", "need silicon", "en", true);
-        languages.record("a", "need silicon", "ru", false);
+        languages.record("a", "нужен кремний на базу", "ru", true);
+        languages.record("a", "need silicon at the base", "en", true);
+        languages.record("a", "need silicon at the base", "ru", false);
 
-        assertThat(languages.isLikelyIn("a", null, "строим стену", "ru")).isTrue();
-        assertThat(languages.isLikelyIn("a", null, "gg строим стену", "ru")).isTrue();
-        assertThat(languages.isLikelyIn("a", null, "build a wall", "en")).isTrue();
-        assertThat(languages.isLikelyIn("a", null, "build a wall", "ru")).isFalse();
+        assertThat(languages.isLikelyIn("a", "строим стену слева", "ru")).isTrue();
+        assertThat(languages.isLikelyIn("a", "gg строим стену слева", "ru")).isTrue();
+        assertThat(languages.isLikelyIn("a", "build a wall on the left", "en")).isTrue();
+        assertThat(languages.isLikelyIn("a", "build a wall on the left", "ru")).isFalse();
     }
 
     @Test
-    @DisplayName("the client's locale decides an author's first line, except in Latin letters")
-    void isLikelyIn_usesLocaleForFirstLine() {
-        assertThat(languages.isLikelyIn("a", "ru_RU", "всем привет", "ru")).isTrue();
-        assertThat(languages.isLikelyIn("a", "ru_RU", "всем привет", "uk")).isFalse();
-        assertThat(languages.isLikelyIn("a", "en", "witam wszystkich", "en")).isFalse();
-        assertThat(languages.isLikelyIn("a", null, "всем привет", "ru")).isFalse();
-
-        languages.record("a", "усім привіт", "ru", false);
-        assertThat(languages.isLikelyIn("a", "ru_RU", "добрий вечір", "ru")).isFalse();
+    @DisplayName("an author's first line is not guessed")
+    void isLikelyIn_doesNotGuessFirstLine() {
+        assertThat(languages.isLikelyIn("a", "всем привет, строим базу", "ru")).isFalse();
     }
 
     @Test
-    @DisplayName("after a line in another language it takes two lines to be sure again")
-    void isLikelyIn_isCarefulAfterSwitch() {
-        languages.record("a", "нужен титан", "ru", true);
-        languages.record("a", "потрібен титан", "ru", false);
-        assertThat(languages.isLikelyIn("a", "ru", "ещё строка", "ru")).isFalse();
+    @DisplayName("an author who has mixed languages of one script is not guessed again")
+    void isLikelyIn_givesUpOnMixedLanguages() {
+        languages.record("a", "нужен кремний на базу", "ru", true);
+        languages.record("a", "потрібен кремній на базу", "ru", false);
+        for (int i = 0; i < 10; i++) {
+            languages.record("a", "нужен кремний на базу", "ru", true);
+        }
 
-        languages.record("a", "нужен кремний", "ru", true);
-        assertThat(languages.isLikelyIn("a", "ru", "ещё строка", "ru")).isFalse();
+        assertThat(languages.isLikelyIn("a", "строим стену слева", "ru")).isFalse();
+    }
 
-        languages.record("a", "нужна медь", "ru", true);
-        assertThat(languages.isLikelyIn("a", "ru", "ещё строка", "ru")).isTrue();
+    @Test
+    @DisplayName("short lines are neither guessed nor learned from")
+    void isLikelyIn_ignoresShortLines() {
+        languages.record("a", "титан", "ru", true);
+        assertThat(languages.isLikelyIn("a", "строим стену слева", "ru")).isFalse();
+
+        languages.record("a", "нужен кремний на базу", "ru", true);
+        languages.record("a", "титан", "ru", false);
+        assertThat(languages.isLikelyIn("a", "строим стену слева", "ru")).isTrue();
+        assertThat(languages.isLikelyIn("a", "титан 1234567890 !!!!", "ru")).isFalse();
     }
 
     @Test
     @DisplayName("what is remembered is bounded and goes away with the author")
     void remembersBounded() {
         for (int i = 0; i < AuthorLanguages.MAX_ENTRIES + 50; i++) {
-            languages.record("discord:" + i, "hello there", "en", true);
+            languages.record("discord:" + i, "hello there everyone", "en", true);
         }
-        languages.record("a", "hello there", "en", true);
+        languages.record("a", "hello there everyone", "en", true);
         assertThat(languages.size()).isEqualTo(AuthorLanguages.MAX_ENTRIES);
 
         languages.forget("a");
 
         assertThat(languages.size()).isEqualTo(AuthorLanguages.MAX_ENTRIES - 1);
-        assertThat(languages.isLikelyIn("a", null, "hello again", "en")).isFalse();
+        assertThat(languages.isLikelyIn("a", "hello again everyone", "en")).isFalse();
     }
 }

@@ -269,20 +269,20 @@ class ChatTranslationServiceTest {
     @Test
     @DisplayName("the answer to an author's line tells the language of the next one")
     void isLikelyIn_learnsFromAnswers() {
-        givenAnswer("ru", "привет всем");
+        givenAnswer("ru", "всем привет, строим базу");
         ChatTranslationService service = service();
 
-        assertThat(service.isLikelyIn("a", "en", "ещё строка", "ru")).isFalse();
-        service.translate("a", "привет всем", List.of("ru"));
+        assertThat(service.isLikelyIn("a", "нужен кремний на базу", "ru")).isFalse();
+        service.translate("a", "всем привет, строим базу", List.of("ru"));
 
-        assertThat(service.isLikelyIn("a", "en", "[red]ещё строка", "ru")).isTrue();
-        assertThat(service.isLikelyIn("a", "en", "another line", "ru")).isFalse();
-        assertThat(service.isLikelyIn("a", "en", "ещё строка", "uk")).isFalse();
-        assertThat(service.isLikelyIn("b", "en", "ещё строка", "ru")).isFalse();
+        assertThat(service.isLikelyIn("a", "[red]нужен кремний на базу", "ru")).isTrue();
+        assertThat(service.isLikelyIn("a", "need silicon at the base", "ru")).isFalse();
+        assertThat(service.isLikelyIn("a", "нужен кремний на базу", "uk")).isFalse();
+        assertThat(service.isLikelyIn("b", "нужен кремний на базу", "ru")).isFalse();
 
-        givenAnswer("uk", "доброе утро");
-        service.translate("a", "доброго ранку", List.of("ru"));
-        assertThat(service.isLikelyIn("a", "en", "ещё строка", "ru")).isFalse();
+        givenAnswer("uk", "нужен кремний на базу");
+        service.translate("a", "потрібен кремній на базу", List.of("ru"));
+        assertThat(service.isLikelyIn("a", "волна уже близко, помогите", "ru")).isFalse();
     }
 
     @Test
@@ -290,12 +290,12 @@ class ChatTranslationServiceTest {
     void isLikelyIn_ignoresAnswersWithoutEvidence() {
         ChatTranslationService service = service();
 
-        givenAnswer("pl", "Rosco");
-        service.translate("a", "Rosco", List.of("ru"));
-        givenAnswer(null, "Bob here");
-        service.translate("a", "Bob here", List.of("ru"));
+        givenAnswer("pl", "Rosco Bobberson Junior");
+        service.translate("a", "Rosco Bobberson Junior", List.of("ru"));
+        givenAnswer(null, "Bobberson Rosco Senior");
+        service.translate("a", "Bobberson Rosco Senior", List.of("ru"));
 
-        assertThat(service.isLikelyIn("a", "en", "build a wall", "ru")).isFalse();
+        assertThat(service.isLikelyIn("a", "build a wall on the left", "ru")).isFalse();
     }
 
     private void givenAnswer(String detected, String russian) {

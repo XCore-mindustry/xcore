@@ -314,7 +314,7 @@ class ChatDeliveryServiceTest {
     }
 
     private void givenLikelyIn(String text, String language) {
-        when(translations.isLikelyIn("author-uuid", author.locale, text, language)).thenReturn(true);
+        when(translations.isLikelyIn("author-uuid", text, language)).thenReturn(true);
     }
 
     @Test
