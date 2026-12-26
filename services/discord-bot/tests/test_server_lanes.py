@@ -289,6 +289,51 @@ async def test_after_a_quick_restart_held_lines_go_out_before_newer_ones() -> No
     assert channel.sent == [*lines[1:], "new"]
 
 
+async def test_after_a_restart_owed_lines_wait_until_their_server_reports() -> None:
+    bot, channels = await _bot("known", "late")
+    servers = bot.container.servers
+    del servers._servers["late"], servers._channels["late"]
+    await _say(bot, "late", "1", "2")
+    await _say(bot, "known", "other")
+
+    async def other_is_out() -> bool:
+        return channels["known"].sent == ["other"]
+
+    async def late_is_out() -> bool:
+        return len(channels["late"].sent) == 2
+
+    await run_until(consume_game_chat(bot), other_is_out)
+    assert await _pending(bot) == 2
+
+    servers.update_server("late", 101, 0, 20, "test")
+    await run_until(consume_game_chat(bot), late_is_out)
+    assert channels["late"].sent == ["1", "2"]
+
+
+async def test_the_last_lines_of_a_server_that_stopped_still_go_out() -> None:
+    bot, channels = await _bot("stopped")
+    bot.container.servers._timeout = -1
+    assert bot.container.servers.names() == []
+    await _say(bot, "stopped", "1")
+
+    async def is_out() -> bool:
+        return channels["stopped"].sent == ["1"]
+
+    await run_until(consume_game_chat(bot), is_out)
+
+
+async def test_a_line_of_a_server_that_never_reports_is_given_up() -> None:
+    bot, _ = await _bot()
+    bot.container.servers._timeout = 0
+    await _say(bot, "unknown", "1")
+
+    async def is_given_up() -> bool:
+        info = await bot.bus.redis.xinfo_groups(CHAT)
+        return bool(info) and info[0]["entries-read"] == 1 and not await _pending(bot)
+
+    await run_until(consume_game_chat(bot), is_given_up)
+
+
 async def test_a_line_sent_just_before_redis_is_lost_is_not_sent_again(
     retry_at_once: None,
 ) -> None:

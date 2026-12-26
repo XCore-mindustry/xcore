@@ -97,7 +97,7 @@ async def _player_pid_for_uuid(store: MongoStore, uuid: str | None) -> int:
 async def _server_channel(
     bot: XCoreDiscordBot, server: str, *, context: str
 ) -> Messageable | None:
-    channel_id = bot.container.servers.get_channel_for_server(server)
+    channel_id = await bot.container.servers.find_channel(server)
     if channel_id is None:
         logger.debug("No channel registered for server=%s (%s)", server, context)
         return None
