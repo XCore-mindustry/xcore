@@ -10,6 +10,9 @@ All notable changes to this project will be documented in this file.
 ### Changed
 - A ban with a term given by staff is at most 1000 days; a longer, zero or unreadable one is refused with a message that says so. The whole text has to be a duration without spaces: `1mo` used to ban for one minute and `1.5d` for five days. The warn ladder keeps its own limit of ten years, and bans already given are not changed.
 
+### Fixed
+- After a map change a player gets a unit as soon as the new map is loaded, instead of a second later. On Hexed the wait was the whole countdown of the next round and a second more.
+
 ## [5.19.0] - 2026-12-24
 
 ### Added
