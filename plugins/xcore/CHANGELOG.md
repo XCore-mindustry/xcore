@@ -9,6 +9,9 @@ All notable changes to this project will be documented in this file.
 - The first player on an empty server no longer waits up to 250 ms for the world to start loading.
 - Slow join checks (`IngressCheck` with priority 0 or more) of other plugins now run while the game goes on. One that reads game state has to do it in the new `IngressCheck.prepare`, on the game thread.
 
+### Fixed
+- A new ban also kicks a player whose join is still being checked or who is loading the world. They used to stay in the game until they reconnected.
+
 ## [5.19.0] - 2026-12-24
 
 ### Added
