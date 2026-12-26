@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 ## [Unreleased]
 
 ### Changed
-- Unit positions go to a few players each tick, and the states of turrets, factories, generators and storage a few blocks each tick, instead of everything to everyone in the same one. A server with a big base or many units no longer stutters for this. Each player gets everything as often as before (`snapshotInterval` for units, six seconds for blocks). `disable-feature spread-sync` gives the sending back to Mindustry at run time.
+- Unit positions and the build plans of teammates go to a few players at a time, and the states of turrets, factories, generators and storage a few blocks at a time, instead of everything to everyone in the same tick. A server with a big base, many units or many players stutters less. Each player gets everything as often as before (`snapshotInterval` for units, half a second for plans, six seconds for blocks). `disable-feature spread-sync` gives the sending back to Mindustry at run time.
 
 ## [5.19.0] - 2026-12-24
 

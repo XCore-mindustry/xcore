@@ -9,7 +9,7 @@ public enum Feature {
     ALTS("alts"),
     /** Only keeping evaders out: with it disabled the ledger still records and notifies. */
     ALTS_ENFORCE("alts-enforce"),
-    /** Unit and block states are sent a part each tick instead of everything to everyone in one tick. */
+    /** Unit and block states and build plans are sent a part each tick instead of everything to everyone in one tick. */
     SPREAD_SYNC("spread-sync");
 
     private final String key;
