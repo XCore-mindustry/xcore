@@ -11,7 +11,6 @@ import org.bson.types.ObjectId;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
-import org.mockito.ArgumentCaptor;
 import org.xcore.plugin.common.PluginState;
 import org.xcore.plugin.concurrent.Async;
 import org.xcore.plugin.concurrent.DeferredStorageExecutor;
@@ -32,11 +31,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyDouble;
-import static org.mockito.ArgumentMatchers.anyInt;
-import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -58,21 +55,7 @@ class MapStatsServiceTest {
         map.setMaximumGameTime(180_000);
         when(repository.findOrCreate("Hex", "hex.msav", "Author", "pvp"))
                 .thenReturn(map);
-        when(repository.registerGameStats(
-                org.mockito.ArgumentMatchers.eq(map.id),
-                org.mockito.ArgumentMatchers.anyLong(),
-                org.mockito.ArgumentMatchers.anyBoolean(),
-                org.mockito.ArgumentMatchers.anyString(),
-                org.mockito.ArgumentMatchers.anyString(),
-                org.mockito.ArgumentMatchers.anyLong(),
-                org.mockito.ArgumentMatchers.anyLong(),
-                org.mockito.ArgumentMatchers.anyLong(),
-                org.mockito.ArgumentMatchers.anyLong(),
-                org.mockito.ArgumentMatchers.anyInt(),
-                org.mockito.ArgumentMatchers.anyLong(),
-                org.mockito.ArgumentMatchers.anyDouble(),
-                org.mockito.ArgumentMatchers.anyDouble()
-        )).thenReturn(true);
+        when(repository.registerGameStats(eq(map), anyDouble(), anyDouble())).thenReturn(true);
         var storage = new DeferredStorageExecutor();
         var service = new MapStatsService(repository, new Async(storage.executor(), Runnable::run));
 
@@ -89,23 +72,8 @@ class MapStatsServiceTest {
         assertThat(map.getPopularity()).isEqualTo(2.0);
         assertThat(map.getInterest()).isEqualTo(-2.0);
 
-        var playedTimes = ArgumentCaptor.forClass(Long.class);
-        verify(repository).registerGameStats(
-                org.mockito.ArgumentMatchers.eq(map.id),
-                org.mockito.ArgumentMatchers.eq(300_000L),
-                org.mockito.ArgumentMatchers.eq(true),
-                org.mockito.ArgumentMatchers.eq("Author"),
-                org.mockito.ArgumentMatchers.eq("pvp"),
-                playedTimes.capture(),
-                org.mockito.ArgumentMatchers.eq(240_000L),
-                org.mockito.ArgumentMatchers.eq(180_000L),
-                org.mockito.ArgumentMatchers.eq(300_000L),
-                org.mockito.ArgumentMatchers.eq(2),
-                org.mockito.ArgumentMatchers.anyLong(),
-                org.mockito.ArgumentMatchers.eq(2.0),
-                org.mockito.ArgumentMatchers.eq(-2.0)
-        );
-        assertThat(playedTimes.getValue()).isEqualTo(2L);
+        // Added to what is stored by then, so a vote or a decay in between is not undone.
+        verify(repository).registerGameStats(map, 2.0, -2.0);
     }
 
     @Test
@@ -241,12 +209,12 @@ class MapStatsServiceTest {
                 delay.run();
                 return copy;
             });
-            when(mock.registerGameStats(any(), anyLong(), anyBoolean(), anyString(), anyString(), anyLong(), anyLong(),
-                    anyLong(), anyLong(), anyInt(), anyLong(), anyDouble(), anyDouble())).thenAnswer(invocation -> {
+            when(mock.registerGameStats(any(), anyDouble(), anyDouble())).thenAnswer(invocation -> {
+                MapData game = invocation.getArgument(0);
                 var written = new MapData("Arena", "arena.msav", "Author", "pvp");
                 written.id = stored.id;
-                written.playedTimes = invocation.getArgument(5);
-                written.averageGameTime = invocation.getArgument(6);
+                written.playedTimes = stored.playedTimes + 1;
+                written.averageGameTime = game.averageGameTime;
                 stored = written;
                 return true;
             });

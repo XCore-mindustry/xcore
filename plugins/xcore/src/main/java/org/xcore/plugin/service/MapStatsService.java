@@ -68,21 +68,7 @@ public class MapStatsService {
         synchronized (writeLock) {
             MapData stats = mapDataRepository.findOrCreate(mapName, fileName, author, modeName);
             stats.registerGame(durationMillis, isWin, modeName, author);
-            return mapDataRepository.registerGameStats(
-                    stats.id,
-                    durationMillis,
-                    isWin,
-                    author,
-                    modeName,
-                    stats.playedTimes,
-                    stats.averageGameTime,
-                    stats.minimumGameTime,
-                    stats.maximumGameTime,
-                    stats.playedTimesYear,
-                    stats.lastPlayedTime,
-                    stats.popularity,
-                    stats.interest
-            );
+            return mapDataRepository.registerGameStats(stats, MapData.popularityGain(isWin), -MapData.interestLoss(isWin));
         }
     }
 }

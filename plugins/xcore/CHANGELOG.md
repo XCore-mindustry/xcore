@@ -12,6 +12,7 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 - The server no longer stops at a game over, or once an hour, while it waits for MongoDB: a finished game's map statistics and the map popularity decay are written off the game thread. With MongoDB unreachable each of these froze the game for 30 seconds or more.
+- A map vote, a skip or another server's game that is saved while a finished game is being recorded is no longer overwritten in the map's popularity, interest and play counts.
 
 ## [5.19.0] - 2026-12-24
 
