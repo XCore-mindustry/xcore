@@ -3,6 +3,13 @@ from __future__ import annotations
 import re
 from datetime import timedelta
 
+# The longest ban with a term; anything longer has to be permanent. The game servers and
+# AdminTools use the same limit (BanTerm in the plugin).
+MAX_BAN_DAYS = 1000
+MAX_BAN = timedelta(days=MAX_BAN_DAYS)
+PERMANENT = "perm"
+_PERMANENT_WORDS = {PERMANENT, "permanent"}
+
 
 def parse_duration(token: str, default_unit: str = "d") -> timedelta:
     normalized = token.strip().lower()
@@ -39,3 +46,19 @@ def parse_duration(token: str, default_unit: str = "d") -> timedelta:
         raise ValueError("Invalid period format. Use 10m, 1h, 1d, 1w, 1y")
 
     return timedelta(seconds=total_seconds)
+
+
+def parse_ban_duration(token: str) -> timedelta | None:
+    """The length of a ban staff typed; ``None`` for a permanent one."""
+    if token.strip().lower() in _PERMANENT_WORDS:
+        return None
+    try:
+        duration = parse_duration(token)
+    except (ValueError, OverflowError):
+        duration = timedelta(0)
+    if not timedelta(0) < duration <= MAX_BAN:
+        raise ValueError(
+            f"Invalid ban duration. Use up to {MAX_BAN_DAYS} days, e.g. 1h, 1d, 1w, "
+            f"or {PERMANENT} for a permanent ban"
+        )
+    return duration

@@ -17,6 +17,7 @@ from .dto import Actor, BanRecord, MuteRecord, PlayerRecord, record_identifiers
 from .moderation_logs import post_ban_log, post_mute_log
 from .protocol_outbound import build_maps_upload_request
 from .retry import TRANSIENT_EXCEPTIONS
+from .utils.duration import PERMANENT
 from .utils.game_text import code
 from .utils.time import utc
 
@@ -215,7 +216,7 @@ async def perform_ban(
     bot: XCoreDiscordBot,
     *,
     player: PlayerRecord,
-    duration: timedelta,
+    duration: timedelta | None,
     reason: str,
     actor: Actor,
     case_number: int | None = None,
@@ -223,21 +224,25 @@ async def perform_ban(
     request_id: str | None = None,
     case_action_token: str | None = None,
 ) -> BanResult:
+    """Ban ``player`` for ``duration``, or permanently when it is ``None``."""
     uuid_value, ip_value = record_identifiers(player)
     if uuid_value is None and ip_value is None:
         raise MissingPlayerIdentifiers(
             "Cannot ban player: both UUID and IP are missing in player data."
         )
-    _require_duration(duration)
+    if duration is not None:
+        _require_duration(duration)
     key_uuid = uuid_value or "none"
     key_ip = ip_value or "none"
-    claim_key = f"ban-confirm:{key_uuid}:{key_ip}:{period or duration}:{reason}"
+    claim_key = (
+        f"ban-confirm:{key_uuid}:{key_ip}:{period or duration or PERMANENT}:{reason}"
+    )
     if case_number is not None:
         claim_key += f":case:{case_number}"
     if not await bot.bus.claim_idempotency(claim_key, ttl_seconds=600):
         raise ActionAlreadyProcessed("This ban was already processed recently.")
 
-    expire = bot.store.now_utc() + duration
+    expire = bot.store.now_utc() + duration if duration is not None else None
     ban_id = await bot.container.punishments.next_ban_id()
     ban = BanRecord(
         uuid=uuid_value or "",
@@ -299,7 +304,9 @@ async def perform_ban(
         ban,
         audit_id,
         (
-            f"Banned `{code(ban.name, 'Unknown')}` until {discord.utils.format_dt(expire, style='f')} "
+            f"Banned `{code(ban.name, 'Unknown')}` permanently"
+            if expire is None
+            else f"Banned `{code(ban.name, 'Unknown')}` until {discord.utils.format_dt(expire, style='f')} "
             f"({discord.utils.format_dt(expire, style='R')})"
         ),
     )
