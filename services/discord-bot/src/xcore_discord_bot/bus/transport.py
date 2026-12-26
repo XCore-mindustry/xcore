@@ -18,7 +18,8 @@ from contextvars import ContextVar
 from typing import Any, cast
 
 from redis.asyncio import Redis
-from redis.exceptions import RedisError, ResponseError
+from redis.exceptions import ResponseError
+from redis.maint_notifications import MaintNotificationsConfig
 
 from ..settings import Settings
 
@@ -81,7 +82,13 @@ class RedisTransport:
             if self._redis is not None:
                 return
 
-            redis = Redis.from_url(self._settings.redis_url, decode_responses=True)
+            redis = Redis.from_url(
+                self._settings.redis_url,
+                decode_responses=True,
+                # While these notices of managed Redis are on, the pool does not look for
+                # closed connections, and hands each one out to fail a command first.
+                maint_notifications_config=MaintNotificationsConfig(enabled=False),
+            )
             await cast(Any, redis).ping()
             self._redis = redis
 
@@ -94,19 +101,15 @@ class RedisTransport:
             self._redis = None
 
     async def reconnect(self) -> None:
-        async with self._conn_lock:
-            old = self._redis
-            self._redis = None
+        """Returns once Redis answers again, and raises while it does not.
 
-            if old is not None:
-                try:
-                    await old.aclose()
-                except (RedisError, OSError) as error:
-                    logger.debug("Error closing old Redis connection: %s", error)
-
-            redis = Redis.from_url(self._settings.redis_url, decode_responses=True)
-            await cast(Any, redis).ping()
-            self._redis = redis
+        The client is kept: every consumer and RPC shares it, so closing it would cut all
+        of them off because one lost its connection. Its pool replaces the dead ones.
+        """
+        if self._redis is None:
+            await self.connect()
+            return
+        await cast(Any, self._redis).ping()
 
     async def consume(
         self,
