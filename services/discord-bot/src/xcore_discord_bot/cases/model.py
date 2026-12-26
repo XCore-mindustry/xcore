@@ -29,6 +29,7 @@ class CaseStatus(StrEnum):
 
 ACTIVE_STATUSES = frozenset({CaseStatus.CREATING, CaseStatus.OPEN, CaseStatus.TAKEN})
 ACTION_STATUSES = frozenset({CaseStatus.OPEN, CaseStatus.TAKEN})
+CLOSED_STATUSES = (CaseStatus.RESOLVED.value, CaseStatus.REJECTED.value)
 TRANSITIONS = {
     CaseStatus.CREATING: frozenset({CaseStatus.OPEN, CaseStatus.CANCELLED}),
     CaseStatus.OPEN: frozenset(

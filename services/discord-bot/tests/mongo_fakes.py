@@ -242,7 +242,21 @@ def project(doc, projection):
     kept = {key for key, include in projection.items() if include}
     if projection.get("_id", 1):
         kept.add("_id")
-    return {key: value for key, value in doc.items() if key in kept}
+    return _include(doc, kept)
+
+
+def _include(value, paths):
+    """A dotted path keeps that part of a nested document, and of each one in a list."""
+    if isinstance(value, list):
+        return [_include(item, paths) for item in value if isinstance(item, dict)]
+    result = {}
+    for key, item in value.items():
+        nested = {path[len(key) + 1 :] for path in paths if path.startswith(key + ".")}
+        if key in paths:
+            result[key] = item
+        elif nested and isinstance(item, (dict, list)):
+            result[key] = _include(item, nested)
+    return result
 
 
 def unset(doc, key):
@@ -273,6 +287,9 @@ class Cursor:
     def limit(self, count):
         if count:
             self.docs = self.docs[:count]
+        return self
+
+    def batch_size(self, count):
         return self
 
     async def to_list(self, length=None):

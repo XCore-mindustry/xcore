@@ -98,3 +98,45 @@ async def test_case_thread_index_moves_to_one_open_case_per_thread() -> None:
         await store.close()
         await client.drop_database(database)
         await client.close()
+
+
+@pytest.mark.skipif(not os.getenv("XCORE_TEST_MONGO_URL"), reason="No test MongoDB")
+async def test_the_check_of_finished_cases_gets_every_field_it_decides_on() -> None:
+    from cases_dummy_flow import DUMMY_FLOW
+    from cases_fakes import core, member
+    from cases_fakes import settings as case_settings
+
+    from xcore_discord_bot.cases.closed import cases_to_repair
+    from xcore_discord_bot.cases.model import Origin, Party
+
+    uri = os.environ["XCORE_TEST_MONGO_URL"]
+    database = f"xcore_migration_test_{uuid4().hex}"
+    client = AsyncMongoClient(uri, serverSelectionTimeoutMS=5000)
+    store = MongoStore(case_settings(mongo_uri=uri, mongo_db_name=database))
+    try:
+        await store.connect()
+        service, _, _ = await core(flow=DUMMY_FLOW, players=store)
+        first = await service.open(
+            kind=DUMMY_FLOW.kind,
+            origin=Origin("discord", "first"),
+            opener=Party(discord_id="42"),
+            member=member(42, ()),
+        )
+        await service.merge(
+            first.number, opener=Party(discord_id="43"), origin=Origin("discord", "two")
+        )
+        await service.resume_creation(first.number)
+        await service.reject(first.number, member(), reason_code="no_evidence")
+        kinds = [DUMMY_FLOW.kind.value]
+        assert [case async for case in cases_to_repair(service, kinds)] == []
+        # The merged reporter's thread was never finished: only ``co_openers`` says so.
+        await client[database]["cases"].update_one(
+            {"_id": first.number}, {"$set": {"discord.reporter_threads.0.done": False}}
+        )
+        assert [case.number async for case in cases_to_repair(service, kinds)] == [
+            first.number
+        ]
+    finally:
+        await store.close()
+        await client.drop_database(database)
+        await client.close()
