@@ -4,7 +4,11 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+- `perm` instead of a duration bans permanently: in `/ban`, the ban menu, AdminTools and the console `tempban`.
+
 ### Changed
+- A ban with a term given by staff is at most 1000 days; a longer, zero or unreadable one is refused with a message that says so. The whole text has to be a duration without spaces: `1mo` used to ban for one minute and `1.5d` for five days. The warn ladder keeps its own limit of ten years, and bans already given are not changed.
 - Unit positions and the build plans of teammates go to a few players at a time, and the states of turrets, factories, generators and storage a few blocks at a time, instead of everything to everyone in the same tick. A server with a big base, many units or many players stutters less. Each player gets everything as often as before (`snapshotInterval` for units, half a second for plans, six seconds for blocks). `disable-feature spread-sync` gives the sending back to Mindustry at run time.
 
 ## [5.19.0] - 2026-12-24
