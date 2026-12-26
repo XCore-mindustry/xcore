@@ -66,6 +66,12 @@ final class BanChecks {
         CheckBox retry = Core.scene.root.find("ban.rollback");
         check(!retry.isChecked() && field("ban.duration").getText().equals("7d"), "retry");
         bans.reset(false);
+        bans.receive(FIRST);
+        button("admintools.ban.time.perm").fireClick();
+        button("admintools.action.ban").fireClick();
+        check(sent.size() == 3 && field("ban.duration").getText().equals("perm"), "permanent ban without confirmation");
+        button("admintools.action.ban_permanent").fireClick();
+        check(sent.size() == 4 && new JsonReader().parse(payloads.get(3)).getString("duration").equals("perm"), "permanent ban");
         Log.info("[AdminTools] Ban checks passed");
     }
 

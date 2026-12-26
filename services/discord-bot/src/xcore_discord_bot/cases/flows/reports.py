@@ -35,7 +35,7 @@ from ...dto import PlayerRecord
 from ...i18n import normalize_locale, t
 from ...player_pids import is_assigned, or_none
 from ...staff_actions import InvalidDuration, perform_ban, perform_mute
-from ...utils.duration import parse_duration
+from ...utils.duration import MAX_BAN_DAYS, parse_ban_duration, parse_duration
 from ...utils.mindustry_colors import strip_mindustry_colors
 from ...warns import RPC_FAILURES, failure_text, perform_warn
 from ..cards import add_sanctions, base_card, case_secrets, party_text, safe_text
@@ -845,11 +845,29 @@ async def _refuse_open_report(context: ActionContext, uuid: str) -> None:
         )
 
 
+def ban_form(case: Case, locale: str) -> tuple[FormField, ...]:
+    """As ``sanction_form``, but the duration can also be a permanent ban."""
+    return tuple(
+        replace(f, label_key="reports-form-ban-length") if f.name == "duration" else f
+        for f in sanction_form(case, locale)
+    )
+
+
 def _duration(context: ActionContext) -> timedelta:
     try:
         return parse_duration(context.values["duration"])
     except ValueError as error:
         raise InvalidDuration(str(error)) from error
+
+
+def _ban_duration(context: ActionContext) -> timedelta | None:
+    """How long the ban lasts; ``None`` for a permanent one."""
+    try:
+        return parse_ban_duration(context.values["duration"])
+    except ValueError as error:
+        raise ActionFailed(
+            t(context.locale, "reports-error-ban-duration", days=str(MAX_BAN_DAYS))
+        ) from error
 
 
 async def _warn(
@@ -875,13 +893,12 @@ async def _warn(
 async def _ban_or_mute(
     context: ActionContext, case: Case, player: PlayerRecord, token: str
 ) -> Resolution:
-    duration = _duration(context)
-    duration_ms = int(duration.total_seconds() * 1000)
     if context.verb == "ban":
+        term = _ban_duration(context)
         banned = await perform_ban(
             context.service.bot,
             player=player,
-            duration=duration,
+            duration=term,
             reason=context.values["reason"],
             actor=context.actor,
             case_number=case.number,
@@ -891,8 +908,9 @@ async def _ban_or_mute(
             "banned",
             audit_id=banned.audit_id,
             ban_id=banned.ban.ban_id,
-            duration_ms=duration_ms,
+            duration_ms=None if term is None else int(term.total_seconds() * 1000),
         )
+    duration = _duration(context)
     muted = await perform_mute(
         context.service.bot,
         player,
@@ -902,12 +920,19 @@ async def _ban_or_mute(
         case.number,
         case_action_token=token,
     )
-    return Resolution("muted", audit_id=muted.audit_id, duration_ms=duration_ms)
+    return Resolution(
+        "muted",
+        audit_id=muted.audit_id,
+        duration_ms=int(duration.total_seconds() * 1000),
+    )
 
 
 async def sanction(context: ActionContext) -> Case | None:
     """Ban, Mute and Warn: the same steps, a different helper."""
-    if context.verb != "warn":
+    confirm = f"reports-confirm-{context.verb}"
+    if context.verb == "ban" and _ban_duration(context) is None:
+        confirm = "reports-confirm-ban-permanent"
+    elif context.verb == "mute":
         _duration(context)
     player = await _target(context)
     if context.values.get("confirmed") != "yes":
@@ -915,7 +940,7 @@ async def sanction(context: ActionContext) -> Case | None:
             safe_text(
                 t(
                     context.locale,
-                    f"reports-confirm-{context.verb}",
+                    confirm,
                     player=party_text(_player_party(player), context.locale),
                     duration=context.values.get("duration", ""),
                 ),
@@ -1158,7 +1183,7 @@ REPORT_FLOW = flow_registry.register(
                 "cases-button-ban",
                 sanction,
                 style=discord.ButtonStyle.danger,
-                fields=sanction_form,
+                fields=ban_form,
             ),
             Action(
                 "mute",

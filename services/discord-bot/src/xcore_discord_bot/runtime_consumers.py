@@ -299,7 +299,12 @@ async def consume_bans(bot: XCoreDiscordBot) -> None:
                     player_id = await _player_pid_for_uuid(
                         bot.store, event.target.playerUuid
                     )
-                expire_dt = _expires_at(event.expiration) or bot.store.now_utc()
+                permanent = event.expiration is not None and event.expiration.permanent
+                expire_dt = (
+                    None
+                    if permanent
+                    else _expires_at(event.expiration) or bot.store.now_utc()
+                )
                 # Old events keep the existing lookup/log fallback.
                 extra = {"ban_id": event.banId} if event.banId is not None else {}
                 sent = await post_ban_log(
