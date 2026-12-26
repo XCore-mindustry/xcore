@@ -70,6 +70,23 @@ class RedisConnectionManagerTest {
     }
 
     @Test
+    @DisplayName("connect after a failed attempt tries again at once, not when the next attempt is due")
+    @Timeout(30)
+    void connect_doesNotWaitForTheNextAttempt() throws IOException {
+        try (var host = new FakeHost(Socket::close)) {
+            var manager = manager(host);
+            assertThat(manager.ensureConnected()).isFalse();
+
+            long started = System.nanoTime();
+            assertThatThrownBy(manager::connect).isInstanceOf(RuntimeException.class);
+
+            assertThat(host.accepted).hasSize(2);
+            assertThat(Duration.ofNanos(System.nanoTime() - started)).isLessThan(Duration.ofSeconds(5));
+            manager.disconnect();
+        }
+    }
+
+    @Test
     @DisplayName("sanitizeRedisUrl removes embedded credentials")
     void sanitizeRedisUrl_removesEmbeddedCredentials() {
         String sanitized = RedisConnectionManager.sanitizeRedisUrl("redis://user:secret@example.com:6379/0");

@@ -22,6 +22,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.locks.LockSupport;
 import java.util.function.BooleanSupplier;
@@ -86,6 +87,43 @@ class RedisOutageIntegrationTest {
             assertThat(backend.ensureConnected()).isTrue();
             assertThat(telemetry.join()).isTrue();
             backend.disconnect();
+        }
+    }
+
+    @Test
+    @DisplayName("events go out during a reload, a reload that fails leaves nothing connected, and the next one works")
+    @Timeout(90)
+    void eventsGoOutDuringAReload() throws Exception {
+        String real = "redis://" + REDIS.getHost() + ":" + REDIS.getMappedPort(6379);
+        var config = new TomlXcoreConfig();
+        config.server.name = "reload";
+        config.transport.redis.url = real;
+        var backend = RedisNetworkBackendFixture.create(config);
+        var network = new NetworkService(backend);
+        network.init();
+        try (var silent = new ServerSocket(0, 50, InetAddress.getLoopbackAddress());
+             var client = RedisClient.create(real); var redis = client.connect()) {
+            long own = redis.sync().clientList().lines().count() - 2;
+            config.transport.redis.url = "redis://127.0.0.1:" + silent.getLocalPort();
+            var reload = CompletableFuture.supplyAsync(network::reloadBackend, Thread::startVirtualThread);
+            try (var _ = silent.accept()) {
+                for (int i = 0; i < 20; i++) network.postAwait(new ChatGlobalV1("player", "line " + i, "reload"));
+                assertThat(reload).isNotDone();
+                assertThat(reload.get(30, TimeUnit.SECONDS)).isFalse();
+            }
+            assertThat(backend.withCommands(commands -> true, false)).isFalse();
+            waitFor(Duration.ofSeconds(5), () -> redis.sync().clientList().lines().count() == own);
+
+            config.transport.redis.url = real;
+            for (int i = 0; i < 2; i++) {
+                assertThat(network.reloadBackend()).isTrue();
+                network.postAwait(new ChatGlobalV1("player", "back", "reload"));
+                // The replaced connections are closed.
+                waitFor(Duration.ofSeconds(5), () -> redis.sync().clientList().lines().count() == own + 2);
+            }
+            network.disconnect();
+            // The other tests read the same streams from their start.
+            redis.sync().flushall();
         }
     }
 

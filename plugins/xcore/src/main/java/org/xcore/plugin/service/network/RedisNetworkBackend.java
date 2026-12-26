@@ -102,18 +102,27 @@ public final class RedisNetworkBackend {
         return "discord-bot".equals(requester) && "xcore:rpc:resp:discord".equals(replyTo);
     }
 
+    /**
+     * Blocking: ends all subscriptions and requests and makes a new connection with the current
+     * settings. Events go out over the old one until then.
+     */
     public void connect() {
+        endSubscriptions();
         connectionManager.connect();
     }
 
     public void disconnect() {
+        endSubscriptions();
+        connectionManager.disconnect();
+    }
+
+    private void endSubscriptions() {
         consumers.interruptSubscribers();
         for (RedisRequestHandle<?> requestHandle : new ArrayList<>(requestHandles)) {
             requestHandle.cancel();
         }
         requestHandles.clear();
         consumers.reset();
-        connectionManager.disconnect();
     }
 
     public void send(Object event) {
@@ -335,12 +344,13 @@ public final class RedisNetworkBackend {
     public <T> CompletionStage<T> withAsyncCommands(
             java.util.function.Function<RedisAsyncCommands<String, String>, CompletionStage<T>> operation,
             T fallback) {
-        if (!connectionManager.hasAsyncCommands()) {
+        RedisAsyncCommands<String, String> asyncCommands = connectionManager.asyncCommands();
+        if (asyncCommands == null) {
             return CompletableFuture.completedFuture(fallback);
         }
 
         try {
-            CompletionStage<T> stage = operation.apply(connectionManager.asyncCommands());
+            CompletionStage<T> stage = operation.apply(asyncCommands);
             return stage == null ? CompletableFuture.completedFuture(fallback) : stage;
         } catch (Exception e) {
             Log.warn("Redis async command failed before dispatch: @", e.getMessage());

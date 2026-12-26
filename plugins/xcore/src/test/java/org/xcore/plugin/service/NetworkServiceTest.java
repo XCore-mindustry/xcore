@@ -12,7 +12,6 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -30,10 +29,11 @@ class NetworkServiceTest {
 
         assertThat(reloaded).isTrue();
         var inOrder = inOrder(backend, hook);
-        inOrder.verify(backend).disconnect();
         inOrder.verify(backend).connect();
         inOrder.verify(hook).run();
         verify(hook).run();
+        // Events published meanwhile need the old connection.
+        verify(backend, never()).disconnect();
     }
 
     @Test
@@ -49,12 +49,11 @@ class NetworkServiceTest {
 
         assertThat(reloaded).isFalse();
         var inOrder = inOrder(backend, hook);
-        inOrder.verify(backend).disconnect();
         inOrder.verify(backend).connect();
         inOrder.verify(hook).run();
         verify(hook).run();
-        // A second disconnect would end the attempts to connect that go on in the background.
-        verify(backend).disconnect();
+        // A disconnect would end the attempts to connect that go on in the background.
+        verify(backend, never()).disconnect();
     }
 
     @Test
@@ -69,7 +68,7 @@ class NetworkServiceTest {
         boolean reloaded = service.reloadBackend();
 
         assertThat(reloaded).isFalse();
-        verify(backend, times(2)).disconnect();
+        verify(backend).disconnect();
         verify(backend).connect();
     }
 

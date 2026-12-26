@@ -31,11 +31,10 @@ public class NetworkService {
     }
 
     /**
-     * Blocking: closes the connection to Redis and makes a new one with the current settings.
+     * Blocking: makes a new connection to Redis with the current settings and closes the old one.
      * When Redis does not answer, the subscriptions are registered anyway and wait for it.
      */
     public synchronized boolean reloadBackend() {
-        backend.disconnect();
         deferredNoticeLogged = false;
         boolean connected = true;
         try {

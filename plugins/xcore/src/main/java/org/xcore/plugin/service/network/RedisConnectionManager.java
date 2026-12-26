@@ -37,17 +37,29 @@ public final class RedisConnectionManager {
     private boolean bootWaitOver;
 
     /**
-     * Connects now, for at most {@link #CONNECT_WAIT}. After a failure the attempts go on in the
+     * Makes a new connection now, waiting for at most {@link #CONNECT_WAIT}. One that exists serves
+     * until the new one replaces it, or until this fails. After a failure the attempts go on in the
      * background until {@link #disconnect}.
      *
      * @throws RuntimeException when Redis is not connected in time
      */
-    public synchronized void connect() {
-        startConnector();
-        awaitFirstAttempt();
-        if (link != null) return;
-        throw failure != null ? failure
-                : new IllegalStateException("Redis did not answer within " + CONNECT_WAIT.toSeconds() + " s");
+    public void connect() {
+        RedisLink closing;
+        RuntimeException error;
+        synchronized (this) {
+            RedisLink old = link;
+            if (connector != null) connector.interrupt();
+            startConnector();
+            awaitFirstAttempt(old);
+            if (link != null && link != old) return;
+            error = failure != null ? failure
+                    : new IllegalStateException("Redis did not answer within " + CONNECT_WAIT.toSeconds() + " s");
+            closing = link;
+            link = null;
+            transportHealth.markDisconnected();
+        }
+        if (closing != null) closing.close();
+        throw error;
     }
 
     public void disconnect() {
@@ -72,9 +84,9 @@ public final class RedisConnectionManager {
     public boolean ensureConnected() {
         if (link != null) return true;
         synchronized (this) {
-            startConnector();
+            if (link == null && connector == null) startConnector();
             if (!bootWaitOver) {
-                awaitFirstAttempt();
+                awaitFirstAttempt(null);
                 bootWaitOver = true;
             }
             return link != null;
@@ -156,10 +168,10 @@ public final class RedisConnectionManager {
         return redisUrl;
     }
 
-    /** Waits for the end of the connector's first attempt. Releases the monitor meanwhile. */
-    private void awaitFirstAttempt() {
+    /** Waits until the connector has replaced {@code old} or failed once. Releases the monitor meanwhile. */
+    private void awaitFirstAttempt(RedisLink old) {
         long deadline = System.nanoTime() + CONNECT_WAIT.toNanos();
-        while (link == null && failure == null) {
+        while (link == old && failure == null) {
             long leftMs = (deadline - System.nanoTime()) / 1_000_000;
             if (leftMs <= 0) return;
             try {
@@ -172,7 +184,6 @@ public final class RedisConnectionManager {
     }
 
     private void startConnector() {
-        if (link != null || connector != null) return;
         failure = null;
         connector = Thread.ofVirtual().name("redis-connector").unstarted(this::connectLoop);
         connector.start();
@@ -200,13 +211,17 @@ public final class RedisConnectionManager {
         RuntimeException error = null;
         try {
             opened = RedisLink.open(url);
-        } catch (RuntimeException e) {
-            error = e;
+        } catch (Throwable e) {
+            // An Error too: without this thread nothing would try again.
+            error = e instanceof RuntimeException known ? known : new IllegalStateException(e);
         }
 
+        // Disconnected during the attempt, unless this is still the connector.
+        RedisLink closing = opened;
         synchronized (this) {
             if (connector == Thread.currentThread()) {
                 if (opened != null) {
+                    closing = link;
                     link = opened;
                     connector = null;
                     transportHealth.markConnected();
@@ -219,11 +234,10 @@ public final class RedisConnectionManager {
                     failure = error;
                 }
                 notifyAll();
-                return opened == null;
+                if (opened == null) return true;
             }
         }
-        // Disconnected during the attempt.
-        if (opened != null) opened.close();
+        if (closing != null) closing.close();
         return false;
     }
 }

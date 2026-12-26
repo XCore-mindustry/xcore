@@ -17,7 +17,7 @@ record RedisLink(RedisClient client,
         try {
             return new RedisLink(client, client.connect(),
                     client.connect(RedisCodec.of(StringCodec.UTF8, ByteArrayCodec.INSTANCE)));
-        } catch (RuntimeException e) {
+        } catch (Throwable e) {
             client.shutdown();
             throw e;
         }
