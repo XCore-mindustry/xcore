@@ -77,8 +77,8 @@ public class TomlXcoreConfig implements SelfNormalizing {
         public boolean autoStart = false;
         public String autoStartGamemode = "survival";
         /**
-         * The longest the slow ingress checks of one connection may take before it is refused. They
-         * run beside the game thread, so this is the connecting player's wait, not the server's.
+         * The longest the slow ingress checks of one connection may take. They normally run beside
+         * the game thread, so this is the connecting player's wait, not the server's.
          */
         public int ingressHandshakeBudgetMillis = 2000;
         /**
