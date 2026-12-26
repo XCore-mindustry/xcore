@@ -48,7 +48,9 @@ class _Message:
 class _Channel:
     sent: list[dict[str, Any]] = field(default_factory=list)
 
-    async def send(self, content: str | None = None, *, view: Any = None) -> _Message:
+    async def send(
+        self, content: str | None = None, *, view: Any = None, nonce: str | None = None
+    ) -> _Message:
         self.sent.append({"content": content, "view": view})
         return _Message(content=content, view=view)
 

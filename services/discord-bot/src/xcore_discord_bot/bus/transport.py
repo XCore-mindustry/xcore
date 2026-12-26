@@ -15,12 +15,14 @@ import time
 import uuid
 from collections.abc import Awaitable, Callable, Iterable, Mapping
 from contextvars import ContextVar
+from functools import partial
 from typing import Any, cast
 
 from redis.asyncio import Redis
 from redis.exceptions import RedisError, ResponseError
 
 from ..settings import Settings
+from .lanes import ServerLanes
 
 logger = logging.getLogger(__name__)
 
@@ -120,10 +122,19 @@ class RedisTransport:
         max_attempts: int = MAX_ATTEMPTS_EVT,
         is_active: Callable[[], bool] | None = None,
         private: bool = False,
+        lanes: ServerLanes | None = None,
     ) -> None:
         """``private``: the entry holds personal data. It is deleted (``XDEL``) once it is
-        acknowledged, and its dead-letter copy leaves out ``payload_json``."""
+        acknowledged, and its dead-letter copy leaves out ``payload_json``.
+
+        ``lanes``: handle the entries of different servers next to each other, instead of
+        every entry one at a time."""
         redis = self._require_redis()
+        process = (
+            self._process_event_message
+            if lanes is None
+            else partial(lanes.put, self._process_event_message)
+        )
         group = f"{self._settings.redis_group_prefix}:{group_suffix}"
         consumer = self._settings.redis_consumer_name
         while is_active is not None and not is_active():
@@ -148,6 +159,7 @@ class RedisTransport:
                     max_attempts=max_attempts,
                     is_active=is_active,
                     private=private,
+                    process=process,
                 )
                 self._last_reclaim_at[group] = now
 
@@ -170,7 +182,7 @@ class RedisTransport:
                         # A flag may change while XREADGROUP is blocked. Leave this
                         # batch pending, without counting failures or ACKing it.
                         break
-                    await self._process_event_message(
+                    await process(
                         stream=cast(Any, found_stream),
                         group=group,
                         message_id=message_id,
@@ -197,7 +209,9 @@ class RedisTransport:
         max_attempts: int,
         is_active: Callable[[], bool] | None = None,
         private: bool = False,
+        process: Callable[..., Awaitable[None]] | None = None,
     ) -> None:
+        process = process or self._process_event_message
         redis = self._require_redis()
         cursor = "0-0"
 
@@ -224,7 +238,7 @@ class RedisTransport:
             for message_id, fields in messages:
                 if is_active is not None and not is_active():
                     return
-                await self._process_event_message(
+                await process(
                     stream=stream,
                     group=group,
                     message_id=message_id,
