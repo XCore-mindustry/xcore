@@ -16,8 +16,8 @@ import java.time.Duration;
  * trying until Redis answers: an attempt takes 10 s when the host never does, so nobody else makes one.
  * {@link #disconnect} abandons an attempt that is under way: it may take up to its own timeouts to end,
  * and what it opens is closed, never used.
- * The game thread may call everything here except {@link #connect}, {@link #disconnect} and
- * {@link #awaitClient}.
+ * The game thread may call everything here except {@link #connect}, {@link #reconnect},
+ * {@link #disconnect} and {@link #awaitClient}.
  */
 @Singleton
 @RequiredArgsConstructor
@@ -37,16 +37,28 @@ public final class RedisConnectionManager {
     private boolean bootWaitOver;
 
     /**
-     * Makes a new connection now, waiting for at most {@link #CONNECT_WAIT}. One that exists serves
-     * until the new one replaces it, or until this fails. After a failure the attempts go on in the
-     * background until {@link #disconnect}.
+     * Connects now unless there is a connection, waiting for at most {@link #CONNECT_WAIT}. After a
+     * failure the attempts go on in the background until {@link #disconnect}.
      *
      * @throws RuntimeException when Redis is not connected in time
      */
     public void connect() {
+        open(false);
+    }
+
+    /**
+     * As {@link #connect}, but always makes a new connection. The one that exists serves until the
+     * new one replaces it, or until this fails.
+     */
+    public void reconnect() {
+        open(true);
+    }
+
+    private void open(boolean replace) {
         RedisLink closing;
         RuntimeException error;
         synchronized (this) {
+            if (link != null && !replace) return;
             RedisLink old = link;
             if (connector != null) connector.interrupt();
             startConnector();
@@ -58,7 +70,7 @@ public final class RedisConnectionManager {
             link = null;
             transportHealth.markDisconnected();
         }
-        if (closing != null) closing.close();
+        if (closing != null) closing.closeLater();
         throw error;
     }
 
@@ -237,7 +249,7 @@ public final class RedisConnectionManager {
                 if (opened == null) return true;
             }
         }
-        if (closing != null) closing.close();
+        if (closing != null) closing.closeLater();
         return false;
     }
 }

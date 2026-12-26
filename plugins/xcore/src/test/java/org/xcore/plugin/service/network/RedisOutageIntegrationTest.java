@@ -112,15 +112,20 @@ class RedisOutageIntegrationTest {
                 assertThat(reload.get(30, TimeUnit.SECONDS)).isFalse();
             }
             assertThat(backend.withCommands(commands -> true, false)).isFalse();
-            waitFor(Duration.ofSeconds(5), () -> redis.sync().clientList().lines().count() == own);
+            waitFor(Duration.ofSeconds(15), () -> redis.sync().clientList().lines().count() == own);
 
             config.transport.redis.url = real;
-            for (int i = 0; i < 2; i++) {
-                assertThat(network.reloadBackend()).isTrue();
-                network.postAwait(new ChatGlobalV1("player", "back", "reload"));
-                // The replaced connections are closed.
-                waitFor(Duration.ofSeconds(5), () -> redis.sync().clientList().lines().count() == own + 2);
-            }
+            assertThat(network.reloadBackend()).isTrue();
+
+            // An event is on its way, not yet confirmed, when the connections change.
+            assertThat(REDIS.execInContainer("redis-cli", "client", "pause", "2000", "write").getExitCode()).isZero();
+            var event = CompletableFuture.runAsync(
+                    () -> network.postAwait(new ChatGlobalV1("player", "during", "reload")), Thread::startVirtualThread);
+            waitFor(Duration.ofSeconds(1), () -> redis.sync().info("clients").contains("blocked_clients:1"));
+            assertThat(network.reloadBackend()).isTrue();
+            assertThat(event).isNotDone().succeedsWithin(Duration.ofSeconds(5));
+            // The replaced connections are closed.
+            waitFor(Duration.ofSeconds(15), () -> redis.sync().clientList().lines().count() == own + 2);
             network.disconnect();
             // The other tests read the same streams from their start.
             redis.sync().flushall();

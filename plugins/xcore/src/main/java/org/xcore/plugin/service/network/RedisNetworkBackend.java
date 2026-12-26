@@ -108,7 +108,7 @@ public final class RedisNetworkBackend {
      */
     public void connect() {
         endSubscriptions();
-        connectionManager.connect();
+        connectionManager.reconnect();
     }
 
     public void disconnect() {
