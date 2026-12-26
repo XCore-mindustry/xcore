@@ -33,7 +33,7 @@ class StatsBanModal(discord.ui.Modal):
         self.period = discord.ui.TextInput(
             label="Duration",
             style=discord.TextStyle.short,
-            placeholder="1d, 2w, 1y",
+            placeholder="1d, 2w, 1y, perm",
             required=True,
             max_length=32,
         )

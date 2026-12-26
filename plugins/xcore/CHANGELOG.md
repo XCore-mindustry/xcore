@@ -4,7 +4,11 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+- `perm` instead of a duration bans permanently: in `/ban`, the ban menu, AdminTools and the console `tempban`.
+
 ### Changed
+- A ban with a term given by staff is at most 1000 days; a longer, zero or unreadable one is refused with a message that says so. The whole text has to be a duration without spaces: `1mo` used to ban for one minute and `1.5d` for five days. The warn ladder keeps its own limit of ten years, and bans already given are not changed.
 - Opening `/maps` no longer holds up the server when it has many maps and stored map records, most of all when many of the maps have no record yet. The list is not sent a second time when its votes have not changed.
 
 ## [5.19.0] - 2026-12-24

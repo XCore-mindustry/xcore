@@ -31,6 +31,7 @@ appeals-ip-only-ban = This ban has only an IP: lift the whole ban instead.
 appeals-ip-other-bans = This IP is also held by { $bans }: releasing it from this ban alone would not let the appellant in. Release or lift those bans first.
 appeals-duration = New remaining duration (10m, 1h, 1d)
 appeals-duration-invalid = Enter a positive duration that ends before the current expiry, counted from now.
+appeals-ban-duration-long = A ban with a duration can last { $days } days at most.
 appeals-history-title = Recent sanctions and earlier appeals
 appeals-log-unbanned = Ban B-{ $ban } lifted — case #{ $number } — { $actor }
 appeals-outcome-unbanned = Appeal #{ $number } accepted: the ban was lifted.
