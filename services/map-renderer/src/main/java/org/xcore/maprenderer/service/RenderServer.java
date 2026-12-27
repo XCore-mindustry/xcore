@@ -273,7 +273,10 @@ public final class RenderServer implements AutoCloseable {
         RequestCommands(long deadline) { this.deadline = deadline; }
 
         Object command(Object... args) throws IOException {
+            IOException last = null;
             while (true) {
+                // Again after the pause: the caller may have given up meanwhile.
+                if (last != null && (!running.get() || System.currentTimeMillis() >= deadline)) throw last;
                 Resp used = commands;
                 try {
                     return used.command(args);
@@ -281,6 +284,7 @@ public final class RenderServer implements AutoCloseable {
                     // Redis answers LOADING while it reads its data after a restart; any other refusal is final.
                     boolean refused = failed instanceof Resp.Error && !failed.getMessage().startsWith("LOADING");
                     if (refused || !running.get() || System.currentTimeMillis() >= deadline) throw failed;
+                    last = failed;
                     // The read loop may be blocked on its own, healthy connection.
                     // connect() sets commands before reader, so while commands is still ours, this is its old reader.
                     Resp current = reader;

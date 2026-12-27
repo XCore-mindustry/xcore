@@ -5,6 +5,7 @@ import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Predicate;
 
 /** A TCP proxy to a local Redis that drops the connection a chosen command arrives on, instead of forwarding it. */
@@ -13,6 +14,7 @@ final class CuttingProxy implements AutoCloseable {
     private final int target;
     private volatile Predicate<String> cut = text -> false;
     private volatile boolean once, refusing;
+    private final AtomicInteger cuts = new AtomicInteger();
 
     CuttingProxy(int target) throws IOException {
         this.target = target;
@@ -35,6 +37,9 @@ final class CuttingProxy implements AutoCloseable {
     }
 
     boolean refusing() { return refusing; }
+
+    /** Connections dropped because of their command. */
+    int cuts() { return cuts.get(); }
 
     void restore() {
         cut = text -> false;
@@ -60,9 +65,14 @@ final class CuttingProxy implements AutoCloseable {
 
     private void pump(Socket from, Socket to, boolean commands) {
         byte[] buffer = new byte[64 * 1024];
+        String tail = "";
         try (from; to) {
             for (int read; (read = from.getInputStream().read(buffer)) > 0; ) {
-                if (commands && cut.test(new String(buffer, 0, read, StandardCharsets.ISO_8859_1))) {
+                // With the end of the last read: a command may be split between two.
+                String text = commands ? tail + new String(buffer, 0, read, StandardCharsets.ISO_8859_1) : "";
+                tail = text.substring(Math.max(0, text.length() - 31));
+                if (commands && cut.test(text)) {
+                    cuts.incrementAndGet();
                     if (once) restore();
                     else refusing = true;
                     return;

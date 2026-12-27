@@ -202,6 +202,7 @@ class RenderServerTest {
 
         var payload = new JsonReader().parse(response(request(map, sha)).get("payload_json"));
 
+        assertEquals(1, proxy.cuts(), "the connection was dropped");
         assertEquals("ok", payload.getString("status"));
         assertNotNull(client.command("GET", payload.get("image").getString("key")));
         assertEquals(1L, client.command("XLEN", REPLY));
