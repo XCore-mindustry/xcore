@@ -27,6 +27,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -183,7 +184,28 @@ class MaintainControllerTest {
         assertThat(captor.getValue().server()).isEqualTo("alpha");
     }
 
+    @Test
+    @DisplayName("transport-reload does not wait for Redis on the game thread")
+    void transportReloadRunsInTheBackground() {
+        var network = mock(NetworkService.class);
+        var async = mock(Async.class);
+        var controller = createController(network, new TomlXcoreConfig(), mock(Fi.class), async);
+
+        controller.transportReload(mock(XCoreSender.class));
+        controller.redisReload(mock(XCoreSender.class));
+
+        verify(network, never()).reloadBackend();
+        var reload = ArgumentCaptor.forClass(Runnable.class);
+        verify(async, times(2)).run(reload.capture());
+        reload.getValue().run();
+        verify(network).reloadBackend();
+    }
+
     private static MaintainController createController(NetworkService network, TomlXcoreConfig serverLocalConfig, Fi configFile) {
+        return createController(network, serverLocalConfig, configFile, mock(Async.class));
+    }
+
+    private static MaintainController createController(NetworkService network, TomlXcoreConfig serverLocalConfig, Fi configFile, Async async) {
         return new MaintainController(
                 network,
                 mock(PlayerDataRepository.class),
@@ -193,7 +215,7 @@ class MaintainControllerTest {
                 mock(TopMenuCacheService.class),
                 serverLocalConfig,
                 new ServerLocalConfigTomlStore(configFile),
-                mock(Async.class),
+                async,
                 mock(GameLifecycleHandler.class),
                 mock(ObserverService.class)
         );

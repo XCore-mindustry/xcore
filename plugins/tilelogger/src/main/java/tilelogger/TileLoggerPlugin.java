@@ -18,6 +18,15 @@ public class TileLoggerPlugin extends Plugin {
 
     @Override
     public synchronized void init() {
+        // XCore's threads load classes through its loader and then through the one all plugins share.
+        // Loading XCore's classes from here takes the two the other way round, and then both threads
+        // could wait for each other for ever. With XCore's loader held first, the order is the same.
+        synchronized (XcorePlugin.class.getClassLoader()) {
+            start();
+        }
+    }
+
+    private void start() {
         if (registration != null)
             return;
         Log.info("[TileLogger] Initializing...");

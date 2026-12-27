@@ -18,7 +18,7 @@ import java.util.concurrent.CompletionStage;
 
 /**
  * The public Google endpoint takes one target per request, so a multi-target request fans out
- * into parallel calls. With {@code sl=auto} each answer is {@code [["translation","en"]]} and
+ * into parallel calls, each reported to {@link Request#onTranslated()} when it is in. With {@code sl=auto} each answer is {@code [["translation","en"]]} and
  * carries the detected source language; with an explicit source it is {@code ["translation"]}.
  */
 public final class GoogleTranslationProvider implements TranslationProvider {
@@ -52,13 +52,21 @@ public final class GoogleTranslationProvider implements TranslationProvider {
     @Override
     public CompletionStage<TranslationOutcome> translate(Request request) {
         List<CompletableFuture<TranslationOutcome>> parts = request.targetLanguages().stream()
-                .map(target -> translationExecutor.supply(() -> translateOne(request, target)))
+                .map(target -> translationExecutor.supply(() -> translateAndReport(request, target)))
                 .toList();
 
         return CompletableFuture.allOf(parts.toArray(CompletableFuture[]::new))
                 .thenApply(ignored -> parts.stream()
                         .map(CompletableFuture::join)
                         .reduce(new TranslationOutcome(null, Map.of(), Map.of()), TranslationOutcome::merge));
+    }
+
+    private TranslationOutcome translateAndReport(Request request, String targetLanguage) {
+        TranslationOutcome outcome = translateOne(request, targetLanguage);
+        if (outcome.allSucceeded()) {
+            request.onTranslated().accept(outcome);
+        }
+        return outcome;
     }
 
     private TranslationOutcome translateOne(Request request, String targetLanguage) {

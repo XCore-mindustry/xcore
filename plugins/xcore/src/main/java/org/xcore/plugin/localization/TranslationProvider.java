@@ -2,6 +2,7 @@ package org.xcore.plugin.localization;
 
 import java.util.List;
 import java.util.concurrent.CompletionStage;
+import java.util.function.Consumer;
 
 public interface TranslationProvider {
 
@@ -30,10 +31,24 @@ public interface TranslationProvider {
         return true;
     }
 
-    record Request(String text, String sourceLanguage, List<String> targetLanguages) {
+    /**
+     * @param onTranslated called, on any thread, with a target that is translated while others of
+     *                     the same request are still on their way. Only a provider that makes a call
+     *                     per target anyway uses it; the outcome of {@link #translate} always holds
+     *                     every target, reported here or not.
+     */
+    record Request(String text, String sourceLanguage, List<String> targetLanguages,
+                   Consumer<TranslationOutcome> onTranslated) {
+
+        private static final Consumer<TranslationOutcome> IGNORE = ignored -> {
+        };
 
         public Request {
             targetLanguages = List.copyOf(targetLanguages);
+        }
+
+        public Request(String text, String sourceLanguage, List<String> targetLanguages) {
+            this(text, sourceLanguage, targetLanguages, IGNORE);
         }
 
         public static Request single(String text, String sourceLanguage, String targetLanguage) {
