@@ -186,6 +186,29 @@ class MapStatsServiceTest {
         verifyNoInteractions(repository);
     }
 
+    @Test
+    @Timeout(20)
+    @DisplayName("a game that ends while storage is full is counted once there is room")
+    void aFullStorageOnlyDelaysTheWrite() throws Exception {
+        var storage = RealStorageExecutor.create();
+        var mongoAnswers = new CountDownLatch(1);
+        while (storage.availableSlots() > 0) storage.execute(() -> await(mongoAnswers, 15_000));
+        var repository = new StoredMap(() -> { });
+        var service = new MapStatsService(repository.mock, new Async(storage, Runnable::run));
+        try {
+            service.registerCompletedGame("Arena", "arena.msav", "Author", "pvp", 300_000, true);
+            TimeUnit.MILLISECONDS.sleep(100);
+            assertThat(repository.plays()).isZero();
+
+            mongoAnswers.countDown();
+            service.drain();
+
+            assertThat(repository.plays()).isEqualTo(1);
+        } finally {
+            storage.shutdown();
+        }
+    }
+
     private static void await(CountDownLatch latch, long millis) {
         try {
             latch.await(millis, TimeUnit.MILLISECONDS);
