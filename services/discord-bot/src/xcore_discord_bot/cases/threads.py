@@ -409,6 +409,12 @@ class CaseThreads:
             await thread.fetch_member(int(case.subject.discord_id))
         except discord.NotFound:
             return True
+        except Exception as error:  # noqa: BLE001 -- unknown: the next pass removes them again
+            logger.warning(
+                "Cannot tell whether thread %s is without its subject: %s",
+                thread.id,
+                type(error).__name__,
+            )
         return False
 
     async def validate_private_threads(self, service, case: Case) -> Case:

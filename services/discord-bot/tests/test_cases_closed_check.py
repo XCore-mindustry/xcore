@@ -337,6 +337,32 @@ async def test_a_subject_added_back_during_the_close_is_removed_by_the_next_pass
     assert bot.calls == []
 
 
+async def test_a_close_is_finished_when_the_check_for_the_subject_fails(monkeypatch):
+    service, _, bot, case = await closed_complaint()
+    Requests(bot)
+    thread = private(bot, case)
+    look = thread.fetch_member
+
+    async def unavailable(id):
+        raise http_error(discord.DiscordServerError, 503)
+
+    monkeypatch.setattr(thread, "fetch_member", unavailable)
+    await opened_by_a_moderator(service, bot, case)
+    events = len((await service.get(case.number)).events)
+    await reconcile_cases(service)
+    assert thread.archived and thread.locked
+    assert len((await service.get(case.number)).events) == events
+
+    # Nobody knows whether the subject is out, so the next pass removes them again.
+    monkeypatch.setattr(thread, "fetch_member", look)
+    bot.calls.clear()
+    await reconcile_cases(service)
+    assert bot.calls != []
+    bot.calls.clear()
+    await reconcile_cases(service)
+    assert bot.calls == []
+
+
 async def test_a_restart_looks_for_the_subject_again():
     service, _, bot, case = await closed_complaint()
     Requests(bot)
@@ -396,6 +422,8 @@ async def test_other_archives_of_the_channel_do_not_make_one_case_expensive():
         http_error(discord.Forbidden, 403),
         http_error(discord.HTTPException, 400),
         TypeError("a forum has no private archives"),
+        # The list of a huge archive, while the rest of Discord works.
+        http_error(discord.DiscordServerError, 504),
     ],
 )
 async def test_without_a_usable_list_each_thread_is_asked_for(error):
@@ -419,6 +447,7 @@ async def test_a_discord_outage_changes_nothing_and_the_next_pass_repairs(
     await many(service, db, case, 3)
     requests = Requests(bot)
     victim = await service.get(5001)
+    requests.fetch_errors = dict.fromkeys(bot.channels, error)
     delete(bot, private(bot, victim))
     requests.listing_error = error
     before = [(await service.get(n)).revision for n in (case.number, 5000, 5001)]
@@ -428,8 +457,9 @@ async def test_a_discord_outage_changes_nothing_and_the_next_pass_repairs(
         (await service.get(n)).revision for n in (case.number, 5000, 5001)
     ]
     assert "Cannot check the threads of closed cases" in caplog.text
-    assert requests.fetched == []
+    assert len(requests.fetched) == 1  # Is it only the list, or all of Discord?
     requests.listing_error = None
+    requests.fetch_errors = {}
     await reconcile_cases(service)
     assert (await service.get(5001)).user_threads != victim.user_threads
 

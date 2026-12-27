@@ -23,7 +23,7 @@ from .model import AccessDenied, Case, CaseKind
 
 logger = logging.getLogger(__name__)
 LIST_PAGE = 100
-# Discord does not answer at all: asking for each thread would fail as well.
+# Discord does not answer. If that is not about one list alone, the check ends.
 OUTAGE = (discord.DiscordServerError, ClientError, OSError)
 
 
@@ -101,6 +101,17 @@ async def _list_archived(parent, wanted: set[int]) -> list[Any]:
     return found
 
 
+async def _answers(service, thread_id: int) -> bool:
+    """Whether Discord answers a request for one thread, whatever the answer."""
+    try:
+        await service.bot.fetch_channel(thread_id)
+    except OUTAGE:
+        return False
+    except discord.DiscordException:
+        pass
+    return True
+
+
 async def _threads(service, wanted: set[int]) -> AsyncIterator[tuple[int, Any]]:
     """Each wanted thread as Discord has it now; ``None`` for one that cannot be read."""
     missing = set()
@@ -120,9 +131,13 @@ async def _threads(service, wanted: set[int]) -> AsyncIterator[tuple[int, Any]]:
             try:
                 parent = await service.threads.channel(parent_id)
                 found = await _list_archived(parent, missing)
-            except OUTAGE:
-                raise
-            except Exception as error:  # noqa: BLE001 -- no right to list, or not a text channel
+            except (
+                Exception
+            ) as error:  # No right to list, not a text channel, no answer
+                if isinstance(error, OUTAGE) and not await _answers(
+                    service, next(iter(missing))
+                ):
+                    raise
                 logger.warning(
                     "Cannot list the archived threads of channel %s (%s); asking for each",
                     parent_id,
