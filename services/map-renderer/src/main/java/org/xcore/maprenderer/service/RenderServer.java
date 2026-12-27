@@ -42,6 +42,11 @@ public final class RenderServer implements AutoCloseable {
     /** Bumped when drawing changes, so cached renders of the old drawing are not served. */
     static final String RENDERER_REVISION = "2";
     private static final long RESPONSE_STREAM_MAXLEN = 20_000;
+    /**
+     * How long a request keeps trying to reach Redis after its render was started. With the 15 s
+     * a silent connection takes to fail, that ends before the bot stops waiting (60 s).
+     */
+    private static final long RETRY_FOR_MS = 40_000, RETRY_EVERY_MS = 200;
     private static final Pattern HASH = Pattern.compile("\"contentHash\"\\s*:\\s*\"([a-f0-9]{64})\"");
 
     /** Settings, from {@code MAP_RENDERER_*} environment variables. */
@@ -83,7 +88,7 @@ public final class RenderServer implements AutoCloseable {
         var content = RenderContent.load(config.data().resolve("content.json"));
         var renderer = new MapRenderer(content, config.data().resolve("sprites.pack"), 16 * 1024 * 1024, 1_000_000);
         version = RENDERER_REVISION + "-" + dataHash(config.data()).substring(0, 12);
-        handler = new RenderHandler(renderer, new RenderCache(config.cache(), config.cacheBytes()), new RedisBlobs(),
+        handler = new RenderHandler(renderer, new RenderCache(config.cache(), config.cacheBytes()),
                 version, metrics, Clock.systemUTC());
         workers = new ThreadPoolExecutor(config.concurrency(), config.concurrency(), 1, TimeUnit.MINUTES,
                 new ArrayBlockingQueue<>(Math.max(1, config.queue())), runnable -> {
@@ -141,8 +146,9 @@ public final class RenderServer implements AutoCloseable {
 
     private void connect() throws IOException {
         closeConnections();
-        reader = Resp.connect(config.redisUrl(), 15_000);
+        // Commands first: a request that still holds the old one must not close the new reader.
         commands = Resp.connect(config.redisUrl(), 15_000);
+        reader = Resp.connect(config.redisUrl(), 15_000);
         commands.command("PING");
         try {
             commands.command("XGROUP", "CREATE", STREAM, config.group(), "$", "MKSTREAM");
@@ -181,9 +187,11 @@ public final class RenderServer implements AutoCloseable {
         String replyTo = fields.get("reply_to"), correlation = fields.get("correlation_id");
         if (replyTo == null || correlation == null) return;
         long expiresAt = parseLong(fields.get("expires_at"));
-        if (expiresAt > 0 && expiresAt < System.currentTimeMillis()) return;
+        if (expired(expiresAt)) return;
+        // Answers from the read loop itself never wait: it is the one that reconnects.
+        var once = new RequestCommands(0);
         if (!RPC_TYPE.equals(fields.get("rpc_type"))) {
-            respondError(fields, "REJECTED", "The map renderer answers " + RPC_TYPE + " only");
+            respondError(once, fields, "REJECTED", "The map renderer answers " + RPC_TYPE + " only");
             return;
         }
         MapsRenderRequestV1 request;
@@ -192,43 +200,48 @@ public final class RenderServer implements AutoCloseable {
         } catch (RuntimeException invalid) {
             var hash = HASH.matcher(fields.getOrDefault("payload_json", ""));
             if (hash.find()) {
-                respond(fields, new MapsRenderResponseV1(hash.group(1), MapsRenderResponseV1Status.FAILED, null, null,
+                respond(once, fields, new MapsRenderResponseV1(hash.group(1), MapsRenderResponseV1Status.FAILED, null, null,
                         null, "Invalid request: " + invalid.getMessage()));
             } else {
-                respondError(fields, "REJECTED", "Invalid maps.render.request: " + invalid.getMessage());
+                respondError(once, fields, "REJECTED", "Invalid maps.render.request: " + invalid.getMessage());
             }
             return;
         }
         try {
             workers.execute(() -> {
+                // It may have waited behind a render that was waiting for Redis.
+                if (expired(expiresAt)) return;
+                long until = System.currentTimeMillis() + RETRY_FOR_MS;
+                var redis = new RequestCommands(expiresAt > 0 ? Math.min(expiresAt, until) : until);
                 metrics.inFlight.incrementAndGet();
                 try {
-                    respond(fields, handler.handle(request));
+                    respond(redis, fields, handler.handle(request, redis));
                 } finally {
                     metrics.inFlight.decrementAndGet();
                 }
             });
         } catch (RejectedExecutionException full) {
             metrics.answered(MapsRenderResponseV1Status.BUSY);
-            respond(fields, new MapsRenderResponseV1(request.contentHash(), MapsRenderResponseV1Status.BUSY, null, null,
+            respond(once, fields, new MapsRenderResponseV1(request.contentHash(), MapsRenderResponseV1Status.BUSY, null, null,
                     null, "The renderer is busy; try again in a minute"));
         }
     }
 
-    private void respond(Map<String, String> request, MapsRenderResponseV1 response) {
+    private void respond(RequestCommands redis, Map<String, String> request, MapsRenderResponseV1 response) {
         var payload = new LinkedHashMap<String, Object>();
         payload.put("messageType", MapsRenderResponseV1.MESSAGE_TYPE);
         payload.put("messageVersion", MapsRenderResponseV1.MESSAGE_VERSION);
         payload.putAll(response.toPayload());
-        send(request, "ok", "", "", Json.write(payload));
+        send(redis, request, "ok", "", "", Json.write(payload));
     }
 
-    private void respondError(Map<String, String> request, String code, String message) {
-        send(request, "error", code, message, "{}");
+    private void respondError(RequestCommands redis, Map<String, String> request, String code, String message) {
+        send(redis, request, "error", code, message, "{}");
     }
 
     /** The bus's RPC response envelope, as the game servers write it. */
-    private void send(Map<String, String> request, String status, String code, String message, String payloadJson) {
+    private void send(RequestCommands redis, Map<String, String> request, String status, String code, String message,
+                      String payloadJson) {
         Object[] args = {"XADD", request.get("reply_to"), "MAXLEN", "~", RESPONSE_STREAM_MAXLEN, "*",
                 "schema_version", "1",
                 "rpc_type", request.getOrDefault("rpc_type", RPC_TYPE),
@@ -240,23 +253,49 @@ public final class RenderServer implements AutoCloseable {
                 "responded_at", System.currentTimeMillis(),
                 "payload_json", payloadJson};
         try {
-            commands.command(args);
+            redis.command(args);
         } catch (IOException | RuntimeException error) {
             log("Could not answer " + request.get("correlation_id") + ": " + error.getMessage());
         }
     }
 
-    /** Blobs through the command connection. */
-    private final class RedisBlobs implements RenderHandler.Blobs {
+    /**
+     * The commands of one request. When the connection drops they wait for {@link #run} to
+     * reconnect and are sent again, until {@code deadline} or shutdown: a render that finished
+     * meanwhile would otherwise be lost, and the caller would wait out its timeout. All of them
+     * (GET, SET of a blob named by its hash, XADD of an answer the caller reads once) are safe
+     * to repeat.
+     */
+    private final class RequestCommands implements RenderHandler.Blobs {
+        private final long deadline;
+
+        RequestCommands(long deadline) { this.deadline = deadline; }
+
+        Object command(Object... args) throws IOException {
+            while (true) {
+                Resp used = commands;
+                try {
+                    return used.command(args);
+                } catch (IOException failed) {
+                    // Redis answers LOADING while it reads its data after a restart; any other refusal is final.
+                    boolean refused = failed instanceof Resp.Error && !failed.getMessage().startsWith("LOADING");
+                    if (refused || !running.get() || System.currentTimeMillis() >= deadline) throw failed;
+                    // The read loop may be blocked on its own, healthy connection.
+                    if (used == commands && !(failed instanceof Resp.Error)) reader.close();
+                }
+                sleep(RETRY_EVERY_MS);
+            }
+        }
+
         @Override
         public byte[] get(String key) throws IOException {
-            Object value = commands.command("GET", key);
+            Object value = command("GET", key);
             return value instanceof byte[] bytes ? bytes : null;
         }
 
         @Override
         public void set(String key, byte[] value, long ttlSeconds) throws IOException {
-            commands.command("SET", key, value, "EX", ttlSeconds);
+            command("SET", key, value, "EX", ttlSeconds);
         }
     }
 
@@ -287,6 +326,10 @@ public final class RenderServer implements AutoCloseable {
     private void closeConnections() {
         if (reader != null) reader.close();
         if (commands != null) commands.close();
+    }
+
+    private static boolean expired(long expiresAt) {
+        return expiresAt > 0 && expiresAt < System.currentTimeMillis();
     }
 
     private static long parseLong(String value) {

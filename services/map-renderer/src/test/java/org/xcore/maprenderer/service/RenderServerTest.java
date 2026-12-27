@@ -15,6 +15,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -26,6 +27,7 @@ import java.util.zip.ZipFile;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
@@ -34,6 +36,7 @@ class RenderServerTest {
     private static final String REPLY = "xcore:rpc:resp:discord";
     @TempDir Path directory;
     private Process redis;
+    private CuttingProxy proxy;
     private RenderServer server;
     private Thread loop;
     private Resp client;
@@ -56,7 +59,8 @@ class RenderServerTest {
         }
         assertNotNull(client, "redis-server did not start");
         httpPort = freePort();
-        var config = new RenderServer.Config(url, Path.of(System.getProperty("renderData")), directory.resolve("cache"),
+        proxy = new CuttingProxy(port);
+        var config = new RenderServer.Config("redis://127.0.0.1:" + proxy.port(), Path.of(System.getProperty("renderData")), directory.resolve("cache"),
                 64L << 20, "127.0.0.1:" + httpPort, 1, 1, "xcore:cg:map-renderer", "test");
         server = new RenderServer(config);
         server.startHttp();
@@ -69,6 +73,7 @@ class RenderServerTest {
     void stop() throws Exception {
         if (server != null) server.close();
         if (loop != null) loop.join(10_000);
+        if (proxy != null) proxy.close();
         if (client != null) client.close();
         if (redis != null) {
             redis.destroy();
@@ -96,6 +101,10 @@ class RenderServerTest {
     }
 
     private String request(byte[] map, String contentHash, String sha) throws IOException {
+        return request(map, contentHash, sha, 60_000);
+    }
+
+    private String request(byte[] map, String contentHash, String sha, long expiresInMillis) throws IOException {
         String correlation = UUID.randomUUID().toString();
         String payload = "{\"messageType\":\"maps.render.request\",\"messageVersion\":1,\"contentHash\":\"" + contentHash
                 + "\",\"file\":{\"key\":\"xcore:blob:" + sha + "\",\"sha256\":\"" + sha + "\",\"sizeBytes\":" + map.length
@@ -103,7 +112,7 @@ class RenderServerTest {
                 + "},\"maxSide\":1024}";
         client.command("XADD", RenderServer.STREAM, "*", "schema_version", "1", "rpc_type", "maps.render.request",
                 "correlation_id", correlation, "reply_to", REPLY, "requested_by", "discord-bot",
-                "server", "map-renderer", "expires_at", System.currentTimeMillis() + 60_000, "payload_json", payload);
+                "server", "map-renderer", "expires_at", System.currentTimeMillis() + expiresInMillis, "payload_json", payload);
         return correlation;
     }
 
@@ -147,6 +156,84 @@ class RenderServerTest {
         var again = new JsonReader().parse(response(request(map, sha)).get("payload_json"));
         assertEquals(image.getString("sha256"), again.get("image").getString("sha256"));
         assertTrue(server.metrics().prometheus().contains("xcore_map_renderer_cache_hits_total 1"));
+    }
+
+    @Test
+    void aDropBeforeTheMapIsReadDoesNotLoseTheAnswer() throws Exception {
+        assertAnsweredDespiteADropAt("GET\r\n");
+    }
+
+    @Test
+    void aDropBeforeThePictureIsPublishedDoesNotLoseTheAnswer() throws Exception {
+        assertAnsweredDespiteADropAt("SET\r\n$75\r\nxcore:blob:");
+    }
+
+    @Test
+    void aDropBeforeTheAnswerIsSentDoesNotLoseTheAnswer() throws Exception {
+        assertAnsweredDespiteADropAt("XADD\r\n");
+    }
+
+    private void assertAnsweredDespiteADropAt(String command) throws Exception {
+        byte[] map = bundled("groundZero");
+        String sha = RenderHandler.sha256(map);
+        client.command("SET", "xcore:blob:" + sha, map, "EX", 60);
+        proxy.cutOnce(command);
+
+        var payload = new JsonReader().parse(response(request(map, sha)).get("payload_json"));
+
+        assertEquals("ok", payload.getString("status"));
+        assertNotNull(client.command("GET", payload.get("image").getString("key")));
+        assertEquals(1L, client.command("XLEN", REPLY));
+    }
+
+    @Test
+    void aRequestStopsWaitingForRedisWhenItsCallerDoes() throws Exception {
+        byte[] map = bundled("groundZero");
+        String sha = RenderHandler.sha256(map);
+        client.command("SET", "xcore:blob:" + sha, map, "EX", 60);
+        proxy.cutAndRefuse("XADD\r\n");
+        request(map, sha, sha, 4_000);
+        awaitRefusing();
+
+        assertEquals(1, server.metrics().inFlight.get(), "the answer waits for Redis");
+        long deadline = System.currentTimeMillis() + 10_000;
+        while (server.metrics().inFlight.get() > 0 && System.currentTimeMillis() < deadline) Thread.sleep(50);
+        assertEquals(0, server.metrics().inFlight.get(), "the worker is free again");
+
+        proxy.restore();
+        assertEquals("ok", response(request(map, sha)).get("status"));
+        assertEquals(1L, client.command("XLEN", REPLY));
+    }
+
+    @Test
+    void shutdownDoesNotWaitForRedis() throws Exception {
+        byte[] map = bundled("groundZero");
+        String sha = RenderHandler.sha256(map);
+        client.command("SET", "xcore:blob:" + sha, map, "EX", 60);
+        proxy.cutAndRefuse("XADD\r\n");
+        request(map, sha);
+        awaitRefusing();
+
+        long started = System.nanoTime();
+        server.close();
+
+        assertTrue(Duration.ofNanos(System.nanoTime() - started).toSeconds() < 5);
+        assertEquals(0, server.metrics().inFlight.get());
+    }
+
+    private void awaitRefusing() throws InterruptedException {
+        for (int i = 0; i < 600 && !proxy.refusing(); i++) Thread.sleep(50);
+        assertTrue(proxy.refusing(), "the answer was never sent");
+    }
+
+    @Test
+    void aLateReplyIsNotTakenForTheNextCommands() throws Exception {
+        try (var silent = new ServerSocket(0); var late = Resp.connect("redis://127.0.0.1:" + silent.getLocalPort(), 100);
+             var peer = silent.accept()) {
+            assertThrows(IOException.class, () -> late.command("GET", "first"));
+            peer.getOutputStream().write("$5\r\nfirst\r\n".getBytes(StandardCharsets.US_ASCII));
+            assertThrows(IOException.class, () -> late.command("GET", "second"));
+        }
     }
 
     @Test

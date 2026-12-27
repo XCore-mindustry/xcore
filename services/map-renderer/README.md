@@ -24,6 +24,11 @@ beyond that the answer is `busy`. Requests past their `expires_at` are dropped. 
 `ok`, `busy`, `too_large`, `invalid_map`, `download_failed` (blob gone or not matching) or
 `failed`; a request of another type is rejected in the envelope (`REJECTED`).
 
+When the Redis connection drops during a render, the request waits for the service to reconnect
+and then reads, publishes and answers again: until its `expires_at`, for at most 40 s, and not
+during shutdown. Without that the caller would wait out its whole timeout for an answer that was
+already drawn.
+
 It talks to Redis with its own small RESP2 client (`Resp`): seven commands, no client library,
 no event loop.
 
