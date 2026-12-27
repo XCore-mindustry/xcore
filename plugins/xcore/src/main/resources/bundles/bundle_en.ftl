@@ -80,7 +80,7 @@ commands-help-page-description = Page number to display.
 commands-login-password-description = Your admin password.
 # ban
 commands-ban-id-description = Player ID to ban.
-commands-ban-period-description = Ban duration (e.g. 1d, 2h, 30m).
+commands-ban-period-description = Ban duration (e.g. 1d, 2h, 30m, perm).
 commands-ban-reason-description = Reason for the ban.
 # unban
 commands-unban-id-description = Player ID to unban.
@@ -1079,6 +1079,7 @@ error-map-not-event = [scarlet]⚠ Map is not part of the current event.
 error-map-not-found = [scarlet]⚠ Map not found! [accent]Use [cyan]/maps[] to see a list of all available maps.
 error-event-not-found = [scarlet]⚠ Event not found! [accent]Use [cyan]/events[] to see the list of available events.
 error-wrong-period-format = [scarlet]⚠ Wrong period format. Example: 1h 30m, 30 ({ hours })
+error-wrong-ban-period = [scarlet]⚠ Wrong ban duration. Up to { $days } days, e.g. 1d, 12h, 30m, or perm for a permanent ban.
 error-admin-password-too-short = [scarlet]⚠ Admin password must be at least 8 characters long.
 error-wrong-admin-password = [scarlet]⚠ Incorrect admin password.
 error-internal = [scarlet]Internal error.
@@ -1095,7 +1096,7 @@ error-private-message-not-found = [scarlet]⚠ Message not found.
 error-private-message-block-self = [scarlet]⚠ You cannot block yourself.
 error-private-message-block-limit = [scarlet]⚠ Block list limit reached ({ $limit }).
 ban-menu-duration-title = [orange]{ -xcore } - Ban duration
-ban-menu-duration-message = Enter ban duration for { $nickname }. Example: 1d, 12h, 30m
+ban-menu-duration-message = Enter ban duration for { $nickname }. Example: 1d, 12h, 30m, perm
 ban-menu-reason-title = [orange]{ -xcore } - Ban reason
 ban-menu-reason-message = Enter ban reason for { $nickname }. Leave empty for default reason.
 ban-menu-confirm-title = [orange]{ -xcore } - Confirm ban

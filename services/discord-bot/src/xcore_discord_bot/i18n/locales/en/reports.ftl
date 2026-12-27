@@ -53,11 +53,14 @@ reports-outcome-closed = Your report #{ $number } has been reviewed and closed w
 # Ban, Mute, History and Refresh.
 reports-form-pid = Player ID
 reports-form-length = Duration (30m, 12h, 7d)
+reports-form-ban-length = Duration (12h, 7d, or perm)
 reports-case-reference = case #{ $number }
 reports-confirm-ban = Ban { $player } for { $duration }?
+reports-confirm-ban-permanent = Ban { $player } permanently?
 reports-confirm-mute = Mute { $player } for { $duration }?
 reports-confirm-warn = Warn { $player }?
 reports-error-other-player = This ID belongs to another player, not the one this report is about.
+reports-error-ban-duration = Enter a ban duration of up to { $days } days, such as 12h or 7d, or perm for a permanent ban.
 reports-error-open-report = This player already has an open report #{ $number }. Decide or close it first.
 reports-history-title = Latest records for { $player }:
 reports-history-empty = There are no records for this player.

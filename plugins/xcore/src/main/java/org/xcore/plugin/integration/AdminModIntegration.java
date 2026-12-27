@@ -20,6 +20,7 @@ import org.xcore.plugin.integration.rollback.PlayerRollbackRegistry;
 import org.xcore.plugin.service.AdminAuthService;
 import org.xcore.plugin.service.DiscordLinkService;
 import org.xcore.plugin.service.ServerRegistryService;
+import org.xcore.plugin.service.moderation.BanTerm;
 import org.xcore.plugin.service.moderation.ModerationActor;
 import org.xcore.plugin.service.moderation.ModerationService;
 import org.xcore.plugin.ui.menu.DiscordMenu;
@@ -34,7 +35,6 @@ import org.xcore.plugin.permission.PermissionService;
 import mindustry.gen.Player;
 
 import java.util.ArrayList;
-import java.util.concurrent.TimeUnit;
 
 import static com.ospx.flubundle.Bundle.args;
 import static mindustry.Vars.netServer;
@@ -127,16 +127,16 @@ public class AdminModIntegration {
                 }
 
                 hierarchy.whenAllowed(session, targetData.uuid, PermissionNodes.MODERATION_BAN, () -> {
-                    var duration = moderationService.parsePeriod(req.duration, TimeUnit.DAYS);
+                    var term = moderationService.parseBanTerm(req.duration);
 
-                    if (duration == null) {
-                        session.locale().send("error-wrong-period-format", args());
+                    if (term == null) {
+                        session.locale().send(BanTerm.ERROR_KEY, BanTerm.errorArgs());
                         Call.clientPacketReliable(player.con, "give_ban_data", content);
                         return;
                     }
 
                     var actor = ModerationActor.of(new Actor.PlayerActor(player.uuid(), session));
-                    async.onMain(moderationService.ban(() -> targetData, actor, req.reason, duration, true), (result, error) -> {
+                    async.onMain(moderationService.ban(() -> targetData, actor, req.reason, term.duration(), true), (result, error) -> {
                         if (error != null || !result.isSuccess() || result.getData().isEmpty()) {
                             if (error != null) PLog.err("Ban of " + targetData.uuid + " failed", error);
                             session.locale().send("error-processing-request", args());

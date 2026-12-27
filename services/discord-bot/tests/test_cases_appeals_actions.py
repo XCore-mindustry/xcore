@@ -287,6 +287,16 @@ async def test_invalid_shorten_duration_never_updates(duration):
     assert (await service.get(case.number)).status == CaseStatus.OPEN
 
 
+async def test_a_permanent_ban_is_not_shortened_past_the_limit():
+    service, db, bot, _, _ = await appeal_core(bans=[ban_row(expire_date=None)])
+    case = await opened(service, bot)
+    with pytest.raises(ActionFailed, match="1000 days"):
+        await act(service, case, "shorten", values={"duration": "1001d"})
+    assert db["bans"].docs[0]["expire_date"] is None
+    case = await act(service, case, "shorten", values={"duration": "1000d"})
+    assert db["bans"].docs[0]["expire_date"] == NOW + timedelta(days=1000)
+
+
 @pytest.mark.parametrize("verb", ["unban", "shorten"])
 async def test_followup_failure_after_audit_recovery_does_not_replay_helper(
     verb, monkeypatch

@@ -20,6 +20,7 @@ import org.xcore.plugin.permission.PermissionNodes;
 import org.xcore.plugin.permission.TargetHierarchy;
 import org.xcore.plugin.service.FindService;
 import org.xcore.plugin.service.SecurityService;
+import org.xcore.plugin.service.moderation.BanTerm;
 import org.xcore.plugin.service.moderation.ModerationActor;
 import org.xcore.plugin.service.moderation.ModerationService;
 import org.xcore.plugin.session.Session;
@@ -47,7 +48,7 @@ public class ModerationController implements CloudClientController {
     @Command("ban <target> <period> [reason]")
     public void ban(XCoreSender sender,
                     @Argument("target") String target,
-                    @Argument("period") @DefaultUnit(TimeUnit.DAYS) Duration period,
+                    @Argument("period") BanTerm period,
                     @Argument("reason") @Greedy String reason) {
 
         Session session = resolveActiveSession(sender);
@@ -56,7 +57,7 @@ public class ModerationController implements CloudClientController {
 
         var actor = ModerationActor.of(sender.actor());
         commands.guarded(session, target, PermissionNodes.MODERATION_BAN, data -> commands.reply(local,
-                moderationService.ban(() -> data, actor, reason, period, true),
+                moderationService.ban(() -> data, actor, reason, period.duration(), true),
                 ban -> local.send("commands-ban-success", args("nickname", ban.name))));
     }
 

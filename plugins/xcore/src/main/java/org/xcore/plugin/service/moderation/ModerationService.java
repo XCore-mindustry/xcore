@@ -28,7 +28,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 
 import static mindustry.Vars.netServer;
@@ -62,7 +61,7 @@ public class ModerationService {
     private final Async async;
     private final SecurityService securityService;
 
-    /** Bans the player {@code target} finds, by UUID and last IP. */
+    /** Bans the player {@code target} finds, by UUID and last IP; permanently if {@code duration} is null. */
     public CompletableFuture<ModerationResult<BanData>> ban(Callable<PlayerData> target, ModerationActor actor,
                                                             String reason, Duration duration, boolean kickOnline) {
         return storage(target).thenComposeAsync(player -> {
@@ -76,7 +75,10 @@ public class ModerationService {
         }, async::main);
     }
 
-    /** Bans a UUID, an IP or both, which need not belong to a known player; kicks whoever matches. */
+    /**
+     * Bans a UUID, an IP or both, which need not belong to a known player; kicks whoever matches.
+     * Permanently if {@code duration} is null.
+     */
     public CompletableFuture<ModerationResult<BanData>> banUuidOrIp(String uuid, String ip, String name, ModerationActor actor,
                                                                     String reason, Duration duration) {
         if (hasNoIdentifier(uuid, ip)) {
@@ -300,12 +302,9 @@ public class ModerationService {
         });
     }
 
-    public Duration parsePeriod(String periodStr, TimeUnit unit) {
-        Instant parsed = time.parsePeriod(periodStr, unit);
-        if (parsed == null) {
-            return null;
-        }
-        return Duration.ofMillis(parsed.toEpochMilli());
+    /** The ban term staff typed, or null if it is not one: see {@link BanTerm#parse}. */
+    public BanTerm parseBanTerm(String text) {
+        return BanTerm.parse(text, time);
     }
 
     /** Runs {@code target}, then {@code action} on the player it found, both on the storage executor. */

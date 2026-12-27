@@ -80,7 +80,7 @@ commands-help-page-description = Numéro de la page à afficher.
 commands-login-password-description = Votre mot de passe administrateur.
 # ban
 commands-ban-id-description = ID du joueur à bannir.
-commands-ban-period-description = Durée du bannissement (ex. 1d, 2h, 30m).
+commands-ban-period-description = Durée du bannissement (ex. 1d, 2h, 30m, perm).
 commands-ban-reason-description = Raison du bannissement.
 # unban
 commands-unban-id-description = ID du joueur à débannir.
@@ -1036,6 +1036,7 @@ error-map-not-event = [scarlet]⚠ Cette carte ne fait pas partie de l'événeme
 error-map-not-found = [scarlet]⚠ Carte introuvable ! [accent]Utilisez [cyan]/maps[] pour voir toutes les cartes disponibles.
 error-event-not-found = [scarlet]⚠ Événement introuvable ! [accent]Utilisez [cyan]/events[] pour voir les événements disponibles.
 error-wrong-period-format = [scarlet]⚠ Format de durée incorrect. Exemple : 1h 30m, 30 ({ hours })
+error-wrong-ban-period = [scarlet]⚠ Durée du bannissement incorrecte. { $days } jours au plus, ex. 1d, 12h, 30m, ou perm pour un bannissement permanent.
 error-admin-password-too-short = [scarlet]⚠ Le mot de passe administrateur doit comporter au moins 8 caractères.
 error-wrong-admin-password = [scarlet]⚠ Mot de passe admin incorrect.
 error-internal = [scarlet]Erreur interne.
@@ -1052,7 +1053,7 @@ error-private-message-not-found = [scarlet]⚠ Message introuvable.
 error-private-message-block-self = [scarlet]⚠ Vous ne pouvez pas vous bloquer vous-même.
 error-private-message-block-limit = [scarlet]⚠ Limite de la liste de blocage atteinte ({ $limit }).
 ban-menu-duration-title = [orange]{ -xcore } - Durée du bannissement
-ban-menu-duration-message = Saisissez la durée du bannissement de { $nickname }. Exemple : 1d, 12h, 30m
+ban-menu-duration-message = Saisissez la durée du bannissement de { $nickname }. Exemple : 1d, 12h, 30m, perm
 ban-menu-reason-title = [orange]{ -xcore } - Raison du bannissement
 ban-menu-reason-message = Saisissez la raison du bannissement de { $nickname }. Laissez vide pour la raison par défaut.
 ban-menu-confirm-title = [orange]{ -xcore } - Confirmer le bannissement

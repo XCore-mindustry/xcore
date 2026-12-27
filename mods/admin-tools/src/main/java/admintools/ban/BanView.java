@@ -27,7 +27,7 @@ final class BanView {
             card.add(Kit.text(ctx.t("admintools.ban.history"), inner)).row();
             for (var past : history) {
                 var line = new StringBuilder("[#" + Accent.RED.color() + "]" + ctx.t("admintools.ban.past." + past.action()) + "[]");
-                String span = span(past.duration(), ctx.t("admintools.ban.permanent"));
+                String span = span(past, ctx.t("admintools.ban.permanent"));
                 if (!span.isEmpty()) line.append(" ").append(span);
                 if (past.at() > 0) line.append("  [lightgray]").append(date.format(new Date(past.at()))).append("[]");
                 if (!past.admin().isEmpty()) line.append("  [lightgray]").append(TextWidth.escape(Strings.stripColors(past.admin()))).append("[]");
@@ -40,13 +40,19 @@ final class BanView {
         });
     }
 
-    /** A term as the ban form writes one: 30m, 12h, 7d; ten years or more is permanent. */
-    static String span(Long millis, String permanent) {
+    /** A term as the ban form writes one: 30m, 12h, 7d; a ban without one, or of ten years or more, is permanent. */
+    static String span(BanModel.Past past, String permanent) {
+        Long millis = past.duration();
+        if (millis == null && past.action().equals("BAN")) return permanent;
         if (millis == null || millis <= 0) return "";
         long minutes = millis / 60_000;
         if (minutes >= 3650L * 1440) return permanent;
         if (minutes >= 1440) return minutes / 1440 + "d";
         return minutes >= 60 ? minutes / 60 + "h" : minutes + "m";
+    }
+
+    private static Kit.Action ban(RenderContext ctx, String label, String id) {
+        return new Kit.Action("[#" + Accent.RED.color() + "]" + Iconc.hammer + " " + ctx.t(label) + "[]", id);
     }
 
     static VNode render(BanModel model, Screen screen, RenderContext ctx) {
@@ -99,9 +105,12 @@ final class BanView {
             window.slot(BanController.FEEDBACK, slot -> {
                 if (model.message() != null) slot.add(Kit.feedback(width, ctx.t(model.message()), false));
             }).row();
-            window.add(Kit.bar(width, List.of(
-                    new Kit.Action(ctx.t("admintools.cancel"), "ban.cancel"),
-                    new Kit.Action("[#" + Accent.RED.color() + "]" + Iconc.hammer + " " + ctx.t("admintools.action.ban") + "[]", "ban.submit"))));
+            window.add(Kit.bar(width, model.confirming()
+                    // Back stands where Ban was: a double click on Ban must not confirm.
+                    ? List.of(ban(ctx, "admintools.action.ban_permanent", "ban.confirm"),
+                            new Kit.Action(ctx.t("admintools.back"), "ban.back"))
+                    : List.of(new Kit.Action(ctx.t("admintools.cancel"), "ban.cancel"),
+                            ban(ctx, "admintools.action.ban", "ban.submit"))));
         });
     }
 }

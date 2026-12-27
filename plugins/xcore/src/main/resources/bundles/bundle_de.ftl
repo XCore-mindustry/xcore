@@ -80,7 +80,7 @@ commands-help-page-description = Anzuzeigende Seitenzahl.
 commands-login-password-description = Dein Admin-Passwort.
 # ban
 commands-ban-id-description = ID des zu sperrenden Spielers.
-commands-ban-period-description = Dauer der Sperre (z. B. 1d, 2h, 30m).
+commands-ban-period-description = Dauer der Sperre (z. B. 1d, 2h, 30m, perm).
 commands-ban-reason-description = Grund für die Sperre.
 # unban
 commands-unban-id-description = ID des zu entsperrenden Spielers.
@@ -1033,6 +1033,7 @@ error-map-not-event = [scarlet]⚠ Die Karte gehört nicht zum aktuellen Event.
 error-map-not-found = [scarlet]⚠ Karte nicht gefunden! [accent]Mit [cyan]/maps[] siehst du alle verfügbaren Karten.
 error-event-not-found = [scarlet]⚠ Event nicht gefunden! [accent]Mit [cyan]/events[] siehst du alle verfügbaren Events.
 error-wrong-period-format = [scarlet]⚠ Falsches Zeitformat. Beispiel: 1h 30m, 30 ({ hours })
+error-wrong-ban-period = [scarlet]⚠ Falsche Sperrdauer. Höchstens { $days } Tage, z. B. 1d, 12h, 30m, oder perm für eine dauerhafte Sperre.
 error-admin-password-too-short = [scarlet]⚠ Das Admin-Passwort muss mindestens 8 Zeichen lang sein.
 error-wrong-admin-password = [scarlet]⚠ Falsches Admin-Passwort.
 error-internal = [scarlet]Interner Fehler.
@@ -1049,7 +1050,7 @@ error-private-message-not-found = [scarlet]⚠ Nachricht nicht gefunden.
 error-private-message-block-self = [scarlet]⚠ Du kannst dich nicht selbst blockieren.
 error-private-message-block-limit = [scarlet]⚠ Grenze der Blockliste erreicht ({ $limit }).
 ban-menu-duration-title = [orange]{ -xcore } - Dauer der Sperre
-ban-menu-duration-message = Gib die Dauer der Sperre für { $nickname } ein. Beispiel: 1d, 12h, 30m
+ban-menu-duration-message = Gib die Dauer der Sperre für { $nickname } ein. Beispiel: 1d, 12h, 30m, perm
 ban-menu-reason-title = [orange]{ -xcore } - Grund der Sperre
 ban-menu-reason-message = Gib den Grund der Sperre für { $nickname } ein. Leer lassen für den Standardgrund.
 ban-menu-confirm-title = [orange]{ -xcore } - Sperre bestätigen
