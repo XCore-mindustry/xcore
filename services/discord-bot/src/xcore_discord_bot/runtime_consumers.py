@@ -94,9 +94,16 @@ async def _player_pid_for_uuid(store: MongoStore, uuid: str | None) -> int:
     return player.pid
 
 
+# The game chat holds a copy of each `/g` line under this name instead of its server's. The line
+# itself comes with the global chat.
+GLOBAL_CHAT = "global"
+
+
 async def _server_channel(
     bot: XCoreDiscordBot, server: str, *, context: str
 ) -> Messageable | None:
+    if server == GLOBAL_CHAT:
+        return None
     channel_id = await bot.container.servers.find_channel(server)
     if channel_id is None:
         logger.debug("No channel registered for server=%s (%s)", server, context)

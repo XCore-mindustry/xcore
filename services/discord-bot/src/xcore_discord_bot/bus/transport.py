@@ -210,10 +210,12 @@ class RedisTransport:
         consumer: str,
         handle: Callable[..., Awaitable[None]],
     ) -> None:
-        """Handle the entries this consumer was given and has not acknowledged, however recent."""
+        """Handle the entries this consumer was given and has not tried, however recent. One that
+        failed is left to the reclaim, which waits before each of its few attempts."""
+        redis = self._require_redis()
         last = "0"
         while True:
-            data = await self._require_redis().xreadgroup(
+            data = await redis.xreadgroup(
                 groupname=group,
                 consumername=consumer,
                 streams={stream: last},
@@ -222,8 +224,15 @@ class RedisTransport:
             entries = cast(Any, data)[0][1] if data else []
             if not entries:
                 return
-            for message_id, fields in entries:
-                if fields:  # Else it was trimmed from the stream: the reclaim drops it.
+            failures = await redis.mget(
+                self._failure_counter_key(
+                    stream=stream, group=group, message_id=entry[0]
+                )
+                for entry in entries
+            )
+            for (message_id, fields), failed in zip(entries, failures, strict=True):
+                # Without fields it was trimmed from the stream: the reclaim drops it.
+                if fields and not failed:
                     await handle(stream=stream, message_id=message_id, fields=fields)
             last = entries[-1][0]
 

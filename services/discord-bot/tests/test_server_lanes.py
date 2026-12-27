@@ -310,6 +310,41 @@ async def test_after_a_restart_owed_lines_wait_until_their_server_reports() -> N
     assert channels["late"].sent == ["1", "2"]
 
 
+async def test_the_copy_of_a_global_line_does_not_hold_up_its_server() -> None:
+    bot, channels = await _bot("mini-pvp")
+    copy = ChatMessageV1(authorName="Player", message="all", server="global")
+    await emit(bot.bus, CHAT, copy, server="mini-pvp")
+    await _say(bot, "mini-pvp", "1")
+
+    async def is_out() -> bool:
+        return channels["mini-pvp"].sent == ["1"]
+
+    async with asyncio.timeout(3):
+        await run_until(consume_game_chat(bot), is_out)
+
+
+async def test_a_failed_line_waits_for_its_next_attempt_also_after_a_restart() -> None:
+    bot, channels = await _bot("mini-pvp")
+    channel = channels["mini-pvp"]
+    channel.error = RuntimeError("503")
+    await _say(bot, "mini-pvp", "failed")
+
+    async def failed_once() -> bool:
+        return channel.attempts == 1
+
+    await run_until(consume_game_chat(bot), failed_once)
+    channel.error = None
+    for line in ("1", "2"):
+        await _say(bot, "mini-pvp", line)
+
+        async def is_out(line: str = line) -> bool:
+            return line in channel.sent
+
+        await run_until(consume_game_chat(bot), is_out)
+    assert channel.sent == ["1", "2"]
+    assert await _pending(bot) == 1
+
+
 async def test_the_last_lines_of_a_server_that_stopped_still_go_out() -> None:
     bot, channels = await _bot("stopped")
     bot.container.servers._timeout = -1
