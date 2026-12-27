@@ -33,7 +33,7 @@ import java.util.concurrent.TimeUnit;
  *
  * <p>Order of work for each target: prefilter, detected-language skip, in-memory cache,
  * author budget, in-flight sharing, Redis cache, then the provider pipeline with every
- * remaining target in one request.
+ * remaining target in one request. A target is done as soon as its own answer is in.
  */
 @Singleton
 public class ChatTranslationService {
@@ -46,6 +46,7 @@ public class ChatTranslationService {
     private final TranslationMemoryCache memoryCache;
     private final TranslationPrefilter prefilter;
     private final TranslationAdmission admission;
+    private final AuthorLanguages authorLanguages;
     private final TranslationMetricsService metrics;
     private final Map<String, CompletableFuture<ChatTranslation>> inFlight = new ConcurrentHashMap<>();
 
@@ -56,6 +57,7 @@ public class ChatTranslationService {
                                   TranslationMemoryCache memoryCache,
                                   TranslationPrefilter prefilter,
                                   TranslationAdmission admission,
+                                  AuthorLanguages authorLanguages,
                                   TranslationMetricsService metrics) {
         this.config = config;
         this.pipeline = pipeline;
@@ -63,12 +65,22 @@ public class ChatTranslationService {
         this.memoryCache = memoryCache;
         this.prefilter = prefilter;
         this.admission = admission;
+        this.authorLanguages = authorLanguages;
         this.metrics = metrics;
     }
 
     /** Whether recipients reading {@code languageCode} can get translations at all. */
     public boolean supports(String languageCode) {
         return config.translation.enabled && languageCode != null && pipeline.supports(languageCode);
+    }
+
+    /**
+     * Whether {@code text} is probably in {@code language} already, judged by the author's earlier
+     * lines. A guess: {@link #translate} still finds out.
+     */
+    public boolean isLikelyIn(String authorKey, String text, String language) {
+        String prepared = prefilter.prepare(text);
+        return prepared != null && authorLanguages.isLikelyIn(authorKey, prepared, language);
     }
 
     public Map<String, CompletableFuture<ChatTranslation>> translate(String authorKey,
@@ -106,7 +118,9 @@ public class ChatTranslationService {
                 if (cached != null) {
                     metrics.incrementGlobal("cache_hits_total");
                     metrics.incrementGlobal("memory_cache_hits_total");
-                    results.put(target, CompletableFuture.completedFuture(toChatTranslation(prepared, cached)));
+                    ChatTranslation result = toChatTranslation(prepared, cached);
+                    authorLanguages.record(authorKey, prepared, detected, target, result instanceof ChatTranslation.Translated);
+                    results.put(target, CompletableFuture.completedFuture(result));
                 } else {
                     pending.add(target);
                 }
@@ -142,7 +156,7 @@ public class ChatTranslationService {
         }
 
         if (!owned.isEmpty()) {
-            resolve(prepared, signature, owned);
+            resolve(authorKey, prepared, signature, owned);
         }
         return results;
     }
@@ -152,7 +166,10 @@ public class ChatTranslationService {
         return inFlight.size();
     }
 
-    private void resolve(String text, String signature, Map<String, CompletableFuture<ChatTranslation>> owned) {
+    private void resolve(String authorKey,
+                         String text,
+                         String signature,
+                         Map<String, CompletableFuture<ChatTranslation>> owned) {
         List<String> targets = List.copyOf(owned.keySet());
         CompletionStage<Void> work;
         try {
@@ -167,7 +184,7 @@ public class ChatTranslationService {
                 misses.forEach(ignored -> metrics.incrementGlobal("cache_misses_total"));
                 return misses.isEmpty()
                         ? CompletableFuture.<Void>completedFuture(null)
-                        : callPipeline(text, signature, misses, owned);
+                        : callPipeline(authorKey, text, signature, misses, owned);
             });
         } catch (RuntimeException exception) {
             work = CompletableFuture.failedFuture(exception);
@@ -207,7 +224,8 @@ public class ChatTranslationService {
                 });
     }
 
-    private CompletionStage<Void> callPipeline(String text,
+    private CompletionStage<Void> callPipeline(String authorKey,
+                                               String text,
                                                String signature,
                                                List<String> targets,
                                                Map<String, CompletableFuture<ChatTranslation>> owned) {
@@ -219,7 +237,8 @@ public class ChatTranslationService {
 
         CompletionStage<TranslationOutcome> stage;
         try {
-            stage = pipeline.translate(new TranslationProvider.Request(text, SOURCE_LANGUAGE, targets));
+            stage = pipeline.translate(new TranslationProvider.Request(text, SOURCE_LANGUAGE, targets,
+                    part -> complete(authorKey, text, signature, part, owned)));
         } catch (RuntimeException exception) {
             stage = CompletableFuture.failedFuture(exception);
         }
@@ -232,12 +251,9 @@ public class ChatTranslationService {
                         memoryCache.putDetectedLanguage(text, primaryLanguage(outcome.detectedSourceLanguage()));
                     }
 
+                    complete(authorKey, text, signature, outcome, owned);
                     for (String target : targets) {
-                        String translated = outcome.translations().get(target);
-                        if (translated != null) {
-                            memoryCache.putTranslation(signature, target, text, translated);
-                            redisCache.putAsync(SOURCE_LANGUAGE, target, text, signature, translated, "pipeline");
-                            owned.get(target).complete(toChatTranslation(text, translated));
+                        if (outcome.translations().containsKey(target)) {
                             continue;
                         }
 
@@ -248,6 +264,27 @@ public class ChatTranslationService {
                         owned.get(target).complete(ChatTranslation.untranslated(Reason.FAILED));
                     }
                 });
+    }
+
+    /** Hands out the translations in {@code outcome} that were not handed out before. */
+    private void complete(String authorKey,
+                          String text,
+                          String signature,
+                          TranslationOutcome outcome,
+                          Map<String, CompletableFuture<ChatTranslation>> owned) {
+        outcome.translations().forEach((target, translated) -> {
+            CompletableFuture<ChatTranslation> future = owned.get(target);
+            if (future == null || future.isDone()) {
+                return;
+            }
+
+            memoryCache.putTranslation(signature, target, text, translated);
+            redisCache.putAsync(SOURCE_LANGUAGE, target, text, signature, translated, "pipeline");
+            ChatTranslation result = toChatTranslation(text, translated);
+            authorLanguages.record(authorKey, text, outcome.detectedSourceLanguage(), target,
+                    result instanceof ChatTranslation.Translated);
+            future.complete(result);
+        });
     }
 
     private static ChatTranslation toChatTranslation(String original, String translated) {
