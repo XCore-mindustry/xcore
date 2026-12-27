@@ -9,6 +9,20 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 - A ban with a term given by staff is at most 1000 days; a longer, zero or unreadable one is refused with a message that says so. The whole text has to be a duration without spaces: `1mo` used to ban for one minute and `1.5d` for five days. The warn ladder keeps its own limit of ten years, and bans already given are not changed.
+- Players who use `/tr` see most longer lines that are already in their own language at once, instead of after the translation provider has answered for every language on the server. XCore does this for an author whose earlier lines in the same script were all in that language. When that is wrong, the original comes at once and the translation follows as `» Name: …`, as it does for a late translation. `trstats` counts both.
+- With Google, a translated line no longer waits for the slowest of the other languages. The number of requests is the same.
+
+### Fixed
+- An expired ban no longer hides or removes a ban that still holds. When an expired ban is cleaned up at a join, only expired bans of that account or address are deleted.
+- After a map change a player gets a unit as soon as the new map is loaded, instead of a second later. On Hexed the wait was the whole countdown of the next round and a second more.
+- `/warns` and `/audit` without a target work again. They always answered with an internal error, and so did TileLogger's console command `tl file` without a mode.
+- The server no longer stops at a game over, or once an hour, while it waits for MongoDB: a finished game's map statistics and the map popularity decay are written off the game thread. With MongoDB unreachable each of these froze the game for 30 seconds or more.
+- A map vote, a skip or another server's game that is saved while a finished game is being recorded is no longer overwritten in the map's popularity, interest and play counts.
+- `/friends` opens with more than about 50 friends. Friends, requests and players to add are shown 20 on a page.
+- A Redis host that does not answer no longer holds up the start of a server for minutes, or freezes a running one for up to 10 seconds at a time. The server waits for Redis for at most 10 seconds at the start and then keeps trying to connect in the background.
+- Chat, moderation, map and other listeners that could not start because Redis was down start by themselves when it is back, without `transport-reload`. `transport-reload` and `redis-reload` no longer stop the game while they connect, and what the game sends meanwhile still goes out over the old connection.
+- After `transport-reload` or `redis-reload`, the reclaim loops of the old connection stop. They went on and logged about 20 warnings a second until the server restarted.
+- The server no longer hangs now and then while starting with TileLogger installed.
 
 ## [5.19.0] - 2026-12-24
 

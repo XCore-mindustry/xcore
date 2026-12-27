@@ -58,7 +58,25 @@ public class BanCheck implements IngressCheck {
 
         BanData ban = banDataRepository.find(uuid, ip);
 
-        if (ban != null && !ban.expired()) {
+        boolean expired = ban != null && ban.expired();
+        if (expired) {
+            // A ban that holds may stand beside the expired one, or be new.
+            ban = banDataRepository.findActive(uuid, ip);
+            if (ban == null) {
+                // The registry write belongs on the game thread. It is posted before the row goes:
+                // without the row nothing would tell a later join that the entry has expired.
+                async.main(() -> {
+                    netServer.admins.unbanPlayerID(uuid);
+                    netServer.admins.unbanPlayerIP(ip);
+                });
+                // The clean-up stays here so it happens even if the player disconnects before the
+                // game thread next drains. While another ban holds, the expired row stays: it is
+                // what lifts the entry once the player can join again.
+                banDataRepository.deleteExpired(uuid, ip);
+            }
+        }
+
+        if (ban != null) {
             banDataRepository.assignBanIdIfMissing(ban);
             recordRefused(uuid, packet, ip);
 
@@ -70,23 +88,14 @@ public class BanCheck implements IngressCheck {
             return new AccessResult.Denied(reason, false, 0);
         }
 
-        if (ban != null) {
-            // Expired bans are lifted asynchronously: the registry write belongs on the game
-            // thread. The row delete stays here so it happens even if the player disconnects
-            // before the game thread next drains. The registry still holds the old entries
-            // until then, so it is not read on this path; the flag gate below still is.
-            async.main(() -> {
-                netServer.admins.unbanPlayerID(uuid);
-                netServer.admins.unbanPlayerIP(ip);
-            });
-            banDataRepository.delete(ban.uuid, ip);
-        } else if (netServer.admins.isIPBanned(ip) ||
+        // The registry still holds the entries of a ban that has just expired until the game thread
+        // drains, so they do not count then; a subnet ban and the flag gate below still do.
+        if (netServer.admins.isSubnetBanned(ip) ||
                 // Read off the game thread on purpose. Waiting for a tick here would stall every
                 // connection, and a stall denies it, as this check fails closed. The only concurrent
                 // writer is the expired-ban unban above, so the worst case is missing an unban that
                 // lands a frame later.
-                netServer.admins.isSubnetBanned(ip) ||
-                netServer.admins.isIDBanned(uuid)) {
+                !expired && (netServer.admins.isIPBanned(ip) || netServer.admins.isIDBanned(uuid))) {
 
             recordRefused(uuid, packet, ip);
             Integer pid = banDataRepository.findPlayerPid(uuid);
