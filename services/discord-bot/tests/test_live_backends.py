@@ -192,6 +192,24 @@ async def test_after_a_silent_loss_a_reconnect_leaves_no_dead_connection() -> No
             writer.close()
 
 
+@pytest.mark.skipif(not os.getenv("XCORE_TEST_REDIS_URL"), reason="No test Redis")
+async def test_a_reconnect_fails_no_command_of_the_others() -> None:
+    transport = RedisTransport(
+        make_settings(redis_url=os.environ["XCORE_TEST_REDIS_URL"])
+    )
+    try:
+        await transport.connect()
+        for _ in range(50):
+            await asyncio.gather(*(transport.redis.ping() for _ in range(5)))
+            await asyncio.gather(
+                transport.reconnect(),
+                *(transport.redis.ping() for _ in range(5)),
+                transport.reconnect(),
+            )
+    finally:
+        await transport.close()
+
+
 @pytest.mark.skipif(not os.getenv("XCORE_TEST_MONGO_URL"), reason="No test MongoDB")
 async def test_case_thread_index_moves_to_one_open_case_per_thread() -> None:
     """A map post holds one case per revision; the old index allowed one case at all."""

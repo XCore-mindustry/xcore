@@ -110,7 +110,10 @@ class RedisTransport:
         if self._redis is None:
             await self.connect()
             return
-        await self._redis.connection_pool.disconnect(inuse_connections=False)
+        pool = self._redis.connection_pool
+        # Under the pool's lock: else a command could take a connection that is being closed.
+        async with pool._lock:
+            await pool.disconnect(inuse_connections=False)
         await cast(Any, self._redis).ping()
 
     async def consume(
