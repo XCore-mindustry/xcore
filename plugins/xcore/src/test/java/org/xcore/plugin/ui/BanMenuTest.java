@@ -33,6 +33,7 @@ import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -107,7 +108,7 @@ class BanMenuTest {
 
         menuService.onTextInput(session, "bad");
 
-        verify(session.localization).send(eq("error-wrong-period-format"), anyMap());
+        verify(session.localization).send(eq("error-wrong-ban-period"), anyMap());
         assertThat(session.activePrompt()).isNotNull();
         assertThat(session.textHandler).isNull();
         verify(gateway, times(2)).textInput(eq(session.player), eq(0), eq("ban-menu-duration-title"), eq("ban-menu-duration-message"), eq(64), eq("1d"), eq(false));
@@ -153,6 +154,25 @@ class BanMenuTest {
         assertThat(session.activePrompt()).isNotNull();
         assertThat(session.textHandler).isNull();
         verify(gateway).textInput(eq(session.player), eq(0), eq("ban-menu-duration-title"), eq("ban-menu-duration-message"), eq(64), eq("2d"), eq(false));
+    }
+
+    @Test
+    @DisplayName("perm is confirmed as a permanent ban and applied without a duration")
+    void permanentBan() {
+        BanData ban = new BanData();
+        ban.name = "Target";
+        when(moderationService.ban(any(), any(), eq("griefing"), isNull(), eq(true)))
+                .thenReturn(CompletableFuture.completedFuture(ModerationResult.success(ban)));
+
+        banMenu.open(session.player, target);
+        menuService.onTextInput(session, "perm");
+        menuService.onTextInput(session, "griefing");
+        verify(session.localization).t("audit-menu-duration-permanent");
+
+        menuService.onMenuOption(session, 0);
+
+        verify(moderationService).ban(any(), any(), eq("griefing"), isNull(), eq(true));
+        verify(session.localization).send(eq("commands-ban-success"), anyMap());
     }
 
     @Test

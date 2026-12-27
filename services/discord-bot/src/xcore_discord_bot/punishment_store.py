@@ -68,7 +68,8 @@ class PunishmentStore:
                                 "$convert": {
                                     "input": "$expire_date",
                                     "to": "long",
-                                    "onError": None,
+                                    # None means permanent: keep what is stored.
+                                    "onError": "$expire_date",
                                     "onNull": None,
                                 }
                             },
@@ -100,7 +101,8 @@ class PunishmentStore:
                             "name": row.get("name"),
                             "admin_name": row.get("admin_name"),
                             "reason": row.get("reason"),
-                            "expire_date": None,
+                            # None would list a ban with a term as permanent.
+                            "expire_date": row.get("expire_date"),
                         }
                     )
                 )
@@ -125,7 +127,7 @@ class PunishmentStore:
         admin_name: str,
         admin_discord_id: str | None,
         reason: str,
-        expire_date: datetime,
+        expire_date: datetime | None,
         case_number: int | None = None,
         ban_id: int | None = None,
     ) -> None:

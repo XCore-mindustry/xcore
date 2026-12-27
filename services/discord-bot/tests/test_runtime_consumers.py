@@ -245,6 +245,21 @@ async def test_consume_bans_uses_now_when_expire_date_invalid(
 
 
 @pytest.mark.asyncio
+async def test_consume_bans_logs_a_permanent_ban_without_an_expiry(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    logged = AsyncMock()
+    monkeypatch.setattr("xcore_discord_bot.runtime_consumers.post_ban_log", logged)
+    bot = await _log_bot(discord_bans_channel_id=777)
+    permanent = ExpirationInfoV1(expiresAt=None, permanent=True)
+    await emit(bot.bus, BANS, dataclasses.replace(BAN, expiration=permanent))
+
+    await consumed(bot.bus, consume_bans(bot), BANS)
+
+    assert logged.await_args.kwargs["expire"] is None
+
+
+@pytest.mark.asyncio
 async def test_consume_bans_returns_early_when_ban_logs_disabled(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

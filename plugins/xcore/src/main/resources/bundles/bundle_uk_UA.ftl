@@ -82,7 +82,7 @@ commands-help-page-description = Номер сторінки для відобр
 commands-login-password-description = Ваш пароль адміністратора.
 # ban
 commands-ban-id-description = ID гравця для блокування.
-commands-ban-period-description = Тривалість блокування (наприклад: 1d, 2h, 30m).
+commands-ban-period-description = Тривалість блокування (наприклад: 1d, 2h, 30m, perm).
 commands-ban-reason-description = Причина блокування.
 # unban
 commands-unban-id-description = ID гравця для розблокування.
@@ -1113,6 +1113,7 @@ error-map-not-event = [scarlet]⚠ Мапа не входить у тепері�
 error-map-not-found = [scarlet]⚠ Мапу не знайдено! [accent]Використовуйте [cyan]/maps[], щоб побачити список доступних мап.
 error-event-not-found = [scarlet]⚠ Подію не знайдено! [accent]Використовуйте [cyan]/events[], щоб побачити список доступних подій.
 error-wrong-period-format = [scarlet]⚠ Неправильний формат періоду. Приклад: 1h 30m, 30 ({ hours })
+error-wrong-ban-period = [scarlet]⚠ Неправильний термін блокування. Не більше { $days } днів, наприклад 1d, 12h, 30m, або perm — назавжди.
 error-admin-password-too-short = [scarlet]⚠ Пароль адміністратора має бути не коротшим за 8 символів.
 error-wrong-admin-password = [scarlet]⚠ Невірний пароль адміністратора.
 error-internal = [scarlet]Внутрішня помилка сервера.
@@ -1129,7 +1130,7 @@ error-private-message-not-found = [scarlet]⚠ Повідомлення не з�
 error-private-message-block-self = [scarlet]⚠ Не можна заблокувати самого себе.
 error-private-message-block-limit = [scarlet]⚠ Досягнуто ліміту списку блокувань ({ $limit }).
 ban-menu-duration-title = [orange]{ -xcore } — Тривалість блокування
-ban-menu-duration-message = Введіть тривалість блокування для { $nickname }. Наприклад: 1d, 12h, 30m
+ban-menu-duration-message = Введіть тривалість блокування для { $nickname }. Наприклад: 1d, 12h, 30m, perm
 ban-menu-reason-title = [orange]{ -xcore } — Причина блокування
 ban-menu-reason-message = Введіть причину блокування для { $nickname }. Залиште порожнім для причини за замовчуванням.
 ban-menu-confirm-title = [orange]{ -xcore } — Підтвердження блокування
