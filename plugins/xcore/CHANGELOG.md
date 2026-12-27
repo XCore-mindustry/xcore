@@ -12,6 +12,7 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 - An expired ban no longer hides or removes a ban that still holds. When an expired ban is cleaned up at a join, only expired bans of that account or address are deleted.
+- After a map change a player gets a unit as soon as the new map is loaded, instead of a second later. On Hexed the wait was the whole countdown of the next round and a second more.
 - `/warns` and `/audit` without a target work again. They always answered with an internal error, and so did TileLogger's console command `tl file` without a mode.
 - `/friends` opens with more than about 50 friends. Friends, requests and players to add are shown 20 on a page.
 - The server no longer hangs now and then while starting with TileLogger installed.
