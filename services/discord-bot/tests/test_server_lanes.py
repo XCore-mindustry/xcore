@@ -5,13 +5,16 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Callable
+from types import SimpleNamespace
 from typing import Any
 
+import discord
 import pytest
 from backends import consumed, emit, real_bot, run_until, unplug
 from fakeredis.aioredis import FakeRedis
 from redis.exceptions import ConnectionError as RedisConnectionError
 
+from xcore_discord_bot import runtime_consumers
 from xcore_discord_bot.bot import XCoreDiscordBot
 from xcore_discord_bot.bus import lanes as lanes_module
 from xcore_discord_bot.bus import transport as transport_module
@@ -205,6 +208,41 @@ async def test_a_broken_channel_goes_to_the_dead_letters_and_the_others_go_on(
     [(_, letter)] = await bot.bus.redis.xrange(DLQ)
     assert letter["attempts"] == str(transport_module.MAX_ATTEMPTS_EVT)
     assert letter["failure_stage"] == "handler"
+
+
+async def test_during_a_discord_outage_lines_wait_in_order_and_use_up_no_attempt(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(runtime_consumers, "DISCORD_RETRY_SEC", 0.01)
+    bot, channels = await _bot("mini-pvp")
+    channel = channels["mini-pvp"]
+    outage = SimpleNamespace(status=503, reason="Service Unavailable")
+    channel.error = discord.DiscordServerError(outage, "")  # type: ignore[arg-type]
+    await _say(bot, "mini-pvp", "1", "2")
+
+    async def many_tries() -> bool:
+        if channel.attempts > 2 * transport_module.MAX_ATTEMPTS_EVT:
+            channel.error = None
+        return channel.sent == ["1", "2"]
+
+    await run_until(consume_game_chat(bot), many_tries)
+    assert await bot.bus.redis.xlen(DLQ) == 0
+    assert len(set(channel.nonces)) == 2
+
+
+async def test_a_long_discord_outage_counts_as_a_failed_attempt(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(runtime_consumers, "DISCORD_OUTAGE_SEC", 0)
+    bot, channels = await _bot("mini-pvp")
+    channels["mini-pvp"].error = ConnectionResetError()
+    await _say(bot, "mini-pvp", "1")
+
+    async def counted() -> bool:
+        return bool(await bot.bus.redis.keys("xcore:retries:*"))
+
+    await run_until(consume_game_chat(bot), counted)
+    assert channels["mini-pvp"].attempts == 1
 
 
 async def test_a_failed_line_is_retried_before_newer_ones(retry_at_once: None) -> None:

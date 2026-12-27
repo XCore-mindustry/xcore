@@ -3,11 +3,14 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import logging
+import time
 from collections.abc import Awaitable, Callable
 from datetime import datetime
 from functools import partial
 from typing import TYPE_CHECKING
 
+import discord
+from aiohttp import ClientError
 from discord.abc import Messageable
 from redis.exceptions import RedisError
 from xcore_protocol.generated import ModerationAuditAppendedV1EntryType
@@ -111,6 +114,11 @@ async def _server_channel(
     return await bot.resolve_channel(channel_id, context=context)
 
 
+# How long a line waits in its lane for Discord to work again before it counts as failed.
+DISCORD_OUTAGE_SEC = 600
+DISCORD_RETRY_SEC = 15.0
+
+
 async def _post(bot: XCoreDiscordBot, channel: Messageable, line: str) -> None:
     """Send one bridge line. Discord posts a nonce once within a few minutes, so a line
     delivered again after the bot died mid-send does not show up twice."""
@@ -118,7 +126,18 @@ async def _post(bot: XCoreDiscordBot, channel: Messageable, line: str) -> None:
     assert delivery is not None  # Every line comes from a stream callback.
     # Discord takes up to 25 characters.
     nonce = hashlib.sha256(delivery[1].encode()).hexdigest()[:24]
-    await channel.send(line, nonce=nonce)
+    give_up = time.monotonic() + DISCORD_OUTAGE_SEC
+    while True:
+        try:
+            await channel.send(line, nonce=nonce)
+            return
+        except (discord.DiscordServerError, ClientError, OSError) as error:
+            # Every server's lane fails at the same time, so counted as attempts these would
+            # use them up within minutes.
+            if time.monotonic() >= give_up:
+                raise
+            logger.warning("Discord does not take a line: %s", type(error).__name__)
+            await asyncio.sleep(DISCORD_RETRY_SEC)
 
 
 async def _run_bridge(
