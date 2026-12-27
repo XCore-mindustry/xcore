@@ -19,6 +19,7 @@ from cases_dummy_flow import DUMMY_FLOW
 from cases_fakes import NOW, core, member
 from cases_reports_fakes import STAFF, TARGET_UUID, move, panel, reports_core
 
+from xcore_discord_bot.cases.closed import _Assignees
 from xcore_discord_bot.cases.model import CaseKind, CaseStatus, Origin, Party
 from xcore_discord_bot.cases.reconcile import reconcile_cases
 
@@ -462,6 +463,63 @@ async def test_a_discord_outage_changes_nothing_and_the_next_pass_repairs(
     requests.fetch_errors = {}
     await reconcile_cases(service)
     assert (await service.get(5001)).user_threads != victim.user_threads
+
+
+@pytest.mark.parametrize("everything", [True, False])
+async def test_a_thread_that_cannot_be_asked_for_now_is_not_taken_for_a_deleted_one(
+    monkeypatch, everything
+):
+    """The list has the threads no more, and the request for one thread, or for each, fails."""
+    service, db, bot, case = await closed_report()
+    await many(service, db, case, 3)
+    requests = Requests(bot)
+    requests.listing_error = http_error(discord.Forbidden, 403)
+    silent, deleted = await service.get(5000), await service.get(5001)
+    error = http_error(discord.DiscordServerError, 503)
+    requests.fetch_errors = (
+        dict.fromkeys(bot.channels, error)
+        if everything
+        else {private(bot, silent).id: error}
+    )
+    delete(bot, private(bot, deleted))
+    looked_at = []
+    finish = service.finish_close
+
+    async def finish_close(number, *args, **kwargs):
+        looked_at.append(number)
+        return await finish(number, *args, **kwargs)
+
+    monkeypatch.setattr(service, "finish_close", finish_close)
+    await reconcile_cases(service)
+    assert looked_at == ([] if everything else [5001])
+    if everything:
+        assert len(requests.fetched) == 2  # One thread, and one more to be sure
+
+    requests.fetch_errors = {}
+    looked_at.clear()
+    await reconcile_cases(service)
+    assert looked_at == [5001]
+
+
+async def test_linked_accounts_are_looked_up_for_reports_only():
+    """A complaint's access does not depend on them, so a failing lookup must not reopen it."""
+    service, *_, case = await closed_complaint()
+    asked = []
+
+    async def unavailable(member):
+        asked.append(member.id)
+        raise ConnectionError("MongoDB is away")
+
+    service.linked_uuids = unavailable
+    assignees = _Assignees(service)
+    staff = case.assignee["discord_id"]
+    assert await assignees.may_read(case, staff)
+    assert asked == []
+    report = replace(case, kind=CaseKind.REPORT)
+    for _ in range(2):
+        with pytest.raises(ConnectionError):
+            await assignees.may_read(report, staff)
+    assert asked == [int(staff)]
 
 
 async def test_one_unreadable_thread_is_recorded_and_hides_no_other():

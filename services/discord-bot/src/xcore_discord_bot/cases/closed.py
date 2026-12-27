@@ -12,7 +12,7 @@ case again under its lock and decides.
 from __future__ import annotations
 
 import logging
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable, Callable
 from typing import Any
 
 import discord
@@ -32,33 +32,32 @@ class _Assignees:
 
     def __init__(self, service) -> None:
         self._service = service
-        self._known: dict[str, tuple[Any, tuple[str, ...]] | Exception | None] = {}
+        self._members: dict[str, Any] = {}
+        self._linked: dict[str, Any] = {}
 
-    async def _lookup(self, discord_id: str) -> tuple[Any, tuple[str, ...]] | None:
+    async def _member(self, discord_id: str) -> Any:
         service = self._service
         guild = service.bot.get_guild(service.settings.discord_guild_id)
         if guild is None:
             raise RuntimeError("Case guild is unavailable for membership authorization")
         try:
-            member = guild.get_member(int(discord_id)) or await guild.fetch_member(
+            return guild.get_member(int(discord_id)) or await guild.fetch_member(
                 int(discord_id)
             )
         except discord.NotFound:
             return None
-        return member, await service.linked_uuids(member)
 
     async def may_read(self, case: Case, discord_id: str) -> bool:
-        if discord_id not in self._known:
-            try:
-                self._known[discord_id] = await self._lookup(discord_id)
-            except Exception as error:  # noqa: BLE001 -- raised below, for each case of this person
-                self._known[discord_id] = error
-        known = self._known[discord_id]
-        if isinstance(known, Exception):
-            raise known
-        if known is None:
+        member = await _once(
+            self._members, discord_id, lambda: self._member(discord_id)
+        )
+        if member is None:
             return False
-        member, linked = known
+        linked: tuple[str, ...] = ()
+        if case.kind == CaseKind.REPORT:  # As in CaseService.authorize
+            linked = await _once(
+                self._linked, discord_id, lambda: self._service.linked_uuids(member)
+            )
         try:
             check_access(
                 self._service.settings, member, case, "take", linked_uuids=linked
@@ -66,6 +65,20 @@ class _Assignees:
         except AccessDenied:
             return False
         return True
+
+
+async def _once(
+    known: dict[str, Any], key: str, look_up: Callable[[], Awaitable[Any]]
+) -> Any:
+    """The answer to a lookup made once, or the error it failed with."""
+    if key not in known:
+        try:
+            known[key] = await look_up()
+        except Exception as error:  # noqa: BLE001 -- raised below, for each case of this person
+            known[key] = error
+    if isinstance(known[key], Exception):
+        raise known[key]
+    return known[key]
 
 
 async def _invitations_current(case: Case, assignees: _Assignees) -> bool:
@@ -112,6 +125,19 @@ async def _answers(service, thread_id: int) -> bool:
     return True
 
 
+async def _ask(service, thread_id: int, others: set[int]) -> tuple[bool, Any]:
+    """Whether Discord answered for this thread, and the thread, ``None`` if unreadable."""
+    try:
+        return True, await service.bot.fetch_channel(thread_id)
+    except OUTAGE:
+        # Nothing is known about this thread: the next pass asks again.
+        if others and not await _answers(service, next(iter(others))):
+            raise
+        return False, None
+    except Exception:  # noqa: BLE001 -- deleted or unreadable: finish_close repairs or records it
+        return True, None
+
+
 async def _threads(service, wanted: set[int]) -> AsyncIterator[tuple[int, Any]]:
     """Each wanted thread as Discord has it now; ``None`` for one that cannot be read."""
     missing = set()
@@ -149,10 +175,9 @@ async def _threads(service, wanted: set[int]) -> AsyncIterator[tuple[int, Any]]:
                 yield thread.id, thread
             continue
         thread_id = missing.pop()
-        try:
-            thread = await service.bot.fetch_channel(thread_id)
-        except Exception:  # noqa: BLE001 -- deleted or unreadable: finish_close repairs or records it
-            thread = None
+        answered, thread = await _ask(service, thread_id, missing)
+        if not answered:
+            continue
         if thread is not None and thread.parent_id not in listed:
             # An earlier panel channel: its other threads are listed too.
             parents.add(thread.parent_id)
