@@ -79,8 +79,16 @@ public class MapData extends ModelData {
         this.playedTimesYear++;
         this.lastPlayedTime = System.currentTimeMillis();
 
-        this.popularity += (isWin ? 2.0 : 0.5);
-        this.interest -= (isWin ? 2 : 0.5);
+        this.popularity += popularityGain(isWin);
+        this.interest -= interestLoss(isWin);
+    }
+
+    public static double popularityGain(boolean isWin) {
+        return isWin ? 2.0 : 0.5;
+    }
+
+    public static double interestLoss(boolean isWin) {
+        return isWin ? 2.0 : 0.5;
     }
 
     public void onSkip() {

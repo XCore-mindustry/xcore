@@ -32,7 +32,7 @@ final class RenderHandler {
     private static final String BLOB_PREFIX = "xcore:blob:";
     private static final java.util.regex.Pattern SHA256 = java.util.regex.Pattern.compile("[0-9a-f]{64}");
 
-    /** The two blob operations the handler needs. */
+    /** The two blob operations a request needs. */
     interface Blobs {
         byte[] get(String key) throws IOException;
 
@@ -41,15 +41,13 @@ final class RenderHandler {
 
     private final MapRenderer renderer;
     private final RenderCache cache;
-    private final Blobs blobs;
     private final String version;
     private final Metrics metrics;
     private final Clock clock;
 
-    RenderHandler(MapRenderer renderer, RenderCache cache, Blobs blobs, String version, Metrics metrics, Clock clock) {
+    RenderHandler(MapRenderer renderer, RenderCache cache, String version, Metrics metrics, Clock clock) {
         this.renderer = renderer;
         this.cache = cache;
-        this.blobs = blobs;
         this.version = version;
         this.metrics = metrics;
         this.clock = clock;
@@ -78,8 +76,7 @@ final class RenderHandler {
         return value.has(name) ? value.getBoolean(name) : null;
     }
 
-    MapsRenderResponseV1 handle(MapsRenderRequestV1 request) {
-        long started = System.nanoTime();
+    MapsRenderResponseV1 handle(MapsRenderRequestV1 request, Blobs blobs) {
         // The generated model checks only the lower bounds; the schema's upper bounds and the hash
         // pattern are enforced here, since the hash also names files in the disk cache.
         int maxSide = request.maxSide() == null ? DEFAULT_MAX_SIDE
@@ -96,7 +93,7 @@ final class RenderHandler {
             var cached = cache.get(key);
             if (cached != null) {
                 metrics.cacheHit();
-                return ok(hash, cached, publish(cached));
+                return ok(hash, cached, publish(cached, blobs));
             }
             byte[] map;
             try {
@@ -110,6 +107,8 @@ final class RenderHandler {
             if (!request.file().sha256().equals(hash)) {
                 return failed(hash, MapsRenderResponseV1Status.DOWNLOAD_FAILED, "The map blob is not the map named by contentHash");
             }
+            // Without the wait for Redis: the time is cached with the picture and shown with it.
+            long started = System.nanoTime();
             MapRenderer.Result result;
             try {
                 result = renderer.render(new ByteArrayInputStream(map), map.length, maxSide, maxBytes, options);
@@ -122,7 +121,7 @@ final class RenderHandler {
             var entry = new RenderCache.Entry(result.png(), result.width(), result.height(), result.scale(), renderMs);
             cache.put(key, entry);
             metrics.rendered(System.nanoTime() - started);
-            return ok(hash, entry, publish(entry));
+            return ok(hash, entry, publish(entry, blobs));
         } catch (IOException redisDown) {
             return failed(hash, MapsRenderResponseV1Status.FAILED, "Redis: " + redisDown.getMessage());
         } catch (RuntimeException | OutOfMemoryError error) {
@@ -141,7 +140,7 @@ final class RenderHandler {
                 request.spawns() == null ? game.spawns() : request.spawns());
     }
 
-    private MapBlobRefV1 publish(RenderCache.Entry entry) throws IOException {
+    private MapBlobRefV1 publish(RenderCache.Entry entry, Blobs blobs) throws IOException {
         String sha = sha256(entry.png());
         blobs.set(BLOB_PREFIX + sha, entry.png(), BLOB_TTL.toSeconds());
         return new MapBlobRefV1(BLOB_PREFIX + sha, sha, entry.png().length, MapBlobRefV1ContentType.IMAGE_PNG,

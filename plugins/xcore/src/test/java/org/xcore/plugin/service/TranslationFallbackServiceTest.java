@@ -52,6 +52,24 @@ class TranslationFallbackServiceTest {
     }
 
     @Test
+    @DisplayName("translate lets a provider report a target before the others are in")
+    void translate_passesReportsOfSingleTargets() {
+        TranslationOutcome part = new TranslationOutcome("en", java.util.Map.of("ru", "привет"), java.util.Map.of());
+        StubProvider primary = new StubProvider("primary", Set.of(), Set.of()) {
+            @Override
+            public CompletionStage<TranslationOutcome> translate(Request request) {
+                request.onTranslated().accept(part);
+                return super.translate(request);
+            }
+        };
+        List<TranslationOutcome> reported = new ArrayList<>();
+
+        service(primary).translate(new TranslationProvider.Request("hello", "auto", List.of("ru", "de"), reported::add));
+
+        assertThat(reported).containsExactly(part);
+    }
+
+    @Test
     @DisplayName("translate returns fallback failure when all providers fail")
     void translate_returnsFallbackFailure_whenAllProvidersFail() {
         StubProvider primary = new StubProvider("primary", Set.of(), Set.of("ru"));
@@ -136,7 +154,7 @@ class TranslationFallbackServiceTest {
     }
 
     /** Translates every target to {@code name:target} except the ones it is told to fail. */
-    private static final class StubProvider implements TranslationProvider {
+    private static class StubProvider implements TranslationProvider {
         private final String name;
         private final Set<String> unsupported;
         private final Set<String> failing;

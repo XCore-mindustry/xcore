@@ -353,30 +353,22 @@ public class MapDataRepository extends DataRepository<MapData> {
         return updateById(id, Updates.inc("popularity", delta));
     }
 
-    public boolean registerGameStats(ObjectId id,
-                                     long duration,
-                                     boolean isWin,
-                                     String author,
-                                     String mode,
-                                     long playedTimes,
-                                     long averageGameTime,
-                                     long minimumGameTime,
-                                     long maximumGameTime,
-                                     int playedTimesYear,
-                                     long lastPlayedTime,
-                                     double popularity,
-                                     double interest) {
-        return updateById(id, Updates.combine(
-                Updates.set("author", author),
-                Updates.set("game_mode", mode),
-                Updates.set("play_count", playedTimes),
-                Updates.set("average_duration", averageGameTime),
-                Updates.set("minimum_duration", minimumGameTime),
-                Updates.set("maximum_duration", maximumGameTime),
-                Updates.set("played_times_year", playedTimesYear),
-                Updates.set("last_played_at", lastPlayedTime),
-                Updates.set("popularity", popularity),
-                Updates.set("interest", interest)
+    /**
+     * Stores a game that {@code map} already counts. Votes, skips, the daily decay and other servers
+     * change the ratings and counters meanwhile, so those are added to, not overwritten.
+     */
+    public boolean registerGameStats(MapData map, double popularityDelta, double interestDelta) {
+        return updateById(map.id, Updates.combine(
+                Updates.set("author", map.author),
+                Updates.set("game_mode", map.gameMode),
+                Updates.inc("play_count", 1L),
+                Updates.set("average_duration", map.averageGameTime),
+                Updates.set("minimum_duration", map.minimumGameTime),
+                Updates.set("maximum_duration", map.maximumGameTime),
+                Updates.inc("played_times_year", 1),
+                Updates.set("last_played_at", map.lastPlayedTime),
+                Updates.inc("popularity", popularityDelta),
+                Updates.inc("interest", interestDelta)
         ));
     }
 
