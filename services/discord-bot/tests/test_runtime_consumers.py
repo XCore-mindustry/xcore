@@ -48,7 +48,9 @@ class _Message:
 class _Channel:
     sent: list[dict[str, Any]] = field(default_factory=list)
 
-    async def send(self, content: str | None = None, *, view: Any = None) -> _Message:
+    async def send(
+        self, content: str | None = None, *, view: Any = None, nonce: str | None = None
+    ) -> _Message:
         self.sent.append({"content": content, "view": view})
         return _Message(content=content, view=view)
 
@@ -81,6 +83,8 @@ async def _server_bot(channel_id: int | None):
     bot, _ = await real_bot()
     if channel_id is not None:
         bot.container.servers.update_server("mini-pvp", channel_id, 0, 20, "test")
+    else:  # Every server has had time to report since the start.
+        bot.container.servers._timeout = 0
     channel = _Channel()
     bot.resolve_channel = AsyncMock(return_value=channel)
     return bot, channel

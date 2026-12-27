@@ -667,7 +667,7 @@ async def test_consume_server_heartbeats_dispatches_and_updates_registry(
             version="v1",
         )
     )
-    assert servers.get_channel_for_server("mini-pvp") == 321
+    assert await servers.find_channel("mini-pvp") == 321
 
 
 @pytest.mark.asyncio
