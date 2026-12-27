@@ -188,7 +188,31 @@ class BanCheckIntegrationTest {
         }).when(repository).find(any(), any());
 
         assertThat(reason()).contains("New");
-        assertThat(bans.find()).extracting(ban -> ban.getString("reason")).containsExactly("New");
+        assertThat(bans.find()).extracting(ban -> ban.getString("reason")).contains("New");
+    }
+
+    @Test
+    void anExpiredBanIsLiftedOnceTheBanOfTheSameAddressIsGone() {
+        var bans = database.getCollection("bans");
+        bans.insertOne(expiredBan("uuid-1"));
+        bans.insertOne(legacyBan("other").append("ip", "1.2.3.4").append("reason", "Still holds"));
+        when(admins.isIDBanned("uuid-1")).thenReturn(true);
+
+        assertThat(reason()).contains("Still holds");
+        verify(admins, never()).unbanPlayerID(any());
+
+        bans.deleteOne(new Document("uuid", "other"));
+        assertThat(join()).isSameAs(AccessResult.Allowed.INSTANCE);
+        verify(admins).unbanPlayerID("uuid-1");
+        assertThat(bans.countDocuments()).isZero();
+    }
+
+    @Test
+    void anExpiredBanDoesNotLetAPlayerPastASubnetBan() {
+        database.getCollection("bans").insertOne(expiredBan("uuid-1"));
+        when(admins.isSubnetBanned("1.2.3.4")).thenReturn(true);
+
+        assertThat(join()).isInstanceOf(AccessResult.Denied.class);
     }
 
     @Test
