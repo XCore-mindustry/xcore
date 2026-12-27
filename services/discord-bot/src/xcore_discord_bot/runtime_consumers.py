@@ -114,8 +114,9 @@ async def _server_channel(
     return await bot.resolve_channel(channel_id, context=context)
 
 
-# How long a line waits in its lane for Discord to work again before it counts as failed.
-DISCORD_OUTAGE_SEC = 600
+# How long a line waits in its lane for Discord to work again before it counts as failed. Not
+# longer: Discord may refuse just this one line, and the next ones wait behind it.
+DISCORD_OUTAGE_SEC = 120
 DISCORD_RETRY_SEC = 15.0
 
 
