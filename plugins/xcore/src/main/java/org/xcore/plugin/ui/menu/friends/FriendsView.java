@@ -63,6 +63,11 @@ public class FriendsView {
                     case SETTINGS -> settings(body, model, screen, local);
                 }
             });
+            int page = model.page(), pages = model.pages();
+            if (pages > 1) {
+                window.add(Kit.pager(width, page + " / " + pages, page > 1 ? "action:page:" + (page - 1) : null,
+                        page < pages ? "action:page:" + (page + 1) : null, null)).row();
+            }
             window.add(Kit.bar(width, List.of(
                     new Kit.Action("[lightgray]" + Iconc.refresh + "[] " + t(local, "friends-menu-refresh"), "action:refresh")))).row();
         });
@@ -86,7 +91,7 @@ public class FriendsView {
             body.add(Kit.note(width, t(local, "friends-menu-empty"))).row();
             return;
         }
-        for (FriendRow row : model.friends()) {
+        for (FriendRow row : model.friendsShown()) {
             boolean selected = row.uuid().equals(model.selected());
             body.add(friendRow(row, selected, width, local)).row();
             if (selected) body.add(friendActions(row, model, width, local)).row();
@@ -159,7 +164,7 @@ public class FriendsView {
             return;
         }
         body.add(Kit.note(width, t(local, "friends-menu-add-hint"))).row();
-        for (PlayerData player : model.nearby()) {
+        for (PlayerData player : model.nearbyShown()) {
             body.add(Kit.row("action:add:" + player.uuid, width, false, true, (row, inner) ->
                     row.add(Kit.text(TextWidth.fit("[#" + Accent.TEAL.color() + "]" + Iconc.add + "[] " + name(player), inner), inner))))
                     .row();
@@ -174,9 +179,9 @@ public class FriendsView {
             body.add(Kit.note(width, t(local, "friends-menu-no-requests"))).row();
             return;
         }
-        if (!model.incoming().isEmpty()) {
+        if (!model.incomingShown().isEmpty()) {
             body.add(Kit.card(width, Accent.GOLD, Iconc.download + " " + t(local, "friends-menu-incoming"), (content, inner) -> {
-                for (Request request : model.incoming()) {
+                for (Request request : model.incomingShown()) {
                     content.add(request(request, inner, local)).row();
                     content.add(Kit.actions(inner, List.of(
                             new Kit.Action("[lime]" + Iconc.ok + "[] " + t(local, "friends-menu-accept"), "action:accept:" + request.uuid()),
@@ -185,9 +190,9 @@ public class FriendsView {
                 }
             })).row();
         }
-        if (!model.outgoing().isEmpty()) {
+        if (!model.outgoingShown().isEmpty()) {
             body.add(Kit.card(width, Accent.BLUE, Iconc.upload + " " + t(local, "friends-menu-outgoing"), (content, inner) -> {
-                for (Request request : model.outgoing()) {
+                for (Request request : model.outgoingShown()) {
                     content.add(request(request, inner, local)).row();
                     content.add(Kit.actions(inner, List.of(
                             new Kit.Action("[lightgray]" + Iconc.cancel + "[] " + t(local, "friends-menu-cancel"), "action:cancel:" + request.uuid())
