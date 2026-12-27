@@ -77,7 +77,6 @@ final class RenderHandler {
     }
 
     MapsRenderResponseV1 handle(MapsRenderRequestV1 request, Blobs blobs) {
-        long started = System.nanoTime();
         // The generated model checks only the lower bounds; the schema's upper bounds and the hash
         // pattern are enforced here, since the hash also names files in the disk cache.
         int maxSide = request.maxSide() == null ? DEFAULT_MAX_SIDE
@@ -108,6 +107,8 @@ final class RenderHandler {
             if (!request.file().sha256().equals(hash)) {
                 return failed(hash, MapsRenderResponseV1Status.DOWNLOAD_FAILED, "The map blob is not the map named by contentHash");
             }
+            // Without the wait for Redis: the time is cached with the picture and shown with it.
+            long started = System.nanoTime();
             MapRenderer.Result result;
             try {
                 result = renderer.render(new ByteArrayInputStream(map), map.length, maxSide, maxBytes, options);

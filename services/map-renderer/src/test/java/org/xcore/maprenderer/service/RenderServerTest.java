@@ -164,6 +164,27 @@ class RenderServerTest {
     }
 
     @Test
+    void theWaitForRedisIsNotPartOfTheRenderTime() throws Exception {
+        byte[] map = bundled("groundZero");
+        String sha = RenderHandler.sha256(map);
+        client.command("SET", "xcore:blob:" + sha, map, "EX", 60);
+        proxy.cutAndRefuse("GET\r\n");
+        long started = System.currentTimeMillis();
+        String correlation = request(map, sha);
+        awaitRefusing();
+        long down = System.currentTimeMillis();
+        Thread.sleep(2_000);
+        long waited = System.currentTimeMillis() - down;
+        proxy.restore();
+
+        var payload = new JsonReader().parse(response(correlation).get("payload_json"));
+
+        assertEquals("ok", payload.getString("status"));
+        long total = System.currentTimeMillis() - started;
+        assertTrue(payload.getInt("renderMs") <= total - waited, payload.getInt("renderMs") + " of " + total + " ms");
+    }
+
+    @Test
     void aDropBeforeThePictureIsPublishedDoesNotLoseTheAnswer() throws Exception {
         assertAnsweredDespiteADropAt("SET\r\n$75\r\nxcore:blob:");
     }

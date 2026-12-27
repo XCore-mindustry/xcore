@@ -281,7 +281,9 @@ public final class RenderServer implements AutoCloseable {
                     boolean refused = failed instanceof Resp.Error && !failed.getMessage().startsWith("LOADING");
                     if (refused || !running.get() || System.currentTimeMillis() >= deadline) throw failed;
                     // The read loop may be blocked on its own, healthy connection.
-                    if (used == commands && !(failed instanceof Resp.Error)) reader.close();
+                    // connect() sets commands before reader, so while commands is still ours, this is its old reader.
+                    Resp current = reader;
+                    if (used == commands && !(failed instanceof Resp.Error)) current.close();
                 }
                 sleep(RETRY_EVERY_MS);
             }
