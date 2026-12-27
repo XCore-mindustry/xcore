@@ -8,6 +8,7 @@ All notable changes to this project will be documented in this file.
 - `perm` instead of a duration bans permanently: in `/ban`, the ban menu, AdminTools and the console `tempban`.
 
 ### Changed
+- The map list that Discord asks a server for (`/maps`, map removal, map name suggestions) reads the installed maps' records together, in a few queries. It asked one to four queries per map, one after another, so a server with many maps could answer after the bot had given up.
 - A ban with a term given by staff is at most 1000 days; a longer, zero or unreadable one is refused with a message that says so. The whole text has to be a duration without spaces: `1mo` used to ban for one minute and `1.5d` for five days. The warn ladder keeps its own limit of ten years, and bans already given are not changed.
 - Players who use `/tr` see most longer lines that are already in their own language at once, instead of after the translation provider has answered for every language on the server. XCore does this for an author whose earlier lines in the same script were all in that language. When that is wrong, the original comes at once and the translation follows as `» Name: …`, as it does for a late translation. `trstats` counts both.
 - With Google, a translated line no longer waits for the slowest of the other languages. The number of requests is the same.
