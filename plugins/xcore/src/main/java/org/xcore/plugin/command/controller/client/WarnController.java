@@ -5,8 +5,8 @@ import lombok.RequiredArgsConstructor;
 import org.incendo.cloud.annotation.specifier.Greedy;
 import org.incendo.cloud.annotations.Argument;
 import org.incendo.cloud.annotations.Command;
-import org.incendo.cloud.annotations.Default;
 import org.incendo.cloud.annotations.Permission;
+import org.jspecify.annotations.Nullable;
 import org.xcore.plugin.cloud.XCoreSender;
 import org.xcore.plugin.command.controller.CloudClientController;
 import org.xcore.plugin.common.PLog;
@@ -84,12 +84,12 @@ public class WarnController implements CloudClientController {
 
     /** Everybody can read their own warns; somebody else's take the node to give one. */
     @Command("warns [target]")
-    public void warns(XCoreSender sender, @Argument("target") @Default("") String target) {
+    public void warns(XCoreSender sender, @Argument("target") @Nullable String target) {
         Session session = activeSession(sender);
         if (session == null) return;
         Localization local = session.locale();
 
-        if (target.isBlank()) {
+        if (target == null) {
             list(session, session.data.uuid, session.data.nickname);
         } else if (!permissions.has(session, PermissionNodes.MODERATION_WARN)) {
             local.send("commands-warns-own-only", args());

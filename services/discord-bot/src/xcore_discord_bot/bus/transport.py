@@ -15,6 +15,7 @@ import time
 import uuid
 from collections.abc import Awaitable, Callable, Iterable, Mapping
 from contextvars import ContextVar
+from functools import partial
 from typing import Any, cast
 
 from redis.asyncio import Redis
@@ -22,6 +23,7 @@ from redis.exceptions import ResponseError
 from redis.maint_notifications import MaintNotificationsConfig
 
 from ..settings import Settings
+from .lanes import ServerLanes
 
 logger = logging.getLogger(__name__)
 
@@ -116,7 +118,7 @@ class RedisTransport:
             await pool.disconnect(inuse_connections=False)
         await cast(Any, self._redis).ping()
 
-    async def consume(
+    async def consume(  # noqa: C901
         self,
         *,
         stream: str,
@@ -128,15 +130,39 @@ class RedisTransport:
         max_attempts: int = MAX_ATTEMPTS_EVT,
         is_active: Callable[[], bool] | None = None,
         private: bool = False,
+        lanes: ServerLanes | None = None,
     ) -> None:
         """``private``: the entry holds personal data. It is deleted (``XDEL``) once it is
-        acknowledged, and its dead-letter copy leaves out ``payload_json``."""
+        acknowledged, and its dead-letter copy leaves out ``payload_json``.
+
+        ``lanes``: handle the entries of different servers next to each other, instead of
+        every entry one at a time."""
         redis = self._require_redis()
+        process = (
+            self._process_event_message
+            if lanes is None
+            else partial(lanes.put, self._process_event_message)
+        )
         group = f"{self._settings.redis_group_prefix}:{group_suffix}"
         consumer = self._settings.redis_consumer_name
         while is_active is not None and not is_active():
             await asyncio.sleep(1)
         await self._ensure_group(stream=stream, group=group)
+        handle = partial(
+            process,
+            group=group,
+            callback=callback,
+            parse_payload=parse_payload,
+            parse_fields=parse_fields,
+            skip_discord_producer=skip_discord_producer,
+            max_attempts=max_attempts,
+            source="live",
+            private=private,
+        )
+        if lanes is not None:
+            # Lanes hold many entries, which a restart leaves pending. They are older than
+            # anything new, so they come first.
+            await self._handle_owed(stream, group, consumer, handle)
 
         while True:
             if is_active is not None and not is_active():
@@ -156,6 +182,7 @@ class RedisTransport:
                     max_attempts=max_attempts,
                     is_active=is_active,
                     private=private,
+                    process=process,
                 )
                 self._last_reclaim_at[group] = now
 
@@ -178,19 +205,44 @@ class RedisTransport:
                         # A flag may change while XREADGROUP is blocked. Leave this
                         # batch pending, without counting failures or ACKing it.
                         break
-                    await self._process_event_message(
+                    await handle(
                         stream=cast(Any, found_stream),
-                        group=group,
                         message_id=message_id,
                         fields=fields,
-                        callback=callback,
-                        parse_payload=parse_payload,
-                        parse_fields=parse_fields,
-                        skip_discord_producer=skip_discord_producer,
-                        max_attempts=max_attempts,
-                        source="live",
-                        private=private,
                     )
+
+    async def _handle_owed(
+        self,
+        stream: str,
+        group: str,
+        consumer: str,
+        handle: Callable[..., Awaitable[None]],
+    ) -> None:
+        """Handle the entries this consumer was given and has not tried, however recent. One that
+        failed is left to the reclaim, which waits before each of its few attempts."""
+        redis = self._require_redis()
+        last = "0"
+        while True:
+            data = await redis.xreadgroup(
+                groupname=group,
+                consumername=consumer,
+                streams={stream: last},
+                count=50,
+            )
+            entries = cast(Any, data)[0][1] if data else []
+            if not entries:
+                return
+            failures = await redis.mget(
+                self._failure_counter_key(
+                    stream=stream, group=group, message_id=entry[0]
+                )
+                for entry in entries
+            )
+            for (message_id, fields), failed in zip(entries, failures, strict=True):
+                # Without fields it was trimmed from the stream: the reclaim drops it.
+                if fields and not failed:
+                    await handle(stream=stream, message_id=message_id, fields=fields)
+            last = entries[-1][0]
 
     async def _reclaim_pending(
         self,
@@ -205,7 +257,9 @@ class RedisTransport:
         max_attempts: int,
         is_active: Callable[[], bool] | None = None,
         private: bool = False,
+        process: Callable[..., Awaitable[None]] | None = None,
     ) -> None:
+        process = process or self._process_event_message
         redis = self._require_redis()
         cursor = "0-0"
 
@@ -232,7 +286,7 @@ class RedisTransport:
             for message_id, fields in messages:
                 if is_active is not None and not is_active():
                     return
-                await self._process_event_message(
+                await process(
                     stream=stream,
                     group=group,
                     message_id=message_id,
