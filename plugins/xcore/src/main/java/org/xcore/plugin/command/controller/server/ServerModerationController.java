@@ -16,6 +16,7 @@ import org.xcore.plugin.concurrent.Async;
 import org.xcore.plugin.database.repository.BanDataRepository;
 import org.xcore.plugin.model.BanData;
 import org.xcore.plugin.model.PlayerData;
+import org.xcore.plugin.service.moderation.BanTerm;
 import org.xcore.plugin.service.moderation.ModerationActor;
 import org.xcore.plugin.service.moderation.ModerationResult;
 import org.xcore.plugin.service.moderation.ModerationService;
@@ -43,10 +44,10 @@ public class ServerModerationController implements CloudServerController {
 
     @DenySelectors
     @Command("tempban <target> <period> [reason]")
-    @CommandDescription("Temporarily bans a player by Name, @Username, #PID, UUID, or IP.")
+    @CommandDescription("Bans a player by Name, @Username, #PID, UUID, or IP, for a time or permanently.")
     public void tempBan(XCoreSender sender,
                         @Argument(value = "target", description = "Player Name/@Username/#ID/UUID/IP") String arg,
-                        @Argument(value = "period", description = "Duration (e.g. 1d, 30m)") @DefaultUnit(TimeUnit.DAYS) Duration period,
+                        @Argument(value = "period", description = "Duration up to " + BanTerm.MAX_DAYS + "d (e.g. 1d, 30m), or perm") BanTerm period,
                         @Argument(value = "reason", description = "Reason for the ban") @Greedy String reason) {
 
         var actor = ModerationActor.of(sender.actor());
@@ -77,8 +78,8 @@ public class ServerModerationController implements CloudServerController {
                 }
             }
 
-            log(moderationService.banUuidOrIp(uuid, ip, name, actor, reason, period), "Ban failed",
-                    ban -> Log.info("Banned @ until @", ban.name, ban.expireDate));
+            log(moderationService.banUuidOrIp(uuid, ip, name, actor, reason, period.duration()), "Ban failed",
+                    ban -> Log.info(ban.expireDate == null ? "Banned @ permanently" : "Banned @ until @", ban.name, ban.expireDate));
         });
     }
 

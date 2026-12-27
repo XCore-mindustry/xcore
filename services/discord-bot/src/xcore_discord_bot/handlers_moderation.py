@@ -17,7 +17,7 @@ from .command_helpers import (
     send_paginated,
 )
 from .dto import Actor, BanRecord, PlayerRecord, record_identifiers
-from .moderation_logs import format_admin_value
+from .moderation_logs import expiry_text, format_admin_value
 from .moderation_views import BanConfirmView, MuteUndoView
 from .player_pids import is_assigned, or_none
 from .presentation import build_moderation_reversal_embed, format_ban_expire_date
@@ -34,6 +34,7 @@ from .staff_actions import (
 from .staff_actions import (
     perform_ban as perform_staff_ban,
 )
+from .utils.duration import parse_ban_duration
 from .utils.game_text import clean, code
 from .utils.sanction_number import parse_sanction_number
 
@@ -103,8 +104,10 @@ async def cmd_ban(
     period: str,
     reason: str,
 ) -> None:
-    duration = await parse_duration_or_reply(interaction, period)
-    if duration is None:
+    try:
+        duration = parse_ban_duration(period)
+    except ValueError as error:
+        await interaction.response.send_message(str(error), ephemeral=True)
         return
 
     player = await get_player_or_reply(bot, interaction, player_id)
@@ -129,7 +132,8 @@ async def cmd_ban(
         perform_ban=lambda **kwargs: perform_ban(bot, **kwargs),
     )
     await interaction.response.send_message(
-        f"Are you sure you want to ban `{code(player.nickname, 'Unknown')}`?",
+        f"Are you sure you want to ban `{code(player.nickname, 'Unknown')}`"
+        f"{' permanently' if duration is None else ''}?",
         view=view,
     )
     view.message = await interaction.original_response()
@@ -143,7 +147,7 @@ async def perform_ban(
     player_id: int,
     period: str,
     reason: str,
-    duration: timedelta,
+    duration: timedelta | None,
     player: PlayerRecord,
     case_number: int | None = None,
 ) -> str:
@@ -234,7 +238,9 @@ async def cmd_unban(
         expire_value=ban_doc.expire_date if ban_doc is not None else None,
         actor_label="Unbanned by",
         actor_name=interaction.user.display_name,
-        format_expire_date=format_ban_expire_date,
+        format_expire_date=expiry_text
+        if ban_doc is not None
+        else format_ban_expire_date,
     )
     await interaction.response.send_message(embed=embed)
 
@@ -483,7 +489,7 @@ async def cmd_bans(
         )
         if bans:
             for ban in bans:
-                unban_date = format_ban_expire_date(ban.expire_date)
+                unban_date = expiry_text(ban.expire_date)
                 ban_value = (
                     (f"PID: `{ban.pid}`\n" if is_assigned(ban.pid) else "")
                     + f"Admin: {format_admin_value(admin_name=ban.admin_name, admin_discord_id=ban.admin_discord_id)}\n"

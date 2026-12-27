@@ -80,7 +80,7 @@ commands-help-page-description = Číslo strany k zobrazení.
 commands-login-password-description = Tvoje administrátorské heslo.
 # ban
 commands-ban-id-description = ID hráče, který bude zabanován.
-commands-ban-period-description = Délka banu (např. 1d, 2h, 30m).
+commands-ban-period-description = Délka banu (např. 1d, 2h, 30m, perm).
 commands-ban-reason-description = Důvod banu.
 # unban
 commands-unban-id-description = ID hráče, kterému bude zrušen ban.
@@ -1047,6 +1047,7 @@ error-map-not-event = [scarlet]⚠ Mapa není součástí aktuální události.
 error-map-not-found = [scarlet]⚠ Mapa nenalezena! [accent]Příkazem [cyan]/maps[] zobrazíš všechny dostupné mapy.
 error-event-not-found = [scarlet]⚠ Událost nenalezena! [accent]Příkazem [cyan]/events[] zobrazíš dostupné události.
 error-wrong-period-format = [scarlet]⚠ Špatný formát doby. Příklad: 1h 30m, 30 ({ hours })
+error-wrong-ban-period = [scarlet]⚠ Špatná délka banu. Nejvýše { $days } dní, např. 1d, 12h, 30m, nebo perm pro trvalý ban.
 error-admin-password-too-short = [scarlet]⚠ Heslo administrátora musí mít alespoň 8 znaků.
 error-wrong-admin-password = [scarlet]⚠ Špatné admin heslo.
 error-internal = [scarlet]Interní chyba.
@@ -1063,7 +1064,7 @@ error-private-message-not-found = [scarlet]⚠ Zpráva nenalezena.
 error-private-message-block-self = [scarlet]⚠ Nemůžeš zablokovat sám sebe.
 error-private-message-block-limit = [scarlet]⚠ Dosažen limit seznamu blokovaných ({ $limit }).
 ban-menu-duration-title = [orange]{ -xcore } - Délka banu
-ban-menu-duration-message = Zadej délku banu pro { $nickname }. Příklad: 1d, 12h, 30m
+ban-menu-duration-message = Zadej délku banu pro { $nickname }. Příklad: 1d, 12h, 30m, perm
 ban-menu-reason-title = [orange]{ -xcore } - Důvod banu
 ban-menu-reason-message = Zadej důvod banu pro { $nickname }. Nech prázdné pro výchozí důvod.
 ban-menu-confirm-title = [orange]{ -xcore } - Potvrdit ban

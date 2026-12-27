@@ -11,6 +11,7 @@ import org.xcore.plugin.cloud.XCoreSender;
 import org.xcore.plugin.cloud.annotation.AllTeams;
 import org.xcore.plugin.cloud.annotation.AllowNegativeDuration;
 import org.xcore.plugin.cloud.annotation.DefaultUnit;
+import org.xcore.plugin.cloud.parser.BanTermParser;
 import org.xcore.plugin.cloud.parser.LanguageParser;
 import org.xcore.plugin.cloud.parser.MapParser;
 import org.xcore.plugin.cloud.parser.PlayerParser;
@@ -60,6 +61,7 @@ public class CloudParserConfigurer {
                 )
         );
 
+        manager.parserRegistry().registerParser(BanTermParser.parser(timeService));
         manager.parserRegistry().registerNamedParser("language", LanguageParser.parser(translatorLanguagesProvider));
         manager.parserRegistry().registerParserSupplier(
                 TypeToken.get(Player.class),

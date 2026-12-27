@@ -111,6 +111,9 @@ stats-punishment-none = нет
 stats-punishment =
     до { $until }
     └ `{ $reason }` — { $admin }
+stats-punishment-permanent =
+    навсегда
+    └ `{ $reason }` — { $admin }
 stats-language = 🌐 Язык: `{ $language }` · переводчик: `{ $translator }`
 stats-hidden = 🙈 Скрыт из таблиц лидеров
 

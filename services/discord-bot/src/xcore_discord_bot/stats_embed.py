@@ -308,6 +308,13 @@ def _expired(expire_date: object) -> bool:
 def _punishment(record: BanRecord | MuteRecord | None, locale: str) -> str:
     if record is None or _expired(record.expire_date):
         return t(locale, "stats-punishment-none")
+    if record.expire_date is None:
+        return t(
+            locale,
+            "stats-punishment-permanent",
+            reason=code(record.reason),
+            admin=clean(record.admin_name),
+        )
     return t(
         locale,
         "stats-punishment",

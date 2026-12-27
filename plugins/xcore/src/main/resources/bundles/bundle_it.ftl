@@ -82,7 +82,7 @@ commands-help-page-description = Numero di pagina da visualizzare.
 commands-login-password-description = La tua password da amministratore.
 # ban
 commands-ban-id-description = ID del giocatore da bannare.
-commands-ban-period-description = Durata del ban (es. 1d, 2h, 30m).
+commands-ban-period-description = Durata del ban (es. 1d, 2h, 30m, perm).
 commands-ban-reason-description = Motivo del ban.
 # unban
 commands-unban-id-description = ID del giocatore da sbannare.
@@ -1048,6 +1048,7 @@ error-map-not-event = [scarlet]⚠ La mappa non fa parte dell'evento attuale.
 error-map-not-found = [scarlet]⚠ Mappa non trovata! [accent]Usa [cyan]/maps[] per vedere tutte le mappe disponibili.
 error-event-not-found = [scarlet]⚠ Evento non trovato! [accent]Usa [cyan]/events[] per vedere gli eventi disponibili.
 error-wrong-period-format = [scarlet]⚠ Formato della durata non valido. Esempio: 1h 30m, 30 ({ hours })
+error-wrong-ban-period = [scarlet]⚠ Durata del ban non valida. Al massimo { $days } giorni, es. 1d, 12h, 30m, oppure perm per un ban permanente.
 error-admin-password-too-short = [scarlet]⚠ La password da amministratore deve contenere almeno 8 caratteri.
 error-wrong-admin-password = [scarlet]⚠ Password da admin non corretta.
 error-internal = [scarlet]Errore interno.
@@ -1064,7 +1065,7 @@ error-private-message-not-found = [scarlet]⚠ Messaggio non trovato.
 error-private-message-block-self = [scarlet]⚠ Non puoi bloccare te stesso.
 error-private-message-block-limit = [scarlet]⚠ Raggiunto il limite della lista di blocco ({ $limit }).
 ban-menu-duration-title = [orange]{ -xcore } - Durata del ban
-ban-menu-duration-message = Inserisci la durata del ban per { $nickname }. Esempio: 1d, 12h, 30m
+ban-menu-duration-message = Inserisci la durata del ban per { $nickname }. Esempio: 1d, 12h, 30m, perm
 ban-menu-reason-title = [orange]{ -xcore } - Motivo del ban
 ban-menu-reason-message = Inserisci il motivo del ban per { $nickname }. Lascia vuoto per il motivo predefinito.
 ban-menu-confirm-title = [orange]{ -xcore } - Conferma ban
