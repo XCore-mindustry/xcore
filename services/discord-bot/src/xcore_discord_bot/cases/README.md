@@ -148,6 +148,16 @@ Membership lookup failure removes managed staff rather than inviting an unverifi
 This does not remove read access granted by Discord Administrator or Manage Threads: those
 permissions must be restricted on the parent channel (especially for complaints).
 
+The repair task goes over the active cases first, then the closed ones with work left, then
+every finished case that has private threads. `closed.cases_to_repair` checks the last group
+on each pass without a request per case: it compares the stored invitations with what the
+assignee may read now (one member lookup per assignee) and finds the threads in the gateway
+cache or in Discord's list of archived private threads (100 per request). Only a case that is
+not as its close left it (a thread deleted, open or unlocked, an invitation that is no longer
+right or not confirmed, a thread still owed) goes through `finish_close`. A closed complaint
+with a known subject also does when its thread was opened since the bot last removed the
+subject, and once after a restart.
+
 ## Card buttons
 
 The core adds Take / Release (unless `takeable=False`) and Reject. Reject opens a form: a

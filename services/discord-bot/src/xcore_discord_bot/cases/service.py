@@ -112,12 +112,17 @@ class CaseService:
             raise CaseNotFound()
         return case
 
+    async def linked_uuids(self, member: Any) -> tuple[str, ...]:
+        if self.player_store is None:
+            return ()
+        players = await self.player_store.find_players_by_discord_id(str(member.id))
+        return tuple(p.uuid for p in players if p.uuid)
+
     async def authorize(self, case: Case, member: Any, verb: str) -> None:
         self.registry.require(case.kind)
         linked_uuids: tuple[str, ...] = ()
-        if case.kind == CaseKind.REPORT and self.player_store is not None:
-            players = await self.player_store.find_players_by_discord_id(str(member.id))
-            linked_uuids = tuple(p.uuid for p in players if p.uuid)
+        if case.kind == CaseKind.REPORT:
+            linked_uuids = await self.linked_uuids(member)
         check_access(
             self.settings,
             member,
@@ -324,20 +329,25 @@ class CaseService:
         )
 
     @classmethod
+    def owes_any_thread(cls, case: Case) -> bool:
+        """Whether the opener or a merged reporter still waits for a private thread."""
+        return (
+            case.origin.source == "discord"
+            and not (
+                case.discord.get("user_thread_id")
+                and case.progress.get("user_thread_done")
+            )
+            or any(cls.owes_thread(case, p) for p in case.co_openers)
+        )
+
+    @classmethod
     def creation_complete(cls, case: Case) -> bool:
         merged = case.progress.get("merged_submissions", [])
         return (
             case.status != CaseStatus.CREATING
             and bool(case.progress.get("creation_done"))
-            and (
-                case.origin.source != "discord"
-                or bool(
-                    case.discord.get("user_thread_id")
-                    and case.progress.get("user_thread_done")
-                )
-            )
             and all(p["submission_id"] in merged for p in case.co_openers)
-            and not any(cls.owes_thread(case, p) for p in case.co_openers)
+            and not cls.owes_any_thread(case)
         )
 
     async def resume_creation(self, number: int) -> Case:

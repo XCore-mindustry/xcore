@@ -53,6 +53,7 @@ public class FriendsUiController implements UiController<FriendsModel, FriendsUi
 
     public sealed interface FriendsEvent {
         record SelectTab(Tab tab) implements FriendsEvent {}
+        record SelectPage(int page) implements FriendsEvent {}
         record Select(String uuid) implements FriendsEvent {}
         record Join(String uuid) implements FriendsEvent {}
         record Invite(String uuid) implements FriendsEvent {}
@@ -78,6 +79,7 @@ public class FriendsUiController implements UiController<FriendsModel, FriendsUi
     public UpdateResult<FriendsModel> update(FriendsModel model, FriendsEvent event, ControllerContext context) {
         return switch (event) {
             case FriendsEvent.SelectTab(Tab tab) -> UpdateResult.rerender(model.withTab(tab));
+            case FriendsEvent.SelectPage(int page) -> UpdateResult.rerender(model.withPage(page));
             case FriendsEvent.Select(String uuid) -> UpdateResult.rerender(model.withSelected(uuid));
             case FriendsEvent.Join(String uuid) -> join(model, uuid);
             case FriendsEvent.Invite(String uuid) -> answer(model, uuid, actions::invite);
@@ -159,6 +161,7 @@ public class FriendsUiController implements UiController<FriendsModel, FriendsUi
             .prefix("action:tab:", name -> constant(Tab.class, name) instanceof Tab tab ? new FriendsEvent.SelectTab(tab) : null)
             .prefix("action:visibility:", id -> new FriendsEvent.SetVisibility(Visibility.parse(id)))
             .prefix("action:notices:", id -> new FriendsEvent.SetNotices(Notices.parse(id)))
+            .prefixInt("action:page:", FriendsEvent.SelectPage::new)
             .prefix("action:select:", FriendsEvent.Select::new)
             .prefix("action:join:", FriendsEvent.Join::new)
             .prefix("action:invite:", FriendsEvent.Invite::new)

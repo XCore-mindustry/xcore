@@ -6,9 +6,9 @@ import mindustry.gen.Player;
 import org.incendo.cloud.annotation.specifier.Greedy;
 import org.incendo.cloud.annotations.Argument;
 import org.incendo.cloud.annotations.Command;
-import org.incendo.cloud.annotations.Default;
 import org.incendo.cloud.annotations.Permission;
 
+import org.jspecify.annotations.Nullable;
 import org.xcore.plugin.cloud.XCoreSender;
 import org.xcore.plugin.common.PLog;
 import org.xcore.plugin.cloud.annotation.DefaultUnit;
@@ -168,12 +168,12 @@ public class ModerationController implements CloudClientController {
 
     @Permission(PermissionNodes.MODERATION_AUDIT_OTHERS)
     @Command("audit [target]")
-    public void audit(XCoreSender sender, @Argument("target") @Default("") String target) {
+    public void audit(XCoreSender sender, @Argument("target") @Nullable String target) {
         Session session = resolveActiveSession(sender);
         if (session == null) return;
         Localization local = session.locale();
 
-        if (target.isBlank()) {
+        if (target == null) {
             auditHistoryMenu.history(session.data.uuid, session.data);
             return;
         }

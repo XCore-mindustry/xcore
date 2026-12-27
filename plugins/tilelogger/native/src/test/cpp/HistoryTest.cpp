@@ -17,6 +17,9 @@ struct AbiResult {
     ~AbiResult() { tl_release(&value); }
 };
 
+// HistoryIndexTest.cpp
+void historyIndexTests(const std::function<void(const char*, const std::function<void()>&)>& test);
+
 static void check(bool value, const char* message) {
     if (!value) throw std::runtime_error(message);
 }
@@ -457,6 +460,7 @@ int main() {
         check(checksum(DataVec(result.value.data, result.value.data + result.value.size)) == before,
               "result borrowed bytes from the replaced store");
     });
+    historyIndexTests(test);
     std::filesystem::remove_all(directory);
     std::cout << failures << " native failures\n";
     return failures == 0 ? 0 : 1;
