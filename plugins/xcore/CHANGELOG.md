@@ -17,6 +17,9 @@ All notable changes to this project will be documented in this file.
 - The server no longer stops at a game over, or once an hour, while it waits for MongoDB: a finished game's map statistics and the map popularity decay are written off the game thread. With MongoDB unreachable each of these froze the game for 30 seconds or more.
 - A map vote, a skip or another server's game that is saved while a finished game is being recorded is no longer overwritten in the map's popularity, interest and play counts.
 - `/friends` opens with more than about 50 friends. Friends, requests and players to add are shown 20 on a page.
+- A Redis host that does not answer no longer holds up the start of a server for minutes, or freezes a running one for up to 10 seconds at a time. The server waits for Redis for at most 10 seconds at the start and then keeps trying to connect in the background.
+- Chat, moderation, map and other listeners that could not start because Redis was down start by themselves when it is back, without `transport-reload`. `transport-reload` and `redis-reload` no longer stop the game while they connect, and what the game sends meanwhile still goes out over the old connection.
+- After `transport-reload` or `redis-reload`, the reclaim loops of the old connection stop. They went on and logged about 20 warnings a second until the server restarted.
 - The server no longer hangs now and then while starting with TileLogger installed.
 
 ## [5.19.0] - 2026-12-24
