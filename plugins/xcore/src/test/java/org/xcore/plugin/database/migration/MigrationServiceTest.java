@@ -253,4 +253,20 @@ class MigrationServiceTest {
         verify(migrationV1).up(database);
         verify(settingsCollection).findOneAndUpdate(any(Bson.class), any(Bson.class), any());
     }
+
+    @Test
+    @DisplayName("Should take the Redis lock when Redis failed once at boot and answers now")
+    void shouldTryRedisAgainBeforeChoosingTheLock() {
+        when(findIterable.first()).thenReturn(new Document("_id", "db_version").append("version", 0));
+        when(redisConnectionManager.ensureConnected()).thenReturn(false);
+        doAnswer(_ -> when(redisConnectionManager.commands()).thenReturn(redisCommands))
+                .when(redisConnectionManager).connect();
+        when(redisCommands.set(eq(MigrationService.REDIS_LOCK_KEY), anyString(), any(SetArgs.class)))
+                .thenReturn("OK");
+
+        assertThat(service(List.of(migrationV1)).run()).isTrue();
+
+        verify(migrationV1).up(database);
+        verify(settingsCollection, never()).findOneAndUpdate(any(Bson.class), any(Bson.class), any());
+    }
 }

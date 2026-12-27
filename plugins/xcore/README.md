@@ -202,7 +202,7 @@ Each command needs the permission node shown; staff get nodes from their roles a
 | `exit` | Terminate the server. |
 | `set-team <id> <pid>` | Move a player to a team. |
 | `set-gamemode <name>` | Change server gamemode (`survival`, `sandbox`, `attack`, `pvp`). |
-| `redis-reload` | Reload Redis transport connection. |
+| `redis-reload` | Reload Redis transport connection. Not needed after an outage: the server reconnects by itself. |
 | `transport-reload` | Reload transport backend. |
 | `gg-restart [state]` | Restart the server now if it is empty, otherwise after its round or as soon as its last player leaves. `gg-restart false` disarms it before the countdown starts. `gcmd gg-restart` covers every server in a rollout. |
 | `db-delete-bots` | Delete players with <2 minutes playtime. |
@@ -341,7 +341,7 @@ Configuration is split into two TOML files:
 |-------|---------|-------------|
 | `translation.enabled` | `true` | Master switch for the translation pipeline. |
 | `translation.pipeline` | `["google"]` | Ordered list of provider IDs to try (for example `["google", "openai"]`). |
-| `translation.delivery.mode` | `deadline` | When translated players see a message. `deadline`: the translated line if it is ready within `deadline_millis`, otherwise the original and the translation as a follow-up line `» Name: …` if it arrives within `late_translation_millis`. `original-first`: always the original at once, the translation as a follow-up. `wait`: the translated line, or the original after `late_translation_millis`. A failed translation always delivers the original. |
+| `translation.delivery.mode` | `deadline` | When translated players see a message. `deadline`: the translated line if it is ready within `deadline_millis`, otherwise the original and the translation as a follow-up line `» Name: …` if it arrives within `late_translation_millis`. A line that is probably in the reader's own language already is sent at once; if it was not, the translation follows the same way. `original-first`: always the original at once, the translation as a follow-up. `wait`: the translated line, or the original after `late_translation_millis`. A failed translation always delivers the original. |
 | `translation.delivery.deadline_millis` | `1500` | How long `deadline` mode waits before sending the original. |
 | `translation.delivery.late_translation_millis` | `10000` | Follow-up lines for translations later than this are dropped. |
 | `translation.limits.max_concurrent_requests` | `16` | Provider calls in flight at once; messages beyond that are delivered untranslated. Applied at startup. |

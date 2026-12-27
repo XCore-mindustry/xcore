@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import AsyncIterator
 from datetime import UTC, datetime
 from typing import Any
 
@@ -14,7 +15,15 @@ from ..i18n import (
     pick_interaction_locale,
 )
 from ..mongo_store import MongoStore
-from .model import ACTIVE_STATUSES, Case, CaseRace, CaseStatus, check_transition, utc
+from .model import (
+    ACTIVE_STATUSES,
+    CLOSED_STATUSES,
+    Case,
+    CaseRace,
+    CaseStatus,
+    check_transition,
+    utc,
+)
 
 # Old Ticketeer tickets stay below this number, so the two sequences never collide (O13).
 CASE_NUMBER_SEED = 2000
@@ -22,6 +31,13 @@ CASE_NUMBER_SEED = 2000
 
 logger = logging.getLogger(__name__)
 THREAD_INDEX = "discord.thread_id_open"
+# What the check of finished cases reads; no texts, evidence or history.
+FINISHED_FIELDS = (
+    *("kind", "status", "revision", "origin", "opener", "subject", "assignee"),
+    *("created_at", "updated_at", "discord", "payload.position"),
+    *(f"co_openers.{name}" for name in ("discord_id", "player_uuid", "source")),
+    "progress.user_thread_done",
+)
 # The website reads these, never the collections: no votes, notes, staff names or IPs.
 WEB_VIEWS: dict[str, tuple[str, list]] = {
     "web_application_cases": (
@@ -295,6 +311,27 @@ class CaseStore:
             self.database["cases"].find(query or {}).sort("_id", ASCENDING).limit(limit)
         )
         return [self._seen(row) async for row in cursor]
+
+    async def finished_with_threads(self, kinds: list[str]) -> AsyncIterator[Case]:
+        """Closed cases with nothing left to do that have, or owe, a private thread. Only
+        ``FINISHED_FIELDS`` are filled in, so these never replace a cached case."""
+        cursor = self.database["cases"].find(
+            {
+                "kind": {"$in": kinds},
+                "status": {"$in": list(CLOSED_STATUSES)},
+                "progress.closed_done": True,
+                "$or": [
+                    {"origin.source": "discord"},
+                    {"co_openers.source": "discord"},
+                    {"discord.user_thread_id": {"$exists": True}},
+                    {"discord.reporter_threads.0": {"$exists": True}},
+                ],
+            },
+            dict.fromkeys(FINISHED_FIELDS, 1),
+        )
+        # Small batches: the bot answers other events between two of them.
+        async for row in cursor.batch_size(200):
+            yield Case.from_doc(row)
 
     async def count_open(self, discord_id: str, kind) -> int:
         return await self.database["cases"].count_documents(

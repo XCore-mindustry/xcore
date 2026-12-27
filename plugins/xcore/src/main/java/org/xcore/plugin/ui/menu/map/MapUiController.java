@@ -1,6 +1,5 @@
 package org.xcore.plugin.ui.menu.map;
 
-import arc.util.Strings;
 import mindustry.maps.Map;
 import mindustry.ui.builder.MenuResult;
 import org.bson.types.ObjectId;
@@ -15,6 +14,7 @@ import org.xcore.plugin.service.map.MapContentHashService;
 import org.xcore.plugin.service.map.MapPreviewService;
 import org.xcore.plugin.service.map.MapReputationService;
 import org.xcore.plugin.service.map.MapSummaryCache;
+import org.xcore.plugin.service.map.MapSummaryIndex;
 import org.xcore.plugin.service.map.MapVoteObserverService;
 import org.xcore.plugin.session.Session;
 import org.xcore.plugin.vote.SkipVoteService;
@@ -113,9 +113,11 @@ public class MapUiController implements UiController<MapUiModel, MapUiEvent> {
             }
             case MapUiEvent.SummariesReady() -> {
                 cachedMapSummaries = null;
-                yield model.mode() == MapUiModel.ViewMode.BROWSER
-                        ? UpdateResult.patch(filterAndPaginate(model, model.page()), Screen.slots(SLOT_MAP_TABLE))
-                        : UpdateResult.of(model);
+                if (model.mode() != MapUiModel.ViewMode.BROWSER) yield UpdateResult.of(model);
+                MapUiModel refreshed = filterAndPaginate(model, model.page());
+                yield refreshed.equals(model)
+                        ? UpdateResult.of(model) // the player already sees exactly this
+                        : UpdateResult.patch(refreshed, Screen.slots(SLOT_MAP_TABLE));
             }
             // --- Browser Search & Pagination ---
             case MapUiEvent.SearchChanged(var query) -> showPage(model.withSearchQuery(query), 1);
@@ -367,20 +369,12 @@ public class MapUiController implements UiController<MapUiModel, MapUiEvent> {
         if (available == null) return list;
         String currentMapFile = state.map != null && state.map.file != null ? state.map.file.name() : "";
 
-        // Single batch fetch of all map stats from repository
-        var allData = summaryCache.snapshot();
+        String mode = state.rules != null ? state.rules.mode().name() : "survival";
+        var summaries = new MapSummaryIndex(summaryCache.snapshot(), mode);
 
         for (Map m : available) {
             String id = m.file != null ? m.file.name() : m.plainName();
-            String mode = state.rules != null ? state.rules.mode().name() : "survival";
-            var matches = allData.stream().filter(row -> mode.equalsIgnoreCase(row.mode())
-                    && row.fileName() != null && id.equalsIgnoreCase(row.fileName())).toList();
-            if (matches.isEmpty()) {
-                matches = allData.stream().filter(row -> mode.equalsIgnoreCase(row.mode())
-                        && m.plainName().equalsIgnoreCase(Strings.stripColors(row.name() == null ? "" : row.name()))
-                        && m.plainAuthor().equalsIgnoreCase(Strings.stripColors(row.author() == null ? "" : row.author()))).toList();
-            }
-            var data = matches.size() == 1 ? matches.getFirst() : null;
+            var data = summaries.find(m);
             boolean isCur = m.file != null && m.file.name().equalsIgnoreCase(currentMapFile);
             int likes = data != null ? data.likes() : 0;
             int dislikes = data != null ? data.dislikes() : 0;
