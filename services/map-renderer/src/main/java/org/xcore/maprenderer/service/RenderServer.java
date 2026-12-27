@@ -139,7 +139,8 @@ public final class RenderServer implements AutoCloseable {
                 log("Redis unavailable (" + error.getMessage() + "), retrying in " + pause / 1000 + " s");
                 closeConnections();
                 sleep(pause);
-                pause = Math.min(pause * 2, 30_000);
+                // Not longer: a finished picture may be waiting for the connection.
+                pause = Math.min(pause * 2, 5_000);
             }
         }
     }
