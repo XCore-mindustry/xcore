@@ -80,7 +80,7 @@ commands-help-page-description = Numer strony do wyświetlenia.
 commands-login-password-description = Twoje hasło administratora.
 # ban
 commands-ban-id-description = ID gracza do zbanowania.
-commands-ban-period-description = Czas bana (np. 1d, 2h, 30m).
+commands-ban-period-description = Czas bana (np. 1d, 2h, 30m, perm).
 commands-ban-reason-description = Powód bana.
 # unban
 commands-unban-id-description = ID gracza do odbanowania.
@@ -1056,6 +1056,7 @@ error-map-not-event = [scarlet]⚠ Mapa nie należy do obecnego wydarzenia.
 error-map-not-found = [scarlet]⚠ Nie znaleziono mapy! [accent]Użyj [cyan]/maps[], aby zobaczyć wszystkie dostępne mapy.
 error-event-not-found = [scarlet]⚠ Nie znaleziono wydarzenia! [accent]Użyj [cyan]/events[], aby zobaczyć dostępne wydarzenia.
 error-wrong-period-format = [scarlet]⚠ Nieprawidłowy format czasu. Przykład: 1h 30m, 30 ({ hours })
+error-wrong-ban-period = [scarlet]⚠ Nieprawidłowy czas bana. Najwyżej { $days } dni, np. 1d, 12h, 30m, albo perm dla bana na stałe.
 error-admin-password-too-short = [scarlet]⚠ Hasło administratora musi mieć co najmniej 8 znaków.
 error-wrong-admin-password = [scarlet]⚠ Nieprawidłowe hasło admina.
 error-internal = [scarlet]Błąd wewnętrzny.
@@ -1072,7 +1073,7 @@ error-private-message-not-found = [scarlet]⚠ Nie znaleziono wiadomości.
 error-private-message-block-self = [scarlet]⚠ Nie możesz zablokować samego siebie.
 error-private-message-block-limit = [scarlet]⚠ Osiągnięto limit listy blokowanych ({ $limit }).
 ban-menu-duration-title = [orange]{ -xcore } - Czas bana
-ban-menu-duration-message = Wpisz czas bana dla { $nickname }. Przykład: 1d, 12h, 30m
+ban-menu-duration-message = Wpisz czas bana dla { $nickname }. Przykład: 1d, 12h, 30m, perm
 ban-menu-reason-title = [orange]{ -xcore } - Powód bana
 ban-menu-reason-message = Wpisz powód bana dla { $nickname }. Zostaw puste, aby użyć domyślnego powodu.
 ban-menu-confirm-title = [orange]{ -xcore } - Potwierdź bana

@@ -31,6 +31,7 @@ import org.xcore.plugin.localization.TranslatorLanguagesProvider;
 import org.xcore.plugin.metrics.DefaultMetricsService;
 import org.xcore.plugin.metrics.LocalMetricRegistry;
 import org.xcore.plugin.service.TimeService;
+import org.xcore.plugin.service.moderation.BanTerm;
 import org.xcore.plugin.session.SessionService;
 
 import java.util.ArrayList;
@@ -125,6 +126,24 @@ class CloudExceptionHandlingIntegrationTest {
         var captor = ArgumentCaptor.forClass(Map.class);
         verify(bundle, atLeast(0)).format(any(), anyString(), captor.capture());
         return (List<Map<String, Object>>) (List<?>) captor.getAllValues();
+    }
+
+    @Test
+    @DisplayName("a ban command takes perm, and a term it cannot take is explained with the limit")
+    void banTermArgument() {
+        var terms = new ArrayList<BanTerm>();
+        parser.parse(new Object() {
+            @Command("ban <period>")
+            public void ban(XCoreSender sender, @Argument("period") BanTerm period) {
+                terms.add(period);
+            }
+        });
+
+        assertThat(run("ban perm")).isEmpty();
+        assertThat(terms).containsExactly(BanTerm.PERMANENT);
+        assertThat(run("ban 1001d")).containsExactly("msg:error-wrong-ban-period");
+        assertThat(renderedArgs()).anySatisfy(args -> assertThat(args).containsEntry("days", "1000"));
+        assertThat(terms).hasSize(1);
     }
 
     @Test

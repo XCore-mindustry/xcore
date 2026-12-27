@@ -26,7 +26,9 @@ public final class BanController implements UiController<BanModel, BanController
     public enum Cancel implements Event { INSTANCE }
     record Edit(Draft draft) implements Event {}
     record Preset(Draft draft, String reason, String duration) implements Event {}
-    record Submit(Draft draft) implements Event {}
+    /** {@code permanent}: pressed on the button that confirms a permanent ban. */
+    record Submit(Draft draft, boolean permanent) implements Event {}
+    enum Back implements Event { INSTANCE }
 
     public BanController(BanTransport transport, Function<String, String> reason, Supplier<Screen> screen) {
         this.transport = transport;
@@ -41,7 +43,9 @@ public final class BanController implements UiController<BanModel, BanController
         String time = result.getString("ban.duration");
         var draft = text != null && time != null && result.values.get("ban.rollback") instanceof Boolean
                 ? new Draft(text, time, result.getBool("ban.rollback")) : null;
-        if (result.is("ban.submit")) return new Submit(draft);
+        if (result.is("ban.submit")) return new Submit(draft, false);
+        if (result.is("ban.confirm")) return new Submit(draft, true);
+        if (result.is("ban.back")) return Back.INSTANCE;
         for (String id : BanModel.REASONS) {
             if (result.is("reason." + id)) return new Preset(draft, reason.apply(id), null);
         }
@@ -73,12 +77,19 @@ public final class BanController implements UiController<BanModel, BanController
                     preset.duration == null ? old.duration() : preset.duration, old.rollback());
             return UpdateResult.rerender(new BanModel(model.target(), draft, null));
         }
-        Draft draft = ((Submit) event).draft;
+        if (event == Back.INSTANCE) return UpdateResult.rerender(new BanModel(model.target(), model.draft(), null));
+        var submit = (Submit) event;
+        Draft draft = submit.draft;
         if (draft == null) return error(model, model.draft(), "admintools.ban.incomplete");
         String duration = draft.duration().trim().toLowerCase(Locale.ROOT);
         if (!BanDuration.valid(duration)) return error(model, draft, "admintools.ban.invalid_duration");
         String text = draft.reason().trim();
         var valid = new Draft(text.isEmpty() ? reason.apply("1") : text, duration, draft.rollback());
+        boolean permanent = duration.equals(BanDuration.PERMANENT);
+        if (permanent != submit.permanent) {
+            // A permanent ban waits for its own button; a term typed over it goes back to the ordinary one.
+            return UpdateResult.rerender(new BanModel(model.target(), valid, permanent ? BanModel.CONFIRM_PERMANENT : null));
+        }
         return UpdateResult.close(new BanModel(model.target(), valid, null))
                 .effect(d -> transport.submit(model.target(), valid));
     }
@@ -88,7 +99,9 @@ public final class BanController implements UiController<BanModel, BanController
     }
 
     private static UpdateResult<BanModel> error(BanModel model, Draft draft, String error) {
-        return UpdateResult.patch(new BanModel(model.target(), draft, error), FEEDBACK);
+        var next = new BanModel(model.target(), draft, error);
+        // The buttons are not part of the feedback slot, so leaving the confirmation rebuilds the form.
+        return model.confirming() ? UpdateResult.rerender(next) : UpdateResult.patch(next, FEEDBACK);
     }
 
     @Override

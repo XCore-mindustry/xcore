@@ -180,6 +180,20 @@ class ModerationServiceAvajeTest {
     }
 
     @Test
+    @DisplayName("a ban without a duration is stored without an expiry and announced as permanent")
+    void permanentBan() {
+        when(banDataRepository.save(any())).thenReturn(true);
+
+        var result = moderationService.banUuidOrIp("uuid-1", "1.2.3.4", "name", ModerationActor.of("admin", null), "reason",
+                BanTerm.PERMANENT.duration()).join();
+
+        assertThat(result.isSuccess()).isTrue();
+        verify(banDataRepository).save(argThat(ban -> ban.getExpireDate() == null && !ban.expired()));
+        verify(network).post(argThat(event -> event instanceof ModerationBanCreatedV1 created
+                && created.expiration().permanent() && created.expiration().expiresAt() == null));
+    }
+
+    @Test
     @DisplayName("banUuidOrIp supports IP-only kick and audit targets")
     void tempBanIpOnlyTargetSuccess() {
         when(banDataRepository.save(any())).thenReturn(true);
@@ -736,28 +750,6 @@ class ModerationServiceAvajeTest {
         assertThat(result.isSuccess()).isTrue();
         verify(network, never()).post(argThat(event -> event instanceof ModerationAuditAppendedV1));
         verify(network).post(argThat(event -> event instanceof ModerationPardonCommandV1));
-    }
-
-    @Test
-    @DisplayName("parsePeriod delegates to TimeService")
-    void parsePeriodDelegation() {
-        when(time.parsePeriod("90", TimeUnit.MINUTES)).thenReturn(Instant.ofEpochMilli(5_000));
-
-        var result = moderationService.parsePeriod("90", TimeUnit.MINUTES);
-
-        assertThat(result).isEqualTo(Duration.ofMillis(5_000));
-        verify(time).parsePeriod("90", TimeUnit.MINUTES);
-    }
-
-    @Test
-    @DisplayName("parsePeriod returns null when TimeService cannot parse value")
-    void parsePeriod_whenTimeServiceReturnsNull_returnsNull() {
-        when(time.parsePeriod("bad", TimeUnit.DAYS)).thenReturn(null);
-
-        var result = moderationService.parsePeriod("bad", TimeUnit.DAYS);
-
-        assertThat(result).isNull();
-        verify(time).parsePeriod("bad", TimeUnit.DAYS);
     }
 
     @Test

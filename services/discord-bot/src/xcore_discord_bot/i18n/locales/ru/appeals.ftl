@@ -31,6 +31,7 @@ appeals-ip-only-ban = Этот бан только по IP: снимите ба�
 appeals-ip-other-bans = Этот IP есть ещё в банах { $bans }: снятие IP только с этого бана не пустит апеллянта. Сначала снимите IP или бан с них.
 appeals-duration = Новый оставшийся срок (10m, 1h, 1d)
 appeals-duration-invalid = Введите положительный срок от текущего момента, заканчивающийся раньше текущего срока наказания.
+appeals-ban-duration-long = Бан на срок может длиться не больше { $days } дней.
 appeals-history-title = Последние наказания и предыдущие апелляции
 appeals-log-unbanned = Бан B-{ $ban } снят — дело #{ $number } — { $actor }
 appeals-outcome-unbanned = Апелляция #{ $number } принята: бан снят.

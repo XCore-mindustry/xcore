@@ -164,7 +164,7 @@ class BanConfirmView(_Confirmation):
         player: PlayerRecord,
         period: str,
         reason: str,
-        duration: timedelta,
+        duration: timedelta | None,
         perform_ban: PerformBanFn,
     ) -> None:
         super().__init__(requester_id)
