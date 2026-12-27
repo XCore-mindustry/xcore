@@ -20,8 +20,7 @@ export function useLiveServers(initial: LiveServers | null) {
     let live: LiveServers | null | undefined;
     try {
       const response = await fetch("/api/servers", { signal: AbortSignal.timeout(TIMEOUT_MS) });
-      if (response.ok) live = (await response.json()) as LiveServers;
-      else if (response.status === 503) live = null;
+      if (response.ok) live = (await response.json()) as LiveServers | null;
       // The site was rolled back to a version without this address: load the page that fits it.
       else if (response.status === 404) window.location.reload();
     } catch {

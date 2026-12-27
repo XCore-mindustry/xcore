@@ -57,12 +57,12 @@ describe("/api/servers", () => {
     expect((await response.json()).servers).toEqual([]);
   });
 
-  test("an unreadable list is a 503 that is not cached and says nothing about the cause", async () => {
+  test("an unreadable list is null, not a server error, and says nothing about the cause", async () => {
     mockRedis(new Error("redis://secret"));
     const response = await GET();
-    expect(response.status).toBe(503);
+    expect(response.status).toBe(200);
     expect(response.headers.get("cache-control")).toBe("no-store");
-    expect(await response.text()).not.toContain("secret");
+    expect(await response.text()).toBe("null");
   });
 });
 
