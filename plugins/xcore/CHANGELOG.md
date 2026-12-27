@@ -8,8 +8,14 @@ All notable changes to this project will be documented in this file.
 - `perm` instead of a duration bans permanently: in `/ban`, the ban menu, AdminTools and the console `tempban`.
 
 ### Changed
-- A ban with a term given by staff is at most 1000 days; a longer, zero or unreadable one is refused with a message that says so. The whole text has to be a duration without spaces: `1mo` used to ban for one minute and `1.5d` for five days. The warn ladder keeps its own limit of ten years, and bans already given are not changed.
 - The map list that Discord asks a server for (`/maps`, map removal, map name suggestions) reads the installed maps' records together, in a few queries. It asked one to four queries per map, one after another, so a server with many maps could answer after the bot had given up.
+- A ban with a term given by staff is at most 1000 days; a longer, zero or unreadable one is refused with a message that says so. The whole text has to be a duration without spaces: `1mo` used to ban for one minute and `1.5d` for five days. The warn ladder keeps its own limit of ten years, and bans already given are not changed.
+
+### Fixed
+- An expired ban no longer hides or removes a ban that still holds. When an expired ban is cleaned up at a join, only expired bans of that account or address are deleted.
+- `/warns` and `/audit` without a target work again. They always answered with an internal error, and so did TileLogger's console command `tl file` without a mode.
+- `/friends` opens with more than about 50 friends. Friends, requests and players to add are shown 20 on a page.
+- The server no longer hangs now and then while starting with TileLogger installed.
 
 ## [5.19.0] - 2026-12-24
 
