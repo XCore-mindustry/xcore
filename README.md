@@ -127,7 +127,7 @@ One Gradle build covers the JVM code (`settings.gradle.kts`), and one uv workspa
 
 ## Releasing
 
-Every component has its own version. To release one, bump the version, merge, and push a tag:
+Every component has its own version. To release one, bump the version on `main`. When CI is green, [`tag.yml`](.github/workflows/tag.yml) sets the missing tags and starts the release workflow for each:
 
 | Component | Version lives in | Tag |
 |---|---|---|
@@ -140,7 +140,7 @@ Every component has its own version. To release one, bump the version, merge, an
 | mindustry-testkit | `libs/mindustry-testkit/build.gradle.kts` | `testkit/vX.Y.Z` |
 | protocol | `protocol/pyproject.toml` (Java and Python share it) | `protocol/vX.Y.Z` |
 
-The release workflow checks that the tag matches the version, publishes to Maven (and PyPI for the protocol), and creates the GitHub release with the jars. The bot, the gateway, the map renderer and the website are not released; they are deployed from `main` with [`ops/deploy`](ops/README.md). The whole path from a merged change to the game servers (release, deploy, rollout with `gcmd gg-restart`) is written down in [`.claude/skills/ship/SKILL.md`](.claude/skills/ship/SKILL.md).
+The release workflow checks that the tag matches the version, publishes to Maven (and PyPI for the protocol), and creates the GitHub release with the jars and the list of changes: the version's section of `CHANGELOG.md`, or the component's commits where there is none. `ops/releases.py pending` shows what would be released. The bot, the gateway, the map renderer and the website are not released; they are deployed from `main` with [`ops/deploy`](ops/README.md). The whole path from a merged change to the game servers (release, deploy, rollout with `gcmd gg-restart`) is written down in [`.claude/skills/ship/SKILL.md`](.claude/skills/ship/SKILL.md).
 
 ## Contributing
 

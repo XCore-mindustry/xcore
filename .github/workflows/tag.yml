@@ -1,0 +1,45 @@
+name: Tag releases
+
+# A release starts with a version bump on main. When CI is green, every component whose version
+# has no tag yet gets one (<component>/vX.Y.Z), and release.yml publishes it.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: tag-releases
+
+jobs:
+  tag:
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+      || (github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          fetch-depth: 0
+      - name: Tag new versions and start their releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tags=$(ops/releases.py pending)
+          if [[ -z "$tags" ]]; then
+            echo "Every version is released." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          for tag in $tags; do
+            git tag "$tag"
+            git push origin "refs/tags/$tag"
+            # A tag pushed with this token starts no workflow by itself.
+            gh workflow run release.yml --ref "$tag" -f tag="$tag"
+            echo "- Releasing \`$tag\`" | tee -a "$GITHUB_STEP_SUMMARY"
+          done

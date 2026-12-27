@@ -28,12 +28,12 @@ of the root `README.md`.
    move the `[Unreleased]` entries of `plugins/xcore/CHANGELOG.md` under the new
    version with today's date. For the protocol, add a `## X.Y.Z` section to
    `protocol/CHANGELOG.md`.
-2. Push it, tag that commit and push the tag:
-   `git tag xcore/v5.4.0 <sha> && git push origin xcore/v5.4.0`. Tags are
-   `xcore`, `tilelogger`, `admin-tools`, `flubundle`, `cloud-mindustry`, `xcore-ui`,
-   `testkit` or `protocol`, then `/vX.Y.Z`.
-3. Watch the Release workflow (`gh run watch`). It fails if the tag and the
-   build version differ; fix the version, delete the tag and tag again.
+2. Push it. When CI on `main` is green, `tag.yml` tags every version that has no
+   tag yet (`<component>/vX.Y.Z`, e.g. `xcore/v5.4.0`) and starts the Release
+   workflow for each. `ops/releases.py pending` lists them beforehand. A tag
+   pushed by hand still works.
+3. Watch the "Tag releases" and "Release" runs. If a release fails for a passing
+   reason, re-run it. If the code has to change, bump the version again.
 4. Check the result: `gh release view <tag>` lists the jars; libraries appear in
    `https://maven.x-core.org/releases/<group path>/<artifact>/maven-metadata.xml`,
    the protocol also on PyPI.

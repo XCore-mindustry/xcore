@@ -25,6 +25,8 @@ jobs:
       storage: ${{ steps.filter.outputs.storage }}
     steps:
       - uses: actions/checkout@v7
+      - name: Release script
+        run: python3 -m unittest discover ops
       - uses: dorny/paths-filter@v3
         id: filter
         with:
