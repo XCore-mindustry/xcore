@@ -12,7 +12,6 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -30,15 +29,16 @@ class NetworkServiceTest {
 
         assertThat(reloaded).isTrue();
         var inOrder = inOrder(backend, hook);
-        inOrder.verify(backend).disconnect();
         inOrder.verify(backend).connect();
         inOrder.verify(hook).run();
         verify(hook).run();
+        // Events published meanwhile need the old connection.
+        verify(backend, never()).disconnect();
     }
 
     @Test
-    @DisplayName("reloadBackend disconnects and reports failure when reconnect fails")
-    void reloadBackend_disconnectsAndReportsFailureWhenReconnectFails() {
+    @DisplayName("reloadBackend reports a failed reconnect and registers the listeners, which wait for Redis")
+    void reloadBackend_reportsFailureAndKeepsListenersWhenReconnectFails() {
         RedisNetworkBackend backend = mock(RedisNetworkBackend.class);
         Runnable hook = mock(Runnable.class);
         NetworkService service = new NetworkService(backend);
@@ -48,9 +48,12 @@ class NetworkServiceTest {
         boolean reloaded = service.reloadBackend();
 
         assertThat(reloaded).isFalse();
-        verify(backend, times(2)).disconnect();
-        verify(backend).connect();
-        verify(hook, never()).run();
+        var inOrder = inOrder(backend, hook);
+        inOrder.verify(backend).connect();
+        inOrder.verify(hook).run();
+        verify(hook).run();
+        // A disconnect would end the attempts to connect that go on in the background.
+        verify(backend, never()).disconnect();
     }
 
     @Test
@@ -65,21 +68,22 @@ class NetworkServiceTest {
         boolean reloaded = service.reloadBackend();
 
         assertThat(reloaded).isFalse();
-        verify(backend, times(2)).disconnect();
+        verify(backend).disconnect();
         verify(backend).connect();
     }
 
     @Test
-    @DisplayName("subscribe returns a no-op subscription when backend is unavailable")
-    void subscribe_returnsNoopWhenBackendUnavailable() {
+    @DisplayName("subscribe registers the listener with the backend while Redis is unavailable")
+    void subscribe_registersWhenBackendUnavailable() {
         RedisNetworkBackend backend = mock(RedisNetworkBackend.class);
         when(backend.ensureConnected()).thenReturn(false);
         NetworkService service = new NetworkService(backend);
+        Cons<String> listener = s -> {};
 
-        RedisNetworkBackend.Subscription<String> subscription = service.subscribe(String.class, s -> {});
+        service.subscribe(String.class, listener);
 
-        assertThat(subscription.unsubscribe()).isFalse();
-        verify(backend, never()).subscribe(any(), any());
+        verify(backend).subscribe(String.class, listener);
+        verify(backend, never()).connect();
     }
 
     @Test

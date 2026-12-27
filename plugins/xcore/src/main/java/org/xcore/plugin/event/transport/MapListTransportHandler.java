@@ -7,6 +7,7 @@ import mindustry.maps.Map;
 import org.xcore.plugin.concurrent.Async;
 import org.xcore.plugin.config.TomlXcoreConfig;
 import org.xcore.plugin.database.repository.MapDataRepository;
+import org.xcore.plugin.database.repository.MapDataRepository.InstalledMap;
 import org.xcore.plugin.map.domain.MapKeys;
 import org.xcore.plugin.model.MapData;
 import org.xcore.plugin.model.MapDiscordUpload;
@@ -42,7 +43,7 @@ public class MapListTransportHandler {
     public void registerListeners() {
         // The map registry, the active ruleset and the engine's Map objects are all game
         // state, and NetworkService.subscribe invokes this on a redis-sub-* virtual thread.
-        // The per-map repository lookups are MongoDB round trips, so only those run off
+        // The repository lookups are MongoDB round trips, so only those run off
         // the game thread: the engine reads are snapshotted first and the protocol entries
         // are built last, both on the game thread.
         network.subscribe(MapsListRequestV1.class, request -> async.main(() -> {
@@ -59,23 +60,17 @@ public class MapListTransportHandler {
             }
 
             async.supply(() -> {
-                    List<MapData> persisted = new ArrayList<>(snapshot.size());
-                    for (MapIdentity identity : snapshot) {
-                        // One unreachable map must not cost the peer the whole list. A map
-                        // with no persisted record already serialises as a null MapData, so
-                        // a failed lookup produces the same answer a missing one does.
-                        try {
-                            MapData data = mapDataRepository
-                                    .findByFileName(identity.fileName(), currentGameMode)
-                                    .or(() -> mapDataRepository.find(identity.plainName(), identity.author(),
-                                            currentGameMode, identity.fileName()))
-                                    .orElse(null);
-                            persisted.add(data);
-                        } catch (RuntimeException lookupFailure) {
-                            Log.err("[Maps] Lookup failed for map '@'; replying without its metadata",
-                                    identity.plainName(), lookupFailure);
-                            persisted.add(null);
-                        }
+                    // A failed lookup must not cost the peer the list. A map with no persisted
+                    // record already serialises as a null MapData, so a failure produces the
+                    // same answer a missing record does.
+                    List<MapData> persisted;
+                    try {
+                        persisted = mapDataRepository.findInstalled(snapshot.stream()
+                                .map(map -> new InstalledMap(map.fileName(), map.plainName(), map.author()))
+                                .toList(), currentGameMode);
+                    } catch (RuntimeException lookupFailure) {
+                        Log.err("[Maps] Record lookup failed; replying without the maps' metadata", lookupFailure);
+                        persisted = java.util.Collections.nCopies(snapshot.size(), (MapData) null);
                     }
                     return withMapTotals(snapshot, persisted, currentGameMode);
                 })

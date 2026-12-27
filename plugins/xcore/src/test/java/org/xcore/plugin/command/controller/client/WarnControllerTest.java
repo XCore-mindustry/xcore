@@ -115,7 +115,7 @@ class WarnControllerTest {
     void aPlayerReadsTheirOwnWarnsAndNobodyElses() {
         as(world.join("player"));
 
-        controller.warns(sender, "");
+        controller.warns(sender, null);
         settle();
         verify(warns).active("player");
         verify(locale).send(eq("commands-warns-line"), anyMap());

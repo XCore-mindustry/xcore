@@ -8,6 +8,7 @@ Environment=NODE_ENV=production PORT=3100 HOSTNAME=127.0.0.1 METRICS_PORT=9102
 ExecStart=/usr/bin/node server.js
 Restart=on-failure
 RestartSec=5
+TimeoutStopSec=15
 
 [Install]
 WantedBy=default.target

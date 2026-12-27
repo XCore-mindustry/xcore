@@ -87,9 +87,10 @@ public class MigrationService {
 
         RedisCommands<String, String> redisCommands = null;
         try {
-            if (redisConnectionManager.ensureConnected()) {
-                redisCommands = redisConnectionManager.commands();
-            }
+            // Servers that take different locks migrate side by side, so one failed attempt at boot
+            // is not enough to leave the Redis lock.
+            if (!redisConnectionManager.ensureConnected()) redisConnectionManager.connect();
+            redisCommands = redisConnectionManager.commands();
         } catch (Exception e) {
             Log.warn("[Migrations] Redis unavailable for migration lock: @. Falling back to MongoDB lock.", e.getMessage());
         }

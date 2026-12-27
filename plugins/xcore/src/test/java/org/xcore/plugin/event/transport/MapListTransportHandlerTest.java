@@ -18,6 +18,7 @@ import org.xcore.plugin.concurrent.Async;
 import org.xcore.plugin.concurrent.InlineStorageExecutor;
 import org.xcore.plugin.concurrent.RealStorageExecutor;
 import org.xcore.plugin.database.repository.MapDataRepository;
+import org.xcore.plugin.database.repository.MapDataRepository.InstalledMap;
 import org.xcore.plugin.service.NetworkService;
 import org.xcore.plugin.service.network.RedisNetworkBackend;
 import org.xcore.protocol.generated.messages.maps.MapsMessages.MapsListRequestV1;
@@ -35,6 +36,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 class MapListTransportHandlerTest {
@@ -140,7 +142,7 @@ class MapListTransportHandlerTest {
         // thenMain completes exceptionally when the storage stage throws, and nothing
         // observes that future. Swallowing it would leave the peer waiting out its timeout
         // with no answer and nothing in the log.
-        when(mapDataRepository.find(anyString(), anyString(), anyString(), anyString()))
+        when(mapDataRepository.findInstalled(any(), anyString()))
                 .thenThrow(new IllegalStateException("mongodb is unreachable"));
 
         Maps maps = mock(Maps.class);
@@ -165,20 +167,20 @@ class MapListTransportHandlerTest {
 
         listener(listeners, MapsListRequestV1.class).get(new MapsListRequestV1("mini-pvp"));
 
-        verify(mapDataRepository).find(anyString(), anyString(), anyString(), anyString());
+        verify(mapDataRepository).findInstalled(any(), anyString());
         var response = ArgumentCaptor.forClass(org.xcore.protocol.generated.messages.maps.MapsMessages.MapsListResponseV1.class);
         verify(network).respond(any(), response.capture());
         assertThat(response.getValue().maps().getFirst().discordUpload().uploadedBy().discordId()).isEqualTo("123");
     }
 
     @Test
-    @DisplayName("one unreachable map does not cost the peer the rest of the list")
-    void mapsListRequest_isolatesAFailingLookupPerMap() {
+    @DisplayName("a failed lookup still lists every map")
+    void mapsListRequest_listsEveryMapWhenTheLookupFails() {
         NetworkService network = mock(NetworkService.class);
         TomlXcoreConfig config = new TomlXcoreConfig();
         config.server.name = "mini-pvp";
         MapDataRepository mapDataRepository = mock(MapDataRepository.class);
-        when(mapDataRepository.find(anyString(), anyString(), anyString(), anyString()))
+        when(mapDataRepository.findInstalled(any(), anyString()))
                 .thenThrow(new IllegalStateException("mongodb is unreachable"));
 
         mindustry.maps.Map first = realMap("Alpha");
@@ -217,7 +219,9 @@ class MapListTransportHandlerTest {
         var own = new org.xcore.plugin.model.MapData("Alpha", "alpha.msav", "somebody", "pvp");
         own.like = 2;
         own.popularity = 4.5;
-        when(mapDataRepository.findByFileName("alpha.msav", "pvp")).thenReturn(java.util.Optional.of(own));
+        when(mapDataRepository.findInstalled(List.of(new InstalledMap("alpha.msav", "Alpha", "somebody"),
+                new InstalledMap("beta.msav", "Beta", "somebody")), "pvp"))
+                .thenReturn(java.util.Arrays.asList(own, null));
         var entities = mock(org.xcore.plugin.service.map.MapEntities.class);
         when(entities.totals(List.of("alpha.msav", "beta.msav")))
                 .thenReturn(Map.of("alpha.msav", new org.xcore.plugin.service.map.MapEntities.Totals(9, 1, 7)));
@@ -251,6 +255,9 @@ class MapListTransportHandlerTest {
         // A file whose map is not known yet keeps what it had: here, no record at all.
         assertThat(listed.get(1).like()).isNull();
         assertThat(own.like).isEqualTo(2);
+        // One lookup for the list, not one per map.
+        verify(mapDataRepository).findInstalled(any(), anyString());
+        verifyNoMoreInteractions(mapDataRepository);
     }
 
     /**
