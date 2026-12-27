@@ -128,21 +128,24 @@ public class MaintainController implements CloudServerController {
     @Command("redis-reload")
     @CommandDescription("Reloads Redis transport connection.")
     public void redisReload(XCoreSender sender) {
-        if (network.reloadBackend()) {
-            PLog.info("Redis transport reloaded: backend=@", network.backendName());
-        } else {
-            PLog.err("Redis transport reload failed. Transport backend is now disconnected.");
-        }
+        reloadTransport("Redis transport");
     }
 
     @Command("transport-reload")
     @CommandDescription("Reloads transport backend using current config.")
     public void transportReload(XCoreSender sender) {
-        if (network.reloadBackend()) {
-            PLog.info("Transport backend reloaded: backend=@", network.backendName());
-        } else {
-            PLog.err("Transport backend reload failed. Transport backend is now disconnected.");
-        }
+        reloadTransport("Transport backend");
+    }
+
+    /** Off the game thread: a Redis host that does not answer takes 10 s to give up on. */
+    private void reloadTransport(String what) {
+        async.run(() -> {
+            if (network.reloadBackend()) {
+                PLog.info("@ reloaded: backend=@", what, network.backendName());
+            } else {
+                PLog.err("@ reload failed. It is disconnected until Redis answers; the server keeps trying to connect.", what);
+            }
+        });
     }
 
     @Command("gg-restart [state]")

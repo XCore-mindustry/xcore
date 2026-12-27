@@ -73,11 +73,20 @@ public final class Resp implements AutoCloseable {
         return java.net.URLDecoder.decode(value, StandardCharsets.UTF_8);
     }
 
-    /** Sends one command; arguments are {@code byte[]} or anything else as its string. */
+    /**
+     * Sends one command; arguments are {@code byte[]} or anything else as its string. A failure
+     * closes the connection: a reply that comes late would be taken for the next command's.
+     */
     public synchronized Object command(Object... args) throws IOException {
-        writeArray(args);
-        out.flush();
-        Object reply = read();
+        Object reply;
+        try {
+            writeArray(args);
+            out.flush();
+            reply = read();
+        } catch (IOException | RuntimeException broken) {
+            close();
+            throw broken;
+        }
         if (reply instanceof Error error) throw new Error(error.getMessage());
         return reply;
     }
