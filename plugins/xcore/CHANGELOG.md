@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [5.20.0] - 2026-12-27
+
 ### Added
 - `perm` instead of a duration bans permanently: in `/ban`, the ban menu, AdminTools and the console `tempban`.
 
