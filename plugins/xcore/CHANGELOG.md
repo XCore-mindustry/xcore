@@ -23,6 +23,7 @@ All notable changes to this project will be documented in this file.
 - Chat, moderation, map and other listeners that could not start because Redis was down start by themselves when it is back, without `transport-reload`. `transport-reload` and `redis-reload` no longer stop the game while they connect, and what the game sends meanwhile still goes out over the old connection.
 - After `transport-reload` or `redis-reload`, the reclaim loops of the old connection stop. They went on and logged about 20 warnings a second until the server restarted.
 - The server no longer hangs now and then while starting with TileLogger installed.
+- Opening `/maps` no longer holds up the server when it has many maps and stored map records, most of all when many of the maps have no record yet. The list is not sent a second time when its votes have not changed.
 
 ## [5.19.0] - 2026-12-24
 
