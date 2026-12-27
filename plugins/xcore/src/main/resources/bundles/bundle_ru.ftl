@@ -80,7 +80,7 @@ commands-help-page-description = Номер страницы для отобра
 commands-login-password-description = Ваш пароль администратора
 # ban
 commands-ban-id-description = ID игрока для бана
-commands-ban-period-description = Длительность бана (например: 1d, 2h, 30m)
+commands-ban-period-description = Длительность бана (например: 1d, 2h, 30m, perm)
 commands-ban-reason-description = Причина бана
 # unban
 commands-unban-id-description = ID игрока для разбана
@@ -1057,6 +1057,7 @@ error-map-not-event = [scarlet]⚠ Карта не относится к тек�
 error-map-not-found = [scarlet]⚠ Карта не найдена! [accent]Используйте [cyan]/maps[] для просмотра списка всех доступных карт
 error-event-not-found = [scarlet]⚠ Событие не найдено! [accent]Используйте [cyan]/events[] для просмотра списка доступных событий.
 error-wrong-period-format = [scarlet]⚠ Неправильный формат периода. Пример: 1h 30m, 30 ({ hours })
+error-wrong-ban-period = [scarlet]⚠ Неправильный срок бана. Не больше { $days } дней, например 1d, 12h, 30m, или perm — навсегда.
 error-admin-password-too-short = [scarlet]⚠ Пароль должен быть длиннее 8 символов
 error-wrong-admin-password = [scarlet]⚠ Неправильный пароль
 error-internal = [scarlet]Внутренняя ошибка сервера
@@ -1073,7 +1074,7 @@ error-private-message-not-found = [scarlet]⚠ Сообщение не найд�
 error-private-message-block-self = [scarlet]⚠ Нельзя заблокировать самого себя.
 error-private-message-block-limit = [scarlet]⚠ Достигнут лимит блок-листа ({ $limit }).
 ban-menu-duration-title = [orange]{ -xcore } - Длительность бана
-ban-menu-duration-message = Введите длительность бана для { $nickname }. Например: 1d, 12h, 30m
+ban-menu-duration-message = Введите длительность бана для { $nickname }. Например: 1d, 12h, 30m, perm
 ban-menu-reason-title = [orange]{ -xcore } - Причина бана
 ban-menu-reason-message = Введите причину бана для { $nickname }. Оставьте пустым для причины по умолчанию.
 ban-menu-confirm-title = [orange]{ -xcore } - Подтверждение бана

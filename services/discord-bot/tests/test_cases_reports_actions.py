@@ -86,6 +86,29 @@ async def test_ban_from_the_card_bans_with_the_case_and_tells_every_reporter():
     assert closed.assignee["discord_id"] == str(STAFF)
 
 
+async def test_a_permanent_ban_from_the_card_asks_and_has_no_expiry():
+    service, db, bot = await reports_core()
+    case = await open_report(service)
+    values = {"pid": "-5", "duration": "perm", "reason": "x"}
+    first, asked = await act(service, case, "ban", values=values)
+    assert first is None and "permanently" in asked.followup.texts()[0]
+    closed = await sanction(service, case, "ban", duration="perm")
+    assert closed.resolution.code == "banned" and closed.resolution.duration_ms is None
+    assert db["bans"].docs[0]["expire_date"] is None
+    assert log_fields(bot)["Expires"] == "Permanent"
+
+
+@pytest.mark.parametrize("duration", ["1001d", "3y", "9" * 25, "0", "soon"])
+async def test_a_ban_term_out_of_range_bans_nobody(duration):
+    service, db, _ = await reports_core()
+    case = await open_report(service)
+    values = {"pid": "-5", "duration": duration, "reason": "x"}
+    with pytest.raises(ActionFailed, match="1000 days"):
+        await act(service, case, "ban", values=values)
+    assert not db["bans"].docs
+    assert (await service.get(case.number)).status == CaseStatus.OPEN
+
+
 async def test_mute_from_the_card_mutes_with_the_case_in_its_own_log_field():
     service, db, bot = await reports_core()
     case = await open_report(service)

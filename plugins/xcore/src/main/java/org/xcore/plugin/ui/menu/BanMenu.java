@@ -11,6 +11,7 @@ import org.xcore.plugin.permission.PermissionNodes;
 import org.xcore.plugin.permission.TargetHierarchy;
 import org.xcore.plugin.config.TomlSecretsConfig;
 import org.xcore.plugin.service.TimeService;
+import org.xcore.plugin.service.moderation.BanTerm;
 import org.xcore.plugin.service.moderation.ModerationActor;
 import org.xcore.plugin.service.moderation.ModerationService;
 import org.xcore.plugin.session.Session;
@@ -24,9 +25,7 @@ import org.xcore.plugin.ui.flow.MenuRenderContext;
 import org.xcore.plugin.ui.flow.MenuScreen;
 import org.xcore.plugin.ui.route.MenuRoute;
 
-import java.time.Duration;
 import java.util.List;
-import java.util.concurrent.TimeUnit;
 
 import static com.ospx.flubundle.Bundle.args;
 
@@ -103,14 +102,14 @@ public class BanMenu extends Menu {
                 var state = ctx.renderContext().state();
                 var session = ctx.renderContext().session();
                 String durationInput = ctx.text() == null ? "" : ctx.text().trim();
-                var parsed = timeService.parsePeriod(durationInput, TimeUnit.DAYS);
-                if (parsed == null || parsed.toEpochMilli() <= 0) {
-                    session.locale().send("error-wrong-period-format", args());
+                var term = BanTerm.parse(durationInput, timeService);
+                if (term == null) {
+                    session.locale().send(BanTerm.ERROR_KEY, BanTerm.errorArgs());
                     ctx.renderContext().render();
                     return;
                 }
                 state.durationInput = durationInput;
-                state.duration = Duration.ofMillis(parsed.toEpochMilli());
+                state.term = term;
                 state.step = BanFlowState.Step.REASON;
                 ctx.renderContext().render();
             }, ctx -> cancel(ctx));
@@ -176,7 +175,7 @@ public class BanMenu extends Menu {
                             local.t("ban-menu-confirm-title"),
                             local.t("ban-menu-confirm-content", args(
                                     "nickname", state.targetColoredName,
-                                    "duration", state.durationInput,
+                                    "duration", state.term.permanent() ? local.t("audit-menu-duration-permanent") : state.durationInput,
                                     "reason", state.reason == null ? local.t("none") : state.reason
                             )),
                             grid.build()
@@ -196,7 +195,7 @@ public class BanMenu extends Menu {
     private void applyBan(MenuRenderContext<BanFlowState> context) {
         var session = context.session();
         var state = context.state();
-        if (state.duration == null) {
+        if (state.term == null) {
             session.locale().send("error-internal", args());
             context.close();
             return;
@@ -215,7 +214,7 @@ public class BanMenu extends Menu {
         hierarchy.whenAllowed(session, state.targetUuid, PermissionNodes.MODERATION_BAN, () -> async.onMain(sessionService.getOrLoadFromDbAsync(state.targetUuid).thenCompose(target -> moderationService.ban(
                 () -> target,
                 ModerationActor.of(new Actor.PlayerActor(session.player.uuid(), session)),
-                state.reason, state.duration, true)), (result, error) -> {
+                state.reason, state.term.duration(), true)), (result, error) -> {
             if (error != null) {
                 Log.err("Ban menu: ban of pid @ failed", state.targetPid);
                 Log.err(error);
@@ -260,7 +259,7 @@ public class BanMenu extends Menu {
         public String targetColoredName;
         public String targetPlainName;
         public String durationInput = "1d";
-        public Duration duration;
+        public BanTerm term;
         public String reason;
         public Step step = Step.DURATION;
         public boolean submitted;

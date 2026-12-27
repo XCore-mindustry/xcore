@@ -80,7 +80,7 @@ commands-help-page-description = Número de página que se mostrará.
 commands-login-password-description = Tu contraseña de administrador.
 # ban
 commands-ban-id-description = ID del jugador que se va a banear.
-commands-ban-period-description = Duración del baneo (p. ej. 1d, 2h, 30m).
+commands-ban-period-description = Duración del baneo (p. ej. 1d, 2h, 30m, perm).
 commands-ban-reason-description = Motivo del baneo.
 # unban
 commands-unban-id-description = ID del jugador al que se quitará el baneo.
@@ -1036,6 +1036,7 @@ error-map-not-event = [scarlet]⚠ El mapa no forma parte del evento actual.
 error-map-not-found = [scarlet]⚠ ¡Mapa no encontrado! [accent]Usa [cyan]/maps[] para ver todos los mapas disponibles.
 error-event-not-found = [scarlet]⚠ ¡Evento no encontrado! [accent]Usa [cyan]/events[] para ver los eventos disponibles.
 error-wrong-period-format = [scarlet]⚠ Formato de duración incorrecto. Ejemplo: 1h 30m, 30 ({ hours })
+error-wrong-ban-period = [scarlet]⚠ Duración del baneo incorrecta. Hasta { $days } días, p. ej. 1d, 12h, 30m, o perm para un baneo permanente.
 error-admin-password-too-short = [scarlet]⚠ La contraseña de administrador debe tener al menos 8 caracteres.
 error-wrong-admin-password = [scarlet]⚠ Contraseña de admin incorrecta.
 error-internal = [scarlet]Error interno.
@@ -1052,7 +1053,7 @@ error-private-message-not-found = [scarlet]⚠ Mensaje no encontrado.
 error-private-message-block-self = [scarlet]⚠ No puedes bloquearte a ti mismo.
 error-private-message-block-limit = [scarlet]⚠ Se ha alcanzado el límite de la lista de bloqueados ({ $limit }).
 ban-menu-duration-title = [orange]{ -xcore } - Duración del baneo
-ban-menu-duration-message = Escribe la duración del baneo de { $nickname }. Ejemplo: 1d, 12h, 30m
+ban-menu-duration-message = Escribe la duración del baneo de { $nickname }. Ejemplo: 1d, 12h, 30m, perm
 ban-menu-reason-title = [orange]{ -xcore } - Motivo del baneo
 ban-menu-reason-message = Escribe el motivo del baneo de { $nickname }. Déjalo vacío para usar el motivo por defecto.
 ban-menu-confirm-title = [orange]{ -xcore } - Confirmar baneo
