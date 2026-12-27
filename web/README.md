@@ -123,6 +123,8 @@ is `/app/web/server.js` because standalone tracing includes the repository root.
 
 x-core.org runs the standalone build on the game server as the systemd user unit `xcore-web`, on 127.0.0.1:3100 behind Caddy. Deploy it with `ops/deploy <ssh-host> web`, which builds the site locally and copies it; see [ops/README.md](../ops/README.md).
 
+When it is asked to stop, the site finishes the requests under way and closes the connections nobody needs (`src/lib/server/shutdown.ts`); after 15 seconds systemd ends it.
+
 ## Where things live
 
 - `src/content.ts`: facts shared by both languages: links, accents, badges, leagues, modes, the sample player.
