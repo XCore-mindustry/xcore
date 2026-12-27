@@ -62,6 +62,8 @@ class TileLoggerPluginBlockHistoryTest {
             @Override
             BeanScope createScope(BeanScope actualParent) {
                 assertThat(actualParent).isSameAs(parent);
+                assertThat(Thread.holdsLock(XcorePlugin.class.getClassLoader()))
+                        .as("XCore's class loader is held before its classes are loaded").isTrue();
                 child = BeanScope.builder()
                         .parent(actualParent)
                         .modules(new ProviderModule())

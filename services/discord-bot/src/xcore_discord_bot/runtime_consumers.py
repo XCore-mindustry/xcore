@@ -1,15 +1,21 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import logging
+import time
 from collections.abc import Awaitable, Callable
 from datetime import datetime
+from functools import partial
 from typing import TYPE_CHECKING
 
+import discord
+from aiohttp import ClientError
 from discord.abc import Messageable
 from redis.exceptions import RedisError
 from xcore_protocol.generated import ModerationAuditAppendedV1EntryType
 
+from .bus.lanes import ServerLanes
 from .cases.model import CaseKind
 from .contracts import (
     ChatGlobalV1,
@@ -91,14 +97,61 @@ async def _player_pid_for_uuid(store: MongoStore, uuid: str | None) -> int:
     return player.pid
 
 
+# The game chat holds a copy of each `/g` line under this name instead of its server's. The line
+# itself comes with the global chat.
+GLOBAL_CHAT = "global"
+
+
 async def _server_channel(
     bot: XCoreDiscordBot, server: str, *, context: str
 ) -> Messageable | None:
-    channel_id = bot.container.servers.get_channel_for_server(server)
+    if server == GLOBAL_CHAT:
+        return None
+    channel_id = await bot.container.servers.find_channel(server)
     if channel_id is None:
         logger.debug("No channel registered for server=%s (%s)", server, context)
         return None
     return await bot.resolve_channel(channel_id, context=context)
+
+
+# How long a line waits in its lane for Discord to work again before it counts as failed. Not
+# longer: Discord may refuse just this one line, and the next ones wait behind it.
+DISCORD_OUTAGE_SEC = 120
+DISCORD_RETRY_SEC = 15.0
+
+
+async def _post(bot: XCoreDiscordBot, channel: Messageable, line: str) -> None:
+    """Send one bridge line. Discord posts a nonce once within a few minutes, so a line
+    delivered again after the bot died mid-send does not show up twice."""
+    delivery = bot.bus.current_delivery()
+    assert delivery is not None  # Every line comes from a stream callback.
+    # Discord takes up to 25 characters.
+    nonce = hashlib.sha256(delivery[1].encode()).hexdigest()[:24]
+    give_up = time.monotonic() + DISCORD_OUTAGE_SEC
+    while True:
+        try:
+            await channel.send(line, nonce=nonce)
+            return
+        except (discord.DiscordServerError, ClientError, OSError) as error:
+            # Every server's lane fails at the same time, so counted as attempts these would
+            # use them up within minutes.
+            if time.monotonic() >= give_up:
+                raise
+            logger.warning("Discord does not take a line: %s", type(error).__name__)
+            await asyncio.sleep(DISCORD_RETRY_SEC)
+
+
+async def _run_bridge(
+    bot: XCoreDiscordBot,
+    label: str,
+    consume: Callable[..., Awaitable[None]],
+    dispatch: Callable[..., Awaitable[None]],
+) -> None:
+    """Post servers' events to their channels; one busy channel does not hold up the rest."""
+    async with ServerLanes() as lanes:
+        await run_consumer_forever(
+            bot.bus, label, partial(consume, lanes=lanes), dispatch
+        )
 
 
 async def consume_game_chat(bot: XCoreDiscordBot) -> None:
@@ -109,10 +162,10 @@ async def consume_game_chat(bot: XCoreDiscordBot) -> None:
 
         safe_author = strip_mindustry_colors(str(event.authorName).replace("`", ""))
         safe_message = strip_mindustry_colors(str(event.message).replace("`", ""))
-        await channel.send(f"`{safe_author}: {safe_message}`")
+        await _post(bot, channel, f"`{safe_author}: {safe_message}`")
 
-    await run_consumer_forever(
-        bot.bus, "Game chat", bot.container.chat_bus.consume_game_chat, dispatch
+    await _run_bridge(
+        bot, "Game chat", bot.container.chat_bus.consume_game_chat, dispatch
     )
 
 
@@ -125,10 +178,12 @@ async def consume_global_chat(bot: XCoreDiscordBot) -> None:
         safe_author = strip_mindustry_colors(str(event.authorName).replace("`", ""))
         safe_message = strip_mindustry_colors(str(event.message).replace("`", ""))
         safe_server = str(event.server).replace("`", "")
-        await channel.send(f"`[GLOBAL:{safe_server}] {safe_author}: {safe_message}`")
+        await _post(
+            bot, channel, f"`[GLOBAL:{safe_server}] {safe_author}: {safe_message}`"
+        )
 
-    await run_consumer_forever(
-        bot.bus, "Global chat", bot.container.chat_bus.consume_global_chat, dispatch
+    await _run_bridge(
+        bot, "Global chat", bot.container.chat_bus.consume_global_chat, dispatch
     )
 
 
@@ -152,10 +207,10 @@ async def consume_join_leave(bot: XCoreDiscordBot) -> None:
 
         action = "joined" if event.joined else "left"
         safe_player = strip_mindustry_colors(str(event.playerName).replace("`", ""))
-        await channel.send(f"`{safe_player}` {action}")
+        await _post(bot, channel, f"`{safe_player}` {action}")
 
-    await run_consumer_forever(
-        bot.bus,
+    await _run_bridge(
+        bot,
         "Join/leave",
         bot.container.chat_bus.consume_player_join_leave,
         dispatch,
@@ -169,10 +224,10 @@ async def consume_server_actions(bot: XCoreDiscordBot) -> None:
             return
 
         safe_message = strip_mindustry_colors(str(event.message).replace("`", ""))
-        await channel.send(safe_message)
+        await _post(bot, channel, safe_message)
 
-    await run_consumer_forever(
-        bot.bus,
+    await _run_bridge(
+        bot,
         "Server action",
         bot.container.chat_bus.consume_server_actions,
         dispatch,

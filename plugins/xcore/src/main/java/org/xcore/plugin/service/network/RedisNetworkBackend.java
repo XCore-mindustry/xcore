@@ -102,18 +102,27 @@ public final class RedisNetworkBackend {
         return "discord-bot".equals(requester) && "xcore:rpc:resp:discord".equals(replyTo);
     }
 
+    /**
+     * Blocking: ends all subscriptions and requests and makes a new connection with the current
+     * settings. Events go out over the old one until then.
+     */
     public void connect() {
-        connectionManager.connect();
+        endSubscriptions();
+        connectionManager.reconnect();
     }
 
     public void disconnect() {
+        endSubscriptions();
+        connectionManager.disconnect();
+    }
+
+    private void endSubscriptions() {
         consumers.interruptSubscribers();
         for (RedisRequestHandle<?> requestHandle : new ArrayList<>(requestHandles)) {
             requestHandle.cancel();
         }
         requestHandles.clear();
         consumers.reset();
-        connectionManager.disconnect();
     }
 
     public void send(Object event) {
@@ -182,14 +191,11 @@ public final class RedisNetworkBackend {
         }
     }
 
+    /** Subscribes to an event type. While Redis is down the subscription waits, and starts when it is back. */
     public <T> Subscription<T> subscribe(Class<T> type, Cons<T> listener) {
         if (!supportsSubscribeType(type)) {
             throw new UnsupportedOperationException("Redis subscribe does not support type: " + type.getName());
         }
-        if (!ensureConnected()) {
-            throw new IllegalStateException("Redis backend is unavailable for subscribe");
-        }
-
         List<String> streams = router.subscribeStreamsFor(type, config.server.name);
         if (streams.isEmpty()) {
             throw new UnsupportedOperationException("Redis subscribe has no stream mapping for type: " + type.getName());
@@ -338,12 +344,13 @@ public final class RedisNetworkBackend {
     public <T> CompletionStage<T> withAsyncCommands(
             java.util.function.Function<RedisAsyncCommands<String, String>, CompletionStage<T>> operation,
             T fallback) {
-        if (!connectionManager.hasAsyncCommands()) {
+        RedisAsyncCommands<String, String> asyncCommands = connectionManager.asyncCommands();
+        if (asyncCommands == null) {
             return CompletableFuture.completedFuture(fallback);
         }
 
         try {
-            CompletionStage<T> stage = operation.apply(connectionManager.asyncCommands());
+            CompletionStage<T> stage = operation.apply(asyncCommands);
             return stage == null ? CompletableFuture.completedFuture(fallback) : stage;
         } catch (Exception e) {
             Log.warn("Redis async command failed before dispatch: @", e.getMessage());
@@ -376,9 +383,8 @@ public final class RedisNetworkBackend {
     }
 
     /**
-     * Ensures an active connection, attempting to (re)connect when needed.
-     * Public so callers can degrade gracefully (deferred subscriptions)
-     * instead of failing hard while the backend is down.
+     * Returns whether Redis is connected; if not, it is connected in the background.
+     * Only calls made while the server boots wait, for the first attempt.
      */
     public boolean ensureConnected() {
         return connectionManager.ensureConnected();

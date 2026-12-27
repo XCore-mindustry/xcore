@@ -202,7 +202,7 @@ Each command needs the permission node shown; staff get nodes from their roles a
 | `exit` | Terminate the server. |
 | `set-team <id> <pid>` | Move a player to a team. |
 | `set-gamemode <name>` | Change server gamemode (`survival`, `sandbox`, `attack`, `pvp`). |
-| `redis-reload` | Reload Redis transport connection. |
+| `redis-reload` | Reload Redis transport connection. Not needed after an outage: the server reconnects by itself. |
 | `transport-reload` | Reload transport backend. |
 | `gg-restart [state]` | Restart the server now if it is empty, otherwise after its round or as soon as its last player leaves. `gg-restart false` disarms it before the countdown starts. `gcmd gg-restart` covers every server in a rollout. |
 | `db-delete-bots` | Delete players with <2 minutes playtime. |
