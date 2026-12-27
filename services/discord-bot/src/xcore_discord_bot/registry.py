@@ -1,3 +1,4 @@
+import asyncio
 import time
 from dataclasses import dataclass
 from threading import Lock
@@ -23,6 +24,9 @@ class ServerInfo:
 class LiveServerRegistry:
     def __init__(self, timeout_sec: int = 90):
         self._servers: dict[str, ServerInfo] = {}
+        # Also of servers that went away: their last lines may still wait to be posted.
+        self._channels: dict[str, int] = {}
+        self._started = time.monotonic()
         self._lock = Lock()
         self._timeout = timeout_sec
 
@@ -42,6 +46,7 @@ class LiveServerRegistry:
         tps: int | None = None,
     ) -> None:
         with self._lock:
+            self._channels[name] = channel_id
             self._servers[name] = ServerInfo(
                 name=name,
                 channel_id=channel_id,
@@ -69,11 +74,14 @@ class LiveServerRegistry:
             for name in stale:
                 del self._servers[name]
 
-    def get_channel_for_server(self, name: str) -> int | None:
-        self.prune()
-        with self._lock:
-            srv = self._servers.get(name)
-            return srv.channel_id if srv else None
+    async def find_channel(self, name: str) -> int | None:
+        """The channel of a server, also of one that stopped. A bot that has just started knows
+        no server yet, so until all of them had time to report this waits for the server."""
+        while (channel_id := self._channels.get(name)) is None:
+            if time.monotonic() - self._started > self._timeout:
+                return None
+            await asyncio.sleep(0.5)
+        return channel_id
 
     def get_server_for_channel(self, channel_id: int) -> str | None:
         self.prune()

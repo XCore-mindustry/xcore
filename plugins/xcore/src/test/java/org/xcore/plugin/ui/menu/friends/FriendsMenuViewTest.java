@@ -32,10 +32,12 @@ import org.xcore.ui.runtime.ControllerContext;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
+import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
@@ -135,6 +137,59 @@ class FriendsMenuViewTest {
         assertThat(offline).contains("Seen 2 h ago").contains("PvP Arena");
     }
 
+    /** A hundred friends is the limit, and requests to a player have none. */
+    @Test
+    void longListsArePagedAndEveryPageFitsInAPacket() {
+        String longName = "A rather long nickname that will not fit in any row";
+        List<FriendRow> friends = IntStream.rangeClosed(1, 100).mapToObj(i -> new FriendRow(player(uuid(i), 100_000 + i, longName),
+                FriendRow.Where.ELSEWHERE, "PvP Arena", "pvp · A map with a long name · 10/12", 0L, new Check.Allowed(pvp))).toList();
+        List<Request> incoming = IntStream.rangeClosed(101, 145).mapToObj(i -> new Request(player(uuid(i), 100_000 + i, longName), NOW)).toList();
+        List<Request> outgoing = IntStream.rangeClosed(146, 165).mapToObj(i -> new Request(player(uuid(i), 100_000 + i, longName), NOW)).toList();
+        List<PlayerData> nearby = IntStream.rangeClosed(166, 215).mapToObj(i -> player(uuid(i), 100_000 + i, longName)).toList();
+        FriendsModel model = new FriendsModel(Tab.FRIENDS, 1, friends, incoming, outgoing, nearby,
+                new Settings(Visibility.SERVER, true, Notices.ALL), null, null, null, false);
+
+        for (String language : LayoutAssert.LANGUAGES) {
+            session.localization = LayoutAssert.localization(language);
+            assertThat(rowsOnAllPages(model, "action:select:")).containsExactlyElementsOf(uuids(1, 100));
+            assertThat(rowsOnAllPages(model.withTab(Tab.REQUESTS), "action:accept:")).containsExactlyElementsOf(uuids(101, 145));
+            assertThat(rowsOnAllPages(model.withTab(Tab.REQUESTS), "action:cancel:")).containsExactlyElementsOf(uuids(146, 165));
+            assertThat(rowsOnAllPages(model.withTab(Tab.ADD), "action:add:")).containsExactlyElementsOf(uuids(166, 215));
+        }
+    }
+
+    /** Turns the pages from the first to the last with the button, and checks each on the way. */
+    private List<String> rowsOnAllPages(FriendsModel model, String action) {
+        List<String> rows = new ArrayList<>();
+        FriendsModel page = model;
+        while (true) {
+            List<String> actions = LayoutAssert.actions(view.window(page, Screen.NARROW, session));
+            List<String> here = actions.stream().filter(id -> id.startsWith(action)).map(id -> id.substring(action.length())).toList();
+            rows.addAll(here);
+            FriendsModel fullest = page.tab() == Tab.FRIENDS ? page.withSelected(here.getFirst()) : page;
+            LayoutAssert.assertLaidOut(view.window(fullest, Screen.NARROW, session), Screen.NARROW);
+            LayoutAssert.assertFitsPacket(controller.render(fullest.withFeedback("[lime]Done.", true)), page.tab() + " page " + page.page());
+            String next = "action:page:" + (page.page() + 1);
+            if (!actions.contains(next)) return rows;
+            page = controller.update(page, controller.parseEvent(new MenuResult(next)), mock(ControllerContext.class)).model();
+        }
+    }
+
+    private static String uuid(int i) {
+        return "uuid-of-a-player-%04d==".formatted(i);
+    }
+
+    private static List<String> uuids(int first, int last) {
+        return IntStream.rangeClosed(first, last).mapToObj(FriendsMenuViewTest::uuid).toList();
+    }
+
+    @Test
+    void aPageThatIsGoneShowsTheLastOne() {
+        FriendsModel model = model();
+        assertThat(model.withPage(7).page()).isEqualTo(1);
+        assertThat(LayoutAssert.actions(view.window(model, Screen.NARROW, session))).noneMatch(id -> id.startsWith("action:page:"));
+    }
+
     @Test
     void removingAFriendAsksFirst() {
         FriendsModel model = model().withSelected("uuid-ann");
@@ -190,7 +245,7 @@ class FriendsMenuViewTest {
         FriendRow annRow = new FriendRow(ann, FriendRow.Where.ELSEWHERE, "PvP Arena", "pvp · Islands · 10/12", 0L, new Check.Allowed(pvp));
         FriendRow eveRow = new FriendRow(eve, FriendRow.Where.ELSEWHERE, "Hexed", "hexed · 16/16", 0L, new Check.Full(full));
         FriendRow bobRow = new FriendRow(bob, FriendRow.Where.OFFLINE, "", "", bob.editModelTime, null);
-        return new FriendsModel(Tab.FRIENDS, List.of(annRow, eveRow, bobRow),
+        return new FriendsModel(Tab.FRIENDS, 1, List.of(annRow, eveRow, bobRow),
                 List.of(new Request(player("uuid-cat", 3, "Cat"), NOW - 60_000L)),
                 List.of(new Request(player("uuid-dan", 4, "Dan"), NOW - 86_400_000L * 3)),
                 List.of(player("uuid-fay", 6, "Fay"), player("uuid-gus", 7, "Gus with a rather long nickname that will not fit")),

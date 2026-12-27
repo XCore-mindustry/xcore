@@ -10,6 +10,8 @@ import org.incendo.cloud.annotations.Permission;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.xcore.cloud.mindustry.MindustryCommandManager;
 import org.xcore.cloud.mindustry.MindustrySender;
 import org.xcore.plugin.cloud.config.CloudCaptionConfigurer;
@@ -32,6 +34,7 @@ import org.xcore.plugin.command.controller.client.ServerNavigationController;
 import org.xcore.plugin.command.controller.client.SocialController;
 import org.xcore.plugin.command.controller.client.TeleportController;
 import org.xcore.plugin.command.controller.client.VoteController;
+import org.xcore.plugin.command.controller.client.WarnController;
 import org.xcore.plugin.metrics.MetricsService;
 import org.xcore.plugin.permission.PermissionNodes;
 import org.xcore.plugin.permission.RemoteConsoleScope;
@@ -42,6 +45,7 @@ import org.xcore.plugin.session.Session;
 import org.xcore.plugin.session.SessionService;
 
 import java.lang.reflect.Constructor;
+import java.time.Duration;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
@@ -63,12 +67,12 @@ class CommandPermissionFamiliesTest {
             EventController.class, HelpController.class, InformationController.class, MapController.class,
             ModerationController.class, PlayerController.class, PrivateMessageController.class,
             SeasonController.class, ServerNavigationController.class, SocialController.class,
-            TeleportController.class, VoteController.class
+            TeleportController.class, VoteController.class, WarnController.class
     );
 
     /** The commands that asked for "admin" or an "xcore.admin.*" permission before. */
     private static final Set<String> STAFF_COMMANDS = Set.of(
-            "ban", "unban", "unbanip", "mute", "unmute", "audit",
+            "ban", "unban", "unbanip", "mute", "unmute", "audit", "warn", "unwarn",
             "tp", "bring", "tpto", "tppos",
             "heal", "kill", "killunits",
             "alert", "toast", "announcement",
@@ -91,7 +95,7 @@ class CommandPermissionFamiliesTest {
         CloudManagerFactory factory = new CloudManagerFactory(
                 bundle,
                 () -> sessionService,
-                mock(MetricsService.class),
+                mock(MetricsService.class, RETURNS_DEEP_STUBS),
                 RolesWorld.permissions(() -> sessionService),
                 remoteConsole,
                 mock(CloudCaptionConfigurer.class)
@@ -183,6 +187,13 @@ class CommandPermissionFamiliesTest {
                     .as(command.rootComponent().name())
                     .isEqualTo(STAFF_COMMANDS.contains(command.rootComponent().name()));
         }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"warns", "audit", "warns name", "audit name"})
+    @DisplayName("A command with an optional target runs with and without one")
+    void optionalTarget(String input) {
+        assertThat(manager.commandExecutor().executeCommand(player(true), input)).succeedsWithin(Duration.ofSeconds(5));
     }
 
     @Test

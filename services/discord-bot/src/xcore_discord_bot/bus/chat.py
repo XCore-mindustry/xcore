@@ -18,6 +18,7 @@ from ..contracts import (
 )
 from ..protocol_outbound import build_chat_discord_ingress_command
 from ..registry import LiveServerRegistry
+from .lanes import ServerLanes
 from .transport import RedisTransport
 
 
@@ -51,24 +52,30 @@ class ChatBus:
             )
 
     async def consume_game_chat(
-        self, callback: Callable[[ChatMessageV1], Awaitable[None]]
+        self,
+        callback: Callable[[ChatMessageV1], Awaitable[None]],
+        lanes: ServerLanes | None = None,
     ) -> None:
         await self._transport.consume(
             stream="xcore:evt:chat:message",
             group_suffix="discord-chat",
             parse_payload=parse_chat_message_payload,
             callback=callback,
+            lanes=lanes,
             skip_discord_producer=True,
         )
 
     async def consume_global_chat(
-        self, callback: Callable[[ChatGlobalV1], Awaitable[None]]
+        self,
+        callback: Callable[[ChatGlobalV1], Awaitable[None]],
+        lanes: ServerLanes | None = None,
     ) -> None:
         await self._transport.consume(
             stream="xcore:evt:chat:global",
             group_suffix="discord-global-chat",
             parse_payload=parse_global_chat_payload,
             callback=callback,
+            lanes=lanes,
         )
 
     async def consume_server_heartbeats(
@@ -86,23 +93,29 @@ class ChatBus:
         )
 
     async def consume_player_join_leave(
-        self, callback: Callable[[PlayerJoinLeaveV1], Awaitable[None]]
+        self,
+        callback: Callable[[PlayerJoinLeaveV1], Awaitable[None]],
+        lanes: ServerLanes | None = None,
     ) -> None:
         await self._transport.consume(
             stream="xcore:evt:player:joinleave",
             group_suffix="discord-join-leave",
             parse_payload=parse_player_join_leave_payload,
             callback=callback,
+            lanes=lanes,
         )
 
     async def consume_server_actions(
-        self, callback: Callable[[ServerActionV1], Awaitable[None]]
+        self,
+        callback: Callable[[ServerActionV1], Awaitable[None]],
+        lanes: ServerLanes | None = None,
     ) -> None:
         await self._transport.consume(
             stream="xcore:evt:server:action",
             group_suffix="discord-server-action",
             parse_payload=parse_server_action_payload,
             callback=callback,
+            lanes=lanes,
         )
 
     def _update_registry_from_heartbeat(self, event: ServerHeartbeatV1) -> None:

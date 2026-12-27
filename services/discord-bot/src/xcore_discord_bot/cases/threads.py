@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 import discord
 
@@ -60,6 +60,9 @@ class CaseThreads:
         self.settings = settings
         # Two messages in a row must not both read the notice before either edits it.
         self._notice_lock = asyncio.Lock()
+        # When the bot archived a closed complaint's thread after removing its subject. The
+        # subject is looked for again once the thread was opened since, or after a restart.
+        self.subject_excluded_at: dict[int, datetime] = {}
 
     async def channel(self, channel_id: int | str):
         channel = self.bot.get_channel(int(channel_id))
@@ -397,6 +400,23 @@ class CaseThreads:
                 await thread.edit(archived=False, locked=False)
             await thread.remove_user(discord.Object(id=int(case.subject.discord_id)))
 
+    @staticmethod
+    async def _without_subject(case: Case, thread) -> bool:
+        """Whether nobody added the subject back between the removal and the archiving."""
+        if not case.subject or not case.subject.discord_id:
+            return True
+        try:
+            await thread.fetch_member(int(case.subject.discord_id))
+        except discord.NotFound:
+            return True
+        except Exception as error:  # noqa: BLE001 -- unknown: the next pass removes them again
+            logger.warning(
+                "Cannot tell whether thread %s is without its subject: %s",
+                thread.id,
+                type(error).__name__,
+            )
+        return False
+
     async def validate_private_threads(self, service, case: Case) -> Case:
         """Forget missing threads even when no gateway deletion event was received."""
         errors = []
@@ -487,7 +507,13 @@ class CaseThreads:
                         },
                     )
                 if not case.active and (not thread.archived or not thread.locked):
-                    await thread.edit(archived=True, locked=True)
+                    thread = await thread.edit(archived=True, locked=True)
+                    if case.kind == CaseKind.COMPLAINT and await self._without_subject(
+                        case, thread
+                    ):
+                        self.subject_excluded_at[int(thread_id)] = (
+                            thread.archive_timestamp
+                        )
             except Exception as error:  # noqa: BLE001 -- collected; the caller records the step for a retry
                 errors.append(error)
         if errors:
