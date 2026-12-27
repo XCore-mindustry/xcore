@@ -4,7 +4,6 @@ import com.mongodb.client.ClientSession;
 import com.mongodb.client.MongoCollection;
 import com.mongodb.client.MongoDatabase;
 import com.mongodb.client.model.Filters;
-import com.mongodb.client.model.IndexOptions;
 import com.mongodb.client.model.ReplaceOptions;
 import com.mongodb.client.model.UpdateOptions;
 import com.mongodb.client.model.Updates;
@@ -48,8 +47,8 @@ public class MongoMatchStore implements MatchStore {
         if (!config.database.readOnly) {
             collection.createIndex(new Document("ladder", 1).append("participants.uuid", 1)
                     .append("ended_at", -1).append("_id", -1));
-            collection.createIndex(new Document("ladder", 1).append("ended_at", -1),
-                    new IndexOptions().name("ladder_ended_at"));
+            // The newest matches of a ladder. Without _id MongoDB would sort the whole ladder to order equal end times.
+            collection.createIndex(new Document("ladder", 1).append("ended_at", -1).append("_id", -1));
             // The website opens a match by its id and lists a player's matches without naming a ladder,
             // and an account merge rewrites them in every ladder: the indexes above start with the ladder.
             collection.createIndex(new Document("match_id", 1));
