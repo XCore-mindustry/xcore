@@ -340,7 +340,7 @@ static void ingest(const Options& o, const Fixture& f, JournalWriter& writer) {
             auto ns = since(start) / static_cast<int64_t>(records);
             m.stop();
             Digest observed;
-            for (const auto& s : history.Records()) observed.add(s);
+            for (size_t i = 0; i < history.Records().size(); ++i) observed.add(history.Records()[i]);
             if (r) {
                 if (observed.value != run.digest.value)
                     throw std::runtime_error("Ingest results changed between repetitions");

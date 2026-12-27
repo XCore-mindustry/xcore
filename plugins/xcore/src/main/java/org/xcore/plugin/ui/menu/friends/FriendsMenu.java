@@ -74,7 +74,7 @@ public class FriendsMenu {
             // Someone with nobody yet starts where they can add players.
             FriendList list = snapshot.list();
             Tab first = list.friends().isEmpty() && list.incoming().isEmpty() ? Tab.ADD : Tab.FRIENDS;
-            menuService.openUi(session, controller, model(session, snapshot, first, null), true);
+            menuService.openUi(session, controller, model(session, snapshot, first, 1, null), true);
         });
     }
 
@@ -94,7 +94,7 @@ public class FriendsMenu {
                 shown.accept(current.withFeedback(t(session, "error-processing-request"), false));
                 return;
             }
-            FriendsModel model = model(session, reloaded.snapshot(), current.tab(), current.selected());
+            FriendsModel model = model(session, reloaded.snapshot(), current.tab(), current.page(), current.selected());
             Outcome outcome = reloaded.outcome();
             shown.accept(outcome == null ? model
                     : model.withFeedback(t(session, outcome.key(), outcome.args()), outcome.ok()));
@@ -109,7 +109,7 @@ public class FriendsMenu {
     }
 
     /** Must be called on the game thread. */
-    FriendsModel model(Session viewer, Snapshot snapshot, Tab tab, String selected) {
+    FriendsModel model(Session viewer, Snapshot snapshot, Tab tab, int page, String selected) {
         String here = presence.server();
         boolean admin = viewer.player != null && viewer.player.admin;
         List<FriendRow> rows = snapshot.list().friends().stream()
@@ -118,7 +118,7 @@ public class FriendsMenu {
                 .sorted(FriendRow.ORDER)
                 .toList();
         boolean stillThere = selected != null && rows.stream().anyMatch(row -> row.uuid().equals(selected));
-        return new FriendsModel(tab, rows, requests(snapshot.list().incoming()), requests(snapshot.list().outgoing()),
+        return new FriendsModel(tab, page, rows, requests(snapshot.list().incoming()), requests(snapshot.list().outgoing()),
                 nearby(viewer, snapshot.list()), Settings.of(viewer.data), stillThere ? selected : null, null, null, false);
     }
 
