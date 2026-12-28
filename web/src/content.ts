@@ -28,7 +28,6 @@ export const glyph = {
   map: "",
   star: "",
   warning: "⚠",
-  effect: "",
   play: "",
   players: "",
   chat: "",
@@ -80,7 +79,7 @@ export const badges: { id: BadgeId; color: string; glyph?: string; sprite?: stri
   { id: "bug-finder", color: "#c8ff8c", glyph: glyph.warning },
   { id: "event-winner", color: "#ffef88", sprite: "/sprites/items/surge-alloy.png" },
   { id: "veteran", color: "#00ffff", mask: "/sprites/status-overdrive.png" },
-  { id: "season-champion", color: "#ffd37f", glyph: glyph.effect },
+  { id: "season-champion", color: "#ffd37f", glyph: glyph.modePvp },
 ];
 
 /** Rating leagues in XCore-plugin rating/RatingLeague.java: item sprite and the rating that opens it. */
