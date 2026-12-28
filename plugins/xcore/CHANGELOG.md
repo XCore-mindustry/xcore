@@ -4,6 +4,9 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+- A muted player can no longer write to others through Foo's Client messages, or in the text of a map ping. Their pings still show, without the text, and building together in Foo's Client still works.
+
 ## [5.20.0] - 2026-12-27
 
 ### Added

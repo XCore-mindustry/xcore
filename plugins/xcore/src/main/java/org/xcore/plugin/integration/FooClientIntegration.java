@@ -7,8 +7,8 @@ import arc.struct.IntMap;
 import arc.util.Ratekeeper;
 import arc.util.serialization.Jval;
 import io.avaje.inject.PostConstruct;
-import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
+import lombok.RequiredArgsConstructor;
 import mindustry.Vars;
 import mindustry.game.EventType;
 import mindustry.gen.Call;
@@ -19,7 +19,10 @@ import org.xcore.cloud.mindustry.MindustrySender;
 import org.xcore.plugin.cloud.CloudService;
 import org.xcore.plugin.cloud.XCoreSender;
 import org.xcore.plugin.common.PLog;
+import org.xcore.plugin.service.SecurityService;
 
+import java.nio.ByteBuffer;
+import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -31,18 +34,24 @@ import java.util.Map;
  * to client-side autocompletion via {@code commandList}.
  */
 @Singleton
+@RequiredArgsConstructor
 public class FooClientIntegration {
     private final EventSubscriptions subscriptions = new EventSubscriptions();
 
     public static final String PROTOCOL_VERSION = "2.0";
 
-    private final CloudService cloudService;
-    private final IntMap<Ratekeeper> playerTransmissions = new IntMap<>();
+    // Positions in the client's Packets.registeredTransmissionTypes.
+    private static final int BUILD_QUEUE = 3;
+    private static final int SIGNATURE = 7;
+    private static final int SYNCER = 11;
+    // Sequence count, sequence number, expiration time and transmission id come before the type.
+    private static final int TYPE_OFFSET = Integer.BYTES * 2 + Long.BYTES * 2;
+    // Base64 of the first 30 bytes, which hold the whole header.
+    private static final int HEADER_CHARS = 40;
 
-    @Inject
-    public FooClientIntegration(CloudService cloudService) {
-        this.cloudService = cloudService;
-    }
+    private final CloudService cloudService;
+    private final SecurityService security;
+    private final IntMap<Ratekeeper> playerTransmissions = new IntMap<>();
 
     @PostConstruct
     public void init() {
@@ -71,6 +80,8 @@ public class FooClientIntegration {
                 return;
             }
 
+            if (mayCarryMessage(content) && security.checkAndNotifyMuted(player)) return;
+
             String payload = player.id + " " + content;
             if (Groups.player != null) {
                 for (Player other : Groups.player) {
@@ -86,6 +97,23 @@ public class FooClientIntegration {
                 playerTransmissions.remove(event.player.id);
             }
         });
+    }
+
+    /**
+     * Whether a transmission can hold a chat message, private message or picture. Building together keeps
+     * working for a muted player, and a type this server does not know counts as a message.
+     */
+    static boolean mayCarryMessage(String content) {
+        if (content.length() < HEADER_CHARS) return true;
+        try {
+            byte[] header = Base64.getDecoder().decode(content.substring(0, HEADER_CHARS));
+            return switch (ByteBuffer.wrap(header).getInt(TYPE_OFFSET)) {
+                case BUILD_QUEUE, SIGNATURE, SYNCER -> false;
+                default -> true;
+            };
+        } catch (IllegalArgumentException | IndexOutOfBoundsException malformed) {
+            return true;
+        }
     }
 
     /**

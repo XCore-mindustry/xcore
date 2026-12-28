@@ -12,13 +12,18 @@ import org.incendo.cloud.help.result.IndexCommandResult;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.xcore.cloud.mindustry.MindustryCommandManager;
 import org.xcore.plugin.cloud.CloudService;
 import org.xcore.plugin.cloud.XCoreSender;
+import org.xcore.plugin.service.SecurityService;
 import org.xcore.testkit.fixtures.HeadlessWorld;
 import org.xcore.testkit.fixtures.MockPlayer;
 import org.xcore.testkit.fixtures.junit.WithHeadlessWorld;
 
+import java.nio.ByteBuffer;
+import java.util.Base64;
 import java.util.Collections;
 import java.util.List;
 
@@ -30,6 +35,7 @@ import static org.mockito.Mockito.*;
 class FooClientIntegrationTest {
 
     private CloudService cloudService;
+    private SecurityService security;
     private MindustryCommandManager<XCoreSender> clientManager;
     private HelpHandler<XCoreSender> helpHandler;
 
@@ -37,6 +43,7 @@ class FooClientIntegrationTest {
     @SuppressWarnings("unchecked")
     void setUp() {
         cloudService = mock(CloudService.class);
+        security = mock(SecurityService.class);
         clientManager = mock(MindustryCommandManager.class);
         helpHandler = mock(HelpHandler.class);
 
@@ -96,7 +103,7 @@ class FooClientIntegrationTest {
         // Add a legacy command to Vars.netServer.clientCommands
         Vars.netServer.clientCommands.register("w", "<player> <message...>", "whisper", (args, player) -> {});
 
-        FooClientIntegration integration = new FooClientIntegration(cloudService);
+        FooClientIntegration integration = new FooClientIntegration(cloudService, security);
         String jsonStr = integration.buildCommandListJson(null);
 
         Jval json = Jval.read(jsonStr);
@@ -113,7 +120,7 @@ class FooClientIntegrationTest {
     @Test
     @DisplayName("init registers fooCheck and fooTransmission packet handlers on netServer")
     void init_registersPacketHandlers() {
-        new FooClientIntegration(cloudService).init();
+        new FooClientIntegration(cloudService, security).init();
 
         assertThat(Vars.netServer.getPacketHandlers("fooCheck")).isNotEmpty();
         assertThat(Vars.netServer.getPacketHandlers("fooTransmission")).isNotEmpty();
@@ -124,7 +131,7 @@ class FooClientIntegrationTest {
     void fooCheck_respondsWithVersionAndCommandList(HeadlessWorld world) {
         var index = emptyIndex();
         when(helpHandler.queryRootIndex(any())).thenReturn(index);
-        new FooClientIntegration(cloudService).init();
+        new FooClientIntegration(cloudService, security).init();
         MockPlayer player = world.addPlayer("FooUser", Team.sharded);
 
         player.sendServerPacket("fooCheck", "");
@@ -137,7 +144,7 @@ class FooClientIntegrationTest {
     @Test
     @DisplayName("fooTransmission relays payload to other players with sender id prefix")
     void fooTransmission_relaysToOtherPlayers(HeadlessWorld world) {
-        new FooClientIntegration(cloudService).init();
+        new FooClientIntegration(cloudService, security).init();
         MockPlayer sender = world.addPlayer("Sender", Team.sharded);
         MockPlayer recipient = world.addPlayer("Recipient", Team.sharded);
 
@@ -150,7 +157,7 @@ class FooClientIntegrationTest {
     @Test
     @DisplayName("fooTransmission enforces 20 packets/sec rate limit per player")
     void fooTransmission_enforcesRateLimit(HeadlessWorld world) {
-        new FooClientIntegration(cloudService).init();
+        new FooClientIntegration(cloudService, security).init();
         MockPlayer sender = world.addPlayer("Sender", Team.sharded);
         MockPlayer recipient = world.addPlayer("Recipient", Team.sharded);
 
@@ -160,6 +167,43 @@ class FooClientIntegrationTest {
 
         // Exactly 20 should have been forwarded, 5 dropped
         assertThat(recipient.clientPackets("fooTransmission")).hasSize(20);
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {4, 6, 9, 10, 12, 99})
+    @DisplayName("fooTransmission does not relay messages of a muted player")
+    void fooTransmission_dropsMessagesOfMutedPlayer(int type, HeadlessWorld world) {
+        assertThat(relayedFromMuted(transmission(type), world)).isEmpty();
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {3, 7, 11})
+    @DisplayName("fooTransmission still relays build coordination of a muted player")
+    void fooTransmission_relaysBuildCoordinationOfMutedPlayer(int type, HeadlessWorld world) {
+        assertThat(relayedFromMuted(transmission(type), world)).hasSize(1);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "hello", "this is not base64, but it is longer than a header!"})
+    @DisplayName("fooTransmission does not relay unreadable content of a muted player")
+    void fooTransmission_dropsUnreadableContentOfMutedPlayer(String content, HeadlessWorld world) {
+        assertThat(relayedFromMuted(content, world)).isEmpty();
+    }
+
+    private List<String> relayedFromMuted(String content, HeadlessWorld world) {
+        new FooClientIntegration(cloudService, security).init();
+        MockPlayer sender = world.addPlayer("Muted", Team.sharded);
+        MockPlayer recipient = world.addPlayer("Recipient", Team.sharded);
+        when(security.checkAndNotifyMuted(sender.player())).thenReturn(true);
+
+        sender.sendServerPacket("fooTransmission", content);
+        return recipient.clientPackets("fooTransmission");
+    }
+
+    /** One packet as the client's Packets.Header writes it. */
+    private static String transmission(int type) {
+        var packet = ByteBuffer.allocate(48).putInt(1).putInt(0).putLong(1_800_000_000L).putLong(42L).putInt(type);
+        return Base64.getEncoder().encodeToString(packet.array());
     }
 
     @SuppressWarnings("unchecked")
