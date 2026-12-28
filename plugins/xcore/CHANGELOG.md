@@ -8,7 +8,7 @@ All notable changes to this project will be documented in this file.
 - The Season Champion badge shows crossed swords instead of a square.
 
 ### Fixed
-- A muted player can no longer write to others through Foo's Client messages, or in the text of a map ping. Their pings still show, without the text, and building together in Foo's Client still works.
+- A muted player can no longer write to others through the Foo's Client messages that the server relays, or in the text of a map ping. Their pings still show, without the text, and building together in Foo's Client still works. Encrypted Foo's Client messages to a muted player do not arrive either, because their client has to answer first.
 
 ## [5.20.0] - 2026-12-27
 

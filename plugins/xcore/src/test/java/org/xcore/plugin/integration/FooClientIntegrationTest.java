@@ -13,6 +13,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.xcore.cloud.mindustry.MindustryCommandManager;
 import org.xcore.plugin.cloud.CloudService;
@@ -173,14 +174,14 @@ class FooClientIntegrationTest {
     @ValueSource(ints = {4, 6, 9, 10, 12, 99})
     @DisplayName("fooTransmission does not relay messages of a muted player")
     void fooTransmission_dropsMessagesOfMutedPlayer(int type, HeadlessWorld world) {
-        assertThat(relayedFromMuted(transmission(type), world)).isEmpty();
+        assertThat(relayedFromMuted(transmission(type, 0), world)).isEmpty();
     }
 
     @ParameterizedTest
     @ValueSource(ints = {3, 7, 11})
     @DisplayName("fooTransmission still relays build coordination of a muted player")
     void fooTransmission_relaysBuildCoordinationOfMutedPlayer(int type, HeadlessWorld world) {
-        assertThat(relayedFromMuted(transmission(type), world)).hasSize(1);
+        assertThat(relayedFromMuted(transmission(type, 0), world)).hasSize(1);
     }
 
     @ParameterizedTest
@@ -190,10 +191,19 @@ class FooClientIntegrationTest {
         assertThat(relayedFromMuted(content, world)).isEmpty();
     }
 
+    @ParameterizedTest
+    @CsvSource({"9, 0, true", "10, 0, true", "10, 1, false", "4, 0, false", "5, 0, false", "3, 0, false"})
+    @DisplayName("fooTransmission tells a muted player once per message, and never about automatic data")
+    void fooTransmission_notifiesOncePerMessage(int type, int sequenceNumber, boolean notified, HeadlessWorld world) {
+        relayedFromMuted(transmission(type, sequenceNumber), world);
+        verify(security, times(notified ? 1 : 0)).checkAndNotifyMuted(any());
+    }
+
     private List<String> relayedFromMuted(String content, HeadlessWorld world) {
         new FooClientIntegration(cloudService, security).init();
         MockPlayer sender = world.addPlayer("Muted", Team.sharded);
         MockPlayer recipient = world.addPlayer("Recipient", Team.sharded);
+        when(security.isMuted(sender.player())).thenReturn(true);
         when(security.checkAndNotifyMuted(sender.player())).thenReturn(true);
 
         sender.sendServerPacket("fooTransmission", content);
@@ -201,8 +211,8 @@ class FooClientIntegrationTest {
     }
 
     /** One packet as the client's Packets.Header writes it. */
-    private static String transmission(int type) {
-        var packet = ByteBuffer.allocate(48).putInt(1).putInt(0).putLong(1_800_000_000L).putLong(42L).putInt(type);
+    private static String transmission(int type, int sequenceNumber) {
+        var packet = ByteBuffer.allocate(48).putInt(2).putInt(sequenceNumber).putLong(1_800_000_000L).putLong(42L).putInt(type);
         return Base64.getEncoder().encodeToString(packet.array());
     }
 

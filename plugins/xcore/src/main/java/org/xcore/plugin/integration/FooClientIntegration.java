@@ -42,9 +42,14 @@ public class FooClientIntegration {
 
     // Positions in the client's Packets.registeredTransmissionTypes.
     private static final int BUILD_QUEUE = 3;
+    private static final int MESSAGE = 6;
     private static final int SIGNATURE = 7;
+    private static final int CLIENT_MESSAGE = 9;
+    private static final int IMAGE = 10;
     private static final int SYNCER = 11;
-    // Sequence count, sequence number, expiration time and transmission id come before the type.
+    private static final int SCHEMATIC = 12;
+    // The header: sequence count, sequence number, expiration time, transmission id, type.
+    private static final int SEQUENCE_NUMBER_OFFSET = Integer.BYTES;
     private static final int TYPE_OFFSET = Integer.BYTES * 2 + Long.BYTES * 2;
     // Base64 of the first 30 bytes, which hold the whole header.
     private static final int HEADER_CHARS = 40;
@@ -80,7 +85,7 @@ public class FooClientIntegration {
                 return;
             }
 
-            if (mayCarryMessage(content) && security.checkAndNotifyMuted(player)) return;
+            if (isStoppedByMute(player, content)) return;
 
             String payload = player.id + " " + content;
             if (Groups.player != null) {
@@ -100,19 +105,31 @@ public class FooClientIntegration {
     }
 
     /**
-     * Whether a transmission can hold a chat message, private message or picture. Building together keeps
-     * working for a muted player, and a type this server does not know counts as a message.
+     * Whether the player is muted and the transmission can hold a message. Building together keeps working,
+     * and a type this server does not know counts as a message.
+     * <p>
+     * The player is told once per message they sent. The client sends encrypted data by itself, to answer
+     * others and to keep a connection open, so that is dropped without a word.
      */
-    static boolean mayCarryMessage(String content) {
-        if (content.length() < HEADER_CHARS) return true;
+    private boolean isStoppedByMute(Player player, String content) {
+        ByteBuffer header = readHeader(content);
+        if (header == null) return security.isMuted(player);
+        return switch (header.getInt(TYPE_OFFSET)) {
+            case BUILD_QUEUE, SIGNATURE, SYNCER -> false;
+            case MESSAGE, CLIENT_MESSAGE, IMAGE, SCHEMATIC -> header.getInt(SEQUENCE_NUMBER_OFFSET) == 0
+                    ? security.checkAndNotifyMuted(player)
+                    : security.isMuted(player);
+            default -> security.isMuted(player);
+        };
+    }
+
+    private static ByteBuffer readHeader(String content) {
+        if (content.length() < HEADER_CHARS) return null;
         try {
-            byte[] header = Base64.getDecoder().decode(content.substring(0, HEADER_CHARS));
-            return switch (ByteBuffer.wrap(header).getInt(TYPE_OFFSET)) {
-                case BUILD_QUEUE, SIGNATURE, SYNCER -> false;
-                default -> true;
-            };
-        } catch (IllegalArgumentException | IndexOutOfBoundsException malformed) {
-            return true;
+            var header = ByteBuffer.wrap(Base64.getDecoder().decode(content.substring(0, HEADER_CHARS)));
+            return header.remaining() < TYPE_OFFSET + Integer.BYTES ? null : header;
+        } catch (IllegalArgumentException malformed) {
+            return null;
         }
     }
 
