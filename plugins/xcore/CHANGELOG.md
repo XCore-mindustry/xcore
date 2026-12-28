@@ -4,6 +4,9 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Changed
+- The Season Champion badge shows crossed swords instead of a square.
+
 ## [5.20.0] - 2026-12-27
 
 ### Added
