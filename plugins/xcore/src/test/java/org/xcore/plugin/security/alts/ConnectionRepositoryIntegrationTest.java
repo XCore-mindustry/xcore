@@ -61,6 +61,28 @@ class ConnectionRepositoryIntegrationTest {
     }
 
     @Test
+    void onlyTheFirstRecordIsTheOriginEvenAfterItIsDropped() {
+        seen("me", "a", "phone", "home", NOW.minus(Duration.ofDays(100)), Set.of());
+        seen("me", "a", "stranger", "elsewhere", NOW, Set.of());
+        assertThat(connections.ofAccount("me")).filteredOn(ConnectionRecord::origin)
+                .singleElement().extracting(ConnectionRecord::device).isEqualTo("phone");
+
+        connections.sweep(Duration.ofDays(90), Set.of(), NOW);
+        seen("me", "a", "stranger", "elsewhere", NOW, Set.of());
+        assertThat(connections.ofAccount("me")).singleElement().matches(record -> !record.origin());
+    }
+
+    @Test
+    void aPlaceHasOneNotice() {
+        var keys = new IdentityKeys.Keys("d", "ip", "net");
+        var sighting = new Sighting("me", "d", "ip", "me", "a", NOW, Sighting.Via.BAN_DENIED, Set.of());
+        connections.record(sighting, keys);
+        assertThat(connections.takeNotice(sighting, keys)).isTrue();
+        connections.record(sighting, keys);
+        assertThat(connections.takeNotice(sighting, keys)).isFalse();
+    }
+
+    @Test
     void crowdCountsDistinctAccountsSinceTheWindow() {
         seen("me", "a", "d1", "ip", NOW, Set.of());
         seen("b", "a", "d2", "ip", NOW, Set.of());

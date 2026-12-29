@@ -57,15 +57,38 @@ public class EvasionEvaluator {
     private final AuditService audit;
     private final NetworkService network;
     private final MetricsService metrics;
+    private final AccountPlaces places;
 
     public Outcome onJoin(Sighting sighting) {
-        boolean inserted = connections.record(sighting, keys.of(sighting.usid(), sighting.ip()));
+        IdentityKeys.Keys current = keys.of(sighting.usid(), sighting.ip());
+        boolean inserted = connections.record(sighting, current);
         metrics.increment(XcoreMetrics.ALTS_SIGHTINGS_TOTAL,
                 Tags.of("via", sighting.via().key, "result", inserted ? "new" : "seen"));
 
         PlayerData data = players.findByUuid(sighting.uuid());
         boolean newAccount = data == null || data.totalPlayTime < settings.config().newAccountMinutes;
         AltLookupService.Graph graph = lookup.graph(sighting.uuid(), data == null ? null : data.discordId, sighting.at());
+        Outcome found = evasion(sighting, data, newAccount, graph);
+        return new Outcome(found.notices(), found.denyBy(), newDevice(sighting, current, data));
+    }
+
+    /**
+     * Set once per place. Taken last, so that a join whose check failed leaves the notice for the
+     * next one; a failure here costs that notice only, not the outcome of the ban checks.
+     */
+    private @Nullable NewDevice newDevice(Sighting sighting, IdentityKeys.Keys current, @Nullable PlayerData data) {
+        try {
+            var place = new AccountPlaces.Place(sighting.uuid(), sighting.usid(), sighting.ip());
+            if (places.judge(place, sighting.at()) != AccountPlaces.Verdict.NEW_DEVICE
+                    || !connections.takeNotice(sighting, current)) return null;
+            return new NewDevice(sighting.name(), data == null ? null : PlayerPids.orNull(data.pid));
+        } catch (RuntimeException error) {
+            Log.warn("Alts: the place of @ was not checked: @", sighting.uuid(), error.toString());
+            return null;
+        }
+    }
+
+    private Outcome evasion(Sighting sighting, @Nullable PlayerData data, boolean newAccount, AltLookupService.Graph graph) {
         if (graph.links().isEmpty()) return Outcome.NONE;
         Map<String, BanData> active = lookup.activeBans(graph.links());
         if (active.isEmpty()) return Outcome.NONE;
@@ -97,7 +120,7 @@ public class EvasionEvaluator {
             if (appendAudit(notice, finding)) store.markAudited(sighting.uuid(), finding.banId(), finding.action());
             if (saved.news()) notices.add(notice);
         }
-        return new Outcome(notices, held(sighting.uuid(), denyRoots));
+        return new Outcome(notices, held(sighting.uuid(), denyRoots), null);
     }
 
     /**
@@ -161,8 +184,9 @@ public class EvasionEvaluator {
     }
 
     /** What the game thread does after a join. */
-    public record Outcome(List<Notice> notices, @Nullable BanData denyBy) {
-        public static final Outcome NONE = new Outcome(List.of(), null);
+    /** @param newDevice set when the account came from a device and address that are not known to be its own */
+    public record Outcome(List<Notice> notices, @Nullable BanData denyBy, @Nullable NewDevice newDevice) {
+        static final Outcome NONE = new Outcome(List.of(), null, null);
 
         public Outcome {
             notices = List.copyOf(notices);
@@ -170,6 +194,9 @@ public class EvasionEvaluator {
     }
 
     /** One thing staff hears about. */
+    public record NewDevice(String name, @Nullable Integer pid) {
+    }
+
     public record Notice(String uuid, String name, @Nullable Integer pid, String bannedName, @Nullable Integer bannedPid,
                          int banId, EvasionPolicy.Rule rule, Action action, List<String> signals) {
         public Notice {

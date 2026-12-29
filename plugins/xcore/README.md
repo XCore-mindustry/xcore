@@ -51,7 +51,7 @@ Multifunctional plugin for XCore Mindustry servers. Provides player profiles, cr
 - Votekick (`/votekick <target> <reason>`) with playtime requirements; only online players can be targeted.
 - Account merges from the console (`merge-player`), following the shared merge definition in [`protocol/storage/merges`](../../protocol/storage/merges/README.md).
 - Ingress connection validation pipeline for join-time security checks.
-- Linked-accounts ledger (`[moderation.alts]`, off by default): records each join under keyed hashes of the device and address, links accounts by device, address, subnet or Discord, and tells staff (or, in `enforce` mode, keeps out) a new account of a banned player. `/alts`, `alts`, `alts-mark`, `alts-report`; the bot's `/alts` and the "Linked accounts" button on cases. Design: [`docs/architecture/connection-ledger-design-spec.md`](docs/architecture/connection-ledger-design-spec.md).
+- Linked-accounts ledger (`[moderation.alts]`, off by default): records each join under keyed hashes of the device and address, links accounts by device, address, subnet or Discord, and tells staff (or, in `enforce` mode, keeps out) a new account of a banned player. It also refuses to change an account's Discord link from a device and network the account is not known by. `/alts`, `alts`, `alts-mark`, `alts-report`; the bot's `/alts` and the "Linked accounts" button on cases. Design: [`docs/architecture/connection-ledger-design-spec.md`](docs/architecture/connection-ledger-design-spec.md).
 
 ### Events & Gamemodes
 - Event system with voting and dedicated event menus. On the event server the rotation is kept in memory, and a scheduled event starts only if its map is found.

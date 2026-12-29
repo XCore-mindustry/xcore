@@ -273,6 +273,7 @@ commands-discord-status-not-linked = [lightgray]Your account is not linked to Di
 commands-discord-status-linked = [green]Linked Discord: [accent]{ $discordUsername }[] [gray]({ $discordId })[]
 commands-discord-unlink-not-linked = [lightgray]Your account is not linked to Discord.
 commands-discord-unlink-success = [green]Discord link removed.
+commands-discord-unknown-place = [scarlet]This account is not known to play from this device or network, so its Discord link cannot be changed here. [lightgray]Use the device or network you usually play from. A new one is accepted { $days } days after it was first used.
 commands-logout-description = Log out. This will [scarlet]revoke your admin rights.
 commands-logout-successful = [green]Admin rights revoked.
 # ==============================================================================
@@ -309,6 +310,7 @@ alts-line = [lightgray]•[] { $strength ->
     }
 alts-truncated = [orange]Too many matching records: the list may be incomplete.
 alts-shared-skipped = [lightgray]{ $count } shared address(es) skipped: too many accounts use them.
+alts-new-device = [orange]⚠ Alts:[] [white]{ $name }[] #{ $pid } joined from a device and address this account is not known by. Someone else may be using it.
 alts-flag = [orange]⚠ Alts:[] [white]{ $name }[] #{ $pid } looks like [white]{ $bannedName }[] #{ $bannedPid }, banned by [accent]B-{ $banId }[] ({ $signals }).{ $action ->
         [deny] {" "}[scarlet]Access denied.[]
        *[other] {" "}Check with [accent]/alts #{ $pid }[].

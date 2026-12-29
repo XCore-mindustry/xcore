@@ -5,6 +5,8 @@ All notable changes to this project will be documented in this file.
 ## [Unreleased]
 
 ### Changed
+- With the linked-accounts ledger on (`[moderation.alts]`), an account's Discord link can be changed only from a device or network the account is known to play from. A new one is accepted 7 days after it was first used. In `notify` and `enforce` mode staff with `xcore.moderation.alts` are told when a known account joins from a new device and network.
+- Buttons of the player list, `/top` and `/friends` name players by PID, in-game id or place.
 - The Season Champion badge shows crossed swords instead of a square.
 
 ### Fixed

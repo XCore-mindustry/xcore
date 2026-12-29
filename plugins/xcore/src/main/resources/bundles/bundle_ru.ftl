@@ -277,6 +277,7 @@ commands-discord-status-not-linked = [lightgray]Ваш аккаунт не пр�
 commands-discord-status-linked = [green]Привязанный Discord: [accent]{ $discordUsername }[] [gray]({ $discordId })[]
 commands-discord-unlink-not-linked = [lightgray]Ваш аккаунт не привязан к Discord.
 commands-discord-unlink-success = [green]Привязка Discord удалена.
+commands-discord-unknown-place = [scarlet]С этого устройства и из этой сети аккаунт раньше не играл, поэтому привязку Discord отсюда изменить нельзя. [lightgray]Зайдите с устройства или из сети, откуда играете обычно. Новые принимаются через { $days } дн. после первого входа.
 commands-logout-description = Выйти. Это [scarlet]отзовет ваши права администратора.
 commands-logout-successful = [green]Вы лишены прав администратора
 # ==============================================================================
@@ -313,6 +314,7 @@ alts-line = [lightgray]•[] { $strength ->
     }
 alts-truncated = [orange]Совпадающих записей слишком много: список может быть неполным.
 alts-shared-skipped = [lightgray]Пропущено общих адресов: { $count } — ими пользуется слишком много аккаунтов.
+alts-new-device = [orange]⚠ Мульты:[] [white]{ $name }[] #{ $pid } зашёл с незнакомых для этого аккаунта устройства и адреса. Возможно, это не владелец.
 alts-flag = [orange]⚠ Мульты:[] [white]{ $name }[] #{ $pid } похож на [white]{ $bannedName }[] #{ $bannedPid } из бана [accent]B-{ $banId }[] ({ $signals }).{ $action ->
         [deny] {" "}[scarlet]Доступ запрещён.[]
        *[other] {" "}Проверьте: [accent]/alts #{ $pid }[].

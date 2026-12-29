@@ -61,10 +61,6 @@ public record FriendRow(PlayerData player, Where where, String serverName, Strin
         return new FriendRow(player, Where.ELSEWHERE, name, detail, 0L, check.apply(presence.server()));
     }
 
-    public String uuid() {
-        return player.uuid;
-    }
-
     public boolean online() {
         return where != Where.OFFLINE;
     }

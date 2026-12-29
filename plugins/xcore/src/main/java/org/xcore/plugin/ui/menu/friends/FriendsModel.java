@@ -1,11 +1,13 @@
 package org.xcore.plugin.ui.menu.friends;
 
 import org.xcore.plugin.model.PlayerData;
+import org.xcore.plugin.model.PlayerPids;
 import org.xcore.plugin.social.friends.Notices;
 import org.xcore.plugin.social.presence.Visibility;
 import org.xcore.ui.kit.Accent;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Stream;
 
@@ -16,12 +18,12 @@ import mindustry.gen.Iconc;
  *
  * @param page          the page of the tab's list on screen, from 1
  * @param nearby        players on this server the viewer can send a request to
- * @param selected      the friend whose actions are open, or {@code null}
- * @param confirmRemove the friend the viewer pressed "remove" for once, or {@code null}
+ * @param selected      the PID of the friend whose actions are open, or {@code null}
+ * @param confirmRemove the PID of the friend the viewer pressed "remove" for once, or {@code null}
  * @param feedback      the answer to the last action, or {@code null}
  */
 public record FriendsModel(Tab tab, int page, List<FriendRow> friends, List<Request> incoming, List<Request> outgoing,
-                           List<PlayerData> nearby, Settings settings, String selected, String confirmRemove, String feedback, boolean success) {
+                           List<PlayerData> nearby, Settings settings, Integer selected, Integer confirmRemove, String feedback, boolean success) {
 
     /** Rows on a page: a longer list does not fit in one packet of the dialog. */
     static final int PER_PAGE = 20;
@@ -43,9 +45,6 @@ public record FriendsModel(Tab tab, int page, List<FriendRow> friends, List<Requ
 
     /** A request with the other player, and when it was sent. */
     public record Request(PlayerData player, long sentAt) {
-        public String uuid() {
-            return player.uuid;
-        }
     }
 
     public record Settings(Visibility visibility, boolean requests, Notices notices) {
@@ -105,10 +104,11 @@ public record FriendsModel(Tab tab, int page, List<FriendRow> friends, List<Requ
         return friends.stream().filter(FriendRow::online).count();
     }
 
-    public Optional<PlayerData> player(String uuid) {
+    /** The player of the dialog with this PID; nobody when it is not assigned. */
+    public Optional<PlayerData> player(int pid) {
         return Stream.concat(friends.stream().map(FriendRow::player),
                         Stream.concat(Stream.concat(incoming.stream(), outgoing.stream()).map(Request::player), nearby.stream()))
-                .filter(player -> player.uuid.equals(uuid))
+                .filter(player -> PlayerPids.isAssigned(pid) && player.pid == pid)
                 .findFirst();
     }
 
@@ -120,13 +120,13 @@ public record FriendsModel(Tab tab, int page, List<FriendRow> friends, List<Requ
         return new FriendsModel(tab, page, friends, incoming, outgoing, nearby, settings, null, null, null, false);
     }
 
-    public FriendsModel withSelected(String uuid) {
-        String next = uuid.equals(selected) ? null : uuid;
+    public FriendsModel withSelected(int pid) {
+        Integer next = Objects.equals(pid, selected) ? null : pid;
         return new FriendsModel(tab, page, friends, incoming, outgoing, nearby, settings, next, null, null, false);
     }
 
-    public FriendsModel withConfirmRemove(String uuid) {
-        return new FriendsModel(tab, page, friends, incoming, outgoing, nearby, settings, selected, uuid, null, false);
+    public FriendsModel withConfirmRemove(int pid) {
+        return new FriendsModel(tab, page, friends, incoming, outgoing, nearby, settings, selected, pid, null, false);
     }
 
     public FriendsModel withSettings(Settings settings, String feedback) {

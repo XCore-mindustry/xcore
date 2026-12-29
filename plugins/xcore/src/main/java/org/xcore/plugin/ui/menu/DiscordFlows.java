@@ -37,8 +37,8 @@ final class DiscordFlows {
             });
             action("unlink", ctx -> {
                 var local = ctx.session().locale();
-                discordLinkService.requestUnlink(ctx.session(), success -> {
-                    local.send(success ? "commands-discord-unlink-success" : "commands-discord-unlink-not-linked", args());
+                discordLinkService.requestUnlink(ctx.session(), result -> {
+                    local.send(result.messageKey, DiscordLinkService.MESSAGE_ARGS);
                     ctx.render();
                 });
             });

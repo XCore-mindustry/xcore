@@ -22,6 +22,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Objects;
 
 import static com.ospx.flubundle.Bundle.args;
 import static org.xcore.plugin.ui.kit.Texts.locale;
@@ -92,7 +93,7 @@ public class FriendsView {
             return;
         }
         for (FriendRow row : model.friendsShown()) {
-            boolean selected = row.uuid().equals(model.selected());
+            boolean selected = Objects.equals(row.player().pid, model.selected());
             body.add(friendRow(row, selected, width, local)).row();
             if (selected) body.add(friendActions(row, model, width, local)).row();
         }
@@ -101,7 +102,7 @@ public class FriendsView {
     private VNode friendRow(FriendRow friend, boolean selected, float width, Localization local) {
         String name = name(friend.player());
         String status = status(friend, local);
-        return Kit.row("action:select:" + friend.uuid(), width, selected, true, (row, inner) -> {
+        return Kit.row("action:select:" + friend.player().pid, width, selected, true, (row, inner) -> {
             float rest = inner - STRIPE - GAP;
             row.image("whiteui", l -> l.width(STRIPE).growY().padRight(GAP).color(color(friend.where())));
             row.add(Kit.text(TextWidth.fit(name, rest) + "\n" + TextWidth.fit(status, rest), rest));
@@ -139,15 +140,15 @@ public class FriendsView {
             String label = allowed ? "[lime]" + Iconc.play + "[] " + t(local, "friends-menu-join")
                     : "[gray]" + Iconc.cancel + " " + Strings.stripColors(t(local, join == null ? "player-servers-offline"
                     : join.refusalKey(), join == null ? args("server", friend.serverName()) : join.refusalArgs())) + "[]";
-            buttons.add(new Kit.Action(label, "action:join:" + friend.uuid(), allowed));
+            buttons.add(new Kit.Action(label, "action:join:" + friend.player().pid, allowed));
         }
         if (friend.online() && friend.where() != FriendRow.Where.HERE) {
-            buttons.add(new Kit.Action("[accent]" + Iconc.chat + "[] " + t(local, "friends-menu-invite"), "action:invite:" + friend.uuid()));
+            buttons.add(new Kit.Action("[accent]" + Iconc.chat + "[] " + t(local, "friends-menu-invite"), "action:invite:" + friend.player().pid));
         }
-        boolean confirming = friend.uuid().equals(model.confirmRemove());
+        boolean confirming = Objects.equals(friend.player().pid, model.confirmRemove());
         buttons.add(new Kit.Action(confirming
                 ? "[scarlet]" + Iconc.trash + " " + t(local, "friends-menu-remove-confirm") + "[]"
-                : "[lightgray]" + Iconc.trash + "[] " + t(local, "friends-menu-remove"), "action:remove:" + friend.uuid()));
+                : "[lightgray]" + Iconc.trash + "[] " + t(local, "friends-menu-remove"), "action:remove:" + friend.player().pid));
         return Ui.table(block -> {
             block.layout(l -> l.padBottom(GAP));
             block.add(Kit.actions(width, buttons));
@@ -165,7 +166,7 @@ public class FriendsView {
         }
         body.add(Kit.note(width, t(local, "friends-menu-add-hint"))).row();
         for (PlayerData player : model.nearbyShown()) {
-            body.add(Kit.row("action:add:" + player.uuid, width, false, true, (row, inner) ->
+            body.add(Kit.row("action:add:" + player.pid, width, false, true, (row, inner) ->
                     row.add(Kit.text(TextWidth.fit("[#" + Accent.TEAL.color() + "]" + Iconc.add + "[] " + name(player), inner), inner))))
                     .row();
         }
@@ -184,8 +185,8 @@ public class FriendsView {
                 for (Request request : model.incomingShown()) {
                     content.add(request(request, inner, local)).row();
                     content.add(Kit.actions(inner, List.of(
-                            new Kit.Action("[lime]" + Iconc.ok + "[] " + t(local, "friends-menu-accept"), "action:accept:" + request.uuid()),
-                            new Kit.Action("[scarlet]" + Iconc.cancel + "[] " + t(local, "friends-menu-decline"), "action:decline:" + request.uuid())
+                            new Kit.Action("[lime]" + Iconc.ok + "[] " + t(local, "friends-menu-accept"), "action:accept:" + request.player().pid),
+                            new Kit.Action("[scarlet]" + Iconc.cancel + "[] " + t(local, "friends-menu-decline"), "action:decline:" + request.player().pid)
                     ))).row();
                 }
             })).row();
@@ -195,7 +196,7 @@ public class FriendsView {
                 for (Request request : model.outgoingShown()) {
                     content.add(request(request, inner, local)).row();
                     content.add(Kit.actions(inner, List.of(
-                            new Kit.Action("[lightgray]" + Iconc.cancel + "[] " + t(local, "friends-menu-cancel"), "action:cancel:" + request.uuid())
+                            new Kit.Action("[lightgray]" + Iconc.cancel + "[] " + t(local, "friends-menu-cancel"), "action:cancel:" + request.player().pid)
                     ))).row();
                 }
             })).row();

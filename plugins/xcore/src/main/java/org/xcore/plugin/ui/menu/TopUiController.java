@@ -114,7 +114,8 @@ public class TopUiController implements UiController<TopUiController.TopModel, T
         record NextPage() implements TopEvent {}
         record PrevPage() implements TopEvent {}
         record Refresh() implements TopEvent {}
-        record InspectPlayer(String playerUuid) implements TopEvent {}
+        /** Names the player by their place: what a button carries is sent to the client, and a UUID must not be. */
+        record InspectPlayer(int rank) implements TopEvent {}
         /** A page requested by an earlier event has arrived from storage. */
         record Loaded(TopData data) implements TopEvent {}
         /** A player inspected while offline has been read from storage. */
@@ -316,19 +317,24 @@ public class TopUiController implements UiController<TopUiController.TopModel, T
                         ? UpdateResult.patch(loaded, Screen.slots(SLOT_ENTRIES, SLOT_SELF_RANK, SLOT_PAGINATION))
                         : UpdateResult.rerender(loaded);
             }
-            case TopEvent.InspectPlayer e -> {
-                if (e.playerUuid() == null || e.playerUuid().isBlank()) {
+            case TopEvent.InspectPlayer(int rank) -> {
+                // A press that crossed a page change names a place no longer shown.
+                String playerUuid = model.entries().stream()
+                        .filter(entry -> entry.rank() == rank)
+                        .map(LeaderboardEntry::playerUuid)
+                        .findFirst().orElse(null);
+                if (playerUuid == null) {
                     yield UpdateResult.of(model);
                 }
 
                 // If inspecting self
-                if (session.data != null && Objects.equals(session.data.uuid, e.playerUuid())) {
+                if (session.data != null && Objects.equals(session.data.uuid, playerUuid)) {
                     openProfileWithReturn(model, session.data);
                     yield UpdateResult.of(model);
                 }
 
                 // If target is online
-                Session online = sessionService.get(e.playerUuid());
+                Session online = sessionService.get(playerUuid);
                 if (online != null && online.data != null) {
                     openProfileWithReturn(model, online.data);
                     yield UpdateResult.of(model);
@@ -339,7 +345,7 @@ public class TopUiController implements UiController<TopUiController.TopModel, T
                     yield UpdateResult.of(model);
                 }
                 yield UpdateResult.of(model).effect("inspect", (Dispatcher<TopEvent> dialog) ->
-                        async.onMainForPlayer(session.player, sessionService.getOrLoadFromDbAsync(e.playerUuid()),
+                        async.onMainForPlayer(session.player, sessionService.getOrLoadFromDbAsync(playerUuid),
                                 (player, loaded) -> {
                                     if (loaded != null) {
                                         dialog.dispatch(new TopEvent.TargetLoaded(loaded));
@@ -373,7 +379,7 @@ public class TopUiController implements UiController<TopUiController.TopModel, T
             .on("action:refresh", TopEvent.Refresh::new)
             .prefix("action:tab:", TopEvent.SelectCategory::new)
             .prefix("action:scope:", TopEvent.SelectScope::new)
-            .prefix("action:inspect:", TopEvent.InspectPlayer::new);
+            .prefixInt("action:inspect:", TopEvent.InspectPlayer::new);
 
     @Override
     public TopEvent parseEvent(MenuResult result) {

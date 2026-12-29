@@ -389,14 +389,29 @@ class TopUiControllerTest {
         assertThat(model.selectedScopeId()).isNull();
     }
 
+    private static List<LeaderboardEntry> entry(String uuid) {
+        return List.of(new LeaderboardEntry(uuid, 1, "Shown", "10", Map.of(), ""));
+    }
+
     @Test
-    @DisplayName("update InspectPlayer opens profile directly for self")
-    void update_inspectPlayer_self() {
-        registerMockProvider("MINI_PVP", 20, List.of(), false, null, null);
+    @DisplayName("update InspectPlayer ignores a place the page does not show")
+    void update_inspectPlayer_notShown() {
+        registerMockProvider("MINI_PVP", 20, entry("other-uuid"), false, null, null);
         TopUiController controller = new TopUiController(topMenu, registry, playerMenu, sessionService, async, view, session);
         TopUiController.TopModel model = initial(controller, "MINI_PVP", null, 1, null, null);
 
-        controller.update(model, new TopUiController.TopEvent.InspectPlayer("viewer-uuid"), null);
+        assertThat(controller.update(model, new TopUiController.TopEvent.InspectPlayer(2), null).effects()).isEmpty();
+        verifyNoInteractions(playerMenu);
+    }
+
+    @Test
+    @DisplayName("update InspectPlayer opens profile directly for self")
+    void update_inspectPlayer_self() {
+        registerMockProvider("MINI_PVP", 20, entry("viewer-uuid"), false, null, null);
+        TopUiController controller = new TopUiController(topMenu, registry, playerMenu, sessionService, async, view, session);
+        TopUiController.TopModel model = initial(controller, "MINI_PVP", null, 1, null, null);
+
+        controller.update(model, new TopUiController.TopEvent.InspectPlayer(1), null);
 
         verify(playerMenu).openProfileUi(eq(session), eq(session.data));
         assertThat(session.hasHistory()).isTrue();
@@ -405,7 +420,7 @@ class TopUiControllerTest {
     @Test
     @DisplayName("update InspectPlayer opens profile directly for online player")
     void update_inspectPlayer_online() {
-        registerMockProvider("MINI_PVP", 20, List.of(), false, null, null);
+        registerMockProvider("MINI_PVP", 20, entry("other-uuid"), false, null, null);
         PlayerData other = new PlayerData("other-uuid", true);
         other.pid = 99;
         other.nickname = "Bob";
@@ -416,7 +431,7 @@ class TopUiControllerTest {
         TopUiController controller = new TopUiController(topMenu, registry, playerMenu, sessionService, async, view, session);
         TopUiController.TopModel model = initial(controller, "MINI_PVP", null, 1, null, null);
 
-        controller.update(model, new TopUiController.TopEvent.InspectPlayer("other-uuid"), null);
+        controller.update(model, new TopUiController.TopEvent.InspectPlayer(1), null);
 
         verify(playerMenu).openProfileUi(eq(session), eq(other));
         assertThat(session.hasHistory()).isTrue();
@@ -426,7 +441,7 @@ class TopUiControllerTest {
     @DisplayName("update InspectPlayer asynchronously loads offline player")
     @SuppressWarnings("unchecked")
     void update_inspectPlayer_offline() {
-        registerMockProvider("MINI_PVP", 20, List.of(), false, null, null);
+        registerMockProvider("MINI_PVP", 20, entry("offline-uuid"), false, null, null);
         PlayerData offlineTarget = new PlayerData("offline-uuid", true);
         offlineTarget.pid = 123;
         offlineTarget.nickname = "Ghost";
@@ -447,7 +462,7 @@ class TopUiControllerTest {
         EffectRunner<TopUiController.TopEvent> effects =
                 new EffectRunner<>(event -> controller.update(model, event, null), () -> true);
 
-        effects.run(controller.update(model, new TopUiController.TopEvent.InspectPlayer("offline-uuid"), null).effects());
+        effects.run(controller.update(model, new TopUiController.TopEvent.InspectPlayer(1), null).effects());
 
         verify(playerMenu).openProfileUi(eq(session), eq(offlineTarget));
         assertThat(session.hasHistory()).isTrue();
@@ -464,7 +479,7 @@ class TopUiControllerTest {
         assertThat(controller.parseEvent(new MenuResult("action:refresh"))).isInstanceOf(TopUiController.TopEvent.Refresh.class);
         assertThat(controller.parseEvent(new MenuResult("action:tab:HEXED"))).isEqualTo(new TopUiController.TopEvent.SelectCategory("HEXED"));
         assertThat(controller.parseEvent(new MenuResult("action:scope:2"))).isEqualTo(new TopUiController.TopEvent.SelectScope("2"));
-        assertThat(controller.parseEvent(new MenuResult("action:inspect:some-uuid"))).isEqualTo(new TopUiController.TopEvent.InspectPlayer("some-uuid"));
+        assertThat(controller.parseEvent(new MenuResult("action:inspect:7"))).isEqualTo(new TopUiController.TopEvent.InspectPlayer(7));
         assertThat(controller.parseEvent(new MenuResult((String) null))).isNull();
         assertThat(controller.parseEvent(new MenuResult("action:unknown"))).isNull();
     }
@@ -492,8 +507,8 @@ class TopUiControllerTest {
         assertThat(dsl).contains("table");
         assertThat(dsl).contains("action:tab:MINI_PVP");
         assertThat(dsl).contains("action:tab:PLAYTIME");
-        assertThat(dsl).contains("action:inspect:viewer-uuid");
-        assertThat(dsl).contains("action:inspect:other-uuid");
+        assertThat(dsl).contains("action:inspect:1");
+        assertThat(dsl).contains("action:inspect:2").doesNotContain("viewer-uuid", "other-uuid");
     }
 
     /** A full page of the kind that is hardest to fit: long names, every tag, ranks of four digits. */
@@ -538,7 +553,7 @@ class TopUiControllerTest {
             VNode window = window(model, screen);
             LayoutAssert.assertLaidOut(window, screen);
             assertThat(LayoutAssert.actions(window))
-                    .contains("action:tab:HEXED", "action:scope:2", "action:inspect:uuid-0",
+                    .contains("action:tab:HEXED", "action:scope:2", "action:inspect:1238",
                             "action:page:prev", "action:page:next", "action:refresh");
         }
         LayoutAssert.assertFitsPacket(controller.render(model), "a crowded page in " + language);

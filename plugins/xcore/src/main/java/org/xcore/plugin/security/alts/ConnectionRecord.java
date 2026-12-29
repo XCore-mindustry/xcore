@@ -15,10 +15,11 @@ import java.util.Set;
  *
  * @param copresent accounts that were online on the same server from the same address when this
  *                  one joined: most likely other people of one household
+ * @param origin    whether the ledger had no other record of the account when it opened this one
  */
 public record ConnectionRecord(String uuid, String server, @Nullable String device, @Nullable String ip,
                                @Nullable String net, String name, Instant firstSeen, Instant lastSeen,
-                               int count, Set<String> copresent) {
+                               int count, Set<String> copresent, boolean origin) {
     public ConnectionRecord {
         copresent = copresent == null ? Set.of() : Set.copyOf(copresent);
         name = name == null ? "" : name;
@@ -37,7 +38,8 @@ public record ConnectionRecord(String uuid, String server, @Nullable String devi
                 instant(document.get("first_seen")),
                 instant(document.get("last_seen")),
                 count == null ? 1 : count.intValue(),
-                Set.copyOf(copresent));
+                Set.copyOf(copresent),
+                document.getBoolean("origin", false));
     }
 
     /** How far apart in time this and {@code other} were used: zero when they overlap. */

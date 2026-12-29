@@ -10,7 +10,7 @@ import java.util.Objects;
 /**
  * Represents a single ranked player entry in a leaderboard.
  *
- * @param playerUuid   UUID of the player (required for profile clicks: profile:uuid)
+ * @param playerUuid   UUID of the player, whose profile a press opens; never sent to a client
  * @param rank         1-based position on the leaderboard
  * @param displayName  player's nickname or display name
  * @param primaryValue primary score/stat as formatted string (e.g. "1,450", "12h 30m")

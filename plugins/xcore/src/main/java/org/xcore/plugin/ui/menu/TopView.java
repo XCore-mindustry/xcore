@@ -197,7 +197,7 @@ public class TopView {
         String rank = formatRankBadge(entry.rank());
         float rankWidth = Math.max(RANK_WIDTH, TextWidth.of(rank) + 4f);
 
-        return Kit.row("action:inspect:" + entry.playerUuid(), screen.cards(), isViewer, true, (row, inner) -> {
+        return Kit.row("action:inspect:" + entry.rank(), screen.cards(), isViewer, true, (row, inner) -> {
             float rest = inner - STRIPE - GAP - rankWidth;
             row.image("whiteui", l -> l.width(STRIPE).growY().padRight(GAP).color(stripeColor));
             row.label(Text.raw(rank), l -> l.width(rankWidth));

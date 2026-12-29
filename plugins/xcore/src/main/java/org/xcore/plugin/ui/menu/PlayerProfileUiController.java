@@ -56,6 +56,7 @@ public class PlayerProfileUiController implements UiController<PlayerProfileUiCo
 
     public record OnlinePlayerRow(
             String uuid,
+            int entityId,
             int pid,
             String username,
             String nickname,
@@ -183,7 +184,8 @@ public class PlayerProfileUiController implements UiController<PlayerProfileUiCo
     public sealed interface ProfileEvent {
         record SelectTab(Tab tab) implements ProfileEvent {}
         record DetailsLoaded(String targetUuid, ProfileDetails details) implements ProfileEvent {}
-        record InspectPlayer(String targetUuid) implements ProfileEvent {}
+        /** Names the player by entity id: what a button carries is sent to the client, and a UUID must not be. */
+        record InspectPlayer(int entityId) implements ProfileEvent {}
         record BackToPlayers() implements ProfileEvent {}
         record Back() implements ProfileEvent {}
         record CycleAdminFilter() implements ProfileEvent {}
@@ -230,6 +232,7 @@ public class PlayerProfileUiController implements UiController<PlayerProfileUiCo
                         .thenComparingInt(s -> s.data.pid))
                 .map(s -> new OnlinePlayerRow(
                         s.data.uuid,
+                        s.player.id,
                         s.data.pid,
                         s.data.username != null ? s.data.username : "",
                         s.data.nickname != null ? s.data.nickname : "",
@@ -280,11 +283,12 @@ public class PlayerProfileUiController implements UiController<PlayerProfileUiCo
             case ProfileEvent.RefreshPlayers() -> UpdateResult.rerender(
                     model.withPlayers(onlinePlayers(model.adminFilter()), sessionService.getCachedCount(), 1));
 
-            case ProfileEvent.InspectPlayer(String targetUuid) -> {
+            case ProfileEvent.InspectPlayer(int entityId) -> {
+                String targetUuid = shownPlayerUuid(model, entityId);
                 PlayerData target = null;
                 boolean isOnline = false;
                 boolean isAdmin = false;
-                Session s = sessionService.get(targetUuid);
+                Session s = targetUuid == null ? null : sessionService.get(targetUuid);
                 if (s != null && s.data != null) {
                     target = s.data;
                     isOnline = s.player != null;
@@ -332,6 +336,14 @@ public class PlayerProfileUiController implements UiController<PlayerProfileUiCo
         };
     }
 
+    /** The UUID behind a row of the players tab, or {@code null} for a player the tab does not list. */
+    private static String shownPlayerUuid(ProfileModel model, int entityId) {
+        return model.onlinePlayers().stream()
+                .filter(row -> row.entityId() == entityId)
+                .map(OnlinePlayerRow::uuid)
+                .findFirst().orElse(null);
+    }
+
     /** Opens one of the audit menus on the target; its back button returns to the profile as it was. */
     private UpdateResult<ProfileModel> openAudit(ProfileModel model, Consumer<PlayerData> open) {
         if (!session.has(PermissionNodes.MODERATION_AUDIT_OTHERS)) {
@@ -373,7 +385,7 @@ public class PlayerProfileUiController implements UiController<PlayerProfileUiCo
                     return new ProfileEvent.RefreshPlayers();
                 }
             })
-            .prefix("action:inspect:", ProfileEvent.InspectPlayer::new);
+            .prefixInt("action:inspect:", ProfileEvent.InspectPlayer::new);
 
     @Override
     public ProfileEvent parseEvent(MenuResult result) {

@@ -267,6 +267,7 @@ commands-discord-status-not-linked = [lightgray]Twoje konto nie jest połączone
 commands-discord-status-linked = [green]Połączony Discord: [accent]{ $discordUsername }[] [gray]({ $discordId })[]
 commands-discord-unlink-not-linked = [lightgray]Twoje konto nie jest połączone z Discordem.
 commands-discord-unlink-success = [green]Usunięto połączenie z Discordem.
+commands-discord-unknown-place = [scarlet]To konto nie grało wcześniej z tego urządzenia i tej sieci, więc nie można tu zmienić połączenia z Discordem. [lightgray]Użyj urządzenia lub sieci, z których zwykle grasz. Nowe są akceptowane { $days } dni po pierwszym użyciu.
 commands-logout-description = Wyloguj się. To [scarlet]odbierze ci uprawnienia admina.
 commands-logout-successful = [green]Odebrano uprawnienia admina.
 # ==============================================================================

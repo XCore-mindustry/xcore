@@ -69,8 +69,8 @@ public class ConnectionRepository {
     public boolean record(Sighting sighting, IdentityKeys.Keys keys) {
         if (readOnly) return false;
         Instant at = sighting.at();
-        String id = String.join("|", sighting.uuid(), sighting.server(),
-                keys.device() == null ? "-" : keys.device(), keys.ip() == null ? "-" : keys.ip());
+        // Written down now, because the sweep and the trim may later drop the older records.
+        boolean origin = collection.find(eq("uuid", sighting.uuid())).projection(new Document("_id", 1)).first() == null;
         List<Bson> updates = new ArrayList<>(List.of(
                 Updates.setOnInsert("uuid", sighting.uuid()),
                 Updates.setOnInsert("server", sighting.server()),
@@ -80,16 +80,32 @@ public class ConnectionRepository {
                 Updates.set("name", sighting.name()),
                 Updates.set("via", sighting.via().key),
                 Updates.inc("count", 1)));
+        if (origin) updates.add(Updates.setOnInsert("origin", true));
         if (keys.device() != null) updates.add(Updates.setOnInsert("device", keys.device()));
         if (keys.ip() != null) updates.add(Updates.setOnInsert("ip", keys.ip()));
         if (keys.net() != null) updates.add(Updates.setOnInsert("net", keys.net()));
         if (!sighting.copresent().isEmpty()) {
             updates.add(Updates.addEachToSet("copresent", List.copyOf(sighting.copresent())));
         }
-        var result = collection.updateOne(eq("_id", id), Updates.combine(updates), new UpdateOptions().upsert(true));
+        var result = collection.updateOne(eq("_id", id(sighting, keys)), Updates.combine(updates), new UpdateOptions().upsert(true));
         boolean inserted = result.getUpsertedId() != null;
         if (inserted) trim(sighting.uuid());
         return inserted;
+    }
+
+    /**
+     * Takes the one notice that staff get about the place of {@code sighting}. Returns whether it
+     * was still to be given.
+     */
+    public boolean takeNotice(Sighting sighting, IdentityKeys.Keys keys) {
+        if (readOnly) return false;
+        return collection.updateOne(and(eq("_id", id(sighting, keys)), ne("noticed", true)),
+                Updates.set("noticed", true)).getModifiedCount() > 0;
+    }
+
+    private static String id(Sighting sighting, IdentityKeys.Keys keys) {
+        return String.join("|", sighting.uuid(), sighting.server(),
+                keys.device() == null ? "-" : keys.device(), keys.ip() == null ? "-" : keys.ip());
     }
 
     /**
