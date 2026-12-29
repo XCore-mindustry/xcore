@@ -57,6 +57,7 @@ public class EvasionEvaluator {
     private final AuditService audit;
     private final NetworkService network;
     private final MetricsService metrics;
+    private final AccountPlaces places;
 
     public Outcome onJoin(Sighting sighting) {
         boolean inserted = connections.record(sighting, keys.of(sighting.usid(), sighting.ip()));
@@ -66,9 +67,14 @@ public class EvasionEvaluator {
         PlayerData data = players.findByUuid(sighting.uuid());
         boolean newAccount = data == null || data.totalPlayTime < settings.config().newAccountMinutes;
         AltLookupService.Graph graph = lookup.graph(sighting.uuid(), data == null ? null : data.discordId, sighting.at());
-        if (graph.links().isEmpty()) return Outcome.NONE;
+        // Told once per place: the record of a later join from it is not new.
+        NewDevice newDevice = inserted && places.judge(new AccountPlaces.Place(sighting.uuid(), sighting.usid(),
+                sighting.ip()), sighting.at()) == AccountPlaces.Verdict.NEW_DEVICE
+                ? new NewDevice(sighting.name(), data == null ? null : PlayerPids.orNull(data.pid)) : null;
+        Outcome clean = new Outcome(List.of(), null, newDevice);
+        if (graph.links().isEmpty()) return clean;
         Map<String, BanData> active = lookup.activeBans(graph.links());
-        if (active.isEmpty()) return Outcome.NONE;
+        if (active.isEmpty()) return clean;
 
         Map<String, BanRef> refs = new HashMap<>();
         for (var entry : active.entrySet()) {
@@ -77,7 +83,7 @@ public class EvasionEvaluator {
         }
         List<Finding> findings = EvasionPolicy.decide(graph.links(), refs, newAccount,
                 settings.config().mode(), settings.enforceAllowed(), sighting.at());
-        if (findings.isEmpty()) return Outcome.NONE;
+        if (findings.isEmpty()) return clean;
 
         Integer pid = data == null ? null : PlayerPids.orNull(data.pid);
         List<Notice> notices = new ArrayList<>();
@@ -97,7 +103,7 @@ public class EvasionEvaluator {
             if (appendAudit(notice, finding)) store.markAudited(sighting.uuid(), finding.banId(), finding.action());
             if (saved.news()) notices.add(notice);
         }
-        return new Outcome(notices, held(sighting.uuid(), denyRoots));
+        return new Outcome(notices, held(sighting.uuid(), denyRoots), newDevice);
     }
 
     /**
@@ -161,8 +167,8 @@ public class EvasionEvaluator {
     }
 
     /** What the game thread does after a join. */
-    public record Outcome(List<Notice> notices, @Nullable BanData denyBy) {
-        public static final Outcome NONE = new Outcome(List.of(), null);
+    /** @param newDevice set when the account came from a device and address that are not known to be its own */
+    public record Outcome(List<Notice> notices, @Nullable BanData denyBy, @Nullable NewDevice newDevice) {
 
         public Outcome {
             notices = List.copyOf(notices);
@@ -170,6 +176,9 @@ public class EvasionEvaluator {
     }
 
     /** One thing staff hears about. */
+    public record NewDevice(String name, @Nullable Integer pid) {
+    }
+
     public record Notice(String uuid, String name, @Nullable Integer pid, String bannedName, @Nullable Integer bannedPid,
                          int banId, EvasionPolicy.Rule rule, Action action, List<String> signals) {
         public Notice {

@@ -263,6 +263,7 @@ commands-discord-status-not-linked = [lightgray]Votre compte n'est pas lié à D
 commands-discord-status-linked = [green]Discord lié : [accent]{ $discordUsername }[] [gray]({ $discordId })[]
 commands-discord-unlink-not-linked = [lightgray]Votre compte n'est pas lié à Discord.
 commands-discord-unlink-success = [green]Liaison Discord supprimée.
+commands-discord-unknown-place = [scarlet]Ce compte n'a pas encore joué depuis cet appareil et ce réseau : sa liaison Discord ne peut pas être modifiée ici. [lightgray]Utilisez l'appareil ou le réseau depuis lequel vous jouez d'habitude. Les nouveaux sont acceptés { $days } jours après leur première utilisation.
 commands-logout-description = Se déconnecter. Cela [scarlet]retire vos droits d'admin.
 commands-logout-successful = [green]Droits d'admin retirés.
 # ==============================================================================

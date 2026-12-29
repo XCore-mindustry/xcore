@@ -19,6 +19,7 @@ import org.xcore.ui.runtime.Dispatcher;
 import org.xcore.ui.runtime.UiController;
 import org.xcore.ui.runtime.UpdateResult;
 
+import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
@@ -51,19 +52,20 @@ public class FriendsUiController implements UiController<FriendsModel, FriendsUi
         this.session = session;
     }
 
+    /** Players are named by PID: what a button carries is sent to the client, and a UUID must not be. */
     public sealed interface FriendsEvent {
         record SelectTab(Tab tab) implements FriendsEvent {}
         record SelectPage(int page) implements FriendsEvent {}
-        record Select(String uuid) implements FriendsEvent {}
-        record Join(String uuid) implements FriendsEvent {}
-        record Invite(String uuid) implements FriendsEvent {}
+        record Select(int pid) implements FriendsEvent {}
+        record Join(int pid) implements FriendsEvent {}
+        record Invite(int pid) implements FriendsEvent {}
         /** Sends a request to a player on this server. */
-        record Add(String uuid) implements FriendsEvent {}
+        record Add(int pid) implements FriendsEvent {}
         /** Pressed once it asks for confirmation; pressed again it removes the friend. */
-        record Remove(String uuid) implements FriendsEvent {}
-        record Accept(String uuid) implements FriendsEvent {}
-        record Decline(String uuid) implements FriendsEvent {}
-        record Cancel(String uuid) implements FriendsEvent {}
+        record Remove(int pid) implements FriendsEvent {}
+        record Accept(int pid) implements FriendsEvent {}
+        record Decline(int pid) implements FriendsEvent {}
+        record Cancel(int pid) implements FriendsEvent {}
         record SetVisibility(Visibility visibility) implements FriendsEvent {}
         record SetRequests(boolean open) implements FriendsEvent {}
         record SetNotices(Notices notices) implements FriendsEvent {}
@@ -80,16 +82,16 @@ public class FriendsUiController implements UiController<FriendsModel, FriendsUi
         return switch (event) {
             case FriendsEvent.SelectTab(Tab tab) -> UpdateResult.rerender(model.withTab(tab));
             case FriendsEvent.SelectPage(int page) -> UpdateResult.rerender(model.withPage(page));
-            case FriendsEvent.Select(String uuid) -> UpdateResult.rerender(model.withSelected(uuid));
-            case FriendsEvent.Join(String uuid) -> join(model, uuid);
-            case FriendsEvent.Invite(String uuid) -> answer(model, uuid, actions::invite);
-            case FriendsEvent.Add(String uuid) -> change(model, uuid, actions::request);
-            case FriendsEvent.Remove(String uuid) -> uuid.equals(model.confirmRemove())
-                    ? change(model, uuid, actions::remove)
-                    : UpdateResult.rerender(model.withConfirmRemove(uuid));
-            case FriendsEvent.Accept(String uuid) -> change(model, uuid, actions::accept);
-            case FriendsEvent.Decline(String uuid) -> change(model, uuid, actions::decline);
-            case FriendsEvent.Cancel(String uuid) -> change(model, uuid, actions::cancel);
+            case FriendsEvent.Select(int pid) -> UpdateResult.rerender(model.withSelected(pid));
+            case FriendsEvent.Join(int pid) -> join(model, pid);
+            case FriendsEvent.Invite(int pid) -> answer(model, pid, actions::invite);
+            case FriendsEvent.Add(int pid) -> change(model, pid, actions::request);
+            case FriendsEvent.Remove(int pid) -> Objects.equals(pid, model.confirmRemove())
+                    ? change(model, pid, actions::remove)
+                    : UpdateResult.rerender(model.withConfirmRemove(pid));
+            case FriendsEvent.Accept(int pid) -> change(model, pid, actions::accept);
+            case FriendsEvent.Decline(int pid) -> change(model, pid, actions::decline);
+            case FriendsEvent.Cancel(int pid) -> change(model, pid, actions::cancel);
             case FriendsEvent.SetVisibility(Visibility visibility) -> saved(model, actions.setVisibility(session, visibility));
             case FriendsEvent.SetRequests(boolean open) -> saved(model, actions.setRequests(session, open));
             case FriendsEvent.SetNotices(Notices notices) -> saved(model, actions.setNotices(session, notices));
@@ -102,9 +104,9 @@ public class FriendsUiController implements UiController<FriendsModel, FriendsUi
     }
 
     /** An action that changes friendships: the lists are read again once it is done. */
-    private UpdateResult<FriendsModel> change(FriendsModel model, String uuid,
+    private UpdateResult<FriendsModel> change(FriendsModel model, int pid,
                                               BiFunction<Session, PlayerData, CompletionStage<Outcome>> action) {
-        Optional<PlayerData> other = model.player(uuid);
+        Optional<PlayerData> other = model.player(pid);
         if (other.isEmpty()) return UpdateResult.of(model);
         return reload(model, action.apply(session, other.get()));
     }
@@ -115,16 +117,16 @@ public class FriendsUiController implements UiController<FriendsModel, FriendsUi
     }
 
     /** An action that changes nothing stored: only its answer is shown. */
-    private UpdateResult<FriendsModel> answer(FriendsModel model, String uuid,
+    private UpdateResult<FriendsModel> answer(FriendsModel model, int pid,
                                               BiFunction<Session, PlayerData, CompletionStage<Outcome>> action) {
-        Optional<PlayerData> other = model.player(uuid);
+        Optional<PlayerData> other = model.player(pid);
         if (other.isEmpty()) return UpdateResult.of(model);
         return UpdateResult.of(model).effect(LOAD, (Dispatcher<FriendsEvent> dialog) ->
                 action.apply(session, other.get()).whenComplete((outcome, error) -> answered(dialog, outcome, error)));
     }
 
-    private UpdateResult<FriendsModel> join(FriendsModel model, String uuid) {
-        Optional<PlayerData> friend = model.player(uuid);
+    private UpdateResult<FriendsModel> join(FriendsModel model, int pid) {
+        Optional<PlayerData> friend = model.player(pid);
         if (friend.isEmpty()) return UpdateResult.of(model);
         return UpdateResult.of(model).effect(LOAD, (Dispatcher<FriendsEvent> dialog) ->
                 actions.locate(session, friend.get()).whenComplete((located, error) -> {
@@ -162,14 +164,14 @@ public class FriendsUiController implements UiController<FriendsModel, FriendsUi
             .prefix("action:visibility:", id -> new FriendsEvent.SetVisibility(Visibility.parse(id)))
             .prefix("action:notices:", id -> new FriendsEvent.SetNotices(Notices.parse(id)))
             .prefixInt("action:page:", FriendsEvent.SelectPage::new)
-            .prefix("action:select:", FriendsEvent.Select::new)
-            .prefix("action:join:", FriendsEvent.Join::new)
-            .prefix("action:invite:", FriendsEvent.Invite::new)
-            .prefix("action:add:", FriendsEvent.Add::new)
-            .prefix("action:remove:", FriendsEvent.Remove::new)
-            .prefix("action:accept:", FriendsEvent.Accept::new)
-            .prefix("action:decline:", FriendsEvent.Decline::new)
-            .prefix("action:cancel:", FriendsEvent.Cancel::new);
+            .prefixInt("action:select:", FriendsEvent.Select::new)
+            .prefixInt("action:join:", FriendsEvent.Join::new)
+            .prefixInt("action:invite:", FriendsEvent.Invite::new)
+            .prefixInt("action:add:", FriendsEvent.Add::new)
+            .prefixInt("action:remove:", FriendsEvent.Remove::new)
+            .prefixInt("action:accept:", FriendsEvent.Accept::new)
+            .prefixInt("action:decline:", FriendsEvent.Decline::new)
+            .prefixInt("action:cancel:", FriendsEvent.Cancel::new);
 
     @Override
     public FriendsEvent parseEvent(MenuResult result) {

@@ -47,7 +47,7 @@ public class ProfilePlayersView {
         }
         for (OnlinePlayerRow player : shown) {
             // The whole row opens the player's profile.
-            body.add(Kit.row("action:inspect:" + player.uuid(), width,
+            body.add(Kit.row("action:inspect:" + player.pid(), width,
                     Objects.equals(player.uuid(), model.viewerUuid()), true, (row, inner) -> {
                         StringBuilder name = new StringBuilder("[lime]\u25cf[] ");
                         if (player.isAdmin()) {

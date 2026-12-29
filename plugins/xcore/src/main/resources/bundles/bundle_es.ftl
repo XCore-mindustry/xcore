@@ -263,6 +263,7 @@ commands-discord-status-not-linked = [lightgray]Tu cuenta no está vinculada a D
 commands-discord-status-linked = [green]Discord vinculado: [accent]{ $discordUsername }[] [gray]({ $discordId })[]
 commands-discord-unlink-not-linked = [lightgray]Tu cuenta no está vinculada a Discord.
 commands-discord-unlink-success = [green]Vinculación con Discord eliminada.
+commands-discord-unknown-place = [scarlet]Esta cuenta no ha jugado antes desde este dispositivo y esta red, así que aquí no se puede cambiar su vinculación con Discord. [lightgray]Usa el dispositivo o la red desde los que sueles jugar. Los nuevos se aceptan { $days } días después del primer uso.
 commands-logout-description = Cerrar sesión. Esto [scarlet]retira tus permisos de admin.
 commands-logout-successful = [green]Permisos de admin retirados.
 # ==============================================================================

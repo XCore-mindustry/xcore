@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import org.xcore.plugin.config.TomlXcoreConfig;
 import org.xcore.plugin.database.repository.PlayerDataRepository;
 import org.xcore.plugin.model.PlayerData;
+import org.xcore.plugin.security.alts.AccountPlaces;
 import org.xcore.plugin.service.network.RedisDiscordLinkCodeStore;
 import org.xcore.plugin.session.Session;
 import org.xcore.plugin.session.SessionService;
@@ -23,6 +24,7 @@ import static org.mockito.Mockito.when;
 class DiscordLinkServiceTest {
     private final org.xcore.plugin.concurrent.StorageExecutor executor = org.mockito.Mockito.mock(org.xcore.plugin.concurrent.StorageExecutor.class);
     private final org.xcore.plugin.concurrent.Async async = new org.xcore.plugin.concurrent.Async(executor, Runnable::run);
+    private final AccountPlaces places = mock(AccountPlaces.class);
     {
         org.mockito.Mockito.doAnswer(call -> {
             java.util.concurrent.Callable<?> task = call.getArgument(0);
@@ -43,7 +45,7 @@ class DiscordLinkServiceTest {
 
         when(codeStore.store(any())).thenReturn(true);
 
-        DiscordLinkService service = new DiscordLinkService(codeStore, playerDataRepository, sessionService, networkService, config, async);
+        DiscordLinkService service = new DiscordLinkService(codeStore, playerDataRepository, sessionService, networkService, config, async, places);
 
         Session session = mock(Session.class);
         session.data = PlayerData.builder().uuid("uuid-7").pid(7).nickname("Target").build();
@@ -68,7 +70,7 @@ class DiscordLinkServiceTest {
 
         when(codeStore.store(any())).thenReturn(false);
 
-        DiscordLinkService service = new DiscordLinkService(codeStore, playerDataRepository, sessionService, networkService, config, async);
+        DiscordLinkService service = new DiscordLinkService(codeStore, playerDataRepository, sessionService, networkService, config, async, places);
 
         Session session = mock(Session.class);
         session.data = PlayerData.builder().uuid("uuid-7").pid(7).nickname("Target").build();
@@ -89,7 +91,7 @@ class DiscordLinkServiceTest {
         TomlXcoreConfig config = new TomlXcoreConfig();
         config.server.name = "mini-pvp";
 
-        DiscordLinkService service = new DiscordLinkService(codeStore, playerDataRepository, sessionService, networkService, config, async);
+        DiscordLinkService service = new DiscordLinkService(codeStore, playerDataRepository, sessionService, networkService, config, async, places);
 
         Session session = mock(Session.class);
         session.data = PlayerData.builder()
@@ -116,7 +118,7 @@ class DiscordLinkServiceTest {
         TomlXcoreConfig config = new TomlXcoreConfig();
         config.server.name = "mini-pvp";
 
-        DiscordLinkService service = new DiscordLinkService(codeStore, playerDataRepository, sessionService, networkService, config, async);
+        DiscordLinkService service = new DiscordLinkService(codeStore, playerDataRepository, sessionService, networkService, config, async, places);
 
         Session session = mock(Session.class);
         session.data = PlayerData.builder().uuid("uuid-7").pid(7).nickname("Target").build();
@@ -147,7 +149,7 @@ class DiscordLinkServiceTest {
 
         when(codeStore.store(any())).thenReturn(true);
 
-        DiscordLinkService service = new DiscordLinkService(codeStore, playerDataRepository, sessionService, networkService, config, async);
+        DiscordLinkService service = new DiscordLinkService(codeStore, playerDataRepository, sessionService, networkService, config, async, places);
 
         Session session = mock(Session.class);
         session.data = PlayerData.builder().uuid("uuid-7").pid(7).nickname("Target").build();
@@ -175,7 +177,7 @@ class DiscordLinkServiceTest {
         TomlXcoreConfig config = new TomlXcoreConfig();
         config.server.name = "mini-pvp";
 
-        DiscordLinkService service = new DiscordLinkService(codeStore, playerDataRepository, sessionService, networkService, config, async);
+        DiscordLinkService service = new DiscordLinkService(codeStore, playerDataRepository, sessionService, networkService, config, async, places);
 
         var code = new RedisDiscordLinkCodeStore.LinkCodePayload(
                 "ABC123", "uuid-7", 7, "Target", "mini-pvp", System.currentTimeMillis(), System.currentTimeMillis() + 60_000L
@@ -216,7 +218,7 @@ class DiscordLinkServiceTest {
         TomlXcoreConfig config = new TomlXcoreConfig();
         config.server.name = "mini-pvp";
 
-        DiscordLinkService service = new DiscordLinkService(codeStore, playerDataRepository, sessionService, networkService, config, async);
+        DiscordLinkService service = new DiscordLinkService(codeStore, playerDataRepository, sessionService, networkService, config, async, places);
 
         var code = new RedisDiscordLinkCodeStore.LinkCodePayload(
                 "ABC123", "uuid-7", 7, "Target", "mini-pvp", System.currentTimeMillis(), System.currentTimeMillis() + 60_000L
@@ -248,7 +250,7 @@ class DiscordLinkServiceTest {
         TomlXcoreConfig config = new TomlXcoreConfig();
         config.server.name = "mini-pvp";
 
-        DiscordLinkService service = new DiscordLinkService(codeStore, playerDataRepository, sessionService, networkService, config, async);
+        DiscordLinkService service = new DiscordLinkService(codeStore, playerDataRepository, sessionService, networkService, config, async, places);
 
         PlayerData playerData = PlayerData.builder()
                 .uuid("uuid-7")
@@ -278,7 +280,7 @@ class DiscordLinkServiceTest {
         TomlXcoreConfig config = new TomlXcoreConfig();
         config.server.name = "mini-pvp";
 
-        DiscordLinkService service = new DiscordLinkService(codeStore, playerDataRepository, sessionService, networkService, config, async);
+        DiscordLinkService service = new DiscordLinkService(codeStore, playerDataRepository, sessionService, networkService, config, async, places);
 
         PlayerData playerData = PlayerData.builder()
                 .uuid("uuid-7")
@@ -317,8 +319,7 @@ class DiscordLinkServiceTest {
     void linkCodeResult_helpersExposeErrorAndRemainingMinutes() {
         var result = new DiscordLinkService.LinkCodeResult(false, "", 90_000L, "already-linked");
 
-        assertThat(result.isError("already-linked")).isTrue();
-        assertThat(result.isError("save-failed")).isFalse();
+        assertThat(result.errorMessageKey()).isEqualTo("commands-discord-link-already-linked");
         assertThat(result.remainingMinutes(0L)).isEqualTo(2L);
     }
 
@@ -334,7 +335,7 @@ class DiscordLinkServiceTest {
         var codes = mock(RedisDiscordLinkCodeStore.class);
         var players = mock(PlayerDataRepository.class);
         when(players.isReadOnly()).thenReturn(true);
-        var service = new DiscordLinkService(codes, players, mock(SessionService.class), mock(NetworkService.class), new TomlXcoreConfig(), async);
+        var service = new DiscordLinkService(codes, players, mock(SessionService.class), mock(NetworkService.class), new TomlXcoreConfig(), async, places);
         assertThat(service.confirmLink("ABC123", "one", 7, "123", "Discord").errorKey()).isEqualTo("read-only");
         org.mockito.Mockito.verifyNoInteractions(codes);
     }
@@ -351,7 +352,7 @@ class DiscordLinkServiceTest {
         when(players.findByUuid("one")).thenReturn(PlayerData.builder().uuid("one").pid(7).totalPlayTime(10)
                 .discordId("123").discordUsername("Discord").discordLinkedAt(50L).build());
         var service = new DiscordLinkService(mock(RedisDiscordLinkCodeStore.class), players, sessions,
-                mock(NetworkService.class), new TomlXcoreConfig(), mainAsync);
+                mock(NetworkService.class), new TomlXcoreConfig(), mainAsync, places);
         service.refreshCachedBinding("one");
         assertThat(session.data.discordId).isEmpty();
         queue.runTurn();
@@ -365,7 +366,7 @@ class DiscordLinkServiceTest {
         var players = mock(PlayerDataRepository.class);
         when(players.findByUuid("one")).thenReturn(PlayerData.builder().uuid("one").discordId("123").discordLinkedAt(50L).build());
         var service = new DiscordLinkService(mock(RedisDiscordLinkCodeStore.class), players, mock(SessionService.class),
-                mock(NetworkService.class), new TomlXcoreConfig(), async);
+                mock(NetworkService.class), new TomlXcoreConfig(), async, places);
         assertThat(service.unlink("one", "foreign", 50L)).isFalse();
         assertThat(service.unlink("one", "123", 49L)).isFalse();
         verify(players, never()).clearDiscordLink(any(), any(), anyLong());
@@ -375,11 +376,61 @@ class DiscordLinkServiceTest {
     void websiteLinkIsDisabledByDefaultAndEncodesServer() {
         var config = new TomlXcoreConfig();
         var service = new DiscordLinkService(mock(RedisDiscordLinkCodeStore.class), mock(PlayerDataRepository.class),
-                mock(SessionService.class), mock(NetworkService.class), config, async);
+                mock(SessionService.class), mock(NetworkService.class), config, async, places);
         assertThat(service.websiteLinkUrl("ABC123")).isEmpty();
         config.discord.websiteLinkUrl = "https://accounts.example/link";
         config.server.name = "mini pvp";
         assertThat(service.websiteLinkUrl("ABC123")).isEqualTo("https://accounts.example/link?code=ABC123&server=mini+pvp");
     }
 
+    private static Session playing(SessionService sessions, PlayerData data) {
+        var player = mock(mindustry.gen.Player.class);
+        player.con = mock(mindustry.net.NetConnection.class);
+        when(player.uuid()).thenReturn(data.uuid);
+        Session session = mock(Session.class);
+        session.player = player;
+        session.data = data;
+        when(sessions.get(data.uuid)).thenReturn(session);
+        return session;
+    }
+
+    @Test
+    @DisplayName("an account played from an unknown place gets no code and keeps its link")
+    void unknownPlaceCannotChangeTheLink() {
+        var codes = mock(RedisDiscordLinkCodeStore.class);
+        var players = mock(PlayerDataRepository.class);
+        var sessions = mock(SessionService.class);
+        var service = new DiscordLinkService(codes, players, sessions, mock(NetworkService.class), new TomlXcoreConfig(), async, places);
+        when(places.unknown(any(), any())).thenReturn(true);
+
+        var code = new java.util.concurrent.atomic.AtomicReference<DiscordLinkService.LinkCodeResult>();
+        service.requestCode(playing(sessions, PlayerData.builder().uuid("one").pid(7).build()), false, code::set);
+        assertThat(code.get().success()).isFalse();
+        assertThat(code.get().errorMessageKey()).isEqualTo("commands-discord-unknown-place");
+        org.mockito.Mockito.verifyNoInteractions(codes);
+
+        var linked = PlayerData.builder().uuid("two").pid(8).discordId("123").discordLinkedAt(50L).build();
+        var unlink = new java.util.concurrent.atomic.AtomicReference<DiscordLinkService.UnlinkResult>();
+        service.requestUnlink(playing(sessions, linked), unlink::set);
+        assertThat(unlink.get()).isEqualTo(DiscordLinkService.UnlinkResult.UNKNOWN_PLACE);
+        assertThat(linked.discordId).isEqualTo("123");
+        verify(players, never()).clearDiscordLink(any(), any(), anyLong());
+    }
+
+    @Test
+    @DisplayName("an account played from a known place removes its link")
+    void knownPlaceRemovesTheLink() {
+        var players = mock(PlayerDataRepository.class);
+        var sessions = mock(SessionService.class);
+        var service = new DiscordLinkService(mock(RedisDiscordLinkCodeStore.class), players, sessions,
+                mock(NetworkService.class), new TomlXcoreConfig(), async, places);
+        when(players.findByUuid("two")).thenAnswer(i ->
+                PlayerData.builder().uuid("two").pid(8).discordId("123").discordLinkedAt(50L).build());
+        when(players.clearDiscordLink("two", "123", 50L)).thenReturn(true);
+
+        var unlink = new java.util.concurrent.atomic.AtomicReference<DiscordLinkService.UnlinkResult>();
+        service.requestUnlink(playing(sessions, PlayerData.builder().uuid("two").pid(8).discordId("123")
+                .discordLinkedAt(50L).build()), unlink::set);
+        assertThat(unlink.get()).isEqualTo(DiscordLinkService.UnlinkResult.UNLINKED);
+    }
 }

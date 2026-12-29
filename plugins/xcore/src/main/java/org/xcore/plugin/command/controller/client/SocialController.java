@@ -109,7 +109,7 @@ public class SocialController implements CloudClientController {
         Localization local = session.locale();
         discordLinkService.requestCode(session, true, result -> {
             if (!result.success()) {
-                local.send(result.isError("already-linked") ? "commands-discord-link-already-linked" : "commands-discord-link-error", args());
+                local.send(result.errorMessageKey(), DiscordLinkService.MESSAGE_ARGS);
                 return;
             }
             local.send("commands-discord-link-created", args("code", result.code(),
@@ -147,8 +147,8 @@ public class SocialController implements CloudClientController {
         if (session == null || session.data == null) return;
 
         Localization local = session.locale();
-        discordLinkService.requestUnlink(session, success -> local.send(success
-                ? "commands-discord-unlink-success" : "commands-discord-unlink-not-linked", args()));
+        discordLinkService.requestUnlink(session, result ->
+                local.send(result.messageKey, DiscordLinkService.MESSAGE_ARGS));
     }
 
     @Command("tr <language>")

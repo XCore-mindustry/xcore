@@ -282,6 +282,7 @@ commands-discord-status-not-linked = [lightgray]Ваш акаунт не при�
 commands-discord-status-linked = [green]Привʼязаний Discord: [accent]{ $discordUsername }[] [gray]({ $discordId })[]
 commands-discord-unlink-not-linked = [lightgray]Ваш акаунт не привʼязаний до Discord.
 commands-discord-unlink-success = [green]Привʼязку Discord видалено.
+commands-discord-unknown-place = [scarlet]З цього пристрою та мережі акаунт раніше не грав, тому привʼязку Discord звідси змінити не можна. [lightgray]Зайдіть із пристрою або мережі, звідки граєте зазвичай. Нові приймаються через { $days } дн. після першого входу.
 commands-logout-description = Вийти з адмін-панелі. Це [scarlet]відкличе ваші активні права адміністратора.
 commands-logout-successful = [green]Права адміністратора відкликано.
 
@@ -319,6 +320,7 @@ alts-line = [lightgray]•[] { $strength ->
     }
 alts-truncated = [orange]Збіжних записів забагато: список може бути неповним.
 alts-shared-skipped = [lightgray]Пропущено спільних адрес: { $count } — ними користується забагато акаунтів.
+alts-new-device = [orange]⚠ Мульти:[] [white]{ $name }[] #{ $pid } зайшов з незнайомих для цього акаунта пристрою та адреси. Можливо, це не власник.
 alts-flag = [orange]⚠ Мульти:[] [white]{ $name }[] #{ $pid } схожий на [white]{ $bannedName }[] #{ $bannedPid } з бану [accent]B-{ $banId }[] ({ $signals }).{ $action ->
         [deny] {" "}[scarlet]Доступ заборонено.[]
        *[other] {" "}Перевірте: [accent]/alts #{ $pid }[].

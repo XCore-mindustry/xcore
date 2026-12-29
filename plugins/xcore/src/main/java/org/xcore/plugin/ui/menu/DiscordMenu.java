@@ -49,8 +49,7 @@ public class DiscordMenu extends Menu {
 
         discordLinkService.requestCode(session, regenerate, result -> {
             if (!result.success()) {
-                session.locale().send(result.isError("already-linked")
-                        ? "commands-discord-link-already-linked" : "commands-discord-link-error", args());
+                session.locale().send(result.errorMessageKey(), DiscordLinkService.MESSAGE_ARGS);
                 main(uuid);
                 return;
             }

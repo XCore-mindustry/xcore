@@ -265,6 +265,7 @@ commands-discord-status-not-linked = [lightgray]Tvůj účet není propojený s 
 commands-discord-status-linked = [green]Propojený Discord: [accent]{ $discordUsername }[] [gray]({ $discordId })[]
 commands-discord-unlink-not-linked = [lightgray]Tvůj účet není propojený s Discordem.
 commands-discord-unlink-success = [green]Propojení s Discordem odstraněno.
+commands-discord-unknown-place = [scarlet]Z tohoto zařízení a sítě tento účet dosud nehrál, proto odsud nelze změnit propojení s Discordem. [lightgray]Připoj se ze zařízení nebo sítě, odkud obvykle hraješ. Nové se uznají { $days } dní po prvním použití.
 commands-logout-description = Odhlásit se. Tím [scarlet]přijdeš o admin práva.
 commands-logout-successful = [green]Admin práva odebrána.
 # ==============================================================================

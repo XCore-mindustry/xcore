@@ -5,7 +5,8 @@ import java.util.Locale;
 /**
  * The {@code [moderation.alts]} section of {@code secrets.toml}: the connection ledger that links
  * accounts used by one person and flags new accounts of banned players. Shared by every server, so
- * the whole network runs one policy and keeps records for one retention.
+ * the whole network runs one policy and keeps records for one retention. In every mode the ledger
+ * also decides from where an account's Discord link may be changed.
  */
 public class AltsConfig {
     /** Records connections and answers lookups. Without a usable {@link #key} it stays off. */

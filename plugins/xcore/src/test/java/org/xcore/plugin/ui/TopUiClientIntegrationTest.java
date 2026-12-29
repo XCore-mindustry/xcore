@@ -166,7 +166,7 @@ class TopUiClientIntegrationTest {
         var showMsg = loop.transcript().lastShow();
         String initialDsl = showMsg.dsl();
         assertThat(initialDsl).contains("Alice");
-        assertThat(initialDsl).contains("Bob");
+        assertThat(initialDsl).contains("Bob").doesNotContain("viewer-uuid", "bob-uuid");
         assertThat(initialDsl).contains("action:tab:CUSTOM_PVP");
         assertThat(initialDsl).contains("action:tab:CUSTOM_PLAYTIME");
 
@@ -192,7 +192,7 @@ class TopUiClientIntegrationTest {
         assertThat(loop.stepClientToServer()).isTrue();
         loop.deliverToClient();
 
-        loop.client().press(menuId, "action:inspect:viewer-uuid");
+        loop.client().press(menuId, "action:inspect:1");
         assertThat(loop.stepClientToServer()).isTrue();
 
         verify(playerMenu).openProfileUi(eq(session), eq(session.data));

@@ -267,6 +267,7 @@ commands-discord-status-not-linked = [lightgray]Ваш акаўнт не пры�
 commands-discord-status-linked = [green]Прывязаны Discord: [accent]{ $discordUsername }[] [gray]({ $discordId })[]
 commands-discord-unlink-not-linked = [lightgray]Ваш акаўнт не прывязаны да Discord.
 commands-discord-unlink-success = [green]Прывязка Discord выдалена.
+commands-discord-unknown-place = [scarlet]З гэтай прылады і сеткі акаўнт раней не гуляў, таму прывязку Discord адсюль змяніць нельга. [lightgray]Зайдзіце з прылады або сеткі, адкуль гуляеце звычайна. Новыя прымаюцца праз { $days } дз. пасля першага ўваходу.
 commands-logout-description = Выйсці. Гэта [scarlet]адбярэ ў вас правы адміна.
 commands-logout-successful = [green]Правы адміна адабраныя.
 # ==============================================================================

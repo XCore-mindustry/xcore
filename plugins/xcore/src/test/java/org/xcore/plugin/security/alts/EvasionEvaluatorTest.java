@@ -43,6 +43,7 @@ class EvasionEvaluatorTest {
     AuditService audit = mock(AuditService.class);
     NetworkService network = mock(NetworkService.class);
     MetricsService metrics = mock(MetricsService.class);
+    AccountPlaces places = mock(AccountPlaces.class);
     AltsConfig config = new AltsConfig();
     EvasionEvaluator evaluator;
     BanData root;
@@ -56,7 +57,7 @@ class EvasionEvaluatorTest {
         when(audit.append(any())).thenReturn(AuditAppendResult.success(null));
         root = BanData.builder().uuid("banned").name("Old").build();
         root.banId = 41;
-        evaluator = new EvasionEvaluator(settings, keys, connections, store, lookup, players, bans, audit, network, metrics);
+        evaluator = new EvasionEvaluator(settings, keys, connections, store, lookup, players, bans, audit, network, metrics, places);
     }
 
     Sighting join() {
@@ -72,6 +73,20 @@ class EvasionEvaluatorTest {
         when(store.denyFlagsOf("new")).thenReturn(List.of(new AltsStore.Flag("new", 41, "banned", "device",
                 Action.DENY, NOW, NOW, 1)));
         when(bans.activeByBanIds(any(), any())).thenReturn(List.of(root));
+    }
+
+    @Test
+    void aNewDeviceIsToldOncePerPlace() {
+        when(lookup.graph(eq("new"), any(), eq(NOW)))
+                .thenReturn(new AltLookupService.Graph("new", List.of(), List.of(), 0, false));
+        when(places.judge(new AccountPlaces.Place("new", "usid", "203.0.113.7"), NOW))
+                .thenReturn(AccountPlaces.Verdict.NEW_DEVICE);
+
+        when(connections.record(any(), any())).thenReturn(true);
+        assertThat(evaluator.onJoin(join()).newDevice()).isEqualTo(new EvasionEvaluator.NewDevice("Fresh", null));
+
+        when(connections.record(any(), any())).thenReturn(false);
+        assertThat(evaluator.onJoin(join()).newDevice()).isNull();
     }
 
     @Test
@@ -199,7 +214,7 @@ class EvasionEvaluatorTest {
         when(lookup.graph(eq("new"), any(), eq(NOW)))
                 .thenReturn(new AltLookupService.Graph("new", List.of(), List.of(), 0, false));
 
-        assertThat(evaluator.onJoin(join())).isSameAs(EvasionEvaluator.Outcome.NONE);
+        assertThat(evaluator.onJoin(join())).isEqualTo(new EvasionEvaluator.Outcome(List.of(), null, null));
         verify(store, never()).saveFlag(anyString(), any(), anyString(), any());
     }
 }

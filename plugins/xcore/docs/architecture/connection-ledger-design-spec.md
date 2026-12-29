@@ -135,7 +135,26 @@ The mode caps the action:
 - If the ledger is down, the player gets in: the flag is a second line behind the ban.
 - Pardoning the root ban, or dismissing the pair, frees the account.
 
-## 5. Surfaces
+## 5. Known places (`AccountPlaces`, pure)
+
+The ledger also shows where an account is usually played from. A place is **known** when it shares
+a device (on the same server), an address or a network with
+
+- a record first seen at least 7 days ago;
+- the account's first record, when none is that old and fewer than 50 are kept;
+- or a record already known by these rules.
+
+Joining alone does not make a place known. An account with no records, and a server with the
+ledger off, know every place.
+
+- **Discord link.** `/discord link`, `/discord unlink`, the menu and AdminTools refuse to make a
+  code or remove a link from an unknown place. The mode does not matter. Unlinking from Discord
+  itself is not affected.
+- **Staff notice.** `alts-new-device` goes to holders of `xcore.moderation.alts` in `notify` and
+  `enforce` mode, once per place, when this server knows the account by another device. `watch`
+  only logs it.
+
+## 6. Surfaces
 
 | Where | What |
 |---|---|
@@ -150,7 +169,7 @@ The mode caps the action:
 `enforce` would do with them, next to the flags raised and the marks made, so a mode can be
 chosen from data. Each dismissed pair is a false link.
 
-## 6. Configuration (`secrets.toml`, shared)
+## 7. Configuration (`secrets.toml`, shared)
 
 ```toml
 [moderation.alts]
@@ -169,10 +188,11 @@ Rollout:
 3. Move to `notify`.
 4. Move to `enforce` once the dismissed pairs are rare.
 
-## 7. Known limits
+## 8. Known limits
 
 - A USID is per server address, so the same device on two servers is two devices. Discord and
   address links still cross servers.
 - A player who changes device, address and Discord at once is not caught. The ledger narrows ban
   evasion; it does not end it.
 - Weak and household links are hints for staff, never evidence.
+- Known places go back as far as the records do.

@@ -86,7 +86,8 @@ class RedisDiscordLinkCodeStoreIntegrationTest {
         config.server.name = "issuer";
         var service = new org.xcore.plugin.service.DiscordLinkService(store, players,
                 mock(org.xcore.plugin.session.SessionService.class), mock(org.xcore.plugin.service.NetworkService.class), config,
-                new org.xcore.plugin.concurrent.Async(mock(org.xcore.plugin.concurrent.StorageExecutor.class), Runnable::run));
+                new org.xcore.plugin.concurrent.Async(mock(org.xcore.plugin.concurrent.StorageExecutor.class), Runnable::run),
+                mock(org.xcore.plugin.security.alts.AccountPlaces.class));
         assertThat(service.confirmLink("ABC123", "one", 7, "123", "Discord").errorKey()).isEqualTo("read-only");
         assertThat(store.findByCode("ABC123")).isEqualTo(proof);
         assertThat(store.claimCode(proof)).isEqualTo(proof);

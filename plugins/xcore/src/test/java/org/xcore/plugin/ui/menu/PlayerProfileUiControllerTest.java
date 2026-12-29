@@ -44,7 +44,7 @@ class PlayerProfileUiControllerTest {
             target.data.admin = !admin;
             var model = controller.createInitialModel(Tab.OVERVIEW, null);
             assertThat(model.isTargetAdmin()).isEqualTo(admin);
-            assertThat(controller.update(model, new ProfileEvent.InspectPlayer("target"), null)
+            assertThat(controller.update(model, new ProfileEvent.InspectPlayer(target.data.pid), null)
                     .model().isTargetAdmin()).isEqualTo(admin);
             assertThat(model.onlinePlayers()).singleElement().satisfies(row -> assertThat(row.isAdmin()).isEqualTo(admin));
             var adminsOnly = controller.update(model, new ProfileEvent.CycleAdminFilter(), null).model();
@@ -239,6 +239,7 @@ class PlayerProfileUiControllerTest {
 
         SessionService sessionService = mock(SessionService.class);
         when(sessionService.get("other-uuid")).thenReturn(otherSession);
+        when(sessionService.streamCached()).thenAnswer(i -> Stream.of(session, otherSession));
 
         var fixture = new PlayerProfileUiControllerFixture(session);
         fixture.sessions = sessionService;
@@ -248,7 +249,7 @@ class PlayerProfileUiControllerTest {
         );
 
         UpdateResult<ProfileModel> res = controller.update(
-                model, new ProfileEvent.InspectPlayer("other-uuid"), null
+                model, new ProfileEvent.InspectPlayer(99), null
         );
 
         assertThat(res.model().tab()).isEqualTo(Tab.OVERVIEW);
@@ -272,6 +273,7 @@ class PlayerProfileUiControllerTest {
         SessionService sessionService = mock(SessionService.class);
         when(sessionService.get("bob-uuid")).thenReturn(bobSession);
         when(sessionService.get("alice-uuid")).thenReturn(session);
+        when(sessionService.streamCached()).thenAnswer(i -> Stream.of(session, bobSession));
 
         var fixture = new PlayerProfileUiControllerFixture(session);
         fixture.sessions = sessionService;
@@ -282,13 +284,13 @@ class PlayerProfileUiControllerTest {
 
         // Alice inspects Bob -> isSelf must be FALSE
         UpdateResult<ProfileModel> inspectBob = controller.update(
-                model, new ProfileEvent.InspectPlayer("bob-uuid"), null
+                model, new ProfileEvent.InspectPlayer(50), null
         );
         assertThat(inspectBob.model().isSelf()).isFalse();
 
         // Alice inspects Alice -> isSelf must be TRUE
         UpdateResult<ProfileModel> inspectSelf = controller.update(
-                inspectBob.model(), new ProfileEvent.InspectPlayer("alice-uuid"), null
+                inspectBob.model(), new ProfileEvent.InspectPlayer(42), null
         );
         assertThat(inspectSelf.model().isSelf()).isTrue();
     }
@@ -298,7 +300,6 @@ class PlayerProfileUiControllerTest {
     void inspectPlayer_missingPlayer_returnsFeedback() {
         Session session = session("uuid-1", false);
         SessionService sessionService = mock(SessionService.class);
-        when(sessionService.get("ghost-uuid")).thenReturn(null);
 
         var fixture = new PlayerProfileUiControllerFixture(session);
         fixture.sessions = sessionService;
@@ -308,7 +309,7 @@ class PlayerProfileUiControllerTest {
         );
 
         UpdateResult<ProfileModel> res = controller.update(
-                model, new ProfileEvent.InspectPlayer("ghost-uuid"), null
+                model, new ProfileEvent.InspectPlayer(404), null
         );
 
         assertThat(res.model().feedbackMessage()).contains("error-player-not-found");
@@ -418,8 +419,10 @@ class PlayerProfileUiControllerTest {
     void update_inspectPlayer_loadsDetails() {
         Session session = session("uuid-1", false);
         Session otherSession = session("uuid-2", false);
+        otherSession.data.pid = 43;
         SessionService sessionService = mock(SessionService.class);
         when(sessionService.get("uuid-2")).thenReturn(otherSession);
+        when(sessionService.streamCached()).thenAnswer(i -> Stream.of(session, otherSession));
         when(sessionService.getAllCachedSnapshot()).thenReturn(List.of(session, otherSession));
         PlayerMenu playerMenu = mock(PlayerMenu.class);
         org.xcore.ui.runtime.Effect<ProfileEvent> load = dialog -> {
@@ -433,7 +436,7 @@ class PlayerProfileUiControllerTest {
                 Tab.PLAYERS, new ProfileDetails(sampleStats(), 1, List.of(SECTION)));
 
         UpdateResult<ProfileModel> res = controller.update(
-                model, new ProfileEvent.InspectPlayer("uuid-2"), null);
+                model, new ProfileEvent.InspectPlayer(43), null);
 
         assertThat(res.model().targetUuid()).isEqualTo("uuid-2");
         assertThat(res.model().isStatsLoading()).isTrue();
@@ -459,7 +462,7 @@ class PlayerProfileUiControllerTest {
         assertThat(controller.parseEvent(new MenuResult("action:tab:players"))).isEqualTo(new ProfileEvent.SelectTab(Tab.PLAYERS));
         assertThat(controller.parseEvent(new MenuResult("action:filter_cycle"))).isInstanceOf(ProfileEvent.CycleAdminFilter.class);
         assertThat(controller.parseEvent(new MenuResult("action:refresh_players"))).isInstanceOf(ProfileEvent.RefreshPlayers.class);
-        assertThat(controller.parseEvent(new MenuResult("action:inspect:some-uuid"))).isEqualTo(new ProfileEvent.InspectPlayer("some-uuid"));
+        assertThat(controller.parseEvent(new MenuResult("action:inspect:-7"))).isEqualTo(new ProfileEvent.InspectPlayer(-7));
         assertThat(controller.parseEvent(new MenuResult((String) null))).isNull();
         assertThat(controller.parseEvent(new MenuResult("action:unknown"))).isNull();
     }

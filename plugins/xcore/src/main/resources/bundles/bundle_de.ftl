@@ -260,6 +260,7 @@ commands-discord-status-not-linked = [lightgray]Dein Konto ist nicht mit Discord
 commands-discord-status-linked = [green]Verknüpftes Discord: [accent]{ $discordUsername }[] [gray]({ $discordId })[]
 commands-discord-unlink-not-linked = [lightgray]Dein Konto ist nicht mit Discord verknüpft.
 commands-discord-unlink-success = [green]Discord-Verknüpfung entfernt.
+commands-discord-unknown-place = [scarlet]Dieses Konto hat bisher nicht von diesem Gerät und Netzwerk aus gespielt, daher lässt sich die Discord-Verknüpfung hier nicht ändern. [lightgray]Nutze das Gerät oder Netzwerk, von dem du sonst spielst. Neue werden { $days } Tage nach der ersten Nutzung akzeptiert.
 commands-logout-description = Abmelden. Dadurch werden deine [scarlet]Admin-Rechte entzogen.
 commands-logout-successful = [green]Admin-Rechte entzogen.
 # ==============================================================================

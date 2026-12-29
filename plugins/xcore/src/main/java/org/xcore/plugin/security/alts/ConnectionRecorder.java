@@ -10,8 +10,10 @@ import mindustry.game.EventType;
 import mindustry.gen.Groups;
 import mindustry.gen.Player;
 import mindustry.net.NetConnection;
+import org.jspecify.annotations.Nullable;
 import org.xcore.plugin.concurrent.Async;
 import org.xcore.plugin.concurrent.ScheduledTasks;
+import org.xcore.plugin.config.AltsConfig;
 import org.xcore.plugin.config.TomlSecretsConfig;
 import org.xcore.plugin.database.repository.BanDataRepository;
 import org.xcore.plugin.event.EventSubscriptions;
@@ -109,6 +111,7 @@ public class ConnectionRecorder {
                     "action", notice.action().key
             ), session -> permissions.has(session, PermissionNodes.MODERATION_ALTS));
         }
+        announceNewDevice(sighting, outcome.newDevice());
         BanData root = outcome.denyBy();
         // The decision was made on another thread: the ban may have run out, or enforcement
         // been switched off, since.
@@ -120,6 +123,17 @@ public class ConnectionRecorder {
         Localization local = session != null ? session.locale() : new Localization(bundle);
         player.con.kick(local.format("tempban-content",
                 BanNotice.of(root, sighting.name(), null, secrets.externalLinks.discordUrl, Instant.now())), 0);
+    }
+
+    /** A known account on a device and address that are not its own: perhaps not its owner. Watch mode only logs it. */
+    private void announceNewDevice(Sighting sighting, EvasionEvaluator.@Nullable NewDevice found) {
+        if (found == null) return;
+        Log.info("Alts: @ (@) joined from a device and address the account is not known by", found.name(), sighting.uuid());
+        if (settings.config().mode() == AltsConfig.Mode.WATCH) return;
+        sessions.broadcastFiltered("alts-new-device", args(
+                "name", found.name(),
+                "pid", found.pid() == null ? "-" : found.pid()
+        ), session -> permissions.has(session, PermissionNodes.MODERATION_ALTS));
     }
 
     /** Drops records not seen within the retention, except those of banned and flagged accounts. */

@@ -233,7 +233,8 @@ public final class ConfigTomlTemplateWriter {
         # Linked-accounts ledger: spots alts and banned players' new accounts. Stores keyed
         # hashes, never a raw IP or USID. Needs a key of at least 16 characters; changing it
         # starts connection matching over (flags and staff marks stay). mode: watch (record only), notify (tell staff), enforce
-        # (also keep a new account of a banned player out).
+        # (also keep a new account of a banned player out). In every mode an account's Discord link
+        # can be changed only from a device or network the account is known to play from.
         [moderation.alts]
         enabled = false
         mode = "watch"

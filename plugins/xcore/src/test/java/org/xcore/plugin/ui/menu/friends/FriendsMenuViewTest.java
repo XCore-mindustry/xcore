@@ -2,6 +2,7 @@ package org.xcore.plugin.ui.menu.friends;
 
 import com.ospx.flubundle.Bundle;
 import mindustry.gen.Player;
+import mindustry.ui.builder.UiDslWriter;
 import mindustry.net.NetConnection;
 import mindustry.ui.builder.MenuResult;
 import org.junit.jupiter.api.BeforeEach;
@@ -26,6 +27,7 @@ import org.xcore.plugin.ui.menu.friends.FriendsModel.Settings;
 import org.xcore.plugin.ui.menu.friends.FriendsModel.Tab;
 import org.xcore.plugin.ui.menu.friends.FriendsUiController.FriendsEvent;
 import org.xcore.ui.VNode;
+import org.xcore.ui.VNodeCompiler;
 import org.xcore.ui.kit.Screen;
 import org.xcore.ui.runtime.ControllerContext;
 
@@ -108,7 +110,7 @@ class FriendsMenuViewTest {
         for (String language : LayoutAssert.LANGUAGES) {
             session.localization = LayoutAssert.localization(language);
             for (Tab tab : Tab.values()) {
-                FriendsModel shown = model.withTab(tab).withSelected("uuid-ann");
+                FriendsModel shown = model.withTab(tab).withSelected(1);
                 for (Screen screen : List.of(Screen.NARROW, Screen.SMALL)) {
                     VNode window = view.window(shown, screen, session);
                     LayoutAssert.assertLaidOut(window, screen);
@@ -121,20 +123,28 @@ class FriendsMenuViewTest {
 
     @Test
     void theSelectedFriendOffersWhatCanBeDone() {
-        FriendsModel model = model().withSelected("uuid-ann");
+        FriendsModel model = model().withSelected(1);
         List<String> friends = LayoutAssert.actions(view.window(model, Screen.NARROW, session));
-        assertThat(friends).contains("action:join:uuid-ann", "action:invite:uuid-ann", "action:remove:uuid-ann",
-                "action:select:uuid-bob", "action:refresh");
-        assertThat(friends).doesNotContain("action:join:uuid-bob");
+        assertThat(friends).contains("action:join:1", "action:invite:1", "action:remove:1",
+                "action:select:2", "action:refresh");
+        assertThat(friends).doesNotContain("action:join:2");
 
         List<String> requests = LayoutAssert.actions(view.window(model.withTab(Tab.REQUESTS), Screen.NARROW, session));
-        assertThat(requests).contains("action:accept:uuid-cat", "action:decline:uuid-cat", "action:cancel:uuid-dan");
+        assertThat(requests).contains("action:accept:3", "action:decline:3", "action:cancel:4");
 
         List<String> add = LayoutAssert.actions(view.window(model.withTab(Tab.ADD), Screen.NARROW, session));
-        assertThat(add).contains("action:add:uuid-fay", "action:add:uuid-gus");
+        assertThat(add).contains("action:add:6", "action:add:7");
 
         String offline = LayoutAssert.allText(view.window(model, Screen.NARROW, session));
         assertThat(offline).contains("Seen 2 h ago").contains("PvP Arena");
+    }
+
+    @Test
+    void noUuidIsSentToTheClient() {
+        for (Tab tab : Tab.values()) {
+            FriendsModel shown = model().withTab(tab).withSelected(1);
+            assertThat(UiDslWriter.write(new VNodeCompiler().compile(controller.render(shown)))).doesNotContain("uuid-");
+        }
     }
 
     /** A hundred friends is the limit, and requests to a player have none. */
@@ -151,10 +161,10 @@ class FriendsMenuViewTest {
 
         for (String language : LayoutAssert.LANGUAGES) {
             session.localization = LayoutAssert.localization(language);
-            assertThat(rowsOnAllPages(model, "action:select:")).containsExactlyElementsOf(uuids(1, 100));
-            assertThat(rowsOnAllPages(model.withTab(Tab.REQUESTS), "action:accept:")).containsExactlyElementsOf(uuids(101, 145));
-            assertThat(rowsOnAllPages(model.withTab(Tab.REQUESTS), "action:cancel:")).containsExactlyElementsOf(uuids(146, 165));
-            assertThat(rowsOnAllPages(model.withTab(Tab.ADD), "action:add:")).containsExactlyElementsOf(uuids(166, 215));
+            assertThat(rowsOnAllPages(model, "action:select:")).containsExactlyElementsOf(pids(1, 100));
+            assertThat(rowsOnAllPages(model.withTab(Tab.REQUESTS), "action:accept:")).containsExactlyElementsOf(pids(101, 145));
+            assertThat(rowsOnAllPages(model.withTab(Tab.REQUESTS), "action:cancel:")).containsExactlyElementsOf(pids(146, 165));
+            assertThat(rowsOnAllPages(model.withTab(Tab.ADD), "action:add:")).containsExactlyElementsOf(pids(166, 215));
         }
     }
 
@@ -166,7 +176,7 @@ class FriendsMenuViewTest {
             List<String> actions = LayoutAssert.actions(view.window(page, Screen.NARROW, session));
             List<String> here = actions.stream().filter(id -> id.startsWith(action)).map(id -> id.substring(action.length())).toList();
             rows.addAll(here);
-            FriendsModel fullest = page.tab() == Tab.FRIENDS ? page.withSelected(here.getFirst()) : page;
+            FriendsModel fullest = page.tab() == Tab.FRIENDS ? page.withSelected(Integer.parseInt(here.getFirst())) : page;
             LayoutAssert.assertLaidOut(view.window(fullest, Screen.NARROW, session), Screen.NARROW);
             LayoutAssert.assertFitsPacket(controller.render(fullest.withFeedback("[lime]Done.", true)), page.tab() + " page " + page.page());
             String next = "action:page:" + (page.page() + 1);
@@ -179,8 +189,8 @@ class FriendsMenuViewTest {
         return "uuid-of-a-player-%04d==".formatted(i);
     }
 
-    private static List<String> uuids(int first, int last) {
-        return IntStream.rangeClosed(first, last).mapToObj(FriendsMenuViewTest::uuid).toList();
+    private static List<String> pids(int first, int last) {
+        return IntStream.rangeClosed(first, last).mapToObj(i -> String.valueOf(100_000 + i)).toList();
     }
 
     @Test
@@ -192,15 +202,15 @@ class FriendsMenuViewTest {
 
     @Test
     void removingAFriendAsksFirst() {
-        FriendsModel model = model().withSelected("uuid-ann");
+        FriendsModel model = model().withSelected(1);
         var context = mock(ControllerContext.class);
 
-        FriendsModel asked = controller.update(model, new FriendsEvent.Remove("uuid-ann"), context).model();
-        assertThat(asked.confirmRemove()).isEqualTo("uuid-ann");
+        FriendsModel asked = controller.update(model, new FriendsEvent.Remove(1), context).model();
+        assertThat(asked.confirmRemove()).isEqualTo(1);
         assertThat(LayoutAssert.allText(view.window(asked, Screen.NARROW, session))).contains("Press again");
         verifyNoInteractions(actions);
 
-        var removed = controller.update(asked, new FriendsEvent.Remove("uuid-ann"), context);
+        var removed = controller.update(asked, new FriendsEvent.Remove(1), context);
         assertThat(removed.effects()).isNotEmpty();
     }
 
@@ -208,12 +218,12 @@ class FriendsMenuViewTest {
     void addingAPlayerHereSendsARequest() {
         when(actions.request(session, model().nearby().getFirst()))
                 .thenReturn(CompletableFuture.completedFuture(new Outcome(true, "friend-request-sent", Map.of())));
-        var added = controller.update(model().withTab(Tab.ADD), new FriendsEvent.Add("uuid-fay"), mock(ControllerContext.class));
+        var added = controller.update(model().withTab(Tab.ADD), new FriendsEvent.Add(6), mock(ControllerContext.class));
         assertThat(added.effects()).isNotEmpty();
-        assertThat(controller.parseEvent(new MenuResult("action:add:uuid-fay"))).isEqualTo(new FriendsEvent.Add("uuid-fay"));
+        assertThat(controller.parseEvent(new MenuResult("action:add:6"))).isEqualTo(new FriendsEvent.Add(6));
 
         // Someone the dialog does not show is not asked.
-        assertThat(controller.update(model(), new FriendsEvent.Add("uuid-nobody"), mock(ControllerContext.class)).effects()).isEmpty();
+        assertThat(controller.update(model(), new FriendsEvent.Add(404), mock(ControllerContext.class)).effects()).isEmpty();
     }
 
     @Test

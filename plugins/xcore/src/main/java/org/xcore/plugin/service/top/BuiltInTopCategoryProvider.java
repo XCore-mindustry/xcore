@@ -71,7 +71,7 @@ public class BuiltInTopCategoryProvider implements TopCategoryProvider {
             entries.add(new LeaderboardEntry(
                     player.uuid,
                     rank,
-                    player.nickname != null ? player.nickname : player.uuid,
+                    player.nickname,
                     formatPrimaryValue(player),
                     attrs,
                     ""

@@ -133,7 +133,7 @@ class PlayerProfileViewTest {
         assertThat(playersTree).isNotNull();
         String playersDsl = UiDslWriter.write(compiler.compile(playersTree));
         assertThat(playersDsl).contains("table");
-        assertThat(playersDsl).contains("action:inspect:p-2");
+        assertThat(playersDsl).contains("action:inspect:100").doesNotContain("p-2");
     }
 
     @Test
@@ -354,7 +354,7 @@ class PlayerProfileViewTest {
 
         List<String> first = LayoutAssert.actions(window(model, Screen.NARROW, session));
         assertThat(first.stream().filter(a -> a.startsWith("action:inspect:")))
-                .hasSize(PLAYERS_PER_PAGE).contains("action:inspect:p-0");
+                .hasSize(PLAYERS_PER_PAGE).contains("action:inspect:100");
         assertThat(first).contains("action:filter_cycle", "action:refresh_players", "action:page:2").doesNotContain("action:page:0");
 
         List<String> last = LayoutAssert.actions(window(model.withPlayersPage(3), Screen.NARROW, session));

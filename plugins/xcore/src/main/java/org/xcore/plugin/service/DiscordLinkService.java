@@ -1,11 +1,12 @@
 package org.xcore.plugin.service;
 
 import org.xcore.plugin.concurrent.Async;
-import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
+import lombok.RequiredArgsConstructor;
 import org.xcore.plugin.config.TomlXcoreConfig;
 import org.xcore.plugin.database.repository.PlayerDataRepository;
 import org.xcore.plugin.model.PlayerData;
+import org.xcore.plugin.security.alts.AccountPlaces;
 import org.xcore.protocol.generated.messages.discord.DiscordMessages.DiscordUnlinkCommandV1;
 import org.xcore.plugin.service.network.DiscordProtocolMapper;
 import org.xcore.plugin.service.network.RedisDiscordLinkCodeStore;
@@ -13,14 +14,21 @@ import org.xcore.plugin.session.Session;
 import org.xcore.plugin.session.SessionService;
 
 import java.security.SecureRandom;
+import java.time.Instant;
+import java.util.Map;
+import java.util.function.Consumer;
 
 
 @Singleton
+@RequiredArgsConstructor
 public class DiscordLinkService {
 
     private static final String CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     private static final int CODE_LENGTH = 6;
     private static final long CODE_TTL_MILLIS = 10 * 60 * 1000L;
+    /** What the messages of {@link UnlinkResult} and {@link LinkCodeResult#errorMessageKey()} are formatted with. */
+    public static final Map<String, Object> MESSAGE_ARGS = Map.of("days", AccountPlaces.SETTLED.toDays());
+    private static final String UNKNOWN_PLACE = "unknown-place";
 
     private final RedisDiscordLinkCodeStore discordLinkCodeStore;
     private final PlayerDataRepository playerDataRepository;
@@ -28,22 +36,9 @@ public class DiscordLinkService {
     private final NetworkService networkService;
     private final TomlXcoreConfig config;
     private final Async async;
+    private final AccountPlaces places;
     private final java.util.concurrent.ConcurrentMap<String, Object> refreshes = new java.util.concurrent.ConcurrentHashMap<>();
     private final SecureRandom secureRandom = new SecureRandom();
-
-    @Inject
-    public DiscordLinkService(RedisDiscordLinkCodeStore discordLinkCodeStore,
-                              PlayerDataRepository playerDataRepository,
-                              SessionService sessionService,
-                               NetworkService networkService,
-                               TomlXcoreConfig config, Async async) {
-        this.discordLinkCodeStore = discordLinkCodeStore;
-        this.playerDataRepository = playerDataRepository;
-        this.sessionService = sessionService;
-        this.networkService = networkService;
-        this.config = config;
-        this.async = async;
-    }
 
     public LinkCodeResult createCode(Session session) {
         return createCode(playerData(session));
@@ -118,24 +113,35 @@ public class DiscordLinkService {
         return createCode(data);
     }
 
-    public void requestCode(Session session, boolean regenerate, java.util.function.Consumer<LinkCodeResult> callback) {
+    /** Creates or returns the code that links the player's account, unless it is played from a place it does not know. */
+    public void requestCode(Session session, boolean regenerate, Consumer<LinkCodeResult> callback) {
         var source = session.data;
         var snapshot = PlayerData.builder().uuid(source.uuid).pid(source.pid).nickname(source.nickname)
                 .discordId(source.discordId).build();
-        async.supply(() -> regenerate ? createCode(snapshot) : getOrCreateActiveCode(snapshot)).thenMain((result, error) -> {
+        var place = AccountPlaces.Place.of(session.player);
+        async.supply(() -> {
+            if (!isLinked(snapshot) && places.unknown(place, Instant.now())) return LinkCodeResult.error(UNKNOWN_PLACE);
+            return regenerate ? createCode(snapshot) : getOrCreateActiveCode(snapshot);
+        }).thenMain((result, error) -> {
             if (sessionService.get(snapshot.uuid) == session) callback.accept(error == null ? result : LinkCodeResult.error("save-failed"));
         });
     }
 
-    public void requestUnlink(Session session, java.util.function.Consumer<Boolean> callback) {
+    /** Removes the player's link, unless the account is played from a place it does not know. */
+    public void requestUnlink(Session session, Consumer<UnlinkResult> callback) {
         String uuid = session.data.uuid;
         String owner = session.data.discordId;
         long linkedAt = session.data.discordLinkedAt;
-        async.supply(() -> unlink(uuid, owner, linkedAt)).thenMain((result, error) -> {
+        boolean linked = isLinked(session.data);
+        var place = AccountPlaces.Place.of(session.player);
+        async.supply(() -> {
+            if (linked && places.unknown(place, Instant.now())) return UnlinkResult.UNKNOWN_PLACE;
+            return unlink(uuid, owner, linkedAt) ? UnlinkResult.UNLINKED : UnlinkResult.NOT_LINKED;
+        }).thenMain((result, error) -> {
             if (sessionService.get(uuid) != session) return;
-            boolean success = error == null && Boolean.TRUE.equals(result);
-            if (success && owner.equals(session.data.discordId) && linkedAt == session.data.discordLinkedAt) clearDiscordState(session.data);
-            callback.accept(success);
+            UnlinkResult outcome = error == null ? result : UnlinkResult.NOT_LINKED;
+            if (outcome == UnlinkResult.UNLINKED && owner.equals(session.data.discordId) && linkedAt == session.data.discordLinkedAt) clearDiscordState(session.data);
+            callback.accept(outcome);
         });
     }
 
@@ -304,6 +310,19 @@ public class DiscordLinkService {
                 + java.net.URLEncoder.encode(config.server.name, java.nio.charset.StandardCharsets.UTF_8);
     }
 
+    public enum UnlinkResult {
+        UNLINKED("commands-discord-unlink-success"),
+        NOT_LINKED("commands-discord-unlink-not-linked"),
+        UNKNOWN_PLACE("commands-discord-unknown-place");
+
+        /** What the player is told. */
+        public final String messageKey;
+
+        UnlinkResult(String messageKey) {
+            this.messageKey = messageKey;
+        }
+    }
+
     public record LinkCodeResult(boolean success, String code, long expiresAt, String errorKey) {
         public static LinkCodeResult success(String code, long expiresAt) {
             return new LinkCodeResult(true, code, expiresAt, "");
@@ -313,8 +332,13 @@ public class DiscordLinkService {
             return new LinkCodeResult(false, "", 0L, errorKey);
         }
 
-        public boolean isError(String key) {
-            return !success && key.equals(errorKey);
+        /** What the player is told when there is no code. */
+        public String errorMessageKey() {
+            return switch (errorKey) {
+                case "already-linked" -> "commands-discord-link-already-linked";
+                case UNKNOWN_PLACE -> "commands-discord-unknown-place";
+                default -> "commands-discord-link-error";
+            };
         }
 
         public long remainingMinutes(long now) {

@@ -109,7 +109,7 @@ public class FriendsMenu {
     }
 
     /** Must be called on the game thread. */
-    FriendsModel model(Session viewer, Snapshot snapshot, Tab tab, int page, String selected) {
+    FriendsModel model(Session viewer, Snapshot snapshot, Tab tab, int page, Integer selected) {
         String here = presence.server();
         boolean admin = viewer.player != null && viewer.player.admin;
         List<FriendRow> rows = snapshot.list().friends().stream()
@@ -117,7 +117,7 @@ public class FriendsMenu {
                         registry::findServer, server -> transfers.check(server, admin)))
                 .sorted(FriendRow.ORDER)
                 .toList();
-        boolean stillThere = selected != null && rows.stream().anyMatch(row -> row.uuid().equals(selected));
+        boolean stillThere = selected != null && rows.stream().anyMatch(row -> selected.equals(row.player().pid));
         return new FriendsModel(tab, page, rows, requests(snapshot.list().incoming()), requests(snapshot.list().outgoing()),
                 nearby(viewer, snapshot.list()), Settings.of(viewer.data), stillThere ? selected : null, null, null, false);
     }
