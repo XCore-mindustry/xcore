@@ -60,21 +60,38 @@ public class EvasionEvaluator {
     private final AccountPlaces places;
 
     public Outcome onJoin(Sighting sighting) {
-        boolean inserted = connections.record(sighting, keys.of(sighting.usid(), sighting.ip()));
+        IdentityKeys.Keys current = keys.of(sighting.usid(), sighting.ip());
+        boolean inserted = connections.record(sighting, current);
         metrics.increment(XcoreMetrics.ALTS_SIGHTINGS_TOTAL,
                 Tags.of("via", sighting.via().key, "result", inserted ? "new" : "seen"));
 
         PlayerData data = players.findByUuid(sighting.uuid());
         boolean newAccount = data == null || data.totalPlayTime < settings.config().newAccountMinutes;
         AltLookupService.Graph graph = lookup.graph(sighting.uuid(), data == null ? null : data.discordId, sighting.at());
-        // Told once per place: the record of a later join from it is not new.
-        NewDevice newDevice = inserted && places.judge(new AccountPlaces.Place(sighting.uuid(), sighting.usid(),
-                sighting.ip()), sighting.at()) == AccountPlaces.Verdict.NEW_DEVICE
-                ? new NewDevice(sighting.name(), data == null ? null : PlayerPids.orNull(data.pid)) : null;
-        Outcome clean = new Outcome(List.of(), null, newDevice);
-        if (graph.links().isEmpty()) return clean;
+        Outcome found = evasion(sighting, data, newAccount, graph);
+        return new Outcome(found.notices(), found.denyBy(), newDevice(sighting, current, data));
+    }
+
+    /**
+     * Set once per place. Taken last, so that a join whose check failed leaves the notice for the
+     * next one; a failure here costs that notice only, not the outcome of the ban checks.
+     */
+    private @Nullable NewDevice newDevice(Sighting sighting, IdentityKeys.Keys current, @Nullable PlayerData data) {
+        try {
+            var place = new AccountPlaces.Place(sighting.uuid(), sighting.usid(), sighting.ip());
+            if (places.judge(place, sighting.at()) != AccountPlaces.Verdict.NEW_DEVICE
+                    || !connections.takeNotice(sighting, current)) return null;
+            return new NewDevice(sighting.name(), data == null ? null : PlayerPids.orNull(data.pid));
+        } catch (RuntimeException error) {
+            Log.warn("Alts: the place of @ was not checked: @", sighting.uuid(), error.toString());
+            return null;
+        }
+    }
+
+    private Outcome evasion(Sighting sighting, @Nullable PlayerData data, boolean newAccount, AltLookupService.Graph graph) {
+        if (graph.links().isEmpty()) return Outcome.NONE;
         Map<String, BanData> active = lookup.activeBans(graph.links());
-        if (active.isEmpty()) return clean;
+        if (active.isEmpty()) return Outcome.NONE;
 
         Map<String, BanRef> refs = new HashMap<>();
         for (var entry : active.entrySet()) {
@@ -83,7 +100,7 @@ public class EvasionEvaluator {
         }
         List<Finding> findings = EvasionPolicy.decide(graph.links(), refs, newAccount,
                 settings.config().mode(), settings.enforceAllowed(), sighting.at());
-        if (findings.isEmpty()) return clean;
+        if (findings.isEmpty()) return Outcome.NONE;
 
         Integer pid = data == null ? null : PlayerPids.orNull(data.pid);
         List<Notice> notices = new ArrayList<>();
@@ -103,7 +120,7 @@ public class EvasionEvaluator {
             if (appendAudit(notice, finding)) store.markAudited(sighting.uuid(), finding.banId(), finding.action());
             if (saved.news()) notices.add(notice);
         }
-        return new Outcome(notices, held(sighting.uuid(), denyRoots), newDevice);
+        return new Outcome(notices, held(sighting.uuid(), denyRoots), null);
     }
 
     /**
@@ -169,6 +186,7 @@ public class EvasionEvaluator {
     /** What the game thread does after a join. */
     /** @param newDevice set when the account came from a device and address that are not known to be its own */
     public record Outcome(List<Notice> notices, @Nullable BanData denyBy, @Nullable NewDevice newDevice) {
+        static final Outcome NONE = new Outcome(List.of(), null, null);
 
         public Outcome {
             notices = List.copyOf(notices);

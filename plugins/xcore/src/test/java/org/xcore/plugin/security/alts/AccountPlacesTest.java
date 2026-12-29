@@ -8,8 +8,6 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Set;
-import java.util.stream.IntStream;
-import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -23,7 +21,12 @@ class AccountPlacesTest {
 
     private static ConnectionRecord seen(String server, String device, String ip, int daysAgo) {
         Instant first = NOW.minus(Duration.ofDays(daysAgo));
-        return new ConnectionRecord("me", server, device, ip, "net-" + ip, "Me", first, first, 1, Set.of());
+        return new ConnectionRecord("me", server, device, ip, "net-" + ip, "Me", first, first, 1, Set.of(), false);
+    }
+
+    private static ConnectionRecord origin(String device, String ip, int daysAgo) {
+        Instant first = NOW.minus(Duration.ofDays(daysAgo));
+        return new ConnectionRecord("me", "pvp", device, ip, "net-" + ip, "Me", first, first, 1, Set.of(), true);
     }
 
     private static Verdict judge(List<ConnectionRecord> records, String device, String ip) {
@@ -67,18 +70,17 @@ class AccountPlacesTest {
 
     @Test
     void aNewAccountIsKnownByItsFirstPlace() {
-        var records = List.of(seen("pvp", "stranger", "elsewhere", 0), seen("pvp", "phone", "home", 1));
+        var records = List.of(seen("pvp", "stranger", "elsewhere", 0), origin("phone", "home", 1));
         assertThat(judge(records, "phone", "home")).isEqualTo(Verdict.KNOWN);
         assertThat(judge(records, "stranger", "elsewhere")).isEqualTo(Verdict.NEW_DEVICE);
         assertThat(judge(List.of(), "phone", "home")).isEqualTo(Verdict.KNOWN);
     }
 
     @Test
-    void pushingOutTheOldRecordsDoesNotMakeAPlaceKnown() {
-        var flood = IntStream.range(0, ConnectionRepository.MAX_PER_ACCOUNT)
-                .mapToObj(i -> seen("pvp", "fake-" + i, "elsewhere", 0)).toList();
-        assertThat(judge(flood, "fake-0", "elsewhere")).isNotEqualTo(Verdict.KNOWN);
-        assertThat(judge(Stream.concat(flood.stream().skip(1), Stream.of(HOME)).toList(), "phone", "home"))
+    void droppingTheOldRecordsDoesNotMakeAPlaceKnown() {
+        assertThat(judge(List.of(seen("pvp", "stranger", "elsewhere", 0)), "stranger", "elsewhere"))
+                .isEqualTo(Verdict.NEW_PLACE);
+        assertThat(judge(List.of(seen("pvp", "stranger", "elsewhere", 7)), "stranger", "elsewhere"))
                 .isEqualTo(Verdict.KNOWN);
     }
 

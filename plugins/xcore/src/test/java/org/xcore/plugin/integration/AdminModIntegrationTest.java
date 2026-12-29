@@ -93,6 +93,19 @@ class AdminModIntegrationTest {
 
         verify(links).requestCode(eq(session), eq(false), any());
         verify(links, never()).getOrCreateActiveCode(any(org.xcore.plugin.session.Session.class));
+
+        // The mod shows no reason of its own, so a refusal is told in the chat.
+        var locale = mock(org.xcore.plugin.localization.Localization.class);
+        when(session.locale()).thenReturn(locale);
+        org.mockito.Mockito.doAnswer(call -> {
+            call.<java.util.function.Consumer<DiscordLinkService.LinkCodeResult>>getArgument(2)
+                    .accept(DiscordLinkService.LinkCodeResult.error("unknown-place"));
+            return null;
+        }).when(links).requestCode(any(), org.mockito.ArgumentMatchers.anyBoolean(), any());
+        try (var ignored = org.mockito.Mockito.mockStatic(mindustry.gen.Call.class)) {
+            handler.getValue().get(player, "");
+        }
+        verify(locale).send("commands-discord-unknown-place", DiscordLinkService.MESSAGE_ARGS);
     }
 
     @Test

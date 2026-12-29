@@ -37,6 +37,8 @@ missing part is `-`.
 | `first_seen`, `last_seen`, `count` | `$min`, `$max` and `$inc` on every sighting |
 | `via` | `join`, or `ban-denied` for a connection a ban refused |
 | `copresent` | Other accounts online on the same server from the same address at the time |
+| `origin` | Set when the account had no other document as this one was opened (see section 5) |
+| `noticed` | Staff were told of this place (see section 5) |
 | `expires_at` | `last_seen + 365 days`: a hard TTL, ban or not |
 
 Each hash is `kid:base64url(first 16 bytes)`. `kid` is the first two bytes of SHA-256 of the key,
@@ -141,7 +143,7 @@ The ledger also shows where an account is usually played from. A place is **know
 a device (on the same server), an address or a network with
 
 - a record first seen at least 7 days ago;
-- the account's first record, when none is that old and fewer than 50 are kept;
+- the account's `origin` record;
 - or a record already known by these rules.
 
 Joining alone does not make a place known. An account with no records, and a server with the
@@ -151,7 +153,7 @@ ledger off, know every place.
   code or remove a link from an unknown place. The mode does not matter. Unlinking from Discord
   itself is not affected.
 - **Staff notice.** `alts-new-device` goes to holders of `xcore.moderation.alts` in `notify` and
-  `enforce` mode, once per place, when this server knows the account by another device. `watch`
+  `enforce` mode, once per place (`noticed`), when this server knows the account by another device. `watch`
   only logs it.
 
 ## 6. Surfaces
@@ -195,4 +197,5 @@ Rollout:
 - A player who changes device, address and Discord at once is not caught. The ledger narrows ban
   evasion; it does not end it.
 - Weak and household links are hints for staff, never evidence.
-- Known places go back as far as the records do.
+- Known places go back as far as the records do. Documents from before `origin` was added have
+  none, so an account seen for the first time in the week before that update waits out its 7 days.

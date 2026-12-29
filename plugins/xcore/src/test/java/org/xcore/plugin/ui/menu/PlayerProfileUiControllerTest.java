@@ -44,7 +44,7 @@ class PlayerProfileUiControllerTest {
             target.data.admin = !admin;
             var model = controller.createInitialModel(Tab.OVERVIEW, null);
             assertThat(model.isTargetAdmin()).isEqualTo(admin);
-            assertThat(controller.update(model, new ProfileEvent.InspectPlayer(target.data.pid), null)
+            assertThat(controller.update(model, new ProfileEvent.InspectPlayer(target.player.id), null)
                     .model().isTargetAdmin()).isEqualTo(admin);
             assertThat(model.onlinePlayers()).singleElement().satisfies(row -> assertThat(row.isAdmin()).isEqualTo(admin));
             var adminsOnly = controller.update(model, new ProfileEvent.CycleAdminFilter(), null).model();
@@ -274,6 +274,8 @@ class PlayerProfileUiControllerTest {
         when(sessionService.get("bob-uuid")).thenReturn(bobSession);
         when(sessionService.get("alice-uuid")).thenReturn(session);
         when(sessionService.streamCached()).thenAnswer(i -> Stream.of(session, bobSession));
+        session.player.id = 42;
+        bobSession.player.id = 50;
 
         var fixture = new PlayerProfileUiControllerFixture(session);
         fixture.sessions = sessionService;
@@ -419,7 +421,7 @@ class PlayerProfileUiControllerTest {
     void update_inspectPlayer_loadsDetails() {
         Session session = session("uuid-1", false);
         Session otherSession = session("uuid-2", false);
-        otherSession.data.pid = 43;
+        otherSession.player.id = 43;
         SessionService sessionService = mock(SessionService.class);
         when(sessionService.get("uuid-2")).thenReturn(otherSession);
         when(sessionService.streamCached()).thenAnswer(i -> Stream.of(session, otherSession));

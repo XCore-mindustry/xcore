@@ -9,7 +9,6 @@ import org.xcore.plugin.security.alts.IdentityKeys.Keys;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 
 /**
@@ -75,13 +74,7 @@ public class AccountPlaces {
         Instant settled = at.minus(SETTLED);
         List<ConnectionRecord> known = new ArrayList<>();
         List<ConnectionRecord> open = new ArrayList<>(records);
-        open.removeIf(record -> !record.firstSeen().isAfter(settled) && known.add(record));
-        // At the limit older records may have been dropped, so the oldest left need not be the first.
-        if (known.isEmpty() && records.size() < ConnectionRepository.MAX_PER_ACCOUNT) {
-            ConnectionRecord first = records.stream().min(Comparator.comparing(ConnectionRecord::firstSeen)).orElseThrow();
-            known.add(first);
-            open.remove(first);
-        }
+        open.removeIf(record -> (record.origin() || !record.firstSeen().isAfter(settled)) && known.add(record));
         // A new address of a known device is known, and so is a new device on a known address.
         boolean grown = !known.isEmpty();
         while (grown) {

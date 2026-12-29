@@ -20,6 +20,7 @@ import java.util.Map;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -82,11 +83,19 @@ class EvasionEvaluatorTest {
         when(places.judge(new AccountPlaces.Place("new", "usid", "203.0.113.7"), NOW))
                 .thenReturn(AccountPlaces.Verdict.NEW_DEVICE);
 
-        when(connections.record(any(), any())).thenReturn(true);
-        assertThat(evaluator.onJoin(join()).newDevice()).isEqualTo(new EvasionEvaluator.NewDevice("Fresh", null));
+        when(connections.takeNotice(any(), any())).thenReturn(true, false);
 
-        when(connections.record(any(), any())).thenReturn(false);
+        assertThat(evaluator.onJoin(join()).newDevice()).isEqualTo(new EvasionEvaluator.NewDevice("Fresh", null));
         assertThat(evaluator.onJoin(join()).newDevice()).isNull();
+    }
+
+    @Test
+    void aFailedJoinCheckLeavesTheNewDeviceNotice() {
+        when(places.judge(any(), any())).thenReturn(AccountPlaces.Verdict.NEW_DEVICE);
+        when(lookup.graph(any(), any(), any())).thenThrow(new IllegalStateException("database"));
+
+        assertThatThrownBy(() -> evaluator.onJoin(join())).isInstanceOf(IllegalStateException.class);
+        verify(connections, never()).takeNotice(any(), any());
     }
 
     @Test
@@ -214,7 +223,7 @@ class EvasionEvaluatorTest {
         when(lookup.graph(eq("new"), any(), eq(NOW)))
                 .thenReturn(new AltLookupService.Graph("new", List.of(), List.of(), 0, false));
 
-        assertThat(evaluator.onJoin(join())).isEqualTo(new EvasionEvaluator.Outcome(List.of(), null, null));
+        assertThat(evaluator.onJoin(join())).isEqualTo(EvasionEvaluator.Outcome.NONE);
         verify(store, never()).saveFlag(anyString(), any(), anyString(), any());
     }
 }

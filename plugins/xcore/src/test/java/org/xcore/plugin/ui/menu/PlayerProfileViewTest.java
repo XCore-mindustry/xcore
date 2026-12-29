@@ -124,7 +124,7 @@ class PlayerProfileViewTest {
         // 3. Players tab
 
         OnlinePlayerRow row = new OnlinePlayerRow(
-                "p-2", 100, "test_user", "OnlineUser", null, Badge.DEVELOPER.id(), "default", false, "FFD37F"
+                "p-2", 500, 100, "test_user", "OnlineUser", null, Badge.DEVELOPER.id(), "default", false, "FFD37F"
         );
         ProfileModel playersModel = overviewModel
                 .withTab(Tab.PLAYERS)
@@ -133,7 +133,7 @@ class PlayerProfileViewTest {
         assertThat(playersTree).isNotNull();
         String playersDsl = UiDslWriter.write(compiler.compile(playersTree));
         assertThat(playersDsl).contains("table");
-        assertThat(playersDsl).contains("action:inspect:100").doesNotContain("p-2");
+        assertThat(playersDsl).contains("action:inspect:500").doesNotContain("p-2");
     }
 
     @Test
@@ -185,7 +185,7 @@ class PlayerProfileViewTest {
                 "ready", true, true, 248, 12, recent, 18_000_000_000L);
         List<OnlinePlayerRow> online = new java.util.ArrayList<>();
         for (int i = 0; i < 20; i++) {
-            online.add(new OnlinePlayerRow("p-" + i, 100 + i,
+            online.add(new OnlinePlayerRow("p-" + i, 500 + i, 100 + i,
                     i % 2 == 0 ? "a_username_of_the_longest_kind_" + i : "",
                     "A_rather_long_nickname_of_player_" + i, i % 3 == 0 ? "[#2CABFE]Epic[#ff5555]Builder" + i : null,
                     i % 2 == 0 ? Badge.DEVELOPER.id() : "", "default", i % 4 == 0, "FFD37F"));
@@ -354,7 +354,7 @@ class PlayerProfileViewTest {
 
         List<String> first = LayoutAssert.actions(window(model, Screen.NARROW, session));
         assertThat(first.stream().filter(a -> a.startsWith("action:inspect:")))
-                .hasSize(PLAYERS_PER_PAGE).contains("action:inspect:100");
+                .hasSize(PLAYERS_PER_PAGE).contains("action:inspect:500");
         assertThat(first).contains("action:filter_cycle", "action:refresh_players", "action:page:2").doesNotContain("action:page:0");
 
         List<String> last = LayoutAssert.actions(window(model.withPlayersPage(3), Screen.NARROW, session));

@@ -6,7 +6,6 @@ import mindustry.gen.Iconc;
 import mindustry.ui.builder.MenuResult;
 import org.xcore.plugin.integration.profile.ProfileSectionView;
 import org.xcore.plugin.model.PlayerData;
-import org.xcore.plugin.model.PlayerPids;
 import org.xcore.plugin.model.PlayerStatsOverview;
 import org.xcore.plugin.permission.PermissionNodes;
 import org.xcore.plugin.service.PlayerDisplayService;
@@ -57,6 +56,7 @@ public class PlayerProfileUiController implements UiController<PlayerProfileUiCo
 
     public record OnlinePlayerRow(
             String uuid,
+            int entityId,
             int pid,
             String username,
             String nickname,
@@ -184,8 +184,8 @@ public class PlayerProfileUiController implements UiController<PlayerProfileUiCo
     public sealed interface ProfileEvent {
         record SelectTab(Tab tab) implements ProfileEvent {}
         record DetailsLoaded(String targetUuid, ProfileDetails details) implements ProfileEvent {}
-        /** Names the player by PID: what a button carries is sent to the client, and a UUID must not be. */
-        record InspectPlayer(int pid) implements ProfileEvent {}
+        /** Names the player by entity id: what a button carries is sent to the client, and a UUID must not be. */
+        record InspectPlayer(int entityId) implements ProfileEvent {}
         record BackToPlayers() implements ProfileEvent {}
         record Back() implements ProfileEvent {}
         record CycleAdminFilter() implements ProfileEvent {}
@@ -232,6 +232,7 @@ public class PlayerProfileUiController implements UiController<PlayerProfileUiCo
                         .thenComparingInt(s -> s.data.pid))
                 .map(s -> new OnlinePlayerRow(
                         s.data.uuid,
+                        s.player.id,
                         s.data.pid,
                         s.data.username != null ? s.data.username : "",
                         s.data.nickname != null ? s.data.nickname : "",
@@ -282,8 +283,8 @@ public class PlayerProfileUiController implements UiController<PlayerProfileUiCo
             case ProfileEvent.RefreshPlayers() -> UpdateResult.rerender(
                     model.withPlayers(onlinePlayers(model.adminFilter()), sessionService.getCachedCount(), 1));
 
-            case ProfileEvent.InspectPlayer(int pid) -> {
-                String targetUuid = shownPlayerUuid(model, pid);
+            case ProfileEvent.InspectPlayer(int entityId) -> {
+                String targetUuid = shownPlayerUuid(model, entityId);
                 PlayerData target = null;
                 boolean isOnline = false;
                 boolean isAdmin = false;
@@ -335,10 +336,10 @@ public class PlayerProfileUiController implements UiController<PlayerProfileUiCo
         };
     }
 
-    /** The UUID behind a row of the players tab, or {@code null} for a PID the tab does not list. */
-    private static String shownPlayerUuid(ProfileModel model, int pid) {
+    /** The UUID behind a row of the players tab, or {@code null} for a player the tab does not list. */
+    private static String shownPlayerUuid(ProfileModel model, int entityId) {
         return model.onlinePlayers().stream()
-                .filter(row -> PlayerPids.isAssigned(pid) && row.pid() == pid)
+                .filter(row -> row.entityId() == entityId)
                 .map(OnlinePlayerRow::uuid)
                 .findFirst().orElse(null);
     }

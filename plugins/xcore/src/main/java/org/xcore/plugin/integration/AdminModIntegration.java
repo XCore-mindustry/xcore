@@ -245,7 +245,12 @@ public class AdminModIntegration {
                 Call.clientPacketReliable(player.con, "adm_discord_link_info", rawGson.toJson(packet));
                 // Only show intrusive server dialog for vanilla/mobile players without the modern mod UI.
                 // Opened after the first request finishes so both reuse one pending code.
-                if (!hasMod) discordMenu.linking(player.uuid(), false);
+                if (!hasMod) {
+                    discordMenu.linking(player.uuid(), false);
+                } else if (!res.success()) {
+                    // The mod shows one text for every failure, so the reason goes to the chat.
+                    session.locale().send(res.errorMessageKey(), DiscordLinkService.MESSAGE_ARGS);
+                }
             });
         });
 

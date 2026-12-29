@@ -20,7 +20,7 @@ class AltLinksTest {
 
     static ConnectionRecord record(String uuid, String server, String device, String ip, String net,
                                    Instant first, Instant last, Set<String> copresent) {
-        return new ConnectionRecord(uuid, server, device, ip, net, uuid, first, last, 1, copresent);
+        return new ConnectionRecord(uuid, server, device, ip, net, uuid, first, last, 1, copresent, false);
     }
 
     static ConnectionRecord record(String uuid, String server, String device, String ip, String net, Instant at) {
