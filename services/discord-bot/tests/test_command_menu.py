@@ -62,6 +62,11 @@ def test_every_description_is_translated(locale: str) -> None:
                 f"cmd-{name}-param-{param.name}-description"
                 for param in command.parameters
             ]
+            keys += [
+                f"choice-{choice.value}"
+                for param in command.parameters
+                for choice in param.choices
+            ]
         for key in keys:
             text = lookup(locale, key)
             # A longer one is dropped by the translator.

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
 import discord
 from discord import Interaction
@@ -11,6 +11,9 @@ from .presentation import build_servers_embed, sort_live_servers
 from .registry import LiveServerRegistry
 from .services.map_images import RenderStyle
 from .ui_helpers import disable_view_buttons, safe_edit_view_message
+
+if TYPE_CHECKING:
+    from .current_map import CurrentMapMenu
 
 MapSortMode = Literal["reputation", "popularity", "name"]
 
@@ -59,8 +62,6 @@ class PaginatorView(discord.ui.View):
 
     async def on_timeout(self) -> None:
         disable_view_buttons(self)
-        if self._menu is not None:
-            self._menu.disabled = True
         await safe_edit_view_message(self.bot_message, view=self)
 
 
@@ -71,6 +72,7 @@ class ServersView(discord.ui.View):
         *,
         sort_mode: Literal["players", "name"] = "players",
         locale: str = DEFAULT,
+        menu: CurrentMapMenu | None = None,
     ) -> None:
         super().__init__(timeout=180)
         self._servers = servers
@@ -81,6 +83,9 @@ class ServersView(discord.ui.View):
         self.bot_message: discord.Message | None = None
         self._refresh_btn.label = t(locale, "servers-refresh")
         self._sync_sort_button_label()
+        self._menu = menu
+        if menu is not None:
+            self.add_item(menu)
 
     @property
     def sort_mode(self) -> Literal["players", "name"]:
@@ -88,6 +93,8 @@ class ServersView(discord.ui.View):
 
     def build_embed(self) -> discord.Embed:
         servers = sort_live_servers(self._servers.get_all_servers(), self._sort_mode)
+        if self._menu is not None:
+            self._menu.show(servers)
         return build_servers_embed(
             servers, sort_mode=self._sort_mode, locale=self._locale
         )
@@ -218,8 +225,6 @@ class MapsListView(discord.ui.View):
 
     async def on_timeout(self) -> None:
         disable_view_buttons(self)
-        if self._open is not None:
-            self._open.disabled = True
         await safe_edit_view_message(self.bot_message, view=self)
 
     def _sync_sort_button_label(self) -> None:

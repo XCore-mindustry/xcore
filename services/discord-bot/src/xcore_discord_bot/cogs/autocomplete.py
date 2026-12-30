@@ -7,12 +7,18 @@ from discord import Interaction, app_commands
 from ..access import Permission
 from ..badges import badge_choice_label, grantable_badges
 from ..dto import VISIBLE_HIDDEN, PlayerRecord
+from ..map_search import FoundMap, Place, installed, matching
 from ..player_pids import is_assigned
 from ..utils.game_text import plain
 from ..utils.mindustry_colors import strip_mindustry_colors
 
 if TYPE_CHECKING:
     from ..bot import XCoreDiscordBot
+
+
+# Discord drops suggestions that take three seconds; a server that is slower serves the
+# next key typed.
+PATIENCE = 2.0
 
 
 def _player_choice(row: PlayerRecord) -> app_commands.Choice[int]:
@@ -87,32 +93,50 @@ async def autocomplete_map_file(
     interaction: Interaction,
     current: str,
 ) -> list[app_commands.Choice[str]]:
+    """The files of the chosen server, the best match first."""
     bot = cast("XCoreDiscordBot", interaction.client)
-    server = str(getattr(interaction.namespace, "server", "")).strip()
+    server = str(getattr(interaction.namespace, "server", "") or "").strip()
     if not server:
         return []
-
-    maps = await bot.container.map_catalog.maps(server)
-    current_norm = current.strip().lower()
-
-    choices: list[app_commands.Choice[str]] = []
-    for item in maps:
-        file_name = str(item.get("file_name", "")).strip()
-        if not file_name:
-            continue
-        map_name = plain(item.get("name"), "Unknown")
-
-        searchable = f"{map_name} {file_name}".lower()
-        if current_norm and current_norm not in searchable:
-            continue
-
+    maps = await bot.container.map_catalog.maps(server, patience=PATIENCE)
+    files = [
+        FoundMap((Place(server, item),))
+        for item in maps
+        if str(item.get("file_name", "")).strip()
+    ]
+    choices = []
+    for found in matching(files, current)[:25]:
+        file_name = str(found.item["file_name"]).strip()
+        name = plain(found.item.get("name"), "Unknown")
         choices.append(
-            app_commands.Choice(name=f"{map_name} ({file_name})"[:100], value=file_name)
+            app_commands.Choice(name=f"{name} ({file_name})"[:100], value=file_name)
         )
+    return choices
+
+
+async def autocomplete_any_map(
+    interaction: Interaction,
+    current: str,
+) -> list[app_commands.Choice[str]]:
+    """The maps of the chosen server or, without one, of all; each map once."""
+    bot = cast("XCoreDiscordBot", interaction.client)
+    server = str(getattr(interaction.namespace, "server", "") or "").strip()
+    listing = await bot.container.map_catalog.everywhere(
+        [server] if server else bot.container.servers.names(), patience=PATIENCE
+    )
+    choices = {}
+    for found in matching(installed(listing.maps), current):
+        file_name = str(found.item.get("file_name", "")).strip()
+        # Discord refuses a value longer than 100 characters, and the same one twice.
+        if not 0 < len(file_name) <= 100 or file_name in choices:
+            continue
+        name = plain(found.item.get("name"), "Unknown")
+        author = plain(found.item.get("author"), "Unknown")
+        label = f"{name[:45]} — {author[:25]} • {', '.join(found.servers)}"
+        choices[file_name] = app_commands.Choice(name=label[:100], value=file_name)
         if len(choices) >= 25:
             break
-
-    return choices
+    return list(choices.values())
 
 
 async def autocomplete_badge_id(

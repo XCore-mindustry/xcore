@@ -1,7 +1,7 @@
 cmd-map-description = Show one map in detail
-cmd-map-param-server-description = Server name
+cmd-map-param-server-description = Only on this server; all servers without it
 cmd-map-param-file_name-name = map
-cmd-map-param-file_name-description = The map
+cmd-map-param-file_name-description = Name or file of the map
 cmd-maps-review-name = review
 cmd-maps-review-description = Start map review in this forum post
 maps-file-needed = Please attach the map as a .msav file in this post. Its author must upload the file.
@@ -335,3 +335,25 @@ maps-freeze-done = `{ $server }` is frozen: every change of its maps now warns f
 maps-unfreeze-done = `{ $server }` is no longer frozen.
 maps-unfreeze-not-frozen = `{ $server }` was not frozen.
 maps-log-unfreeze = ☀️ { $user } lifted the freeze of `{ $server }`.
+
+# /maps search, top, random, mine and the maps the servers play now
+
+maps-card-also-on = Also on
+maps-card-not-found-anywhere = No server has a map `{ $file }`.
+maps-search-title = Maps on all servers
+maps-search-title-query = Maps: { $query }
+maps-search-none = No map fits.
+maps-searched-on = searched on: { $servers }
+maps-searched-silent = no answer from: { $servers }
+maps-top-title-best = Best rated maps
+maps-top-title-popular = Most popular maps
+maps-top-title-worst = Most disliked maps
+maps-top-none-best = No map has more likes than dislikes yet.
+maps-top-none-popular = Nothing is known about the popularity of these maps yet.
+maps-top-none-worst = No map has more dislikes than likes.
+maps-mine-title = Your maps
+maps-mine-votes = All votes: 👍 { NUMBER($likes, useGrouping: 1) } 👎 { NUMBER($dislikes, useGrouping: 1) }
+maps-mine-none = None of your maps are on the servers. The bot knows them by the creator named when they were uploaded, or by the author in the file when it is the nickname of your linked game account.
+maps-current-open = Open the current map of…
+maps-current-none = This server does not say what it plays now.
+maps-current-unlisted = `{ $server }` plays `{ $map }`, but it is not among the maps the server lists: it is one of the game's own maps, or the server did not answer.

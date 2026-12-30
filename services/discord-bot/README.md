@@ -17,8 +17,20 @@ Standalone Discord bot for XCore transport migration.
 - Slash commands over streams:
   - `/maps list <server> [creator]` → `maps.list`; a menu under each page opens a map's card,
     visible only to the person who opened it
-  - `/map <server> <map>` → the card of one map: author, size, mode, rating, Discord attribution,
-    and its thumbnail (`maps.preview`: the server draws it and leaves the PNG in Redis as a blob).
+  - `/maps search [query] [mode] [size] [server]` looks on every live server at once, by map name,
+    author, Discord creator or file; without a query it lists every map that fits the filters. The
+    same map on several servers is one row. Exact names come first, then beginnings of words, then
+    the rest, equal ones by rating; a typo is forgiven when nothing else fits. The footer names the
+    servers that were searched and the ones that did not answer; a server that is off is not
+    searched. A list is reused for a minute
+  - `/maps top [order] [mode] [server]`: best rated, most popular or most disliked maps;
+    `/maps random [mode] [size] [server]`: any map the players do not dislike;
+    `/maps mine`: the caller's maps and their votes, only for them. A map is theirs when they were
+    named its creator at the upload, or else when its author is the nickname of an account linked
+    to them
+  - `/map <map> [server]` → the card of one map: author, size, mode, rating, Discord attribution,
+    the other servers that have it, and its thumbnail (`maps.preview`: the server draws it and
+    leaves the PNG in Redis as a blob).
     The **Detailed render** button asks the server for the map file (`maps.file`) and the
     map renderer for a render (`maps.render`, [services/map-renderer](../map-renderer)). Anyone
     can press it, once every 30 s per person for a new render; one already drawn is shown again
@@ -81,7 +93,8 @@ Standalone Discord bot for XCore transport migration.
     The Discord link, the lookup by `user` and the ban/mute notes are shown to the player and the admins only
   - account merges move rating standings through `rating.accounts.merge.request`; if no server
     answers, the merge is queued in `rating_merge_pending` and retried every minute
-- `/servers`, `/online [server]`: who plays where. Both are public, so `/online` shows players only
+- `/servers`, `/online [server]`: who plays where, with a menu that opens the card of the map a
+  server plays now. Both are public, so `/online` shows players only
   as far as their in-game visibility setting lets others see them. `DISCORD_SERVERS_BOARD_CHANNEL_ID`
   adds one message with the live servers that the bot updates every minute
 - Command descriptions and the replies about players, servers, maps, links and moderation are in

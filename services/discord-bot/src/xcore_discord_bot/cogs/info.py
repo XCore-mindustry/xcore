@@ -9,6 +9,7 @@ from discord.ext import commands
 from .. import handlers_audit, handlers_online, handlers_stats
 from ..access import Permission
 from ..command_helpers import get_player_or_reply, reply_locale
+from ..current_map import CurrentMapMenu
 from ..server_views import ServersView
 from .autocomplete import (
     autocomplete_player_id,
@@ -53,7 +54,8 @@ class InfoCog(commands.Cog):
         view = ServersView(
             self.bot.container.servers,
             sort_mode="players",
-            locale=reply_locale(self.bot, interaction),
+            locale=(locale := reply_locale(self.bot, interaction)),
+            menu=CurrentMapMenu(self.bot, locale),
         )
         await interaction.response.send_message(embed=view.build_embed(), view=view)
         view.bot_message = await interaction.original_response()

@@ -1,7 +1,7 @@
 cmd-map-description = Детально показати одну мапу
-cmd-map-param-server-description = Назва сервера
+cmd-map-param-server-description = Лише на цьому сервері; без нього — на всіх
 cmd-map-param-file_name-name = мапа
-cmd-map-param-file_name-description = Мапа
+cmd-map-param-file_name-description = Назва або файл мапи
 cmd-maps-review-name = перевірка
 cmd-maps-review-description = Почати перевірку карти в цій публікації
 maps-file-needed = Прикріпіть карту у форматі .msav до цієї публікації. Файл має завантажити її автор.
@@ -335,3 +335,25 @@ maps-freeze-done = `{ $server }` заморожено: будь-яка змін�
 maps-unfreeze-done = `{ $server }` більше не заморожено.
 maps-unfreeze-not-frozen = `{ $server }` не був заморожений.
 maps-log-unfreeze = ☀️ { $user } зняв(-ла) заморожування `{ $server }`.
+
+# /maps search, top, random, mine і мапи, у які сервери грають зараз
+
+maps-card-also-on = Також на
+maps-card-not-found-anywhere = На жодному сервері немає мапи `{ $file }`.
+maps-search-title = Мапи на всіх серверах
+maps-search-title-query = Мапи: { $query }
+maps-search-none = Відповідних мап немає.
+maps-searched-on = шукали на: { $servers }
+maps-searched-silent = не відповіли: { $servers }
+maps-top-title-best = Найкращі мапи за оцінками
+maps-top-title-popular = Найпопулярніші мапи
+maps-top-title-worst = Мапи, які не подобаються гравцям
+maps-top-none-best = Поки в жодної мапи лайків не більше, ніж дизлайків.
+maps-top-none-popular = Про популярність цих мап поки нічого не відомо.
+maps-top-none-worst = Немає мап, у яких дизлайків більше, ніж лайків.
+maps-mine-title = Ваші мапи
+maps-mine-votes = Усього оцінок: 👍 { NUMBER($likes, useGrouping: 1) } 👎 { NUMBER($dislikes, useGrouping: 1) }
+maps-mine-none = Ваших мап на серверах немає. Бот упізнає їх за автором, вказаним під час завантаження, або за автором у файлі, якщо це нік вашого прив’язаного ігрового акаунта.
+maps-current-open = Відкрити поточну мапу…
+maps-current-none = Цей сервер не повідомляє, у що на ньому зараз грають.
+maps-current-unlisted = На `{ $server }` грають `{ $map }`, але в списку мап сервера її немає: це вбудована мапа гри або сервер не відповів.

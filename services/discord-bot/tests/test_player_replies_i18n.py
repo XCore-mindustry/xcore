@@ -10,9 +10,11 @@ from typing import get_args
 import pytest
 
 from xcore_discord_bot.badges import BADGES
+from xcore_discord_bot.cogs.maps import ORDER_CHOICES
 from xcore_discord_bot.cogs.sanction_choices import PERIODS
 from xcore_discord_bot.dto import PlayerRecord
 from xcore_discord_bot.game_stats import GameStats, ModeStats
+from xcore_discord_bot.handlers_map_search import MODES
 from xcore_discord_bot.i18n import SUPPORTED
 from xcore_discord_bot.i18n.loader import get_bundle
 from xcore_discord_bot.leagues import LEAGUES
@@ -82,6 +84,9 @@ def test_keys_built_from_ids_exist_in_every_locale(locale: str) -> None:
         + [f"moderation-{kind}-title" for kind in ("ban", "mute", "warn")]
         + [key.format(kind) for key in SANCTION_KEYS for kind in ("ban", "mute")]
         + ["sanction-button-history", "sanction-button-term"]
+        + [f"choice-{mode}" for mode in MODES]
+        + [f"maps-top-title-{order.value}" for order in ORDER_CHOICES]
+        + [f"maps-top-none-{order.value}" for order in ORDER_CHOICES]
     )
     bundle = get_bundle(locale)
 

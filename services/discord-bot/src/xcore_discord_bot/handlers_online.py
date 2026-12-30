@@ -9,6 +9,7 @@ import discord
 from discord import Interaction
 
 from .command_helpers import reply_locale
+from .current_map import CurrentMapView
 from .dto import VISIBLE_HIDDEN, VISIBLE_SERVER, PlayerRecord
 from .i18n import t
 from .presentation import sort_live_servers
@@ -38,9 +39,12 @@ async def cmd_online(
         )
         return
     players = await bot.store.online_players([info.name for info in shown])
+    view = CurrentMapView(bot, shown, locale)
     await interaction.response.send_message(
-        embed=online_embed(shown, players, locale, one_server=server is not None)
+        embed=online_embed(shown, players, locale, one_server=server is not None),
+        view=view,
     )
+    view.message = await interaction.original_response()
 
 
 def online_embed(

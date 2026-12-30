@@ -13,8 +13,8 @@ from discord import Interaction
 from .access import Permission
 from .command_helpers import reply_locale
 from .i18n import t
-from .map_card import find_map, map_card
-from .map_list import map_list_page_items, map_list_row, map_text
+from .map_card import map_card
+from .map_list import map_list_page_items, map_list_row
 from .server_views import MapDetailsView, MapOption, MapsListView
 from .services.map_images import (
     PLAIN,
@@ -125,38 +125,6 @@ async def cmd_maps(
     view.bot_message = sent
 
 
-async def cmd_map_details(
-    bot: XCoreDiscordBot,
-    interaction: Interaction,
-    server: str,
-    file_name: str,
-) -> None:
-    """The card of one map: its details, the thumbnail and, on request, the detailed render."""
-    locale = reply_locale(bot, interaction)
-    await interaction.response.defer()
-    try:
-        maps = await bot.container.rpc.list_maps(
-            server=server, timeout_ms=bot.settings.rpc_timeout_ms
-        )
-    except TimeoutError:
-        await interaction.followup.send(t(locale, "maps-list-timeout"))
-        return
-    item = find_map(maps, file_name)
-    if item is None:
-        await interaction.followup.send(
-            t(
-                locale,
-                "maps-card-not-found",
-                server=map_text(server, inline_code=True),
-                file=map_text(file_name, 100, inline_code=True),
-            ),
-            allowed_mentions=discord.AllowedMentions.none(),
-        )
-        return
-
-    await send_map_card(bot, interaction, server, item, locale)
-
-
 def map_option(index: int, item: dict[str, str], locale: str) -> MapOption:
     """The map as an entry of the open menu; the value is its index in the listed maps."""
     unknown = t(locale, "maps-list-unknown")
@@ -242,8 +210,12 @@ async def send_map_card(
     locale: str,
     *,
     ephemeral: bool = False,
+    also_on: tuple[str, ...] = (),
 ) -> None:
-    """Sends the card of a listed map as a follow-up of a deferred interaction."""
+    """Sends the card of a listed map as a follow-up of a deferred interaction.
+
+    ``also_on`` are the other servers that have the map.
+    """
     images = bot.container.map_images
     ref = MapRef(server, item.get("file_name", ""), item.get("content_hash", ""))
 
@@ -255,6 +227,7 @@ async def send_map_card(
         locale,
         review_thread_id=review_thread_id,
         fixed_by=fixed_by,
+        also_on=also_on,
     )
 
     async def picture(

@@ -17,6 +17,7 @@ class Sent:
     embed: Any = None
     view: Any = None
     ephemeral: bool = False
+    allowed_mentions: Any = None
 
 
 @dataclass
