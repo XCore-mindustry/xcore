@@ -54,12 +54,14 @@ public class ConnectionRecorder {
     private final Bundle bundle;
     private final TomlSecretsConfig secrets;
     private final Async async;
+    private final OnlineLinks onlineLinks;
     private final EventSubscriptions subscriptions = new EventSubscriptions();
     private final ScheduledTasks tasks = new ScheduledTasks(ConnectionRecorder.class);
 
     @PostConstruct
     public void start() {
         subscriptions.on(EventType.PlayerJoin.class, e -> onJoin(e.player));
+        subscriptions.on(EventType.PlayerLeave.class, e -> onlineLinks.forget(e.player.uuid()));
         tasks.every(60f, SWEEP_SECONDS, () -> async.run(this::sweep));
     }
 
@@ -98,6 +100,8 @@ public class ConnectionRecorder {
 
     /** Announces the notices and kicks for {@code denyBy}, but only the connection that was checked. */
     void act(Sighting sighting, NetConnection checked, EvasionEvaluator.Outcome outcome) {
+        // A player who left meanwhile has no entry to clear later.
+        if (playerOn(checked, sighting.uuid()) != null) onlineLinks.remember(sighting.uuid(), outcome.links());
         for (EvasionEvaluator.Notice notice : outcome.notices()) {
             Log.info("Alts: @ (@) looks like the account under ban B-@ (@, @): @", notice.name(), notice.uuid(),
                     notice.banId(), notice.rule().key, String.join("+", notice.signals()), notice.action().key);
@@ -117,12 +121,18 @@ public class ConnectionRecorder {
         // been switched off, since.
         if (root == null || root.expired() || !settings.enforcing()) return;
         // A rejoin is checked on its own: only the connection this join came on is kicked.
-        Player player = Groups.player.find(p -> p.con == checked);
-        if (player == null || !checked.isConnected() || !player.uuid().equals(sighting.uuid())) return;
+        Player player = playerOn(checked, sighting.uuid());
+        if (player == null || !checked.isConnected()) return;
         Session session = sessions.get(player);
         Localization local = session != null ? session.locale() : new Localization(bundle);
         player.con.kick(local.format("tempban-content",
                 BanNotice.of(root, sighting.name(), null, secrets.externalLinks.discordUrl, Instant.now())), 0);
+    }
+
+    /** The online player on that connection, if it is still the account that was checked. */
+    private static @Nullable Player playerOn(NetConnection checked, String uuid) {
+        Player player = Groups.player.find(p -> p.con == checked);
+        return player != null && player.uuid().equals(uuid) ? player : null;
     }
 
     /** A known account on a device and address that are not its own: perhaps not its owner. Watch mode only logs it. */

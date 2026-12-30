@@ -68,8 +68,10 @@ public class EvasionEvaluator {
         PlayerData data = players.findByUuid(sighting.uuid());
         boolean newAccount = data == null || data.totalPlayTime < settings.config().newAccountMinutes;
         AltLookupService.Graph graph = lookup.graph(sighting.uuid(), data == null ? null : data.discordId, sighting.at());
-        Outcome found = evasion(sighting, data, newAccount, graph);
-        return new Outcome(found.notices(), found.denyBy(), newDevice(sighting, current, data));
+        Map<String, BanData> active = graph.links().isEmpty() ? Map.of() : lookup.activeBans(graph.links());
+        Outcome found = evasion(sighting, data, newAccount, graph, active);
+        return new Outcome(found.notices(), found.denyBy(), newDevice(sighting, current, data),
+                OnlineLinks.Links.of(graph, active, sighting.at()));
     }
 
     /**
@@ -88,9 +90,8 @@ public class EvasionEvaluator {
         }
     }
 
-    private Outcome evasion(Sighting sighting, @Nullable PlayerData data, boolean newAccount, AltLookupService.Graph graph) {
-        if (graph.links().isEmpty()) return Outcome.NONE;
-        Map<String, BanData> active = lookup.activeBans(graph.links());
+    private Outcome evasion(Sighting sighting, @Nullable PlayerData data, boolean newAccount, AltLookupService.Graph graph,
+                            Map<String, BanData> active) {
         if (active.isEmpty()) return Outcome.NONE;
 
         Map<String, BanRef> refs = new HashMap<>();
@@ -120,7 +121,7 @@ public class EvasionEvaluator {
             if (appendAudit(notice, finding)) store.markAudited(sighting.uuid(), finding.banId(), finding.action());
             if (saved.news()) notices.add(notice);
         }
-        return new Outcome(notices, held(sighting.uuid(), denyRoots), null);
+        return new Outcome(notices, held(sighting.uuid(), denyRoots), null, OnlineLinks.Links.NONE);
     }
 
     /**
@@ -183,10 +184,15 @@ public class EvasionEvaluator {
         }
     }
 
-    /** What the game thread does after a join. */
-    /** @param newDevice set when the account came from a device and address that are not known to be its own */
-    public record Outcome(List<Notice> notices, @Nullable BanData denyBy, @Nullable NewDevice newDevice) {
-        static final Outcome NONE = new Outcome(List.of(), null, null);
+    /**
+     * What the game thread does after a join.
+     *
+     * @param newDevice set when the account came from a device and address that are not known to be its own
+     * @param links     what stays in memory while the player is online
+     */
+    public record Outcome(List<Notice> notices, @Nullable BanData denyBy, @Nullable NewDevice newDevice,
+                          OnlineLinks.Links links) {
+        static final Outcome NONE = new Outcome(List.of(), null, null, OnlineLinks.Links.NONE);
 
         public Outcome {
             notices = List.copyOf(notices);

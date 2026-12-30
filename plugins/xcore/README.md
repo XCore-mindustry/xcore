@@ -48,10 +48,10 @@ Multifunctional plugin for XCore Mindustry servers. Provides player profiles, cr
 - Mutes are checked against an in-memory cache. While a player's mute is still unknown (cold cache or MongoDB down), their chat is refused.
 - Moderation audit history tracking actor, reason, and timestamps (`/audit`).
 - Player reports (`/report`, `[cases.reports]`, off by default) and case notices that tell a player how their report or appeal ended.
-- Votekick (`/votekick <target> <reason>`) with playtime requirements; only online players can be targeted.
+- Votekick (`/votekick <target> <reason>`) with playtime requirements; only online players can be targeted. Accounts of one person have one vote between them.
 - Account merges from the console (`merge-player`), following the shared merge definition in [`protocol/storage/merges`](../../protocol/storage/merges/README.md).
 - Ingress connection validation pipeline for join-time security checks.
-- Linked-accounts ledger (`[moderation.alts]`, off by default): records each join under keyed hashes of the device and address, links accounts by device, address, subnet or Discord, and tells staff (or, in `enforce` mode, keeps out) a new account of a banned player. It also refuses to change an account's Discord link from a device and network the account is not known by. `/alts`, `alts`, `alts-mark`, `alts-report`; the bot's `/alts` and the "Linked accounts" button on cases. Design: [`docs/architecture/connection-ledger-design-spec.md`](docs/architecture/connection-ledger-design-spec.md).
+- Linked-accounts ledger (`[moderation.alts]`, off by default): records each join under keyed hashes of the device and address, links accounts by device, address, subnet or Discord, and tells staff (or, in `enforce` mode, keeps out) a new account of a banned player. It also refuses to change an account's Discord link from a device and network the account is not known by, and gives linked accounts one vote in a votekick. `/alts`, `alts`, `alts-mark`, `alts-report`; the bot's `/alts` and the "Linked accounts" button on cases. Design: [`docs/architecture/connection-ledger-design-spec.md`](docs/architecture/connection-ledger-design-spec.md).
 
 ### Events & Gamemodes
 - Event system with voting and dedicated event menus. On the event server the rotation is kept in memory, and a scheduled event starts only if its map is found.

@@ -311,6 +311,7 @@ alts-line = [lightgray]•[] { $strength ->
 alts-truncated = [orange]Too many matching records: the list may be incomplete.
 alts-shared-skipped = [lightgray]{ $count } shared address(es) skipped: too many accounts use them.
 alts-new-device = [orange]⚠ Alts:[] [white]{ $name }[] #{ $pid } joined from a device and address this account is not known by. Someone else may be using it.
+alts-votekick = [orange]⚠ Alts:[] [white]{ $name }[] #{ $pid } tried to vote in the votekick of [white]{ $target }[] after the linked account [white]{ $earlierName }[] #{ $earlierPid }. The vote was not counted. Check with [accent]/alts #{ $pid }[].
 alts-flag = [orange]⚠ Alts:[] [white]{ $name }[] #{ $pid } looks like [white]{ $bannedName }[] #{ $bannedPid }, banned by [accent]B-{ $banId }[] ({ $signals }).{ $action ->
         [deny] {" "}[scarlet]Access denied.[]
        *[other] {" "}Check with [accent]/alts #{ $pid }[].
@@ -1068,6 +1069,8 @@ error-player-not-found = [scarlet]Player not found.
 error-player-not-teammate = [scarlet]⚠ Target player is not in your team.
 error-player-admin = [scarlet]⚠ Don't try to kick an admin. ⚠
 error-already-voted = [scarlet]⚠ You have already voted. Calm down.
+error-vote-linked = [scarlet]⚠ Someone linked to your account has already voted. Linked accounts share one vote.
+error-votekick-not-allowed = [scarlet]⚠ This account cannot vote to kick players. If this is a mistake, contact the staff.
 error-playtime-requirement =
     [scarlet]⚠ You need to play for at least { $time } { $time ->
         [one] minute

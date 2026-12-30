@@ -69,7 +69,7 @@ class EvasionEvaluatorTest {
         var link = new AltLink("banned", AltLinks.strength(kinds), kinds, List.of("mini-pvp"), 0, Instant.EPOCH,
                 NOW, NOW, List.of("mini-pvp"));
         when(lookup.graph(eq("new"), any(), eq(NOW)))
-                .thenReturn(new AltLookupService.Graph("new", List.of(), List.of(link), 0, false));
+                .thenReturn(new AltLookupService.Graph("new", List.of(), List.of(link), Set.of(), 0, false));
         when(lookup.activeBans(any())).thenReturn(Map.of("banned", root));
         when(store.denyFlagsOf("new")).thenReturn(List.of(new AltsStore.Flag("new", 41, "banned", "device",
                 Action.DENY, NOW, NOW, 1)));
@@ -79,7 +79,7 @@ class EvasionEvaluatorTest {
     @Test
     void aNewDeviceIsToldOncePerPlace() {
         when(lookup.graph(eq("new"), any(), eq(NOW)))
-                .thenReturn(new AltLookupService.Graph("new", List.of(), List.of(), 0, false));
+                .thenReturn(new AltLookupService.Graph("new", List.of(), List.of(), Set.of(), 0, false));
         when(places.judge(new AccountPlaces.Place("new", "usid", "203.0.113.7"), NOW))
                 .thenReturn(AccountPlaces.Verdict.NEW_DEVICE);
 
@@ -172,7 +172,7 @@ class EvasionEvaluatorTest {
         var other = new AltLink("banned-2", AltLinks.strength(Set.of(Kind.DEVICE)), Set.of(Kind.DEVICE),
                 List.of("mini-pvp"), 0, Instant.EPOCH, NOW, NOW, List.of("mini-pvp"));
         when(lookup.graph(eq("new"), any(), eq(NOW)))
-                .thenReturn(new AltLookupService.Graph("new", List.of(), List.of(first, other), 0, false));
+                .thenReturn(new AltLookupService.Graph("new", List.of(), List.of(first, other), Set.of(), 0, false));
         when(lookup.activeBans(any())).thenReturn(Map.of("banned", root, "banned-2", second));
         when(store.saveFlag(eq("new"), any(), anyString(), any())).thenReturn(AltsStore.Saved.NONE);
         when(store.denyFlagsOf("new")).thenReturn(List.of(new AltsStore.Flag("new", 42, "banned-2", "device",
@@ -221,9 +221,19 @@ class EvasionEvaluatorTest {
     @Test
     void noBannedLinkDoesNothing() {
         when(lookup.graph(eq("new"), any(), eq(NOW)))
-                .thenReturn(new AltLookupService.Graph("new", List.of(), List.of(), 0, false));
+                .thenReturn(new AltLookupService.Graph("new", List.of(), List.of(), Set.of(), 0, false));
 
         assertThat(evaluator.onJoin(join())).isEqualTo(EvasionEvaluator.Outcome.NONE);
         verify(store, never()).saveFlag(anyString(), any(), anyString(), any());
+    }
+
+    @Test
+    void theOutcomeCarriesTheLinksEvenWithoutAFinding() {
+        linkedBy(Set.of(Kind.HOUSEHOLD));
+
+        var links = evaluator.onJoin(join()).links();
+
+        assertThat(links.accounts()).containsExactly("banned");
+        assertThat(links.bans()).isEmpty();
     }
 }

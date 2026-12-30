@@ -25,7 +25,9 @@ import org.xcore.protocol.generated.shared.VoteKickParticipantV1;
 
 import java.util.ArrayList;
 import java.time.Instant;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 import static arc.util.Strings.stripColors;
 import static com.ospx.flubundle.Bundle.args;
@@ -45,6 +47,9 @@ public class VoteKick extends VoteSession {
     private final NetworkService network;
     private final TomlXcoreConfig config;
     private final TomlSecretsConfig secretsConfig;
+    private final LinkedVoters linkedVoters;
+    /** Accounts staff were told about in this vote, by uuid. */
+    final Set<String> reported = new HashSet<>();
     /** Taken while both players are online: the target may leave, and lose its session, before the vote ends. */
     private final PlayerData starterData;
     private final PlayerData targetData;
@@ -60,7 +65,8 @@ public class VoteKick extends VoteSession {
             NetworkService network,
             VoteService voteService,
             TomlXcoreConfig config,
-            TomlSecretsConfig secretsConfig) {
+            TomlSecretsConfig secretsConfig,
+            LinkedVoters linkedVoters) {
         super(secretsConfig, voteService);
         this.starter = starter;
         this.target = target;
@@ -70,6 +76,7 @@ public class VoteKick extends VoteSession {
         this.network = network;
         this.config = config;
         this.secretsConfig = secretsConfig;
+        this.linkedVoters = linkedVoters;
         this.starterData = dataOf(starter);
         this.targetData = dataOf(target);
     }
@@ -85,6 +92,7 @@ public class VoteKick extends VoteSession {
 
     @Override
     public void vote(Player player, int sign) {
+        if (linkedVoters.refuses(this, player, sign)) return;
         super.vote(player, sign);
         PlayerData playerData = dataOf(player);
 
