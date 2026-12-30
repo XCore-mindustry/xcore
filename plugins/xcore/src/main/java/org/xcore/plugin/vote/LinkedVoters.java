@@ -44,9 +44,12 @@ public class LinkedVoters {
     private void report(VoteKick kick, Player voter, Player earlier) {
         Log.info("Votekick of @: the vote of @ (@) was not counted, linked to @ (@), who voted before",
                 kick.target.plainName(), voter.plainName(), voter.uuid(), earlier.plainName(), earlier.uuid());
+        Object pid = pid(voter);
         sessions.broadcastFiltered("alts-votekick", args(
                 "name", voter.plainName(),
-                "pid", pid(voter),
+                "pid", pid,
+                // Text, or the bundle groups the digits and the command cannot be typed as shown.
+                "lookup", String.valueOf(pid),
                 "earlierName", earlier.plainName(),
                 "earlierPid", pid(earlier),
                 "target", kick.target.plainName()

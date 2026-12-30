@@ -311,7 +311,7 @@ alts-line = [lightgray]•[] { $strength ->
 alts-truncated = [orange]Too many matching records: the list may be incomplete.
 alts-shared-skipped = [lightgray]{ $count } shared address(es) skipped: too many accounts use them.
 alts-new-device = [orange]⚠ Alts:[] [white]{ $name }[] #{ $pid } joined from a device and address this account is not known by. Someone else may be using it.
-alts-votekick = [orange]⚠ Alts:[] [white]{ $name }[] #{ $pid } tried to vote in the votekick of [white]{ $target }[] after the linked account [white]{ $earlierName }[] #{ $earlierPid }. The vote was not counted. Check with [accent]/alts #{ $pid }[].
+alts-votekick = [orange]⚠ Alts:[] [white]{ $name }[] #{ $pid } tried to vote in the votekick of [white]{ $target }[] after the linked account [white]{ $earlierName }[] #{ $earlierPid }. The vote was not counted. Check with [accent]/alts #{ $lookup }[].
 alts-flag = [orange]⚠ Alts:[] [white]{ $name }[] #{ $pid } looks like [white]{ $bannedName }[] #{ $bannedPid }, banned by [accent]B-{ $banId }[] ({ $signals }).{ $action ->
         [deny] {" "}[scarlet]Access denied.[]
        *[other] {" "}Check with [accent]/alts #{ $pid }[].

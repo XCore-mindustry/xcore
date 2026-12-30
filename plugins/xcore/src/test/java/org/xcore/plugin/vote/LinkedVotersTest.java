@@ -2,6 +2,7 @@ package org.xcore.plugin.vote;
 
 import arc.Application;
 import arc.Core;
+import arc.files.Fi;
 import com.ospx.flubundle.Bundle;
 import mindustry.entities.EntityGroup;
 import mindustry.gen.Groups;
@@ -9,17 +10,21 @@ import mindustry.gen.Player;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.xcore.plugin.config.TomlSecretsConfig;
 import org.xcore.plugin.config.TomlXcoreConfig;
 import org.xcore.plugin.event.RoundScope;
 import org.xcore.plugin.localization.Localization;
+import org.xcore.plugin.model.PlayerData;
 import org.xcore.plugin.permission.PermissionService;
 import org.xcore.plugin.security.alts.OnlineLinks;
 import org.xcore.plugin.service.NetworkService;
 import org.xcore.plugin.session.Session;
 import org.xcore.plugin.session.SessionService;
 
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -113,6 +118,22 @@ class LinkedVotersTest {
         kick.vote(second, 1);
         kick.vote(second, 1);
         verify(sessions, times(1)).broadcastFiltered(eq("alts-votekick"), anyMap(), any());
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void theNoticeShowsACommandThatCanBeTyped() {
+        sessions.get(second).data = PlayerData.builder().uuid("68").pid(445726).build();
+        kick.vote(first, 1);
+        kick.vote(second, 1);
+
+        ArgumentCaptor<Map<String, Object>> args = ArgumentCaptor.forClass(Map.class);
+        verify(sessions).broadcastFiltered(eq("alts-votekick"), args.capture(), any());
+        var bundle = new Bundle(Locale.ENGLISH);
+        bundle.addSource(new Fi("src/main/resources/bundles"));
+        for (Locale locale : List.of(Locale.ENGLISH, Locale.of("ru"), Locale.of("uk", "UA"))) {
+            assertThat(bundle.format(locale, "alts-votekick", args.getValue())).contains("/alts #445726[]");
+        }
     }
 
     @Test
