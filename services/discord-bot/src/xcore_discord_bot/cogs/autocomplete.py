@@ -4,7 +4,9 @@ from typing import TYPE_CHECKING, cast
 
 from discord import Interaction, app_commands
 
+from ..access import Permission
 from ..badges import badge_choice_label, grantable_badges
+from ..dto import VISIBLE_HIDDEN, PlayerRecord
 from ..player_pids import is_assigned
 from ..utils.game_text import plain
 from ..utils.mindustry_colors import strip_mindustry_colors
@@ -13,31 +15,60 @@ if TYPE_CHECKING:
     from ..bot import XCoreDiscordBot
 
 
+def _player_choice(row: PlayerRecord) -> app_commands.Choice[int]:
+    nickname = strip_mindustry_colors(row.nickname).replace("`", "").strip()
+    nickname = nickname or "Unknown"
+    username = f" @{row.username}" if row.username else ""
+    # Discord refuses a choice whose name is longer than 100 characters.
+    label = f"{nickname[:60]}{username} (#{row.pid})"
+    return app_commands.Choice(name=label[:100], value=row.pid)
+
+
 async def autocomplete_player_id(
     interaction: Interaction,
     current: str,
 ) -> list[app_commands.Choice[int]]:
-    current_norm = current.strip()
-    if not current_norm:
-        return []
-
+    """Players by name or number; who plays now while nothing is typed."""
     bot = cast("XCoreDiscordBot", interaction.client)
-    rows = await bot.store.autocomplete_players(current_norm, limit=25)
-    choices: list[app_commands.Choice[int]] = []
-    for row in rows:
-        if not is_assigned(row.pid):
-            continue
+    current_norm = current.strip()
+    if current_norm:
+        rows = await bot.store.autocomplete_players(current_norm, limit=25)
+    else:
+        rows = await _online(bot, interaction)
+    return [_player_choice(row) for row in rows if is_assigned(row.pid)][:25]
 
-        nickname = strip_mindustry_colors(row.nickname).replace("`", "").strip()
-        nickname = nickname or "Unknown"
-        username = f" @{row.username}" if row.username else ""
-        # Discord refuses a choice whose name is longer than 100 characters.
-        label = f"{nickname[:60]}{username} (#{row.pid})"
-        choices.append(app_commands.Choice(name=label[:100], value=row.pid))
-        if len(choices) >= 25:
-            break
 
-    return choices
+async def _online(bot: XCoreDiscordBot, interaction: Interaction) -> list[PlayerRecord]:
+    """Everyone for the staff; the others are not shown the players who hide."""
+    players = await bot.store.online_players(bot.container.servers.names())
+    if bot.settings.access.allows(interaction.user, Permission.PLAYERS_PRIVATE_INFO):
+        return players
+    return [row for row in players if row.friend_visibility != VISIBLE_HIDDEN]
+
+
+async def autocomplete_own_account(
+    interaction: Interaction,
+    current: str,
+) -> list[app_commands.Choice[int]]:
+    """The game accounts linked to whoever types."""
+    bot = cast("XCoreDiscordBot", interaction.client)
+    accounts = await bot.store.find_players_by_discord_id(str(interaction.user.id))
+    typed = current.strip().lower()
+    choices = [_player_choice(row) for row in accounts if is_assigned(row.pid)]
+    return [choice for choice in choices if typed in choice.name.lower()][:25]
+
+
+async def autocomplete_server(
+    interaction: Interaction,
+    current: str,
+) -> list[app_commands.Choice[str]]:
+    bot = cast("XCoreDiscordBot", interaction.client)
+    typed = current.strip().lower()
+    return [
+        app_commands.Choice(name=server, value=server)
+        for server in bot.container.servers.names()
+        if typed in server.lower()
+    ][:25]
 
 
 async def autocomplete_stats_player(

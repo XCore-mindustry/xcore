@@ -281,38 +281,50 @@ class PanelButton(discord.ui.DynamicItem[discord.ui.Button], template=PANEL_PATT
             )
             await service.store.remember_interaction(interaction)
             return
+        await open_panel(interaction, self.kind)
+
+
+async def open_panel(
+    interaction: discord.Interaction,
+    kind: CaseKind,
+    form: Callable[[PanelContext], discord.ui.Modal] | None = None,
+) -> None:
+    """What the panel button of ``kind`` does; ``form`` replaces the flow's empty form."""
+    service = interaction_service(interaction)
+    locale = service.store.interaction_locale_now(interaction)
+    try:
+        flow = service.registry.require(kind)
+        check_opening(service.settings, interaction.user)
+        parent = service.bot.get_channel(service.threads.user_parent_id(kind))
+        # The private thread would be created where this member cannot read it.
+        if (
+            parent is not None
+            and not parent.permissions_for(interaction.user).view_channel
+        ):
+            raise ThreadHidden()
+        if flow.panel is None:
+            raise CaseError()
+    except CaseError as error:
+        await interaction.response.send_message(
+            error_text(locale, error), ephemeral=True
+        )
+        return
+    context = PanelContext(service, interaction, kind, locale)
+    factory = form or flow.panel.modal_factory
+    if factory:
+        await interaction.response.send_modal(factory(context))
+        await service.store.remember_interaction(interaction)
+    elif flow.panel.handler:
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        context.locale = await service.store.remember_interaction(interaction)
         try:
-            flow = service.registry.require(self.kind)
-            check_opening(service.settings, interaction.user)
-            parent = service.bot.get_channel(service.threads.user_parent_id(self.kind))
-            # The private thread would be created where this member cannot read it.
-            if (
-                parent is not None
-                and not parent.permissions_for(interaction.user).view_channel
-            ):
-                raise ThreadHidden()
-            if flow.panel is None:
-                raise CaseError()
-        except CaseError as error:
-            await interaction.response.send_message(
-                error_text(locale, error), ephemeral=True
+            await flow.panel.handler(context)
+        except Exception as error:  # noqa: BLE001 -- shown to the user; unexpected ones are logged
+            if not isinstance(error, ValueError):
+                log_failure(logger, kind, "Panel entry %s failed", kind)
+            await interaction.followup.send(
+                error_text(context.locale, error), ephemeral=True
             )
-            return
-        context = PanelContext(service, interaction, self.kind, locale)
-        if flow.panel.modal_factory:
-            await interaction.response.send_modal(flow.panel.modal_factory(context))
-            await service.store.remember_interaction(interaction)
-        elif flow.panel.handler:
-            await interaction.response.defer(ephemeral=True, thinking=True)
-            context.locale = await service.store.remember_interaction(interaction)
-            try:
-                await flow.panel.handler(context)
-            except Exception as error:  # noqa: BLE001 -- shown to the user; unexpected ones are logged
-                if not isinstance(error, ValueError):
-                    log_failure(logger, self.kind, "Panel entry %s failed", self.kind)
-                await interaction.followup.send(
-                    error_text(context.locale, error), ephemeral=True
-                )
 
 
 class LanguageSelect(discord.ui.Select):

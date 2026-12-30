@@ -7,7 +7,6 @@ from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING
 
-import discord
 from xcore_protocol.generated.maps import MapsUploadResponseV1
 from xcore_protocol.generated.shared import MapUploadResultV1
 
@@ -95,7 +94,6 @@ class MapUploadFailed(StaffActionError):
 class BanResult:
     ban: BanRecord
     audit_id: str
-    message: str
     # After an IP release: the other active bans that still hold that IP (None: unnumbered).
     other_ban_ids: tuple[int | None, ...] = ()
     released_ip: str | None = None
@@ -108,10 +106,9 @@ def ban_list(ban_ids: Sequence[int | None]) -> str:
 
 @dataclass(frozen=True)
 class MuteResult:
-    uuid: str
+    mute: MuteRecord
     expires_at: datetime
     audit_id: str
-    message: str
 
 
 @dataclass(frozen=True)
@@ -178,7 +175,7 @@ def _audit_extra(
     return extra
 
 
-async def _append_audit(
+async def append_audit(
     bot: XCoreDiscordBot,
     *,
     action: str,
@@ -268,7 +265,7 @@ async def perform_ban(
         ban_id=ban_id,
         **({"case_number": case_number} if case_number is not None else {}),
     )
-    audit_id = await _append_audit(
+    audit_id = await append_audit(
         bot,
         action="BAN",
         player=player,
@@ -300,16 +297,7 @@ async def perform_ban(
             else {}
         ),
     )
-    return BanResult(
-        ban,
-        audit_id,
-        (
-            f"Banned `{code(ban.name, 'Unknown')}` permanently"
-            if expire is None
-            else f"Banned `{code(ban.name, 'Unknown')}` until {discord.utils.format_dt(expire, style='f')} "
-            f"({discord.utils.format_dt(expire, style='R')})"
-        ),
-    )
+    return BanResult(ban, audit_id)
 
 
 # Awaited with the ban right before it is deleted or its expiry changes; raising stops
@@ -351,7 +339,7 @@ async def perform_unban(
     ):
         raise BanNotFound("No active ban found")
     subject = player or ban
-    audit_id = await _append_audit(
+    audit_id = await append_audit(
         bot,
         action="UNBAN",
         player=subject,
@@ -366,9 +354,7 @@ async def perform_unban(
     )
     if uuid_value is not None:
         await bot.container.moderation_bus.publish_pardon_player(uuid_value=uuid_value)
-    return BanResult(
-        ban, audit_id, f"Unbanned `{code(_subject_name(subject), 'Unknown')}`"
-    )
+    return BanResult(ban, audit_id)
 
 
 async def perform_shorten_ban(
@@ -399,12 +385,11 @@ async def perform_shorten_ban(
         raise InvalidBanExpiry(
             "The new expiry must be earlier than the current ban expiry."
         )
-    updated_ban = replace(ban, expire_date=expire)
     extra = _audit_extra(
         ban_id=ban_id, case_number=case_number, case_action_token=case_action_token
     )
     extra["kind"] = "ban_shortened"
-    audit_id = await _append_audit(
+    audit_id = await append_audit(
         bot,
         action="NOTE",
         player=ban,
@@ -428,14 +413,7 @@ async def perform_shorten_ban(
         title="Ban Shortened",
         privacy_secrets=(ban.uuid or "", ban.ip or ""),
     )
-    return BanResult(
-        updated_ban,
-        audit_id,
-        (
-            f"Shortened ban B-{ban_id} until {discord.utils.format_dt(expire, style='f')} "
-            f"({discord.utils.format_dt(expire, style='R')})"
-        ),
-    )
+    return BanResult(replace(ban, expire_date=expire), audit_id)
 
 
 async def perform_release_ban_ip(
@@ -477,7 +455,7 @@ async def perform_release_ban_ip(
         ban_id=ban_id, case_number=case_number, case_action_token=case_action_token
     )
     extra["kind"] = "ban_ip_released"
-    audit_id = await _append_audit(
+    audit_id = await append_audit(
         bot,
         action="NOTE",
         player=ban,
@@ -517,10 +495,7 @@ async def perform_release_ban_ip(
             "Ban B-%s: other bans on the IP were not read", ban_id, exc_info=True
         )
         others = ()
-    message = f"Released the IP of ban B-{ban_id}; its UUID stays banned."
-    if others:
-        message += f" The IP is still banned by {ban_list(others)}."
-    return BanResult(replace(ban, ip=None), audit_id, message, others, ip_value)
+    return BanResult(replace(ban, ip=None), audit_id, others, ip_value)
 
 
 async def perform_mute(
@@ -552,7 +527,7 @@ async def perform_mute(
         expire_date=expire,
         **({"case_number": case_number} if case_number is not None else {}),
     )
-    audit_id = await _append_audit(
+    audit_id = await append_audit(
         bot,
         action="MUTE",
         player=player,
@@ -578,15 +553,17 @@ async def perform_mute(
         if case_number is not None
         else (),
     )
-    return MuteResult(
-        uuid_value,
-        expire,
-        audit_id,
-        (
-            f"Muted `{code(player_name, 'Unknown')}` until {discord.utils.format_dt(expire, style='f')} "
-            f"({discord.utils.format_dt(expire, style='R')})"
-        ),
+    mute = MuteRecord(
+        uuid=uuid_value,
+        pid=player.pid,
+        name=player_name,
+        admin_name=actor.name,
+        admin_discord_id=actor.discord_id,
+        reason=reason,
+        expire_date=expire,
+        case_number=case_number,
     )
+    return MuteResult(mute, expire, audit_id)
 
 
 async def perform_unmute(
@@ -610,7 +587,7 @@ async def perform_unmute(
         uuid=mute.uuid, expire_date=mute.expire_date
     ):
         raise MuteNotFound("No active mute found")
-    return await _append_audit(
+    return await append_audit(
         bot,
         action="UNMUTE",
         player=mute,
@@ -647,7 +624,7 @@ async def perform_shorten_mute(
         raise MuteNotFound("No active mute found")
     extra = _audit_extra(case_number=case_number, case_action_token=case_action_token)
     extra["kind"] = "mute_shortened"
-    audit_id = await _append_audit(
+    audit_id = await append_audit(
         bot,
         action="NOTE",
         player=mute,
@@ -709,7 +686,7 @@ async def perform_badge_grant(
         extra.update(
             kind="badge_granted", badge_id=badge.id, changed=str(changed).lower()
         )
-        audit_id = await _append_audit(
+        audit_id = await append_audit(
             bot,
             action="NOTE",
             player=player,

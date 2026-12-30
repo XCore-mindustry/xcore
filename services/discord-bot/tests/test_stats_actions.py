@@ -15,10 +15,10 @@ from pymongo.errors import PyMongoError
 from xcore_discord_bot.bot import XCoreDiscordBot
 from xcore_discord_bot.dto import PlayerRecord
 from xcore_discord_bot.game_stats import GAMES
-from xcore_discord_bot.handlers_stats import cmd_stats, cmd_stats_audit
+from xcore_discord_bot.handlers_stats import cmd_stats
 from xcore_discord_bot.i18n import LocalePref
-from xcore_discord_bot.moderation_modals import StatsBanModal, StatsMuteModal
-from xcore_discord_bot.moderation_views import StatsActionsView
+from xcore_discord_bot.moderation_modals import SanctionModal
+from xcore_discord_bot.player_actions import PlayerActionsView
 from xcore_discord_bot.rating_store import SEASONS
 
 
@@ -162,7 +162,7 @@ async def test_cmd_stats_shows_the_actions_without_private_info() -> None:
     await cmd_stats(bot, cast(Any, interaction), 123)
 
     [sent] = interaction.response.sent
-    assert isinstance(sent["view"], StatsActionsView)
+    assert isinstance(sent["view"], PlayerActionsView)
     assert "Staff" not in [field.name for field in sent["embed"].fields]
 
 
@@ -183,7 +183,7 @@ async def test_cmd_stats_attaches_actions_view() -> None:
     sent = interaction.response.sent[0]
     assert sent["embed"] is not None
     assert sent["ephemeral"] is True
-    assert isinstance(sent["view"], StatsActionsView)
+    assert isinstance(sent["view"], PlayerActionsView)
     assert sent["view"].message is interaction._message
     assert len(sent["view"].children) == 4
     embed = sent["embed"]
@@ -375,36 +375,15 @@ async def test_stats_unknown_username_replies_without_an_embed() -> None:
     assert "Player not found" in sent["content"]
 
 
+VORTEX_RECORD = PlayerRecord(
+    pid=1, nickname="Vortex", uuid="uuid-123", discord_id="discord-123"
+)
+
+
 @pytest.mark.asyncio
-async def test_stats_actions_view_blocks_non_admin() -> None:
-    bot = make_bot(settings=make_settings())
-
-    async def _no_op_ban(
-        _interaction: Any, _player_id: int, _period: str, _reason: str
-    ) -> None:
-        return None
-
-    async def _no_op_mute(
-        _interaction: Any, _player_id: int, _period: str, _reason: str
-    ) -> None:
-        return None
-
-    view = StatsActionsView(
-        settings=bot.settings,
-        player_id=123,
-        player=PlayerRecord(pid=1, nickname="Vortex"),
-        create_ban_modal=lambda **kwargs: StatsBanModal(
-            player_id=kwargs["player_id"],
-            player=kwargs["player"],
-            on_submit_ban=cast(Any, _no_op_ban),
-        ),
-        create_mute_modal=lambda **kwargs: StatsMuteModal(
-            player_id=kwargs["player_id"],
-            player=kwargs["player"],
-            on_submit_mute=cast(Any, _no_op_mute),
-        ),
-        open_target_audit=lambda *_args, **_kwargs: None,
-        open_actor_audit=lambda *_args, **_kwargs: None,
+async def test_player_actions_view_blocks_non_admin() -> None:
+    view = PlayerActionsView(
+        make_bot(settings=make_settings()), VORTEX_RECORD, locale="en"
     )
 
     interaction = _Interaction(
@@ -432,189 +411,115 @@ async def test_stats_actions_view_blocks_non_admin() -> None:
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize(
-    ("index", "modal_type"), [(0, StatsBanModal), (1, StatsMuteModal)]
-)
-async def test_stats_actions_view_buttons_open_modal(index, modal_type) -> None:
-    bot = make_bot(settings=make_settings())
-
-    async def _no_op_ban(
-        _interaction: Any, _player_id: int, _period: str, _reason: str
-    ) -> None:
-        return None
-
-    async def _no_op_mute(
-        _interaction: Any, _player_id: int, _period: str, _reason: str
-    ) -> None:
-        return None
-
-    view = StatsActionsView(
-        settings=bot.settings,
-        player_id=123,
-        player=PlayerRecord(pid=1, nickname="Vortex"),
-        create_ban_modal=lambda **kwargs: StatsBanModal(
-            player_id=kwargs["player_id"],
-            player=kwargs["player"],
-            on_submit_ban=cast(Any, _no_op_ban),
-        ),
-        create_mute_modal=lambda **kwargs: StatsMuteModal(
-            player_id=kwargs["player_id"],
-            player=kwargs["player"],
-            on_submit_mute=cast(Any, _no_op_mute),
-        ),
-        open_target_audit=lambda *_args, **_kwargs: None,
-        open_actor_audit=lambda *_args, **_kwargs: None,
+@pytest.mark.parametrize(("index", "title"), [(0, "Ban Vortex"), (1, "Mute Vortex")])
+async def test_player_actions_view_buttons_open_modal(index: int, title: str) -> None:
+    view = PlayerActionsView(
+        make_bot(settings=make_settings()), VORTEX_RECORD, locale="en"
     )
-
     interaction = _Interaction(
         id=3,
         user=_User(id=9, display_name="admin", roles=[_Role(5)]),
     )
 
-    callback = view.children[index].callback
-    assert callback is not None
-    await callback(cast(Any, interaction))
+    await cast(Any, view.children[index]).callback(cast(Any, interaction))
 
-    assert len(interaction.response.modals) == 1
-    assert isinstance(interaction.response.modals[0], modal_type)
+    (modal,) = interaction.response.modals
+    assert isinstance(modal, SanctionModal)
+    assert modal.title == title
 
 
 @pytest.mark.asyncio
-async def test_stats_actions_view_history_button_opens_paginated_audit() -> None:
+@pytest.mark.parametrize(
+    ("index", "title", "shown", "hidden"),
+    [
+        # the ban Vortex was given, not the mute Vortex gave
+        (2, "History • Vortex", "Rule 1", "Flood"),
+        # and the other way round
+        (3, "Actions • Vortex", "Flood", "Rule 1"),
+    ],
+)
+async def test_player_actions_view_opens_the_audit(
+    index: int, title: str, shown: str, hidden: str
+) -> None:
     bot, _ = await _stats_bot()
-
-    async def _no_op_ban(
-        _interaction: Any, _player_id: int, _period: str, _reason: str
-    ) -> None:
-        return None
-
-    async def _no_op_mute(
-        _interaction: Any, _player_id: int, _period: str, _reason: str
-    ) -> None:
-        return None
-
     interaction = _Interaction(
         id=6,
         user=_User(id=9, display_name="admin", roles=[_Role(5)]),
     )
-    view = StatsActionsView(
-        settings=bot.settings,
-        player_id=123,
-        player=PlayerRecord(
-            pid=1, nickname="Vortex", uuid="uuid-123", discord_id="discord-123"
-        ),
-        create_ban_modal=lambda **kwargs: StatsBanModal(
-            player_id=kwargs["player_id"],
-            player=kwargs["player"],
-            on_submit_ban=cast(Any, _no_op_ban),
-        ),
-        create_mute_modal=lambda **kwargs: StatsMuteModal(
-            player_id=kwargs["player_id"],
-            player=kwargs["player"],
-            on_submit_mute=cast(Any, _no_op_mute),
-        ),
-        open_target_audit=lambda inter, pid, player: cmd_stats_audit(
-            bot, inter, pid, player, mode="target"
-        ),
-        open_actor_audit=lambda inter, pid, player: cmd_stats(bot, inter, pid),
-    )
+    view = PlayerActionsView(bot, VORTEX_RECORD, locale="en")
 
-    history_button = view.children[2]
-    callback = history_button.callback
-    assert callback is not None
-    await callback(cast(Any, interaction))
+    await cast(Any, view.children[index]).callback(cast(Any, interaction))
 
-    assert len(interaction.response.sent) == 1
-    embed = interaction.response.sent[0]["embed"]
-    assert embed.title == "History • Vortex"
-    # the ban Vortex was given, not the mute Vortex gave
-    entries = " ".join(f"{field.name} {field.value}" for field in embed.fields)
-    assert "Rule 1" in entries
-    assert "Flood" not in entries
-
-
-@pytest.mark.asyncio
-async def test_stats_actions_view_actions_button_opens_actor_audit() -> None:
-    bot, _ = await _stats_bot()
-
-    async def _no_op_ban(
-        _interaction: Any, _player_id: int, _period: str, _reason: str
-    ) -> None:
-        return None
-
-    async def _no_op_mute(
-        _interaction: Any, _player_id: int, _period: str, _reason: str
-    ) -> None:
-        return None
-
-    from xcore_discord_bot.handlers_stats import cmd_stats_audit
-
-    interaction = _Interaction(
-        id=7,
-        user=_User(id=9, display_name="admin", roles=[_Role(5)]),
-    )
-    view = StatsActionsView(
-        settings=bot.settings,
-        player_id=123,
-        player=PlayerRecord(
-            pid=1, nickname="Vortex", uuid="uuid-123", discord_id="discord-123"
-        ),
-        create_ban_modal=lambda **kwargs: StatsBanModal(
-            player_id=kwargs["player_id"],
-            player=kwargs["player"],
-            on_submit_ban=cast(Any, _no_op_ban),
-        ),
-        create_mute_modal=lambda **kwargs: StatsMuteModal(
-            player_id=kwargs["player_id"],
-            player=kwargs["player"],
-            on_submit_mute=cast(Any, _no_op_mute),
-        ),
-        open_target_audit=lambda inter, pid, player: cmd_stats(bot, inter, pid),
-        open_actor_audit=lambda inter, pid, player: cmd_stats_audit(
-            bot, inter, pid, player, mode="actor"
-        ),
-    )
-
-    actions_button = view.children[3]
-    callback = actions_button.callback
-    assert callback is not None
-    await callback(cast(Any, interaction))
-
-    assert len(interaction.response.sent) == 1
-    sent = interaction.response.sent[0]
-    assert sent["embed"] is not None
-    assert sent["embed"].title == "Actions • Vortex"
-    # the mute Vortex gave, not the ban Vortex was given
+    (sent,) = interaction.response.sent
+    assert sent["embed"].title == title
     entries = " ".join(f"{field.name} {field.value}" for field in sent["embed"].fields)
-    assert "Flood" in entries
-    assert "Rule 1" not in entries
+    assert shown in entries
+    assert hidden not in entries
 
 
 @pytest.mark.asyncio
-async def test_stats_mute_modal_calls_cmd_mute() -> None:
-    calls: list[tuple[int, str, str]] = []
+@pytest.mark.parametrize(
+    ("preset", "details", "reason"),
+    [
+        ("griefing", "", "Griefing"),
+        ("griefing", " broke the core ", "Griefing: broke the core"),
+        ("other", "spam with units", "spam with units"),
+        ("other", "", "Other"),
+    ],
+)
+async def test_the_form_builds_a_reason_from_a_preset(
+    preset: str, details: str, reason: str
+) -> None:
+    submitted: list[tuple[str, str]] = []
 
-    async def _fake_cmd_mute(
-        interaction: Any,
-        player_id: int,
-        period: str,
-        reason: str,
-    ) -> None:
-        del interaction
-        calls.append((player_id, period, reason))
+    async def mute(_interaction: Any, period: str, reason: str) -> None:
+        submitted.append((period, reason))
 
-    modal = StatsMuteModal(
-        player_id=123,
-        player=PlayerRecord(pid=1, nickname="Vortex"),
-        on_submit_mute=cast(Any, _fake_cmd_mute),
-    )
+    modal = SanctionModal("mute", VORTEX_RECORD, on_sanction=cast(Any, mute))
     cast(Any, modal).period = SimpleNamespace(value="10m")
-    cast(Any, modal).reason = SimpleNamespace(value="")
+    cast(Any, modal).reason = SimpleNamespace(values=[preset])
+    cast(Any, modal).details = SimpleNamespace(value=details)
 
-    interaction = _Interaction(
-        id=4,
-        user=_User(id=9, display_name="admin", roles=[_Role(5)]),
+    await modal.on_submit(cast(Any, None))
+
+    assert submitted == [("10m", reason)]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("visibility", "roles", "shown", "missing"),
+    [
+        ("server", [], "Online** on `mini-pvp`", "Offline"),
+        ("online", [], "**Online**", "mini-pvp"),
+        ("hidden", [], "Offline", "Online"),
+        # staff see it whatever the player chose
+        ("hidden", [_Role(5)], "Online** on `mini-pvp`", "Offline"),
+    ],
+)
+async def test_stats_respects_who_may_see_the_player_online(
+    visibility: str, roles: list[_Role], shown: str, missing: str
+) -> None:
+    bot, db = await _stats_bot()
+    await db["players"].update_one(
+        {"pid": 123},
+        {
+            "$set": {
+                "online": True,
+                "online_server": "mini-pvp",
+                "friend_visibility": visibility,
+                "updated_at": 1_700_000_000_000,
+            }
+        },
     )
-    await modal.on_submit(cast(Any, interaction))
+    interaction = _Interaction(
+        id=20, user=_User(id=10, display_name="x", roles=roles), client=bot
+    )
 
-    assert calls == [(123, "10m", "Not Specified")]
+    await cmd_stats(bot, cast(Any, interaction), 123)
+
+    description = interaction.response.sent[0]["embed"].description
+    assert shown in description
+    assert missing not in description
+    if visibility == "hidden" and not roles:
+        # The profile changes when they join and leave: its time would tell on them.
+        assert "<t:" not in description

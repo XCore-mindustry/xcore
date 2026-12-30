@@ -6,6 +6,7 @@ from dataclasses import replace
 from datetime import timedelta
 from types import SimpleNamespace
 from typing import Any
+from unittest.mock import AsyncMock
 
 from test_maps_autocomplete import _autocomplete_bot, _Interaction
 from test_player_replies_i18n import _season
@@ -14,7 +15,8 @@ from test_staff_actions import ACTOR, PLAYER, _action_bot
 from xcore_discord_bot.cases.cards import safe_text
 from xcore_discord_bot.cogs.autocomplete import autocomplete_map_file
 from xcore_discord_bot.moderation_logs import format_admin_value
-from xcore_discord_bot.moderation_modals import _build_modal_title
+from xcore_discord_bot.moderation_modals import SanctionModal
+from xcore_discord_bot.moderation_text import banned_text
 from xcore_discord_bot.presentation import build_moderation_reversal_embed
 from xcore_discord_bot.rating_store import PodiumEntry, RankedStanding
 from xcore_discord_bot.season_embeds import build_season_top_embed, podium_line
@@ -49,7 +51,9 @@ async def test_a_ban_reply_names_the_player_without_colours_but_stores_them() ->
         actor=ACTOR,
         request_id="request-1",
     )
-    assert result.message.startswith("Banned `Tar_get` until")
+    assert banned_text("en", result.ban.name, result.ban.expire_date).startswith(
+        "Banned `Tar_get` until"
+    )
     # The game reads the ban back, so it keeps the name as the game wrote it.
     assert db["bans"].docs[0]["name"] == COLOURED
 
@@ -63,24 +67,24 @@ def test_an_admin_who_acted_in_game_is_shown_without_colours() -> None:
     )
 
 
-def test_reversal_embed_and_modal_title_show_the_plain_name() -> None:
+def test_reversal_embed_shows_the_plain_name() -> None:
     embed = build_moderation_reversal_embed(
-        action_label="Unbanned",
+        kind="ban",
         subject_name=COLOURED,
         player_id=42,
-        previous_actor_label="Admin who banned",
-        previous_actor_value="Admin",
-        reason="[red]griefing",
-        expire_value=None,
-        actor_label="Unbanned by",
+        previous_actor="Admin",
+        reason="griefing",
+        expires="Permanent",
         actor_name="Moderator",
-        format_expire_date=lambda _: "Never",
     )
     assert embed.title == "Unbanned Tar\\_get"
-    assert {field.name: field.value for field in embed.fields}["Reason"] == "griefing"
-    assert _build_modal_title("Ban", replace(PLAYER, nickname=COLOURED)) == (
-        "Ban Tar_get"
+
+
+async def test_the_ban_form_shows_the_plain_name() -> None:
+    modal = SanctionModal(
+        "ban", replace(PLAYER, nickname=COLOURED), on_sanction=AsyncMock()
     )
+    assert modal.title == "Ban Tar_get"
 
 
 def test_season_names_are_shown_without_colours() -> None:

@@ -19,6 +19,7 @@ from .model import (
     ACTIVE_STATUSES,
     CLOSED_STATUSES,
     Case,
+    CaseKind,
     CaseRace,
     CaseStatus,
     check_transition,
@@ -311,6 +312,29 @@ class CaseStore:
             self.database["cases"].find(query or {}).sort("_id", ASCENDING).limit(limit)
         )
         return [self._seen(row) async for row in cursor]
+
+    async def cases_about(
+        self, player_uuid: str, kinds: list[str], *, limit: int
+    ) -> list[Case]:
+        """The newest cases a player is the subject of, or opened as an appeal."""
+        cursor = (
+            self.database["cases"]
+            .find(
+                {
+                    "kind": {"$in": kinds},
+                    "$or": [
+                        {"subject.player_uuid": player_uuid},
+                        {
+                            "opener.player_uuid": player_uuid,
+                            "kind": str(CaseKind.APPEAL),
+                        },
+                    ],
+                }
+            )
+            .sort("created_at", DESCENDING)
+            .limit(limit)
+        )
+        return [case async for row in cursor if (case := self._seen(row))]
 
     async def finished_with_threads(self, kinds: list[str]) -> AsyncIterator[Case]:
         """Closed cases with nothing left to do that have, or owe, a private thread. Only

@@ -1,12 +1,13 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
 from backends import real_bot
 
-from xcore_discord_bot.handlers_stats import cmd_search
+from xcore_discord_bot.handlers_search import cmd_search
 
 
 @dataclass
@@ -33,6 +34,9 @@ class _Response:
 
 @dataclass
 class _Interaction:
+    user: Any = field(
+        default_factory=lambda: SimpleNamespace(id=1, display_name="Admin")
+    )
     response: _Response = field(default_factory=_Response)
 
     async def original_response(self) -> None:

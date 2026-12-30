@@ -48,6 +48,21 @@ def parse_duration(token: str, default_unit: str = "d") -> timedelta:
     return timedelta(seconds=total_seconds)
 
 
+# Long enough for any mute, short enough for its end to be a date.
+MAX_MUTE = timedelta(days=36_500)
+
+
+def parse_mute_duration(token: str) -> timedelta:
+    """The length of a mute staff typed; there is no permanent mute."""
+    try:
+        duration = parse_duration(token)
+    except OverflowError:
+        duration = timedelta(0)
+    if not timedelta(0) < duration <= MAX_MUTE:
+        raise ValueError("Invalid period format. Use 10m, 1h, 1d, 1w, 1y")
+    return duration
+
+
 def parse_ban_duration(token: str) -> timedelta | None:
     """The length of a ban staff typed; ``None`` for a permanent one."""
     if token.strip().lower() in _PERMANENT_WORDS:

@@ -200,6 +200,7 @@
     "case_report_limits": "bot",
     "discord_user_prefs": "bot",
     "discord_season_posts": "bot",
+    "discord_servers_board": "bot",
     "rating_merge_pending": "bot",
     "web_account_intents": "web (its own database)",
     "web_applications": "web (its own database)",

@@ -23,13 +23,20 @@ class PaginatorView(discord.ui.View):
         has_prev: bool,
         has_next: bool,
         fetch_page: Callable[[int], Awaitable[tuple[discord.Embed, bool]]],
+        menu: discord.ui.Select | None = None,
+        locale: str = DEFAULT,
     ) -> None:
         super().__init__(timeout=120)
         self._page = page
         self._fetch_page = fetch_page
         self.bot_message: discord.Message | None = None
+        self._prev_btn.label = t(locale, "command-page-previous")
+        self._next_btn.label = t(locale, "command-page-next")
         self._prev_btn.disabled = not has_prev
         self._next_btn.disabled = not has_next
+        self._menu = menu
+        if menu is not None:
+            self.add_item(menu)
 
     @discord.ui.button(label="◀ Prev", style=discord.ButtonStyle.secondary)
     async def _prev_btn(
@@ -52,6 +59,8 @@ class PaginatorView(discord.ui.View):
 
     async def on_timeout(self) -> None:
         disable_view_buttons(self)
+        if self._menu is not None:
+            self._menu.disabled = True
         await safe_edit_view_message(self.bot_message, view=self)
 
 

@@ -49,7 +49,7 @@ class _Channel:
     def __init__(self) -> None:
         self.embeds = []
 
-    async def send(self, *, embed):
+    async def send(self, *, embed, view=None):
         self.embeds.append(embed)
 
 
@@ -160,7 +160,6 @@ async def test_perform_ban_allocates_identity_audits_kicks_and_logs_case() -> No
     fields = {field.name: field.value for field in channel.embeds[0].fields}
     assert fields["Ban"] == "B-1" and fields["Case"] == "#57"
     assert fields["Admin"] == "Moderator (<@123>)"
-    assert result.message.startswith("Banned `Target` until")
 
 
 async def test_perform_ban_without_a_duration_is_permanent() -> None:
@@ -180,7 +179,6 @@ async def test_perform_ban_without_a_duration_is_permanent() -> None:
     assert await game.kicks() == [("uuid-42", "1.2.3.4")]
     fields = {field.name: field.value for field in channel.embeds[0].fields}
     assert fields["Expires"] == "Permanent"
-    assert result.message == "Banned `Target` permanently"
 
 
 async def test_perform_ban_duplicate_is_a_typed_error_without_extra_side_effects() -> (
@@ -281,7 +279,6 @@ async def test_perform_unban_removes_ban_pardons_and_audits_identity(legacy) -> 
         action="UNBAN",
         extra={"ban_id": str(ban_id), "case": "57"},
     )
-    assert result.message == "Unbanned `Target`"
     assert (
         not channel.embeds
     )  # preserves the command's existing reversal reply without a new log
@@ -382,7 +379,7 @@ async def test_perform_release_ban_ip_leaves_and_names_other_active_bans_on_the_
     result = await perform_release_ban_ip(bot, 71, ACTOR)
     assert [row["ip"] for row in db["bans"].docs] == [None, "1.2.3.4", "1.2.3.4"]
     assert result.other_ban_ids == (72,) and result.released_ip == "1.2.3.4"
-    assert "still banned by B-72" in result.message
+    assert result.other_ban_ids == (72,)
 
 
 async def test_perform_release_ban_ip_leaves_a_ban_with_a_non_date_expiry() -> None:
@@ -576,7 +573,9 @@ async def test_perform_mute_persists_case_and_audits_without_a_view() -> None:
     result = await perform_mute(
         bot, PLAYER, timedelta(minutes=10), "spam", ACTOR, 57, request_id="request-1"
     )
-    assert result.uuid == "uuid-42" and result.expires_at == NOW + timedelta(minutes=10)
+    assert result.mute.uuid == "uuid-42" and result.expires_at == NOW + timedelta(
+        minutes=10
+    )
     assert db["mutes"].docs[0]["case_number"] == 57
     assert result.audit_id == db["moderation_audit"].docs[0]["audit_id"]
     _assert_audit(
@@ -587,7 +586,6 @@ async def test_perform_mute_persists_case_and_audits_without_a_view() -> None:
         expires_at=result.expires_at,
         duration_ms=600_000,
     )
-    assert result.message.startswith("Muted `Target` until")
     assert len(channel.embeds) == 1 and channel.embeds[0].title == "Mute Issued"
     assert not await game.kicks() and not db["counters"].docs
 

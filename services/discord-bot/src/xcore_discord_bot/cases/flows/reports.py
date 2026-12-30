@@ -530,13 +530,16 @@ async def submit(context: PanelContext, values: dict[str, str]) -> Case:
     )
 
 
-def open_form(context: PanelContext) -> discord.ui.Modal:
+def open_form(
+    context: PanelContext, *, who: str = "", what: str = ""
+) -> discord.ui.Modal:
+    """``who`` and ``what`` are filled in for the reporter, who may change them."""
     return OpenCaseModal(
         context,
         title_key="reports-panel",
         fields=(
-            FormField("who", "reports-field-who", max_length=64),
-            FormField("what", "reports-field-what", paragraph=True),
+            FormField("who", "reports-field-who", max_length=64, default=who),
+            FormField("what", "reports-field-what", paragraph=True, default=what),
             FormField("when", "reports-field-when", required=False, max_length=100),
             FormField("where", "reports-field-where", required=False, max_length=100),
         ),

@@ -55,6 +55,7 @@ async def test_audit_slash_command_renders_matching_history(
             )
         )
     interaction = SimpleNamespace(
+        user=SimpleNamespace(id=1),
         response=SimpleNamespace(send_message=AsyncMock()),
         original_response=AsyncMock(),
     )
@@ -70,4 +71,4 @@ async def test_audit_slash_command_renders_matching_history(
     assert embed.title == f"{title} • Vortex"
     (entry,) = embed.fields
     assert entry.value == f"{entry_text}\nAudit ID: `{audit_ids[record_index]}`"
-    assert embed.footer.text == "Page 1/1 • total entries: 1 • entries on page: 1"
+    assert embed.footer.text == "Page 1/1 • total: 1"

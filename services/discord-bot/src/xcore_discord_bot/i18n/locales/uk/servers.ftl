@@ -8,3 +8,4 @@ servers-footer = Сортування: { $sort } • Серверів: { NUMBER(
 servers-sort-players = за гравцями
 servers-sort-name = за назвою
 servers-refresh = Оновити
+servers-board-updated = Оновлено { $when }

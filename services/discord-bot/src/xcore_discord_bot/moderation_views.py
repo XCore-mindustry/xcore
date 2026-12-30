@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
-from datetime import timedelta
 
 import discord
 from discord import Interaction
@@ -22,17 +21,12 @@ from .ui_helpers import (
     safe_edit_view_message,
 )
 
-MSG_PLAYER_NOT_FOUND = "Player not found"
-
-PerformBanFn = Callable[..., Awaitable[str]]
 PerformMergeFn = Callable[..., Awaitable[AccountMergeResult]]
-DeleteMuteFn = Callable[..., Awaitable[int]]
-CreateModalFn = Callable[..., discord.ui.Modal]
+UndoMuteFn = Callable[[], Awaitable[bool]]
 ButtonAction = Callable[[Interaction], Awaitable[None]]
-OpenAuditFn = Callable[[Interaction, int, PlayerRecord], Awaitable[None]]
 
 
-class _TimedView(discord.ui.View):
+class TimedView(discord.ui.View):
     message: discord.Message | None = None
 
     async def on_timeout(self) -> None:
@@ -40,7 +34,7 @@ class _TimedView(discord.ui.View):
         await safe_edit_view_message(self.message, view=self)
 
 
-class _Confirmation(_TimedView):
+class _Confirmation(TimedView):
     def __init__(self, requester_id: int) -> None:
         super().__init__(timeout=120)
         self._requester_id = requester_id
@@ -155,104 +149,94 @@ class AccountMergeConfirmView(_Confirmation):
         await interaction.response.edit_message(embed=embed, view=self)
 
 
-class BanConfirmView(_Confirmation):
+class ConfirmView(_Confirmation):
+    """One action and Cancel, for whoever was asked; ``on_confirm`` answers the press."""
+
     def __init__(
         self,
-        *,
         requester_id: int,
-        player_id: int,
-        player: PlayerRecord,
-        period: str,
-        reason: str,
-        duration: timedelta | None,
-        perform_ban: PerformBanFn,
+        *,
+        label: str,
+        on_confirm: ButtonAction,
+        locale: str = DEFAULT,
     ) -> None:
         super().__init__(requester_id)
-        self._player_id = player_id
-        self._player = player
-        self._period = period
-        self._reason = reason
-        self._duration = duration
-        self._perform_ban = perform_ban
+        self._on_confirm = on_confirm
+        self._locale = locale
+        self._confirm.label = label
+        self._cancel.label = t(locale, "button-cancel")
 
-    @discord.ui.button(label="Yes", style=discord.ButtonStyle.success)
+    async def interaction_check(self, interaction: Interaction) -> bool:
+        return await self._allowed(
+            interaction, t(self._locale, "moderation-not-your-action")
+        )
+
+    @discord.ui.button(style=discord.ButtonStyle.danger)
     async def _confirm(
         self, interaction: Interaction, button: discord.ui.Button
     ) -> None:
-        if not await self._allowed(
-            interaction,
-            "Only the moderator who started this action can confirm it.",
-        ):
-            return
+        # Stopped first: a second press while this one works must not act twice.
+        self.stop()
+        await self._on_confirm(interaction)
 
-        result = await self._perform_ban(
-            actor_name=interaction.user.display_name,
-            actor_discord_id=str(interaction.user.id),
-            player_id=self._player_id,
-            period=self._period,
-            reason=self._reason,
-            duration=self._duration,
-            player=self._player,
-        )
-        disable_view_buttons(self)
-        await interaction.response.edit_message(content=result, view=self)
-
-    @discord.ui.button(label="No", style=discord.ButtonStyle.danger)
+    @discord.ui.button(style=discord.ButtonStyle.secondary)
     async def _cancel(
         self, interaction: Interaction, button: discord.ui.Button
     ) -> None:
-        if not await self._allowed(
-            interaction,
-            "Only the moderator who started this action can cancel it.",
-        ):
-            return
-
-        disable_view_buttons(self)
-        await interaction.response.edit_message(content="Ban cancelled.", view=self)
+        self.stop()
+        await interaction.response.edit_message(
+            content=t(self._locale, "cases-cancelled"), embed=None, view=None
+        )
 
 
 class MuteUndoView(discord.ui.View):
+    """Undo under ``/mute``: takes back that mute, and no other."""
+
     def __init__(
         self,
         *,
         requester_id: int,
-        uuid: str,
         player_name: str,
-        delete_mute: DeleteMuteFn,
+        undo: UndoMuteFn,
+        locale: str = DEFAULT,
     ) -> None:
         super().__init__(timeout=30)
         self._requester_id = requester_id
-        self._uuid = uuid
         self._player_name = player_name
-        self._delete_mute = delete_mute
+        self._undo_mute = undo
+        self._locale = locale
+        self._undo.label = t(locale, "moderation-undo")
         self.message: discord.Message | None = None
 
     async def interaction_check(self, interaction: Interaction) -> bool:
         return await ensure_requester_action_allowed(
             interaction,
             requester_id=self._requester_id,
-            denied_message="Only the moderator who started this action can undo it.",
+            denied_message=t(self._locale, "moderation-not-your-action"),
         )
 
-    @discord.ui.button(label="Undo", style=discord.ButtonStyle.secondary)
+    @discord.ui.button(style=discord.ButtonStyle.secondary)
     async def _undo(
         self,
         interaction: Interaction,
         button: discord.ui.Button,
     ) -> None:
-        deleted = await self._delete_mute(uuid=self._uuid)
-        if deleted > 0:
-            content = f"Mute undone for {self._player_name}."
-        else:
-            content = f"Mute was already inactive for {self._player_name}."
-        await interaction.response.edit_message(content=content, view=None)
+        undone = await self._undo_mute()
+        await interaction.response.edit_message(
+            content=t(
+                self._locale,
+                "moderation-mute-undone" if undone else "moderation-mute-not-undone",
+                player=self._player_name,
+            ),
+            view=None,
+        )
 
     async def on_timeout(self) -> None:
         await safe_edit_view_message(self.message, view=None)
 
 
-class _StatsButton(discord.ui.Button["StatsActionsView"]):
-    """A button of the staff row under /stats; pressing it needs ``permission``."""
+class PermissionButton(discord.ui.Button[discord.ui.View]):
+    """A button for staff; pressing it needs ``permission``."""
 
     def __init__(
         self,
@@ -263,8 +247,9 @@ class _StatsButton(discord.ui.Button["StatsActionsView"]):
         settings: Settings,
         permission: Permission,
         locale: str,
+        row: int | None = None,
     ):
-        super().__init__(label=label, style=style)
+        super().__init__(label=label, style=style, row=row)
         self._action = action
         self._settings = settings
         self._permission = permission
@@ -278,75 +263,3 @@ class _StatsButton(discord.ui.Button["StatsActionsView"]):
             )
             return
         await self._action(interaction)
-
-
-class StatsActionsView(_TimedView):
-    def __init__(
-        self,
-        *,
-        settings: Settings,
-        player_id: int,
-        player: PlayerRecord,
-        create_ban_modal: CreateModalFn,
-        create_mute_modal: CreateModalFn,
-        open_target_audit: OpenAuditFn,
-        open_actor_audit: OpenAuditFn,
-        locale: str = DEFAULT,
-    ) -> None:
-        super().__init__(timeout=180)
-
-        def modal(create: CreateModalFn) -> ButtonAction:
-            async def show(interaction: Interaction) -> None:
-                await interaction.response.send_modal(
-                    create(player_id=player_id, player=player)
-                )
-
-            return show
-
-        def audit(open_audit: OpenAuditFn) -> ButtonAction:
-            async def show(interaction: Interaction) -> None:
-                await open_audit(interaction, player_id, player)
-
-            return show
-
-        danger, secondary, primary = (
-            discord.ButtonStyle.danger,
-            discord.ButtonStyle.secondary,
-            discord.ButtonStyle.primary,
-        )
-        for key, style, callback, permission in (
-            (
-                "stats-button-ban",
-                danger,
-                modal(create_ban_modal),
-                Permission.MODERATION_BAN,
-            ),
-            (
-                "stats-button-mute",
-                secondary,
-                modal(create_mute_modal),
-                Permission.MODERATION_MUTE,
-            ),
-            (
-                "stats-button-history",
-                primary,
-                audit(open_target_audit),
-                Permission.MODERATION_AUDIT,
-            ),
-            (
-                "stats-button-actions",
-                primary,
-                audit(open_actor_audit),
-                Permission.MODERATION_AUDIT,
-            ),
-        ):
-            self.add_item(
-                _StatsButton(
-                    t(locale, key),
-                    style,
-                    callback,
-                    settings=settings,
-                    permission=permission,
-                    locale=locale,
-                )
-            )

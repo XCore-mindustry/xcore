@@ -7,6 +7,11 @@ MERGE_KEEP_PID_TARGET = "target"
 MERGE_KEEP_PID_SOURCE = "source"
 MERGE_KEEP_PID_CHOICES: tuple[str, ...] = (MERGE_KEEP_PID_TARGET, MERGE_KEEP_PID_SOURCE)
 
+# What a player lets others see while they play (Visibility in the plugin).
+VISIBLE_SERVER = "server"
+VISIBLE_ONLINE = "online"
+VISIBLE_HIDDEN = "hidden"
+
 
 @dataclass(frozen=True)
 class Actor:
@@ -39,6 +44,8 @@ class PlayerRecord:
     online: bool = False
     online_since: int | None = None
     online_server: str | None = None
+    # Who may see the player online: VISIBLE_SERVER, VISIBLE_ONLINE or VISIBLE_HIDDEN.
+    friend_visibility: str = VISIBLE_SERVER
     created_at: object = None
     updated_at: object = None
 

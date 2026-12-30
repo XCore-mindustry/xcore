@@ -14,11 +14,13 @@ from .cases._privacy import private_case_command
 from .cases.positions import SETTINGS_ID as APPLICATIONS_SETTINGS_ID
 from .cases.redis_transport import RedisCaseTransport
 from .cases.views import CaseActionButton, PanelButton
+from .chat_bridge import game_text
 from .cogs import (
     AdminCog,
     InfoCog,
     LinkingCog,
     MapsCog,
+    MenusCog,
     SeasonsCog,
     StaffCog,
     SubnetCog,
@@ -30,6 +32,7 @@ from .handlers_linking import find_code_player, link_with_code
 from .i18n import XCoreTranslator, resolve_dm_locale, t
 from .map_backups import MapRestoreButton
 from .mongo_store import MongoStore
+from .sanction_buttons import SanctionButton
 from .settings import Settings
 
 logger = logging.getLogger(__name__)
@@ -126,12 +129,15 @@ class XCoreDiscordBot(commands.Bot):
         await self.add_cog(SubnetCog(self))
         await self.add_cog(SeasonsCog(self))
         await self.add_cog(StaffCog(self))
+        await self.add_cog(MenusCog(self))
         if self.settings.cases_enabled:
             # /cases and /language exist only while at least one flow is switched on.
             await self.add_cog(CasesCog(self))
         # Always registered: a button left on an old card answers "not available" instead
         # of "interaction failed" after its flow is switched off.
-        self.add_dynamic_items(CaseActionButton, PanelButton, MapRestoreButton)
+        self.add_dynamic_items(
+            CaseActionButton, PanelButton, MapRestoreButton, SanctionButton
+        )
         await self.tree.set_translator(XCoreTranslator())
 
         @self.tree.error
@@ -171,6 +177,7 @@ class XCoreDiscordBot(commands.Bot):
         self.container.presence_daemon.start()
         container.staff_sync_daemon.start()
         self.container.rating_merge_daemon.start()
+        self.container.servers_board_daemon.start()
 
         await self._sync_application_commands()
 
@@ -231,13 +238,16 @@ class XCoreDiscordBot(commands.Bot):
         target_server = self.container.servers.get_server_for_channel(
             message.channel.id
         )
-        if target_server is None or not message.content:
+        if target_server is None:
+            return
+        text = game_text(message)
+        if not text:
             return
 
         await self.container.chat_bus.publish_discord_message(
             server=target_server,
             author_name=message.author.display_name,
-            message=message.content,
+            message=text,
             source_message_id=str(message.id),
         )
 
@@ -270,6 +280,7 @@ class XCoreDiscordBot(commands.Bot):
         self.container.presence_daemon.stop()
         await self.container.staff_sync_daemon.stop()
         self.container.rating_merge_daemon.stop()
+        self.container.servers_board_daemon.stop()
         await self.container.stream_supervisor.stop()
 
         await self.bus.close()

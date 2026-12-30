@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, cast
 
+import discord
 from discord import Interaction, app_commands
 
 from ..access import Permission, refusal
@@ -16,6 +17,13 @@ def denial(
 ) -> str:
     """Names the permission and the roles that give it, so the person knows whom to ask."""
     return refusal(bot.settings.access, reply_locale(bot, interaction), permission)
+
+
+# Hides a command from members without Discord's Timeout Members permission. Only what the
+# menu shows: ``require`` decides who may use it. Discord applies this to whole commands, not
+# to subcommands, and Server Settings > Integrations can show one to more roles.
+STAFF_PERMISSIONS = discord.Permissions(moderate_members=True)
+staff_command = app_commands.default_permissions(STAFF_PERMISSIONS)
 
 
 def require(permission: Permission):

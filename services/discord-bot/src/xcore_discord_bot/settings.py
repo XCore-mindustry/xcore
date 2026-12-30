@@ -48,6 +48,9 @@ class Settings(BaseSettings):
     discord_mutes_channel_id: int = 0
     discord_votekicks_channel_id: int = 0
     discord_seasons_channel_id: int = 0
+    # Where the bot keeps one message with the live servers up to date, and its language.
+    discord_servers_board_channel_id: int = 0
+    discord_servers_board_locale: Literal["en", "ru", "uk"] = "en"
     # Must match discord.guildId in permissions.toml; commands sync to this guild.
     discord_guild_id: int = Field(gt=0)
     discord_clear_stale_commands: bool = False

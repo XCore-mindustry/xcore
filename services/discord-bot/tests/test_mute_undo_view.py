@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from typing import Any
+from unittest.mock import AsyncMock
 
 import pytest
 from backends import real_bot
@@ -61,63 +63,26 @@ class _Interaction:
         return self._original_message
 
 
-MUTE = {"uuid": "uuid-123", "pid": 123, "name": "Vortex", "reason": "spam"}
-
-
-async def _muted_bot():
-    bot, db = await real_bot()
-    await db["players"].insert_one(
-        {"pid": 123, "uuid": "uuid-123", "nickname": "Vortex"}
-    )
-    await db["mutes"].insert_one(dict(MUTE))
-    return bot, db
-
-
-def _view(bot) -> MuteUndoView:
+def _view(undone: bool = True) -> MuteUndoView:
     return MuteUndoView(
-        requester_id=10,
-        uuid="uuid-123",
-        player_name="Vortex",
-        delete_mute=bot.container.punishments.delete_mute,
+        requester_id=10, player_name="Vortex", undo=AsyncMock(return_value=undone)
     )
 
 
 @pytest.mark.asyncio
 async def test_mute_undo_view_blocks_other_users() -> None:
-    bot, db = await _muted_bot()
-    view = _view(bot)
     interaction = _Interaction(id=1, user=_User(id=11, display_name="other"))
 
-    allowed = await view.interaction_check(interaction)
+    assert await _view().interaction_check(interaction) is False
 
-    assert allowed is False
     assert interaction.response.sent == [
-        ("Only the moderator who started this action can undo it.", True)
-    ]
-    assert await db["mutes"].count_documents({}) == 1
-
-
-@pytest.mark.asyncio
-async def test_mute_undo_view_removes_mute_and_edits_message() -> None:
-    bot, db = await _muted_bot()
-    view = _view(bot)
-    interaction = _Interaction(id=2, user=_User(id=10, display_name="moderator"))
-
-    undo_button = view.children[0]
-    callback = undo_button.callback
-    assert callback is not None
-    await callback(interaction)
-
-    assert await db["mutes"].count_documents({}) == 0
-    assert interaction.response.edited == [
-        {"content": "Mute undone for Vortex.", "view": None}
+        ("Only the moderator who started this action can use these buttons.", True)
     ]
 
 
 @pytest.mark.asyncio
 async def test_mute_undo_view_timeout_hides_button() -> None:
-    bot, _ = await _muted_bot()
-    view = _view(bot)
+    view = _view()
     message = _Message()
     view.message = message
 
@@ -126,35 +91,50 @@ async def test_mute_undo_view_timeout_hides_button() -> None:
     assert message.edits == [{"content": None, "view": None}]
 
 
-@pytest.mark.asyncio
-async def test_cmd_mute_attaches_undo_view() -> None:
+async def _muted():
+    """A bot after ``/mute``, and the Undo view under the reply."""
     bot, db = await real_bot()
     await db["players"].insert_one(
         {"pid": 123, "uuid": "uuid-123", "nickname": "Vortex"}
     )
-
     interaction = _Interaction(id=99, user=_User(id=10, display_name="moderator"))
     await cmd_mute(bot, interaction, 123, "10m", "spam")
-
-    assert len(interaction.response.command_messages) == 1
-    sent = interaction.response.command_messages[0]
+    (sent,) = interaction.response.command_messages
     assert sent["content"].startswith("Muted `Vortex` until")
     assert isinstance(sent["view"], MuteUndoView)
     assert sent["view"].message is interaction._original_message
+    return bot, db, sent["view"]
+
+
+async def _press_undo(view: MuteUndoView) -> str | None:
+    interaction = _Interaction(id=97, user=_User(id=10, display_name="moderator"))
+    await view.children[0].callback(interaction)
+    (edit,) = interaction.response.edited
+    assert edit["view"] is None
+    return edit["content"]
 
 
 @pytest.mark.asyncio
-async def test_cmd_mute_undo_removes_the_stored_mute() -> None:
-    bot, db = await real_bot()
-    await db["players"].insert_one(
-        {"pid": 123, "uuid": "uuid-123", "nickname": "Vortex"}
-    )
-    interaction = _Interaction(id=98, user=_User(id=10, display_name="moderator"))
-    await cmd_mute(bot, interaction, 123, "10m", "spam")
-    assert await db["mutes"].count_documents({"uuid": "uuid-123"}) == 1
+async def test_undo_lifts_the_mute_and_leaves_an_audit_record() -> None:
+    _, db, view = await _muted()
 
-    view = interaction.response.command_messages[0]["view"]
-    callback = view.children[0].callback
-    await callback(_Interaction(id=97, user=_User(id=10, display_name="moderator")))
+    assert await _press_undo(view) == "Mute undone for Vortex."
 
     assert await db["mutes"].count_documents({}) == 0
+    audit = await db["moderation_audit"].find({}).to_list()
+    assert [row["action"] for row in audit] == ["MUTE", "UNMUTE"]
+    assert audit[1]["actor"]["discord_id"] == "10"
+
+
+@pytest.mark.asyncio
+async def test_undo_leaves_a_mute_someone_gave_since() -> None:
+    _, db, view = await _muted()
+    newer = datetime(2030, 1, 1, tzinfo=UTC)
+    await db["mutes"].update_one({}, {"$set": {"expire_date": newer}})
+
+    text = await _press_undo(view)
+
+    assert text is not None and "no longer in force" in text
+    (mute,) = db["mutes"].docs
+    assert mute["expire_date"] == newer
+    assert await db["moderation_audit"].count_documents({"action": "UNMUTE"}) == 0

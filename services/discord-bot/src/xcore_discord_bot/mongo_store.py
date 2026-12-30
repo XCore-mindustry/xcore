@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import logging
 import re
+from collections.abc import Sequence
 from datetime import UTC, datetime
 from typing import Any
 
@@ -261,6 +262,20 @@ class MongoStore:
 
         records = [player_record_from_doc(row) for row in rows]
         return [record for record in records if is_assigned(record.pid)]
+
+    async def online_players(self, servers: Sequence[str]) -> list[PlayerRecord]:
+        """Who is on ``servers`` now, the newest arrival first.
+
+        A server that stopped without saying goodbye leaves its players marked online:
+        the caller passes the servers that are live.
+        """
+        cursor = (
+            self._db_required()["players"]
+            .find({"online": True, "online_server": {"$in": list(servers)}})
+            .sort("online_since", DESCENDING)
+        )
+        rows = await cursor.to_list(length=None)
+        return [player_record_from_doc(row) for row in rows]
 
     async def count_players_by_name(self, query: str) -> int:
         try:

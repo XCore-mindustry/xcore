@@ -2,7 +2,16 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
-from .dto import BanRecord, LinkedPlayer, MuteRecord, PlayerRecord, WarnRecord
+from .dto import (
+    VISIBLE_HIDDEN,
+    VISIBLE_ONLINE,
+    VISIBLE_SERVER,
+    BanRecord,
+    LinkedPlayer,
+    MuteRecord,
+    PlayerRecord,
+    WarnRecord,
+)
 from .player_pids import NO_PID, or_none
 
 
@@ -60,6 +69,14 @@ def _normalized_str_tuple(value: object) -> tuple[str, ...]:
     return tuple(result)
 
 
+def _visibility(value: object) -> str:
+    """As the plugin reads it: an unknown or missing value is the default."""
+    normalized = str(value or "").strip().lower()
+    return (
+        normalized if normalized in {VISIBLE_ONLINE, VISIBLE_HIDDEN} else VISIBLE_SERVER
+    )
+
+
 def player_record_from_doc(doc: Mapping[str, object]) -> PlayerRecord:
     nickname = _normalized_optional_str(doc.get("nickname")) or "Unknown"
     return PlayerRecord(
@@ -94,6 +111,7 @@ def player_record_from_doc(doc: Mapping[str, object]) -> PlayerRecord:
             else None
         ),
         online_server=_normalized_optional_str(doc.get("online_server")),
+        friend_visibility=_visibility(doc.get("friend_visibility")),
         created_at=doc.get("created_at"),
         updated_at=doc.get("updated_at"),
     )

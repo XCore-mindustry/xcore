@@ -108,6 +108,32 @@ class PunishmentStore:
                 )
         return sanitized
 
+    async def recent_bans(self, *, now: datetime, limit: int) -> list[BanRecord]:
+        """The bans in force, the newest first."""
+        cursor = (
+            self._store.database["bans"]
+            .find({"$or": [{"expire_date": None}, {"expire_date": {"$gt": now}}]})
+            .sort("ban_id", DESCENDING)
+            .limit(limit)
+        )
+        return [
+            ban_record_from_doc(BanDoc.model_validate(row).model_dump(mode="python"))
+            for row in await cursor.to_list(length=limit)
+        ]
+
+    async def recent_mutes(self, *, now: datetime, limit: int) -> list[MuteRecord]:
+        """The mutes in force, the one that ends last first: mutes have no number."""
+        cursor = (
+            self._store.database["mutes"]
+            .find({"expire_date": {"$gt": now}})
+            .sort("expire_date", DESCENDING)
+            .limit(limit)
+        )
+        return [
+            mute_record_from_doc(MuteDoc.model_validate(row).model_dump(mode="python"))
+            for row in await cursor.to_list(length=limit)
+        ]
+
     async def count_bans(self, name_filter: str | None = None) -> int:
         query: dict[str, Any] = {}
         if name_filter:
@@ -209,6 +235,17 @@ class PunishmentStore:
                     {"expire_date": {"$gt": new_expiry}},
                 ],
             },
+            {"$set": {"expire_date": new_expiry}},
+        )
+        return result.modified_count > 0
+
+    async def move_ban_expiry(
+        self, *, ban_id: int, expire_date: object, new_expiry: datetime | None
+    ) -> bool:
+        """Set a ban's expiry, ``None`` for a permanent one, only while it is still
+        ``expire_date``, the one the caller read."""
+        result = await self._store.database["bans"].update_one(
+            {"ban_id": ban_id, "expire_date": expire_date},
             {"$set": {"expire_date": new_expiry}},
         )
         return result.modified_count > 0

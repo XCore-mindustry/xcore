@@ -30,7 +30,7 @@ component check it. See [README.md](README.md) for how to change a shared docume
 | `staff_activity` | — | plugin | bot |
 | `warns` | [warns.v1](schemas/warns.v1.json) | plugin, bot | plugin, bot |
 
-Used by one component only: `account_operation_receipts` (plugin), `admins` (plugin (legacy, read by V1)), `alt_lookups` (plugin), `alt_marks` (plugin), `case_panels` (bot), `case_report_limits` (bot), `discord_season_posts` (bot), `discord_user_prefs` (bot), `evasion_flags` (plugin), `events` (plugin), `map_entities` (plugin), `map_upload_history` (plugin), `map_uploads` (plugin), `player_connections` (plugin), `private_messages` (plugin), `rating_merge_pending` (bot), `web_account_intents` (web (its own database)), `web_applications` (web (its own database)).
+Used by one component only: `account_operation_receipts` (plugin), `admins` (plugin (legacy, read by V1)), `alt_lookups` (plugin), `alt_marks` (plugin), `case_panels` (bot), `case_report_limits` (bot), `discord_season_posts` (bot), `discord_servers_board` (bot), `discord_user_prefs` (bot), `evasion_flags` (plugin), `events` (plugin), `map_entities` (plugin), `map_upload_history` (plugin), `map_uploads` (plugin), `player_connections` (plugin), `private_messages` (plugin), `rating_merge_pending` (bot), `web_account_intents` (web (its own database)), `web_applications` (web (its own database)).
 
 ## `bans`
 
@@ -150,7 +150,7 @@ One document per Mindustry UUID. The plugin saves a player with {$set: <every fi
 | `translator_language` | string | **plugin** `PlayerData.java` | **plugin** `PlayerData.java`<br>**bot** `store_mappers.py` | **plugin** "off"; **bot** None when blank |
 | `show_global_chat` | boolean | **plugin** `PlayerData.java` | **plugin** `PlayerData.java` |  |
 | `show_discord_relay` | boolean | **plugin** `PlayerData.java` | **plugin** `PlayerData.java` |  |
-| `friend_visibility` | "server" \| "online" \| "hidden" | **plugin** `PlayerData.java` | **plugin** `PlayerData.java` | **plugin** server |
+| `friend_visibility` | "server" \| "online" \| "hidden" | **plugin** `PlayerData.java` | **plugin** `PlayerData.java`<br>**bot** `store_mappers.py` | **plugin** server; **bot** server |
 | `friend_requests` | boolean | **plugin** `PlayerData.java` | **plugin** `PlayerData.java` | **plugin** true |
 | `friend_notices` | "all" \| "invites" \| "off" | **plugin** `PlayerData.java` | **plugin** `PlayerData.java` | **plugin** all |
 | `legacy_pvp_rating` | int32 | **plugin** `PlayerData.java`<br>**bot** `account_merge_store.py` | **plugin** `PlayerData.java`<br>**bot** `account_merge_store.py` |  |

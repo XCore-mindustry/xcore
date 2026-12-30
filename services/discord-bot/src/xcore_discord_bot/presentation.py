@@ -350,34 +350,32 @@ def build_servers_embed(  # noqa: C901
 
 def build_moderation_reversal_embed(
     *,
-    action_label: str,
+    kind: Literal["ban", "mute"],
     subject_name: str,
     player_id: int,
-    previous_actor_label: str,
-    previous_actor_value: str,
+    previous_actor: str,
     reason: str,
-    expire_value: object,
-    actor_label: str,
+    expires: str,
     actor_name: str,
-    format_expire_date,
+    locale: str = DEFAULT,
 ) -> discord.Embed:
+    """The reply to a lifted ban or mute; the values are ready to show."""
     embed = discord.Embed(
-        title=f"{action_label} {clean(subject_name, 'Unknown')}",
+        title=t(
+            locale,
+            f"moderation-{kind}-lifted-title",
+            player=clean(subject_name) or t(locale, "stats-unknown"),
+        ),
         color=discord.Color.green(),
     )
-    embed.add_field(name="PID", value=str(player_id), inline=False)
-    embed.add_field(
-        name=previous_actor_label,
-        value=previous_actor_value,
-        inline=False,
-    )
-    embed.add_field(name="Reason", value=clean(reason, "Not specified"), inline=False)
-    embed.add_field(
-        name="Was set to expire",
-        value=format_expire_date(expire_value),
-        inline=False,
-    )
-    embed.add_field(name=actor_label, value=actor_name, inline=False)
+    for key, value in (
+        ("moderation-pid", str(player_id)),
+        (f"moderation-{kind}-given-by", previous_actor),
+        ("moderation-reason", reason),
+        ("moderation-was-to-expire", expires),
+        ("moderation-lifted-by", actor_name),
+    ):
+        embed.add_field(name=t(locale, key), value=value, inline=False)
     return embed
 
 

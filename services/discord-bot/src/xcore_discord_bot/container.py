@@ -26,6 +26,7 @@ from .cases.threads import CaseThreads
 from .daemons.cases_reconcile_daemon import CasesReconcileDaemon
 from .daemons.presence_daemon import PresenceDaemon
 from .daemons.rating_merge_daemon import RatingMergeDaemon
+from .daemons.servers_board_daemon import ServersBoardDaemon
 from .daemons.staff_sync_daemon import StaffSyncDaemon
 from .daemons.stream_supervisor import StreamSupervisor
 from .game_stats import GameStatsStore
@@ -82,6 +83,7 @@ class ServiceContainer:
     rating_service: RatingService
     presence_daemon: PresenceDaemon
     rating_merge_daemon: RatingMergeDaemon
+    servers_board_daemon: ServersBoardDaemon
     stream_supervisor: StreamSupervisor
     cases: CaseService
     case_panel: CasePanel
@@ -176,6 +178,7 @@ class ServiceContainer:
             rating_service=rating_service,
             presence_daemon=presence_daemon,
             rating_merge_daemon=rating_merge_daemon,
+            servers_board_daemon=ServersBoardDaemon(bot=bot),
             stream_supervisor=stream_supervisor,
             cases=cases,
             case_panel=case_panel,

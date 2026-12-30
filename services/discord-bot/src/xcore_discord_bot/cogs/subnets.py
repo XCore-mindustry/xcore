@@ -1,32 +1,25 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING
 
 from discord import Interaction, app_commands
 from discord.ext import commands
 
 from .. import handlers_subnets
 from ..access import Permission
-from .checks import require
+from .autocomplete import autocomplete_server
+from .checks import STAFF_PERMISSIONS, require
 
 if TYPE_CHECKING:
     from ..bot import XCoreDiscordBot
 
 
-async def _autocomplete_server(
-    interaction: Interaction, current: str
-) -> list[app_commands.Choice[str]]:
-    bot = cast("XCoreDiscordBot", interaction.client)
-    needle = current.strip().lower()
-    return [
-        app_commands.Choice(name=server, value=server)
-        for server in bot.container.servers.names()
-        if not needle or needle in server.lower()
-    ][:25]
-
-
 class SubnetCog(commands.Cog):
-    subnet_group = app_commands.Group(name="subnet", description="Manage subnet rules")
+    subnet_group = app_commands.Group(
+        name="subnet",
+        description="Manage subnet rules",
+        default_permissions=STAFF_PERMISSIONS,
+    )
 
     def __init__(self, bot: XCoreDiscordBot) -> None:
         self.bot = bot
@@ -40,7 +33,7 @@ class SubnetCog(commands.Cog):
 
     @subnet_group.command(name="check", description="Check an IP against subnet rules")
     @app_commands.describe(server="Target server", ip="IP address")
-    @app_commands.autocomplete(server=_autocomplete_server)
+    @app_commands.autocomplete(server=autocomplete_server)
     @require(Permission.SUBNETS_MANAGE)
     async def cmd_check(self, interaction: Interaction, server: str, ip: str) -> None:
         await handlers_subnets.safe_handler(
@@ -103,7 +96,7 @@ class SubnetCog(commands.Cog):
 
     @subnet_group.command(name="reload", description="Reload subnet rules")
     @app_commands.describe(server="Target server")
-    @app_commands.autocomplete(server=_autocomplete_server)
+    @app_commands.autocomplete(server=autocomplete_server)
     @require(Permission.SUBNETS_MANAGE)
     async def cmd_reload(self, interaction: Interaction, server: str) -> None:
         await handlers_subnets.safe_handler(
@@ -125,7 +118,7 @@ class SubnetCog(commands.Cog):
 
     @subnet_group.command(name="sweep", description="Sweep subnet rules")
     @app_commands.describe(server="Target server", cluster="Sweep the cluster")
-    @app_commands.autocomplete(server=_autocomplete_server)
+    @app_commands.autocomplete(server=autocomplete_server)
     @require(Permission.SUBNETS_MANAGE)
     async def cmd_sweep(
         self, interaction: Interaction, server: str, cluster: bool = False

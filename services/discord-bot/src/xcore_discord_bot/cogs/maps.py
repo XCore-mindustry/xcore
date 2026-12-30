@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any
 
 import discord
 from discord import Interaction, app_commands
@@ -15,27 +15,11 @@ from ..i18n import t
 from ..map_admin import list_maps_or_none
 from ..map_card import find_map
 from ..map_list import map_text
-from .autocomplete import autocomplete_map_file
+from .autocomplete import autocomplete_map_file, autocomplete_server
 from .checks import require
 
 if TYPE_CHECKING:
     from ..bot import XCoreDiscordBot
-
-
-async def _autocomplete_server_for_command(
-    interaction: Interaction,
-    current: str,
-) -> list[app_commands.Choice[str]]:
-    bot = cast("XCoreDiscordBot", interaction.client)
-    current_norm = current.strip().lower()
-    choices: list[app_commands.Choice[str]] = []
-    for server in bot.container.servers.names():
-        if current_norm and current_norm not in server.lower():
-            continue
-        choices.append(app_commands.Choice(name=server, value=server))
-        if len(choices) >= 25:
-            break
-    return choices
 
 
 class MapsCog(commands.Cog):
@@ -52,7 +36,7 @@ class MapsCog(commands.Cog):
     @app_commands.command(name="map", description="Show one map in detail")
     @app_commands.describe(server="Server name", file_name="The map")
     @app_commands.rename(file_name="map")
-    @app_commands.autocomplete(server=_autocomplete_server_for_command)
+    @app_commands.autocomplete(server=autocomplete_server)
     @app_commands.autocomplete(file_name=autocomplete_map_file)
     async def cmd_map(
         self, interaction: Interaction, server: str, file_name: str
@@ -66,7 +50,7 @@ class MapsCog(commands.Cog):
         server="Server where this post's map is already installed (optional)",
         replaces="The installed map this post updates (optional, with server)",
     )
-    @app_commands.autocomplete(server=_autocomplete_server_for_command)
+    @app_commands.autocomplete(server=autocomplete_server)
     @app_commands.autocomplete(replaces=autocomplete_map_file)
     async def cmd_review_map(
         self,
@@ -139,7 +123,7 @@ class MapsCog(commands.Cog):
     @app_commands.describe(
         server="Server name", creator="Only maps by this declared creator"
     )
-    @app_commands.autocomplete(server=_autocomplete_server_for_command)
+    @app_commands.autocomplete(server=autocomplete_server)
     async def cmd_maps(
         self, interaction: Interaction, server: str, creator: discord.User | None = None
     ) -> None:
@@ -152,7 +136,7 @@ class MapsCog(commands.Cog):
     @app_commands.describe(
         server="Server name", file_name="Map file name (.msav) to remove"
     )
-    @app_commands.autocomplete(server=_autocomplete_server_for_command)
+    @app_commands.autocomplete(server=autocomplete_server)
     @app_commands.autocomplete(file_name=autocomplete_map_file)
     @require(Permission.MAPS_REVIEW)
     async def cmd_remove_map(
@@ -168,7 +152,7 @@ class MapsCog(commands.Cog):
         description="Find maps installed twice on a server (map reviewer)",
     )
     @app_commands.describe(server="Server name")
-    @app_commands.autocomplete(server=_autocomplete_server_for_command)
+    @app_commands.autocomplete(server=autocomplete_server)
     @require(Permission.MAPS_REVIEW)
     async def cmd_duplicates(self, interaction: Interaction, server: str) -> None:
         await map_admin.cmd_duplicates(self.bot, interaction, server)
@@ -178,7 +162,7 @@ class MapsCog(commands.Cog):
         description="Maps a server set aside when they were removed or replaced (map reviewer)",
     )
     @app_commands.describe(server="Server name")
-    @app_commands.autocomplete(server=_autocomplete_server_for_command)
+    @app_commands.autocomplete(server=autocomplete_server)
     @require(Permission.MAPS_REVIEW)
     async def cmd_trash(self, interaction: Interaction, server: str) -> None:
         await map_admin.cmd_trash(self.bot, interaction, server)
@@ -199,7 +183,7 @@ class MapsCog(commands.Cog):
         server="Server name",
         replace="Installed map it replaces there (when it looks like another map)",
     )
-    @app_commands.autocomplete(server=_autocomplete_server_for_command)
+    @app_commands.autocomplete(server=autocomplete_server)
     @app_commands.autocomplete(replace=autocomplete_map_file)
     @require(Permission.MAPS_REVIEW)
     async def cmd_install(
@@ -212,7 +196,7 @@ class MapsCog(commands.Cog):
         description="Warn before any map change on a server; no server lists them (map reviewer)",
     )
     @app_commands.describe(server="Server name", reason="Why it is frozen")
-    @app_commands.autocomplete(server=_autocomplete_server_for_command)
+    @app_commands.autocomplete(server=autocomplete_server)
     @require(Permission.MAPS_REVIEW)
     async def cmd_freeze(
         self,
@@ -227,7 +211,7 @@ class MapsCog(commands.Cog):
         description="Lift a server's map freeze (map reviewer)",
     )
     @app_commands.describe(server="Server name")
-    @app_commands.autocomplete(server=_autocomplete_server_for_command)
+    @app_commands.autocomplete(server=autocomplete_server)
     @require(Permission.MAPS_REVIEW)
     async def cmd_unfreeze(self, interaction: Interaction, server: str) -> None:
         await map_admin.cmd_unfreeze(self.bot, interaction, server)
@@ -247,7 +231,7 @@ class MapsCog(commands.Cog):
         creator3="Creator of file3 (overrides the default)",
         replace="Installed map this file replaces (one file only)",
     )
-    @app_commands.autocomplete(server=_autocomplete_server_for_command)
+    @app_commands.autocomplete(server=autocomplete_server)
     @app_commands.autocomplete(replace=autocomplete_map_file)
     @require(Permission.MAPS_REVIEW)
     async def cmd_upload_map(

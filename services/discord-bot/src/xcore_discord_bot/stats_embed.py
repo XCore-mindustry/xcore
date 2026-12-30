@@ -9,7 +9,13 @@ from datetime import UTC, datetime
 import discord
 
 from .badges import get_badge
-from .dto import BanRecord, MuteRecord, PlayerRecord
+from .dto import (
+    VISIBLE_HIDDEN,
+    VISIBLE_SERVER,
+    BanRecord,
+    MuteRecord,
+    PlayerRecord,
+)
 from .game_stats import GameStats
 from .i18n import DEFAULT, t
 from .leagues import league_for
@@ -45,7 +51,8 @@ class StatsView:
     placings: Sequence[Placing] | None = None
     games: GameStats | None = None
     staff: StaffNotes | None = None
-    # The game keeps a Discord link between the player and the staff: so does the embed.
+    # The game keeps a Discord link, and a hidden presence, between the player and the staff:
+    # so does the embed.
     show_discord: bool = False
     avatar_url: str | None = None
     other_accounts: Sequence[PlayerRecord] = ()
@@ -63,7 +70,7 @@ def _moment(millis: object, style: str) -> str | None:
     return f"<t:{int(millis // 1000)}:{style}>"
 
 
-def _title(player: PlayerRecord, locale: str) -> str:
+def profile_title(player: PlayerRecord, locale: str) -> str:
     title = player_name(player, locale)
     shown_as = clean(player.custom_nickname)
     if shown_as and shown_as != title:
@@ -93,9 +100,14 @@ def _identity(player: PlayerRecord, locale: str) -> str:
     return " · ".join(parts)
 
 
-def _presence(player: PlayerRecord, locale: str) -> str:
+def _presence(player: PlayerRecord, locale: str, *, private: bool) -> str:
+    """``private``: for the player and the staff, who see it whatever the player chose."""
+    if not private and player.friend_visibility == VISIBLE_HIDDEN:
+        # Not even when the profile changed: it changes when they join and leave.
+        return t(locale, "stats-offline")
     if player.online:
-        if player.online_server:
+        shows_server = private or player.friend_visibility == VISIBLE_SERVER
+        if player.online_server and shows_server:
             line = t(locale, "stats-online-on", server=code(player.online_server))
         else:
             line = t(locale, "stats-online")
@@ -107,18 +119,18 @@ def _presence(player: PlayerRecord, locale: str) -> str:
     return t(locale, "stats-offline")
 
 
-def _description(player: PlayerRecord, locale: str) -> str:
+def profile_text(player: PlayerRecord, locale: str, *, private: bool) -> str:
     lines = [_identity(player, locale)]
     bio = clean(player.description)
     if bio:
         if len(bio) > BIO_LIMIT:
             bio = f"{bio[: BIO_LIMIT - 1]}…"
         lines.append(f"> {bio}")
-    lines.append(_presence(player, locale))
+    lines.append(_presence(player, locale, private=private))
     return "\n".join(lines)
 
 
-def _discord(player: PlayerRecord, locale: str) -> str:
+def discord_account(player: PlayerRecord, locale: str) -> str:
     discord_id = str(player.discord_id or "").strip()
     if not discord_id:
         return t(locale, "stats-discord-not-linked")
@@ -305,7 +317,7 @@ def _expired(expire_date: object) -> bool:
     return expires <= datetime.now(UTC)
 
 
-def _punishment(record: BanRecord | MuteRecord | None, locale: str) -> str:
+def punishment_text(record: BanRecord | MuteRecord | None, locale: str) -> str:
     if record is None or _expired(record.expire_date):
         return t(locale, "stats-punishment-none")
     if record.expire_date is None:
@@ -327,8 +339,8 @@ def _punishment(record: BanRecord | MuteRecord | None, locale: str) -> str:
 def _staff(player: PlayerRecord, notes: StaffNotes, locale: str) -> str:
     lines = []
     if notes.loaded:
-        lines.append(t(locale, "stats-ban", state=_punishment(notes.ban, locale)))
-        lines.append(t(locale, "stats-mute", state=_punishment(notes.mute, locale)))
+        lines.append(t(locale, "stats-ban", state=punishment_text(notes.ban, locale)))
+        lines.append(t(locale, "stats-mute", state=punishment_text(notes.mute, locale)))
         lines.append(t(locale, "stats-warns", count=notes.active_warns))
     else:
         lines.append(t(locale, "stats-punishments-unavailable"))
@@ -359,8 +371,8 @@ def build_stats_embed(view: StatsView) -> discord.Embed:
     player = view.player
     locale = view.locale
     embed = discord.Embed(
-        title=_title(player, locale),
-        description=_description(player, locale),
+        title=profile_title(player, locale),
+        description=profile_text(player, locale, private=view.show_discord),
         color=_color(view.placings),
     )
     if view.show_discord and view.avatar_url:
@@ -377,7 +389,9 @@ def build_stats_embed(view: StatsView) -> discord.Embed:
         inline=True,
     )
     if view.show_discord:
-        embed.add_field(name="🔗 Discord", value=_discord(player, locale), inline=True)
+        embed.add_field(
+            name="🔗 Discord", value=discord_account(player, locale), inline=True
+        )
 
     embed.add_field(
         name=t(locale, "stats-season-ratings"),
