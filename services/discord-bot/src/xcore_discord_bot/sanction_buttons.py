@@ -16,6 +16,7 @@ from .dto import Actor, BanRecord, MuteRecord, PlayerRecord
 from .handlers_audit import cmd_stats_audit
 from .i18n import t
 from .moderation_text import (
+    action_error_text,
     bad_ban_duration,
     banned_text,
     expiry,
@@ -159,8 +160,8 @@ async def ask_lift(
         await pressed.response.defer()
         try:
             await _lift(bot, pressed, sanction)
-        except StaffActionError as error:
-            answer = staff_error_text(locale, error)
+        except Exception as error:  # noqa: BLE001 -- answered; unexpected ones are logged
+            answer = action_error_text(locale, error)
         else:
             answer = t(
                 locale,
@@ -288,8 +289,8 @@ async def _change_term(
         elif until is not None:
             await change_mute_term(bot, record, until, actor, request_id=request_id)
             answer = muted_text(locale, record.name, until)
-    except StaffActionError as error:
-        answer = staff_error_text(locale, error)
+    except Exception as error:  # noqa: BLE001 -- answered; unexpected ones are logged
+        answer = action_error_text(locale, error)
     else:
         # The change has a log of its own, with buttons that know the new end.
         await _mark(

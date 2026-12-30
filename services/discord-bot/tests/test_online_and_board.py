@@ -60,7 +60,7 @@ async def _playing(**settings: Any):
             }
         )
     bot.container.servers.update_server("mini-pvp", 333, 3, 30, "v1")
-    bot.container.servers.update_server("hexed", 444, 1, 30, "v1")
+    bot.container.servers.update_server("hexed", 444, 2, 30, "v1")
     return bot, db
 
 
@@ -76,7 +76,7 @@ async def test_online_lists_players_as_far_as_they_let_others_see() -> None:
     }
     assert fields == {
         "mini-pvp · 3/30": "Open",
-        "hexed · 1/30": "Hexer",
+        "hexed · 2/30": "Hexer",
         "Online, server not shown": "Somewhere",
     }
 
@@ -94,6 +94,20 @@ async def test_online_of_one_server_does_not_tell_who_hides_the_server() -> None
     unknown = UiInteraction(bot)
     await cmd_online(bot, unknown, "dead")
     assert unknown.response.sent[0].ephemeral is True
+
+
+@pytest.mark.parametrize("hexed", [0, 1])
+async def test_online_does_not_name_whose_server_can_be_told(hexed: int) -> None:
+    """With nobody on hexed, or only Hexer who is named, the rest play on mini-pvp."""
+    bot, _ = await _playing()
+    pvp = ServerInfo("mini-pvp", 333, 3, 30, "v1", None, None, 0.0)
+    other = ServerInfo("hexed", 444, hexed, 30, "v1", None, None, 0.0)
+    names = ["mini-pvp", "hexed"]
+
+    embed = online_embed([pvp, other], await bot.store.online_players(names), "en")
+
+    assert "Open" in str(embed.to_dict())
+    assert "Somewhere" not in str(embed.to_dict())
 
 
 def test_a_full_house_fits_an_embed() -> None:
@@ -244,6 +258,26 @@ async def test_a_moved_board_removes_the_old_message() -> None:
     await ServersBoardDaemon(bot).refresh()
 
     assert old.messages[100].deleted
+    assert len(new.messages) == 1
+
+
+async def test_a_board_moves_from_a_channel_the_bot_lost() -> None:
+    bot, _ = await _playing(discord_servers_board_channel_id=50)
+    old, new = _BoardChannel(), _BoardChannel()
+    cast(Any, bot).resolve_channel = AsyncMock(return_value=old)
+    await ServersBoardDaemon(bot).refresh()
+    cast(Any, old).fetch_message = AsyncMock(
+        side_effect=discord.Forbidden(
+            cast(Any, SimpleNamespace(status=403, reason="Forbidden")), "no access"
+        )
+    )
+    cast(Any, bot).resolve_channel = AsyncMock(side_effect=[old, new])
+    cast(Any, bot).settings = bot.settings.model_copy(
+        update={"discord_servers_board_channel_id": 60}
+    )
+
+    await ServersBoardDaemon(bot).refresh()
+
     assert len(new.messages) == 1
 
 

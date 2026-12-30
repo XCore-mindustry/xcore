@@ -62,11 +62,14 @@ def online_embed(
         name = player_name(player, locale)
         if player.friend_visibility == VISIBLE_SERVER:
             by_server[player.online_server or ""].append(name)
-        elif not one_server:
-            # Asked about one server, naming them would say where they play.
+        else:
             elsewhere.append(name)
 
     busy = [info for info in servers if info.players > 0 or one_server]
+    # Where only one server has players without a name, naming them says where they play.
+    unnamed = [info for info in busy if info.players > len(by_server[info.name])]
+    if len(unnamed) < 2:
+        elsewhere = []
     embed = discord.Embed(
         title=t(locale, "online-title"),
         description=None if busy else t(locale, "online-nobody"),

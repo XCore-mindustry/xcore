@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
+from unittest.mock import AsyncMock
 
 import pytest
 from test_staff_actions import ACTOR, PLAYER, _action_bot
@@ -12,6 +13,7 @@ from xcore_discord_bot.handlers_moderation import cmd_ban
 from xcore_discord_bot.staff_actions import perform_mute
 
 # The card tells what is in force by the real clock.
+MODERATOR = 10  # tests/permissions.toml: no discord.* permission
 NOW = datetime.now(UTC).replace(microsecond=0)
 
 
@@ -107,3 +109,40 @@ async def test_a_bad_duration_is_refused_in_the_moderators_language(period) -> N
     (sent,) = interaction.response.sent
     assert sent.ephemeral is True
     assert "1000" in sent.content and "бан" in sent.content.lower()
+
+
+async def test_a_ban_is_announced_even_when_its_log_cannot_be_posted(caplog) -> None:
+    bot, db, game, channel, sent = await _asked()
+    channel.send = AsyncMock(side_effect=RuntimeError("no access"))
+    press = UiInteraction(bot)
+
+    await button(sent.view, "Ban").callback(press)
+
+    assert len(db["bans"].docs) == len(await game.kicks()) == 1
+    assert press.original.edits[0]["content"].startswith("Banned `Target` until")
+    assert "A moderation log was not sent" in caplog.text
+
+
+async def test_a_ban_that_broke_halfway_is_not_called_failed() -> None:
+    bot, db, _, _, sent = await _asked()
+    bot.container.moderation_bus.publish_kick_banned = AsyncMock(
+        side_effect=ConnectionError
+    )
+    press = UiInteraction(bot)
+
+    await button(sent.view, "Ban").callback(press)
+
+    assert len(db["bans"].docs) == 1
+    (edit,) = press.original.edits
+    assert "may have been done already" in edit["content"] and edit["view"] is None
+    assert press.followups == []
+
+
+async def test_the_history_in_the_question_needs_the_right_to_read_it() -> None:
+    bot, _, _, _ = await _action_bot()
+    interaction = UiInteraction(bot, roles=(MODERATOR,))
+
+    await cmd_ban(bot, interaction, PLAYER.pid, "1d", "griefing")
+
+    names = [field.name for field in interaction.response.sent[0].embed.fields]
+    assert "In force now" in names and "Before" not in names

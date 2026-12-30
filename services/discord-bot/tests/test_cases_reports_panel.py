@@ -86,6 +86,33 @@ async def test_an_unknown_or_ambiguous_player_leaves_the_subject_for_staff(who):
     service.transport.rpc_case_evidence.assert_not_awaited()
 
 
+@pytest.mark.parametrize(
+    ("author", "typed", "subject"),
+    [
+        # Their linked account, although another player is named so in the game.
+        (202, "Second", TARGET_UUID),
+        (999, "Second", None),
+        # The reporter named somebody else: that is a player.
+        (999, "Target", TARGET_UUID),
+    ],
+)
+async def test_a_report_on_a_discord_message_is_about_its_author(
+    author, typed, subject
+):
+    service, _, bot = await reports_core()
+    values = {"who": typed, "what": "spam"}
+    interaction, case = await panel(
+        service, bot, values, who="Second", author=member(author, ())
+    )
+    if subject is None:
+        assert case.subject is None and reports.UNRESOLVED in case.flags
+        assert case.payload["raw_subject"] == "Second (Discord 999)"
+    else:
+        assert case.subject.player_uuid == subject
+    # Which account is linked is for staff only.
+    assert "Target" not in reply(interaction) and "-5" not in reply(interaction)
+
+
 async def store_with_players(rows) -> MongoStore:
     store, db = await connected_store()
     for row in rows:

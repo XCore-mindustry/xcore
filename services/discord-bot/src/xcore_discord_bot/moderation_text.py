@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import logging
+
 from .i18n import t
 from .presentation import format_ban_expire_date
 from .staff_actions import StaffActionError
 from .utils.duration import MAX_BAN_DAYS
 from .utils.game_text import code
 
+logger = logging.getLogger(__name__)
 _ERROR_KEYS = {
     "MissingPlayerIdentifiers": "moderation-no-identifiers",
     "ActionAlreadyProcessed": "moderation-already-processed",
@@ -23,6 +26,17 @@ _ERROR_KEYS = {
 def staff_error_text(locale: str, error: StaffActionError) -> str:
     key = _ERROR_KEYS.get(type(error).__name__)
     return t(locale, key) if key else str(error)
+
+
+def action_error_text(locale: str, error: Exception) -> str:
+    """What to answer when a ban, a mute or their change raised.
+
+    Anything but a refusal may have come after the action was saved.
+    """
+    if isinstance(error, StaffActionError):
+        return staff_error_text(locale, error)
+    logger.error("A moderation action failed", exc_info=error)
+    return t(locale, "moderation-maybe-done")
 
 
 def bad_ban_duration(locale: str) -> str:

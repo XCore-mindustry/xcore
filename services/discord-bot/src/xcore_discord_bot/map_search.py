@@ -7,7 +7,7 @@ Servers share maps, so what is found is grouped: the same map on three servers i
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from difflib import SequenceMatcher
 from typing import Literal
@@ -34,6 +34,10 @@ class Place:
     server: str
     item: dict[str, str]
 
+    @property
+    def file_name(self) -> str:
+        return str(self.item.get("file_name", "")).strip()
+
 
 @dataclass(frozen=True, slots=True)
 class FoundMap:
@@ -44,6 +48,14 @@ class FoundMap:
     @property
     def main(self) -> Place:
         return self.places[0]
+
+    def showing(self, fits: Callable[[str], bool]) -> FoundMap | None:
+        """The same map with the file whose name ``fits`` first; ``None`` without one."""
+        fitting = [place for place in self.places if fits(place.file_name.casefold())]
+        if not fitting:
+            return None
+        others = [place for place in self.places if place not in fitting]
+        return FoundMap((*fitting, *others))
 
     @property
     def item(self) -> dict[str, str]:
@@ -193,15 +205,9 @@ def exactly(maps: Iterable[FoundMap], name: str) -> list[FoundMap]:
     """The maps with this file name, else the ones named so."""
     file_name, asked = name.strip().casefold(), _stem(name)
     maps = list(maps)
-    by_file = [
-        found
-        for found in maps
-        if any(
-            str(place.item.get("file_name", "")).casefold() == file_name
-            for place in found.places
-        )
-    ]
-    return by_file or [
+    # Another file of the same map may have more votes; the card is of the one asked for.
+    by_file = [found.showing(lambda file: file == file_name) for found in maps]
+    return [found for found in by_file if found is not None] or [
         found for found in maps if asked and rank(found.item, asked) == 0
     ]
 

@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from datetime import datetime, timedelta
 from typing import Any, cast
+from unittest.mock import AsyncMock
 
 import discord
 import pytest
@@ -207,3 +208,32 @@ async def test_a_bad_duration_changes_nothing(kind: str, typed: str) -> None:
 
     assert submitted.response.sent[0].ephemeral is True
     assert db[f"{kind}s"].docs[0]["expire_date"] == before
+
+
+@pytest.mark.parametrize("typed", ["2h", "7d"])
+@pytest.mark.parametrize("kind", ["ban", "mute"])
+async def test_a_changed_term_is_answered_without_its_log(
+    kind: str, typed: str
+) -> None:
+    bot, db, channel, views = await _logged(kind)
+    channel.send = AsyncMock(side_effect=RuntimeError("no access"))
+
+    submitted = await _submit(await _press(bot, views[0], "Change duration"), typed)
+
+    assert "`Target`" in submitted.followups[0].content
+    assert db["moderation_audit"].docs[-1]["action"] == "NOTE"
+
+
+async def test_a_lift_and_a_change_that_break_are_answered() -> None:
+    bot, _, _, (view,) = await _logged("ban")
+    asked = await _press(bot, view, "Lift ban")
+    changing = await _press(bot, view, "Change duration")
+    bot.container.punishments.find_ban_by_id = AsyncMock(side_effect=ConnectionError)
+
+    confirm = UiInteraction(bot)
+    await button(asked.response.sent[0].view, "Lift ban").callback(confirm)
+    submitted = await _submit(changing, "2h")
+
+    assert "may have been done already" in confirm.original.edits[0]["content"]
+    assert "may have been done already" in submitted.followups[0].content
+    assert asked.message.edits == []

@@ -166,11 +166,14 @@ async def open_report(service, sid="submission-1", **changes):
     return await service.store.by_submission(sid)
 
 
-async def panel(service, bot, values, *, user=None, id=700, locale="en", files=()):
+async def panel(
+    service, bot, values, *, user=None, id=700, locale="en", files=(), **form
+):
     """Submit the panel form the way Discord does: the real modal and its wrapper."""
     user = user or member(301, ())
     opening = Interaction(bot, user=user, id=id - 1)
-    modal = reports.open_form(PanelContext(service, opening, CaseKind.REPORT, locale))
+    context = PanelContext(service, opening, CaseKind.REPORT, locale)
+    modal = reports.open_form(context, **form)
     for name, item in modal.inputs.items():
         item._value = values.get(name, "")
     if files:

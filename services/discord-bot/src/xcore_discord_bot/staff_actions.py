@@ -13,7 +13,7 @@ from xcore_protocol.generated.shared import MapUploadResultV1
 from .badges import get_badge
 from .bus.transport import RpcError
 from .dto import Actor, BanRecord, MuteRecord, PlayerRecord, record_identifiers
-from .moderation_logs import post_ban_log, post_mute_log
+from .moderation_logs import announce, post_ban_log, post_mute_log
 from .protocol_outbound import build_maps_upload_request
 from .retry import TRANSIENT_EXCEPTIONS
 from .utils.duration import PERMANENT
@@ -281,21 +281,23 @@ async def perform_ban(
     await bot.container.moderation_bus.publish_kick_banned(
         uuid_value=uuid_value or "", ip=ip_value
     )
-    await post_ban_log(
-        bot,
-        pid=player.pid,
-        name=ban.name,
-        admin_name=actor.name,
-        admin_discord_id=actor.discord_id,
-        reason=reason,
-        expire=expire,
-        ban_id=ban_id,
-        case_number=case_number,
-        **(
-            {"privacy_secrets": (uuid_value or "", ip_value or "")}
-            if case_number is not None
-            else {}
-        ),
+    await announce(
+        post_ban_log(
+            bot,
+            pid=player.pid,
+            name=ban.name,
+            admin_name=actor.name,
+            admin_discord_id=actor.discord_id,
+            reason=reason,
+            expire=expire,
+            ban_id=ban_id,
+            case_number=case_number,
+            **(
+                {"privacy_secrets": (uuid_value or "", ip_value or "")}
+                if case_number is not None
+                else {}
+            ),
+        )
     )
     return BanResult(ban, audit_id)
 
@@ -400,18 +402,20 @@ async def perform_shorten_ban(
         request_id=request_id,
         extra=extra,
     )
-    await post_ban_log(
-        bot,
-        pid=ban.pid,
-        name=ban.name,
-        admin_name=actor.name,
-        admin_discord_id=actor.discord_id,
-        reason=ban.reason,
-        expire=expire,
-        ban_id=ban_id,
-        case_number=case_number,
-        title="Ban Shortened",
-        privacy_secrets=(ban.uuid or "", ban.ip or ""),
+    await announce(
+        post_ban_log(
+            bot,
+            pid=ban.pid,
+            name=ban.name,
+            admin_name=actor.name,
+            admin_discord_id=actor.discord_id,
+            reason=ban.reason,
+            expire=expire,
+            ban_id=ban_id,
+            case_number=case_number,
+            title="Ban Shortened",
+            privacy_secrets=(ban.uuid or "", ban.ip or ""),
+        )
     )
     return BanResult(replace(ban, expire_date=expire), audit_id)
 
@@ -464,10 +468,8 @@ async def perform_release_ban_ip(
         request_id=request_id,
         extra=extra,
     )
-    # The release is done and audited: the log and the holder lookup only inform, so
-    # neither may turn it into a reported failure.
-    try:
-        await post_ban_log(
+    await announce(
+        post_ban_log(
             bot,
             pid=ban.pid,
             name=ban.name,
@@ -480,10 +482,8 @@ async def perform_release_ban_ip(
             title="Ban IP Released",
             privacy_secrets=(ban.uuid or "", ban.ip or ""),
         )
-    except Exception:
-        logger.warning(
-            "Ban B-%s: the IP release log was not sent", ban_id, exc_info=True
-        )
+    )
+    # The release is done and audited: the holder lookup only informs too.
     try:
         others = tuple(
             await bot.container.punishments.active_ban_ids_with_ip(
@@ -540,18 +540,20 @@ async def perform_mute(
             case_number=case_number, case_action_token=case_action_token
         ),
     )
-    await post_mute_log(
-        bot,
-        pid=player.pid,
-        name=player_name,
-        admin_name=actor.name,
-        admin_discord_id=actor.discord_id,
-        reason=reason,
-        expire=expire,
-        case_number=case_number,
-        privacy_secrets=(uuid_value, player.ip or "")
-        if case_number is not None
-        else (),
+    await announce(
+        post_mute_log(
+            bot,
+            pid=player.pid,
+            name=player_name,
+            admin_name=actor.name,
+            admin_discord_id=actor.discord_id,
+            reason=reason,
+            expire=expire,
+            case_number=case_number,
+            privacy_secrets=(uuid_value, player.ip or "")
+            if case_number is not None
+            else (),
+        )
     )
     mute = MuteRecord(
         uuid=uuid_value,
@@ -634,17 +636,19 @@ async def perform_shorten_mute(
         expires_at=new_expiry,
         extra=extra,
     )
-    await post_mute_log(
-        bot,
-        pid=mute.pid,
-        name=mute.name,
-        admin_name=actor.name,
-        admin_discord_id=actor.discord_id,
-        reason=mute.reason,
-        expire=new_expiry,
-        case_number=case_number,
-        title="Mute Shortened",
-        privacy_secrets=(mute.uuid,),
+    await announce(
+        post_mute_log(
+            bot,
+            pid=mute.pid,
+            name=mute.name,
+            admin_name=actor.name,
+            admin_discord_id=actor.discord_id,
+            reason=mute.reason,
+            expire=new_expiry,
+            case_number=case_number,
+            title="Mute Shortened",
+            privacy_secrets=(mute.uuid,),
+        )
     )
     return audit_id
 

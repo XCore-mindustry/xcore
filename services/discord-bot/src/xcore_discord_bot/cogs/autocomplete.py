@@ -125,8 +125,11 @@ async def autocomplete_any_map(
         [server] if server else bot.container.servers.names(), patience=PATIENCE
     )
     choices = {}
+    typed = current.strip().casefold()
     for found in matching(installed(listing.maps), current):
-        file_name = str(found.item.get("file_name", "")).strip()
+        # Several files may be one map: whoever types a file name gets that file.
+        found = found.showing(lambda file: typed in file) or found
+        file_name = found.main.file_name
         # Discord refuses a value longer than 100 characters, and the same one twice.
         if not 0 < len(file_name) <= 100 or file_name in choices:
             continue

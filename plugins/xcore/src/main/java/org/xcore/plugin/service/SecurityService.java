@@ -1,14 +1,15 @@
 package org.xcore.plugin.service;
 
 import arc.util.Nullable;
-import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
+import lombok.RequiredArgsConstructor;
 import mindustry.gen.Player;
 import org.xcore.plugin.database.repository.MuteDataRepository;
 import org.xcore.plugin.model.MuteData;
 import org.xcore.plugin.session.Session;
 import org.xcore.plugin.session.SessionService;
 
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Map;
@@ -16,19 +17,17 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.ConcurrentHashMap;
 
 @Singleton
+@RequiredArgsConstructor
 public class SecurityService {
 
     static final long UNMUTED_CACHE_TTL_MS = 30_000L;
+    /** Online players are read again this often, before an "unmuted" result expires. */
+    static final long REFRESH_MS = 20_000L;
 
     private final MuteDataRepository muteDataRepository;
     private final SessionService sessionService;
+    private final Clock clock;
     private final Map<String, CachedMute> muteCache = new ConcurrentHashMap<>();
-
-    @Inject
-    public SecurityService(MuteDataRepository muteDataRepository, SessionService sessionService) {
-        this.muteDataRepository = muteDataRepository;
-        this.sessionService = sessionService;
-    }
 
     public record MuteCheckResult(boolean muted, @Nullable MuteData muteData, Duration remaining) {}
 
@@ -43,7 +42,7 @@ public class SecurityService {
         CachedMute cached = muteCache.get(uuid);
         if (cached == null) return PENDING;
         if (cached.data == null) {
-            return System.currentTimeMillis() - cached.cachedAt < UNMUTED_CACHE_TTL_MS ? ALLOWED : PENDING;
+            return clock.millis() - cached.cachedAt < UNMUTED_CACHE_TTL_MS ? ALLOWED : PENDING;
         }
         if (cached.data.expired()) return expire(uuid, cached) ? ALLOWED : PENDING;
         Instant end = cached.data.expireDate;
@@ -53,12 +52,12 @@ public class SecurityService {
     void preload(String uuid) {
         if (uuid == null || uuid.isBlank()) return;
         var entry = muteCache.computeIfAbsent(uuid, ignored -> new CachedMute(null, 0));
-        if (entry.data != null) {
-            if (entry.data.expired()) expire(uuid, entry);
+        if (entry.data != null && entry.data.expired()) {
+            expire(uuid, entry);
             return;
         }
-        // Refresh online players before the 30-second negative result expires.
-        if (System.currentTimeMillis() - entry.cachedAt < 20_000 || !entry.loading.compareAndSet(false, true)) return;
+        // A mute is read again too: Discord lifts and shortens it in the database only. It holds until the answer.
+        if (clock.millis() - entry.cachedAt < REFRESH_MS || !entry.loading.compareAndSet(false, true)) return;
         try {
             muteDataRepository.findByUuidAsync(uuid).whenComplete((mute, error) -> {
                 if (error != null) {
@@ -67,7 +66,7 @@ public class SecurityService {
                     return;
                 }
                 // A moderator action or disconnect replaces/removes the entry while Mongo is reading.
-                var loaded = new CachedMute(mute, System.currentTimeMillis());
+                var loaded = new CachedMute(mute, clock.millis());
                 if (muteCache.replace(uuid, entry, loaded) && mute != null && mute.expired()) expire(uuid, loaded);
             });
         } catch (RuntimeException error) {
@@ -77,7 +76,7 @@ public class SecurityService {
     }
 
     private boolean expire(String uuid, CachedMute cached) {
-        if (muteCache.replace(uuid, cached, new CachedMute(null, System.currentTimeMillis()))) {
+        if (muteCache.replace(uuid, cached, new CachedMute(null, clock.millis()))) {
             muteDataRepository.deleteExpiredAsync(uuid, cached.data.expireDate);
             return true;
         }
@@ -86,13 +85,13 @@ public class SecurityService {
 
     public void setMuted(String uuid, MuteData muteData) {
         if (uuid != null && !uuid.isBlank()) {
-            muteCache.put(uuid, new CachedMute(muteData, System.currentTimeMillis()));
+            muteCache.put(uuid, new CachedMute(muteData, clock.millis()));
         }
     }
 
     public void clearMute(String uuid) {
         if (uuid != null && !uuid.isBlank()) {
-            muteCache.put(uuid, new CachedMute(null, System.currentTimeMillis()));
+            muteCache.put(uuid, new CachedMute(null, clock.millis()));
         }
     }
 

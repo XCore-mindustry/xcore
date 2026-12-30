@@ -29,21 +29,23 @@ WHO_LIMIT = 64
 
 def reported(
     message: discord.Message, bot_user: discord.abc.User | None
-) -> tuple[str, str]:
+) -> tuple[str, str, discord.abc.User | None]:
     """Who wrote a message, as the report form asks for them, and what it says.
 
-    A line of the game's chat is posted by the bot: the player's name is in it.
+    Last comes the Discord user who wrote it. A line of the game's chat is posted by the
+    bot, so there is none: the name in it is the player's.
     """
     who, text = message.author.display_name, message.content
+    author: discord.abc.User | None = message.author
     if message.author == bot_user:
         line = _GAME_CHAT.fullmatch(text)
         if line is not None:
-            who, text = line["author"], line["text"]
+            who, text, author = line["author"], line["text"], None
     link = message.jump_url
     room = WHAT_LIMIT - len(link) - 1
     if len(text) > room:
         text = f"{text[: room - 1]}…"
-    return who[:WHO_LIMIT], f"{text}\n{link}" if text else link
+    return who[:WHO_LIMIT], f"{text}\n{link}" if text else link, author
 
 
 @app_commands.context_menu(
@@ -69,11 +71,11 @@ async def show_punishments(interaction: Interaction, user: discord.User) -> None
 @app_commands.context_menu(name=app_commands.locale_str("Report", key="menu-report"))
 async def report_message(interaction: Interaction, message: discord.Message) -> None:
     bot = cast("XCoreDiscordBot", interaction.client)
-    who, what = reported(message, bot.user)
+    who, what, author = reported(message, bot.user)
     await open_panel(
         interaction,
         CaseKind.REPORT,
-        lambda context: open_form(context, who=who, what=what),
+        lambda context: open_form(context, who=who, what=what, author=author),
     )
 
 

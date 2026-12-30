@@ -74,7 +74,14 @@ async def _send_card(
         color=discord.Color.blurple(),
     )
     embed.add_field(name="🔗 Discord", value=discord_account(player, locale))
-    add_sanction_fields(embed, sanctions, locale)
+    add_sanction_fields(
+        embed,
+        sanctions,
+        locale,
+        history=bot.settings.access.allows(
+            interaction.user, Permission.MODERATION_AUDIT
+        ),
+    )
     cases = await _cases_text(bot, interaction, player, locale)
     if cases:
         embed.add_field(

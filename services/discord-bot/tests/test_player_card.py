@@ -18,6 +18,8 @@ from xcore_discord_bot.handlers_player import cmd_member_player, cmd_player
 from xcore_discord_bot.handlers_search import ProfileMenu, cmd_search
 from xcore_discord_bot.staff_actions import perform_ban, perform_mute
 
+MODERATOR = 10  # tests/permissions.toml: no discord.* permission
+
 
 async def test_the_card_gathers_what_staff_ask_about_a_player() -> None:
     bot, _, _, _ = await _action_bot()
@@ -51,6 +53,20 @@ async def test_the_card_gathers_what_staff_ask_about_a_player() -> None:
     assert sent.view.message is interaction.original
     # The card is private, but it is still no place for addresses.
     assert "1.2.3.4" not in str(sent.embed.to_dict())
+
+
+async def test_the_history_on_the_card_needs_the_right_to_read_it() -> None:
+    bot, _, _, _ = await _action_bot()
+    await perform_ban(bot, player=PLAYER, duration=None, reason="griefing", actor=ACTOR)
+    interaction = UiInteraction(bot, roles=(MODERATOR,))
+
+    await cmd_player(bot, interaction, PLAYER.pid)
+
+    fields = {
+        field.name: field.value for field in interaction.followups[0].embed.fields
+    }
+    assert "`griefing`" in fields["In force now"]
+    assert "Before" not in fields
 
 
 async def test_the_card_lifts_the_ban_after_a_question() -> None:
@@ -205,7 +221,10 @@ LINK = "https://discord.com/channels/1/2/3"
 )
 def test_a_report_starts_with_who_and_what(author, content, expected) -> None:
     message = SimpleNamespace(author=author, content=content, jump_url=LINK)
-    assert reported(cast(discord.Message, message), cast(Any, BOT_USER)) == expected
+    who, what, about = reported(cast(discord.Message, message), cast(Any, BOT_USER))
+    assert (who, what) == expected
+    # A player named in the game's chat is not a Discord user.
+    assert about is (None if who == "Vortex" else author)
 
 
 def test_a_long_message_keeps_its_link_in_the_report() -> None:
@@ -214,5 +233,5 @@ def test_a_long_message_keeps_its_link_in_the_report() -> None:
         content="x" * 3000,
         jump_url=LINK,
     )
-    who, what = reported(cast(discord.Message, message), cast(Any, BOT_USER))
+    who, what, _ = reported(cast(discord.Message, message), cast(Any, BOT_USER))
     assert len(who) == 64 and len(what) == 1000 and what.endswith(LINK)

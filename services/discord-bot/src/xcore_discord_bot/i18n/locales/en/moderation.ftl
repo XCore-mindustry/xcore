@@ -50,6 +50,7 @@ moderation-bad-duration = Invalid duration. Use 10m, 1h, 1d, 1w or 1y.
 moderation-no-uuid = This player has no UUID on record, so this cannot be done.
 moderation-no-identifiers = This player has neither a UUID nor an IP on record, so this cannot be done.
 moderation-already-processed = This was already done a moment ago.
+moderation-maybe-done = Something went wrong, but this may have been done already. Check the player in `/player` before you repeat it.
 moderation-ban-has-no-ip = This ban has no IP.
 moderation-ban-has-no-uuid = This ban has no UUID: without the IP nothing would be banned. Lift the whole ban instead.
 

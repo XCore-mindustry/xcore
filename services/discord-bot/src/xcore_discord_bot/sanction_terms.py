@@ -6,7 +6,7 @@ from datetime import datetime
 from typing import TYPE_CHECKING
 
 from .dto import Actor, BanRecord, MuteRecord
-from .moderation_logs import post_ban_log, post_mute_log
+from .moderation_logs import announce, post_ban_log, post_mute_log
 from .staff_actions import (
     BanNotFound,
     MuteNotFound,
@@ -64,16 +64,18 @@ async def change_ban_term(
         request_id=request_id,
         extra={"ban_id": str(ban.ban_id), "kind": "ban_extended"},
     )
-    await post_ban_log(
-        bot,
-        pid=ban.pid,
-        name=ban.name,
-        admin_name=actor.name,
-        admin_discord_id=actor.discord_id,
-        reason=ban.reason,
-        expire=new_expiry,
-        ban_id=ban.ban_id,
-        title="Ban Extended",
+    await announce(
+        post_ban_log(
+            bot,
+            pid=ban.pid,
+            name=ban.name,
+            admin_name=actor.name,
+            admin_discord_id=actor.discord_id,
+            reason=ban.reason,
+            expire=new_expiry,
+            ban_id=ban.ban_id,
+            title="Ban Extended",
+        )
     )
 
 
@@ -108,13 +110,15 @@ async def change_mute_term(
         request_id=request_id,
         extra={"kind": "mute_extended"},
     )
-    await post_mute_log(
-        bot,
-        pid=mute.pid,
-        name=mute.name,
-        admin_name=actor.name,
-        admin_discord_id=actor.discord_id,
-        reason=mute.reason,
-        expire=new_expiry,
-        title="Mute Extended",
+    await announce(
+        post_mute_log(
+            bot,
+            pid=mute.pid,
+            name=mute.name,
+            admin_name=actor.name,
+            admin_discord_id=actor.discord_id,
+            reason=mute.reason,
+            expire=new_expiry,
+            title="Mute Extended",
+        )
     )

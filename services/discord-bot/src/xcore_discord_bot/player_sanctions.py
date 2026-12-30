@@ -77,8 +77,9 @@ def past_text(sanctions: Sanctions, locale: str) -> str:
 
 
 def add_sanction_fields(
-    embed: discord.Embed, sanctions: Sanctions | None, locale: str
+    embed: discord.Embed, sanctions: Sanctions | None, locale: str, *, history: bool
 ) -> None:
+    """``history``: whether the reader may see the audit log, as ``/audit`` asks."""
     if sanctions is None:
         embed.add_field(
             name=t(locale, "moderation-in-force"),
@@ -86,10 +87,10 @@ def add_sanction_fields(
             inline=False,
         )
         return
-    for key, text in (
-        ("moderation-in-force", in_force_text(sanctions, locale)),
-        ("moderation-history", past_text(sanctions, locale)),
-    ):
+    fields = [("moderation-in-force", in_force_text(sanctions, locale))]
+    if history:
+        fields.append(("moderation-history", past_text(sanctions, locale)))
+    for key, text in fields:
         embed.add_field(name=t(locale, key), value=text[:FIELD_LIMIT], inline=False)
 
 
@@ -102,6 +103,7 @@ def ban_card(
     reason: str,
     sanctions: Sanctions | None,
     locale: str,
+    history: bool,
 ) -> discord.Embed:
     """What the moderator is about to do and to whom, before the ban is given."""
     embed = discord.Embed(
@@ -127,5 +129,5 @@ def ban_card(
         value=f"`{code(reason)[: FIELD_LIMIT - 2]}`",
         inline=False,
     )
-    add_sanction_fields(embed, sanctions, locale)
+    add_sanction_fields(embed, sanctions, locale, history=history)
     return embed

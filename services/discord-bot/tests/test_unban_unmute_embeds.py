@@ -138,6 +138,22 @@ async def test_cmd_unmute_sends_rich_embed() -> None:
     assert audit["origin"]["request_id"] == "2"
 
 
+@pytest.mark.parametrize("kind", ["ban", "mute"])
+async def test_a_reason_of_colour_tags_does_not_leave_an_empty_field(kind) -> None:
+    bot, db = await _bot()
+    await db[f"{kind}s"].update_one({"uuid": "uuid-123"}, {"$set": {"reason": "[red]"}})
+    interaction = _Interaction(id=5, user=_User(id=7, display_name="admin"))
+
+    await (cmd_unban if kind == "ban" else cmd_unmute)(bot, interaction, 123)
+
+    embed = interaction.response.calls[0]["embed"]
+    assert embed is not None
+    # Discord refuses an embed with an empty field.
+    assert {field.name: field.value for field in embed.fields}[
+        "Reason"
+    ] == "Not Specified"
+
+
 @pytest.mark.asyncio
 async def test_cmd_unban_no_active_ban_message() -> None:
     bot, db = await _bot(ban=False)

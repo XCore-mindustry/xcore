@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 from types import SimpleNamespace
 from typing import Any, cast
+from unittest.mock import AsyncMock
 
 import pytest
 from backends import GameServer, real_bot
@@ -42,6 +43,7 @@ from xcore_discord_bot.map_search import (
 )
 from xcore_discord_bot.server_views import ServersView
 from xcore_discord_bot.services import map_catalog
+from xcore_discord_bot.services.map_catalog import Listing
 from xcore_discord_bot.services.map_images import MapImages
 
 
@@ -133,6 +135,21 @@ def test_exactly_prefers_the_file_name() -> None:
     assert _names(exactly(maps, "Arena.msav")) == ["arena.msav"]
     assert _names(exactly(maps, "Other")) == ["arena.msav"]
     assert exactly(maps, "aren") == []
+
+
+TWO_FILES = {
+    "a": [
+        _item("Arena", "Anna", file="arena-old.msav", like=9),
+        _item("Arena", "Anna", file="arena-new.msav", like=1),
+    ]
+}
+
+
+def test_the_file_asked_for_is_the_one_shown() -> None:
+    (found,) = exactly(installed(TWO_FILES), "Arena-New.msav")
+    assert found.main.file_name == "arena-new.msav" and found.likes == 1
+    (by_name,) = exactly(installed(TWO_FILES), "arena")
+    assert by_name.main.file_name == "arena-old.msav"
 
 
 def test_filters() -> None:
@@ -401,6 +418,16 @@ async def test_autocomplete_offers_each_map_once_across_servers(monkeypatch) -> 
     ]
     here = await autocomplete_any_map(_typing(bot, "hexed"), "")
     assert [choice.value for choice in here] == ["asteroid.msav", "dud.msav"]
+
+
+async def test_autocomplete_offers_the_file_that_is_typed(monkeypatch) -> None:
+    bot, _ = await _bot(monkeypatch)
+    files = AsyncMock(return_value=Listing(TWO_FILES, ()))
+    monkeypatch.setattr(bot.container.map_catalog, "everywhere", files)
+
+    for typed, value in (("arena", "old"), ("arena-new", "new")):
+        choices = await autocomplete_any_map(_typing(bot), typed)
+        assert [choice.value for choice in choices] == [f"arena-{value}.msav"]
 
 
 async def test_autocomplete_of_files_ranks_and_forgives(monkeypatch) -> None:

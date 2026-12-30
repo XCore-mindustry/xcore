@@ -5,6 +5,8 @@ Warns share the mute channel, staff kicks the vote-kick channel.
 
 from __future__ import annotations
 
+import logging
+from collections.abc import Awaitable
 from datetime import datetime
 from typing import TYPE_CHECKING
 
@@ -29,6 +31,7 @@ from .utils.time import utc
 if TYPE_CHECKING:
     from .bot import XCoreDiscordBot
 
+logger = logging.getLogger(__name__)
 _EMBED_FIELD_VALUE_LIMIT = 1024
 
 
@@ -149,6 +152,15 @@ def expiry_text(expire: object) -> str:
     if expire is None:
         return "Permanent"
     return format_ban_expire_date(expire)
+
+
+async def announce(log: Awaitable[object]) -> None:
+    """Posts the log of an action that is saved and audited already: it only informs, so
+    its failure may not turn the action into a failed one."""
+    try:
+        await log
+    except Exception:
+        logger.exception("A moderation log was not sent")
 
 
 async def _send_log(

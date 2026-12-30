@@ -50,6 +50,7 @@ moderation-bad-duration = Неправильний строк. Приклади:
 moderation-no-uuid = У гравця не записано UUID, тому це неможливо.
 moderation-no-identifiers = У гравця не записано ні UUID, ні IP, тому це неможливо.
 moderation-already-processed = Це щойно вже зроблено.
+moderation-maybe-done = Щось пішло не так, але дія могла виконатися. Перш ніж повторювати, перевірте гравця в `/player`.
 moderation-ban-has-no-ip = У цьому бані немає IP.
 moderation-ban-has-no-uuid = У цьому бані немає UUID: без IP він нікого не заблокує. Зніміть бан повністю.
 

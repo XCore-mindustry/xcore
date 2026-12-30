@@ -371,7 +371,7 @@ def build_moderation_reversal_embed(
     for key, value in (
         ("moderation-pid", str(player_id)),
         (f"moderation-{kind}-given-by", previous_actor),
-        ("moderation-reason", reason),
+        ("moderation-reason", reason or t(locale, "moderation-no-reason")),
         ("moderation-was-to-expire", expires),
         ("moderation-lifted-by", actor_name),
     ):

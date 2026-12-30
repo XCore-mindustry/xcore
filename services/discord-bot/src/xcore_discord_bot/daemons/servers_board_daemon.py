@@ -94,16 +94,20 @@ class ServersBoardDaemon:
         )
         if channel is None:
             return None
+        message_id = int(stored["message_id"])
+        if stored["channel_id"] == str(
+            self._bot.settings.discord_servers_board_channel_id
+        ):
+            try:
+                return await channel.fetch_message(message_id)
+            except discord.NotFound:
+                return None
+        # The board moved: the old one would stay on its last state for good. The bot may
+        # have lost the old channel, and that must not keep the new one empty.
         try:
-            message = await channel.fetch_message(int(stored["message_id"]))
-            if stored["channel_id"] == str(
-                self._bot.settings.discord_servers_board_channel_id
-            ):
-                return message
-            # The board moved: an old one would stay on its last state for good.
-            await message.delete()
-        except discord.NotFound:
-            pass
+            await (await channel.fetch_message(message_id)).delete()
+        except discord.HTTPException as error:
+            logger.warning("The old servers board was not removed: %s", error)
         return None
 
     async def _run_loop(self) -> None:

@@ -95,7 +95,8 @@ Standalone Discord bot for XCore transport migration.
     answers, the merge is queued in `rating_merge_pending` and retried every minute
 - `/servers`, `/online [server]`: who plays where, with a menu that opens the card of the map a
   server plays now. Both are public, so `/online` shows players only
-  as far as their in-game visibility setting lets others see them. `DISCORD_SERVERS_BOARD_CHANNEL_ID`
+  as far as their in-game visibility setting lets others see them, and leaves out those who hide
+  their server when it could be told anyway. `DISCORD_SERVERS_BOARD_CHANNEL_ID`
   adds one message with the live servers that the bot updates every minute
 - Command descriptions and the replies about players, servers, maps, links and moderation are in
   English, Russian and Ukrainian, by the choice made with `/language`, else by the Discord client.
@@ -103,16 +104,19 @@ Standalone Discord bot for XCore transport migration.
   still answer in English
 - Moderation/admin slash commands (Mongo-backed):
   - `/player <player>`: everything staff ask about one player on one private card: profile, what
-    is in force, what came before, other linked accounts and the cases the caller may open, with
-    buttons to ban, mute, warn, lift and look further
+    is in force, what came before (with `discord.moderation.audit`), other linked accounts and the
+    cases the caller may open, with buttons to ban, mute, warn, lift and look further
   - `/stats`, `/search` (a menu under the list opens a profile), `/bans`
   - `/ban`, `/unban`, `/mute`, `/unmute`. `/ban` first shows the moderator, and nobody else, who
     gets banned, until when and what the player was punished for before; the channel sees the
-    result. **Undo** under a mute lifts that mute only, not one given since
+    result. **Undo** under a mute lifts that mute only, not one given since. Game servers read the
+    mutes of online players again every 20 seconds or so, so a mute lifted or shortened here ends
+    there that soon
   - every message in the bans and mutes logs has **History**, **Lift** and **Change duration**;
     they keep working after a restart and ask for the same permissions as the commands
   - right click on a member → **XCore profile**, **Punishments**; on a message → **Report** (while
-    reports are switched on)
+    reports are switched on): it is about the author's linked account, which only staff see, or
+    about the player when the message is a line of the game's chat
   - an empty player field suggests who is online, `/unban` and `/unmute` suggest who is banned or
     muted, and `reason` offers ready-made reasons in the moderator's language
   - `/warn`, `/unwarn`, `/warns`: a game server gives and takes back the warn, so one has to be
@@ -236,7 +240,7 @@ permissions = ["discord.maps.review"]   # Discord only: no game rights, no /logi
 |---|---|
 | `discord.players.private-info` | `/player`, `/search`, other people's `/stats`, the private fields of a profile, **XCore profile** and **Punishments** in the member menu |
 | `discord.players.merge` | `/merge_player` |
-| `discord.moderation.audit` | `/bans`, `/audit`, the history buttons under profiles and logs |
+| `discord.moderation.audit` | `/bans`, `/audit`, the history buttons under profiles and logs, past punishments on the `/player` card and in the `/ban` question |
 | `discord.moderation.ban` | `/ban`, the ban buttons and **Change duration** of a ban |
 | `discord.moderation.unban` | `/unban`, `/unban-ip`, `/pardon`, **Lift ban** |
 | `discord.moderation.mute` | `/mute`, the mute buttons and **Change duration** of a mute |

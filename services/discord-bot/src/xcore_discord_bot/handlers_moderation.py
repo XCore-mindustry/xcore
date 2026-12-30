@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 
 from discord import Interaction
 
+from .access import Permission
 from .command_helpers import (
     claim_mutation,
     get_player_or_reply,
@@ -18,17 +19,16 @@ from .dto import Actor
 from .i18n import t
 from .moderation_logs import format_admin_value
 from .moderation_text import (
+    action_error_text,
     bad_ban_duration,
     banned_text,
     muted_text,
-    staff_error_text,
 )
 from .moderation_views import ConfirmView, MuteUndoView
 from .player_sanctions import ban_card, load_sanctions
 from .presentation import build_moderation_reversal_embed, format_ban_expire_date
 from .staff_actions import (
     MuteNotFound,
-    StaffActionError,
     append_audit,
     perform_ban,
     perform_mute,
@@ -84,9 +84,9 @@ async def cmd_ban(
                 reason=reason,
                 actor=actor_of(pressed),
             )
-        except StaffActionError as error:
+        except Exception as error:  # noqa: BLE001 -- answered; unexpected ones are logged
             await pressed.edit_original_response(
-                content=staff_error_text(locale, error), embed=None, view=None
+                content=action_error_text(locale, error), embed=None, view=None
             )
             return
         text = banned_text(locale, player.nickname, result.ban.expire_date)
@@ -107,6 +107,9 @@ async def cmd_ban(
         reason=reason,
         sanctions=await load_sanctions(bot, player),
         locale=locale,
+        history=bot.settings.access.allows(
+            interaction.user, Permission.MODERATION_AUDIT
+        ),
     )
     await interaction.response.send_message(embed=card, view=view, ephemeral=True)
     view.message = await interaction.original_response()
