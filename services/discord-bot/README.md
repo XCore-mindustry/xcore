@@ -84,9 +84,10 @@ Standalone Discord bot for XCore transport migration.
 - `/servers`, `/online [server]`: who plays where. Both are public, so `/online` shows players only
   as far as their in-game visibility setting lets others see them. `DISCORD_SERVERS_BOARD_CHANNEL_ID`
   adds one message with the live servers that the bot updates every minute
-- Command descriptions, profiles, server lists and moderation replies are in English, Russian and
-  Ukrainian (map, subnet and staff commands still answer in English), by the choice made with
-  `/language`, else by the Discord client
+- Command descriptions and the replies about players, servers, maps, links and moderation are in
+  English, Russian and Ukrainian, by the choice made with `/language`, else by the Discord client.
+  `/subnet`, `/admin`, `/reset-password`, `/badge`, `/staff` and the season management commands
+  still answer in English
 - Moderation/admin slash commands (Mongo-backed):
   - `/player <player>`: everything staff ask about one player on one private card: profile, what
     is in force, what came before, other linked accounts and the cases the caller may open, with
