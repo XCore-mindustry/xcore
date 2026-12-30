@@ -108,6 +108,8 @@ public class ConnectionRecorder {
             sessions.broadcastFiltered("alts-flag", args(
                     "name", notice.name(),
                     "pid", notice.pid() == null ? "-" : notice.pid(),
+                    // Text, or the bundle groups the digits and the command cannot be typed as shown.
+                    "lookup", notice.pid() == null ? "-" : notice.pid().toString(),
                     "bannedName", stripColors(notice.bannedName() == null ? "" : notice.bannedName()),
                     "bannedPid", notice.bannedPid() == null ? "-" : notice.bannedPid(),
                     "banId", notice.banId(),

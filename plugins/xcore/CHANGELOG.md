@@ -12,6 +12,7 @@ All notable changes to this project will be documented in this file.
 - The Season Champion badge shows crossed swords instead of a square.
 
 ### Fixed
+- The notice that a joining account looks like a banned one shows an `/alts` command that can be typed. The player's ID in it was split by a space or a comma.
 - A muted player can no longer write to others through the Foo's Client messages that the server relays, or in the text of a map ping. Their pings still show, without the text, and building together in Foo's Client still works. Encrypted Foo's Client messages to a muted player do not arrive either, because their client has to answer first.
 
 ## [5.20.0] - 2026-12-27

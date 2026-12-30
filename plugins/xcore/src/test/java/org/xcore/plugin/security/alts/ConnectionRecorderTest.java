@@ -1,5 +1,6 @@
 package org.xcore.plugin.security.alts;
 
+import arc.files.Fi;
 import com.ospx.flubundle.Bundle;
 import mindustry.entities.EntityGroup;
 import mindustry.gen.Groups;
@@ -8,6 +9,7 @@ import mindustry.net.NetConnection;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.xcore.plugin.concurrent.Async;
 import org.xcore.plugin.config.AltsConfig;
 import org.xcore.plugin.config.TomlSecretsConfig;
@@ -17,9 +19,12 @@ import org.xcore.plugin.session.SessionService;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 
 import static com.ospx.flubundle.Bundle.args;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -87,5 +92,24 @@ class ConnectionRecorderTest {
         Groups.player.add(player);
         recorder.act(sighting, player.con, outcome);
         verify(onlineLinks).remember("one", links);
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void theFlagNoticeShowsACommandThatCanBeTyped() {
+        when(settings.config()).thenReturn(config);
+        var sighting = new Sighting("one", "usid", "203.0.113.7", "Ann", "pvp", Instant.EPOCH, Sighting.Via.JOIN, Set.of());
+        var notice = new EvasionEvaluator.Notice("one", "Ann", 445726, "Old", 443450, 41,
+                EvasionPolicy.Rule.RECENT_IP, EvasionPolicy.Action.NOTIFY, List.of("ip"));
+        recorder.act(sighting, mock(NetConnection.class),
+                new EvasionEvaluator.Outcome(List.of(notice), null, null, OnlineLinks.Links.NONE));
+
+        ArgumentCaptor<Map<String, Object>> args = ArgumentCaptor.forClass(Map.class);
+        verify(sessions).broadcastFiltered(eq("alts-flag"), args.capture(), any());
+        var bundle = new Bundle(Locale.ENGLISH);
+        bundle.addSource(new Fi("src/main/resources/bundles"));
+        for (Locale locale : List.of(Locale.ENGLISH, Locale.of("ru"), Locale.of("uk", "UA"))) {
+            assertThat(bundle.format(locale, "alts-flag", args.getValue())).contains("/alts #445726[]");
+        }
     }
 }

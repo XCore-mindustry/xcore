@@ -324,7 +324,7 @@ alts-new-device = [orange]⚠ Мульти:[] [white]{ $name }[] #{ $pid } за�
 alts-votekick = [orange]⚠ Мульти:[] [white]{ $name }[] #{ $pid } намагався голосувати за кік [white]{ $target }[] після пов'язаного акаунта [white]{ $earlierName }[] #{ $earlierPid }. Голос не зараховано. Перевірте: [accent]/alts #{ $lookup }[].
 alts-flag = [orange]⚠ Мульти:[] [white]{ $name }[] #{ $pid } схожий на [white]{ $bannedName }[] #{ $bannedPid } з бану [accent]B-{ $banId }[] ({ $signals }).{ $action ->
         [deny] {" "}[scarlet]Доступ заборонено.[]
-       *[other] {" "}Перевірте: [accent]/alts #{ $pid }[].
+       *[other] {" "}Перевірте: [accent]/alts #{ $lookup }[].
     }
 commands-mute-description = Заглушити гравця.
 commands-mute-success = [accent]Успішно заглушено гравця { $nickname }
