@@ -13,6 +13,7 @@ import org.xcore.plugin.permission.RolesWorld;
 import org.xcore.plugin.permission.role.PermissionSet;
 import org.xcore.plugin.session.Session;
 import org.xcore.plugin.session.SessionService;
+import org.xcore.plugin.vote.LinkedVoters;
 import org.xcore.plugin.vote.VoteKick;
 import org.xcore.plugin.vote.VoteKickFactory;
 import org.xcore.plugin.vote.VoteService;
@@ -34,6 +35,7 @@ class VoteControllerTest {
     private SessionService sessions;
     private VoteService voteService;
     private VoteKickFactory voteKickFactory;
+    private LinkedVoters linkedVoters;
     private VoteController controller;
     private Session session;
     private XCoreSender sender;
@@ -43,8 +45,9 @@ class VoteControllerTest {
         voteService = mock(VoteService.class);
         voteKickFactory = mock(VoteKickFactory.class);
         sessions = mock(SessionService.class);
+        linkedVoters = mock(LinkedVoters.class);
         PermissionService permissions = RolesWorld.permissions(() -> sessions);
-        controller = new VoteController(sessions, voteService, voteKickFactory, permissions);
+        controller = new VoteController(sessions, voteService, voteKickFactory, permissions, linkedVoters);
 
         session = session("starter", permissions);
         session.data = new PlayerData();
@@ -107,6 +110,18 @@ class VoteControllerTest {
 
         verify(session.localization).send(eq("error-vote-in-progress"), anyMap());
         verify(voteKickFactory, never()).create(any(), any(), any());
+    }
+
+    @Test
+    @DisplayName("An account linked to a banned one cannot start a votekick")
+    void votekick_refusedToALinkedAccountOfABannedPlayer() {
+        Player target = session("target", session.permissions).player;
+        when(linkedVoters.refusesKicker(session.player)).thenReturn(true);
+
+        controller.votekick(sender, target, "griefing");
+
+        verify(voteKickFactory, never()).create(any(), any(), any());
+        verify(voteService, never()).startVote(any());
     }
 
     @Test

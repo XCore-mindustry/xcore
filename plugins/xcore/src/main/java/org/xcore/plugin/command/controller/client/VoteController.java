@@ -1,7 +1,7 @@
 package org.xcore.plugin.command.controller.client;
 
-import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
+import lombok.RequiredArgsConstructor;
 import mindustry.gen.Player;
 import org.incendo.cloud.annotation.specifier.Greedy;
 import org.incendo.cloud.annotations.Argument;
@@ -23,21 +23,14 @@ import org.xcore.plugin.common.TextUtils;
 import static com.ospx.flubundle.Bundle.args;
 
 @Singleton
+@RequiredArgsConstructor
 public class VoteController implements CloudClientController {
 
     private final SessionService sessionService;
     private final VoteService voteService;
     private final VoteKickFactory voteKickFactory;
     private final PermissionService permissions;
-
-    @Inject
-    public VoteController(SessionService sessionService, VoteService voteService,
-                          VoteKickFactory voteKickFactory, PermissionService permissions) {
-        this.sessionService = sessionService;
-        this.voteService = voteService;
-        this.voteKickFactory = voteKickFactory;
-        this.permissions = permissions;
-    }
+    private final LinkedVoters linkedVoters;
 
     @RequiresPlayTime(PlayTimeLimit.VOTE_KICK)
     @DenySelectors
@@ -62,6 +55,9 @@ public class VoteController implements CloudClientController {
             local.send("error-player-not-teammate", args());
             return;
         }
+
+        // Before the vote exists: a start whose own vote is refused would leave it running empty.
+        if (linkedVoters.refusesKicker(session.player)) return;
 
         VoteKick kick = voteKickFactory.create(session.player, target, reason);
         voteService.startVote(kick);

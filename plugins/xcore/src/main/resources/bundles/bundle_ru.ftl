@@ -315,9 +315,10 @@ alts-line = [lightgray]•[] { $strength ->
 alts-truncated = [orange]Совпадающих записей слишком много: список может быть неполным.
 alts-shared-skipped = [lightgray]Пропущено общих адресов: { $count } — ими пользуется слишком много аккаунтов.
 alts-new-device = [orange]⚠ Мульты:[] [white]{ $name }[] #{ $pid } зашёл с незнакомых для этого аккаунта устройства и адреса. Возможно, это не владелец.
+alts-votekick = [orange]⚠ Мульты:[] [white]{ $name }[] #{ $pid } пытался проголосовать в голосовании за кик [white]{ $target }[] после связанного аккаунта [white]{ $earlierName }[] #{ $earlierPid }. Голос не засчитан. Проверьте: [accent]/alts #{ $lookup }[].
 alts-flag = [orange]⚠ Мульты:[] [white]{ $name }[] #{ $pid } похож на [white]{ $bannedName }[] #{ $bannedPid } из бана [accent]B-{ $banId }[] ({ $signals }).{ $action ->
         [deny] {" "}[scarlet]Доступ запрещён.[]
-       *[other] {" "}Проверьте: [accent]/alts #{ $pid }[].
+       *[other] {" "}Проверьте: [accent]/alts #{ $lookup }[].
     }
 commands-mute-description = Замьютить игрока.
 commands-mute-success = [accent]Игрок { $nickname }[accent] успешно замьючен
@@ -1044,6 +1045,9 @@ error-player-not-found = [scarlet]Игрок не найден.
 error-player-not-teammate = [scarlet]⚠ Игрок не в вашей команде
 error-player-admin = [scarlet]⚠ Попытка выгнать администратора ⚠
 error-already-voted = [scarlet]⚠ Вы уже проголосовали.
+error-vote-linked = [scarlet]⚠ Связанный с вами аккаунт уже проголосовал. У связанных аккаунтов один голос на всех.
+error-votekick-not-allowed = [scarlet]⚠ Этот аккаунт не может голосовать за кик игроков. Если это ошибка, напишите администрации.
+error-votekick-checking = [scarlet]⚠ Ваш аккаунт ещё проверяется. Попробуйте через несколько секунд.
 error-playtime-requirement =
     [scarlet]⚠ Вам нужно отыграть минимум { $time } { $time ->
         [one] минуту

@@ -234,7 +234,8 @@ public final class ConfigTomlTemplateWriter {
         # hashes, never a raw IP or USID. Needs a key of at least 16 characters; changing it
         # starts connection matching over (flags and staff marks stay). mode: watch (record only), notify (tell staff), enforce
         # (also keep a new account of a banned player out). In every mode an account's Discord link
-        # can be changed only from a device or network the account is known to play from.
+        # can be changed only from a device or network the account is known to play from, linked
+        # accounts have one vote in a votekick, and one linked to a banned account cannot vote to kick.
         [moderation.alts]
         enabled = false
         mode = "watch"

@@ -47,10 +47,15 @@ public class AltLookupService {
         // Household records come in on their own read, so pagination cannot drop the protection they give.
         List<ConnectionRecord> others = new ArrayList<>(candidates.records());
         others.addAll(connections.copresentWith(uuid, own));
+        Map<String, AltMark.Kind> marks = store.marksOf(uuid);
         AltLinks.Result result = AltLinks.links(uuid, own, others,
                 connections.crowd(own, now.minus(AltLinks.CROWD_WINDOW)),
-                secrets.moderation.alts.sharedIpAccounts, sameDiscord, store.marksOf(uuid));
-        return new Graph(uuid, own, result.links(), result.sharedIpsSkipped(), candidates.truncated());
+                secrets.moderation.alts.sharedIpAccounts, sameDiscord, marks);
+        Set<String> dismissed = new HashSet<>();
+        marks.forEach((other, kind) -> {
+            if (kind == AltMark.Kind.DISMISSED) dismissed.add(other);
+        });
+        return new Graph(uuid, own, result.links(), dismissed, result.sharedIpsSkipped(), candidates.truncated());
     }
 
     /** The active bans of the linked accounts, by uuid. */
@@ -97,12 +102,13 @@ public class AltLookupService {
                          @Nullable Integer caseNumber) {
     }
 
-    /** What one account links to. */
-    public record Graph(String uuid, List<ConnectionRecord> own, List<AltLink> links, int sharedIpsSkipped,
-                        boolean truncated) {
+    /** What one account links to; {@code dismissed} are the accounts staff said are other people. */
+    public record Graph(String uuid, List<ConnectionRecord> own, List<AltLink> links, Set<String> dismissed,
+                        int sharedIpsSkipped, boolean truncated) {
         public Graph {
             own = List.copyOf(own);
             links = List.copyOf(links);
+            dismissed = Set.copyOf(dismissed);
         }
     }
 

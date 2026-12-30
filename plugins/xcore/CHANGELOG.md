@@ -5,11 +5,14 @@ All notable changes to this project will be documented in this file.
 ## [Unreleased]
 
 ### Changed
+- Linked accounts have one vote between them in a votekick. Two players on one address always count as linked; with the linked-accounts ledger on (`[moderation.alts]`, any mode) so do accounts it links by address, device, household, Discord or a staff mark, even when they now play from different addresses. The first vote counts, the others are refused, and staff with `xcore.moderation.alts` are told. A pair marked `dismiss` votes separately.
+- With the ledger on, an account linked to a banned one by device, recent address, Discord or a staff mark cannot start a votekick or vote to kick. It can still vote against.
 - With the linked-accounts ledger on (`[moderation.alts]`), an account's Discord link can be changed only from a device or network the account is known to play from. A new one is accepted 7 days after it was first used. In `notify` and `enforce` mode staff with `xcore.moderation.alts` are told when a known account joins from a new device and network.
 - Buttons of the player list, `/top` and `/friends` name players by PID, in-game id or place.
 - The Season Champion badge shows crossed swords instead of a square.
 
 ### Fixed
+- The notice that a joining account looks like a banned one shows an `/alts` command that can be typed. The player's ID in it was split by a space or a comma.
 - A muted player can no longer write to others through the Foo's Client messages that the server relays, or in the text of a map ping. Their pings still show, without the text, and building together in Foo's Client still works. Encrypted Foo's Client messages to a muted player do not arrive either, because their client has to answer first.
 
 ## [5.20.0] - 2026-12-27

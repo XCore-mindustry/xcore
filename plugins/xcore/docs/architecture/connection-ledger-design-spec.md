@@ -156,7 +156,26 @@ ledger off, know every place.
   `enforce` mode, once per place (`noticed`), when this server knows the account by another device. `watch`
   only logs it.
 
-## 6. Surfaces
+## 6. Votekick (`OnlineLinks`, `LinkedVoters`)
+
+One person must not carry a votekick with several accounts. The links found at a join stay in memory
+until the player leaves, so a vote reads no database.
+
+- **One vote.** Two voters are linked when either one's join found a device, address, household,
+  Discord or staff link to the other, or when both are on one address now. A subnet does not link
+  them. The first vote counts, for or against; a later linked one is refused and announced to
+  holders of `xcore.moderation.alts` (`alts-votekick`), once per account and vote.
+- **The live address** also covers a ledger that is off or failed, and an address over
+  `shared_ip_accounts`, which the ledger skips: making more accounts must not buy votes.
+- **A join still being checked** has no votekick vote yet: the player is told to try again. After 5
+  seconds, or if the check fails, the live address alone decides.
+- **Dismissed pairs** vote separately, also on one address. That is the way out for siblings.
+- **Banned players.** An account linked to an active ban by the device or recent-ip rule of
+  section 4 can neither start a votekick nor vote for one. It may vote against.
+- The ledger's mode does not matter: nobody is kept out. A mark, a ban or a pardon made while the
+  player is online counts from their next join.
+
+## 7. Surfaces
 
 | Where | What |
 |---|---|
@@ -171,7 +190,7 @@ ledger off, know every place.
 `enforce` would do with them, next to the flags raised and the marks made, so a mode can be
 chosen from data. Each dismissed pair is a false link.
 
-## 7. Configuration (`secrets.toml`, shared)
+## 8. Configuration (`secrets.toml`, shared)
 
 ```toml
 [moderation.alts]
@@ -190,7 +209,7 @@ Rollout:
 3. Move to `notify`.
 4. Move to `enforce` once the dismissed pairs are rare.
 
-## 8. Known limits
+## 9. Known limits
 
 - A USID is per server address, so the same device on two servers is two devices. Discord and
   address links still cross servers.

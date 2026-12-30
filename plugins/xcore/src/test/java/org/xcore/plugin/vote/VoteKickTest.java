@@ -66,7 +66,7 @@ class VoteKickTest {
         var config = new TomlSecretsConfig();
         config.moderation.votekick.voteDurationSeconds = 10_000f;
         var vote = new VoteKick(starter, target, "test", bundle, sessions, network,
-                service, new TomlXcoreConfig(), config);
+                service, new TomlXcoreConfig(), config, mock(LinkedVoters.class));
         var rolledBack = new java.util.ArrayList<Player>();
         VoteKick.setOnKick(player -> {
             rolledBack.add(player);
@@ -120,7 +120,7 @@ class VoteKickTest {
         var config = new TomlSecretsConfig();
         config.moderation.votekick.voteDurationSeconds = 10_000f;
         var vote = new VoteKick(starter, target, "test", new Bundle(Locale.ENGLISH), sessions, network,
-                service, new TomlXcoreConfig(), config);
+                service, new TomlXcoreConfig(), config, mock(LinkedVoters.class));
         service.startVote(vote);
         vote.voted.put(starter.id, 1);
 
