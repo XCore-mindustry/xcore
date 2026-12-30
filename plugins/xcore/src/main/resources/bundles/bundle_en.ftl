@@ -1071,6 +1071,7 @@ error-player-admin = [scarlet]⚠ Don't try to kick an admin. ⚠
 error-already-voted = [scarlet]⚠ You have already voted. Calm down.
 error-vote-linked = [scarlet]⚠ Someone linked to your account has already voted. Linked accounts share one vote.
 error-votekick-not-allowed = [scarlet]⚠ This account cannot vote to kick players. If this is a mistake, contact the staff.
+error-votekick-checking = [scarlet]⚠ Your account is still being checked. Try again in a few seconds.
 error-playtime-requirement =
     [scarlet]⚠ You need to play for at least { $time } { $time ->
         [one] minute

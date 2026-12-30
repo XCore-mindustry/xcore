@@ -141,6 +141,21 @@ class LinkedVotersTest {
         kick.vote(first, 1);
         kick.left(first);
         kick.vote(second, 1);
+        assertThat(kick.voted.containsKey(first.id)).isFalse();
+        assertThat(kick.voted.get(second.id)).isEqualTo(1);
+        assertThat(kick.votes()).isEqualTo(1);
+    }
+
+    @Test
+    void nobodyVotesBeforeTheirJoinIsChecked() {
+        when(links.checking(eq(friend), any())).thenReturn(true);
+        kick.vote(friend, 1);
+        kick.vote(friend, -1);
+        assertThat(kick.voted.containsKey(friend.id)).isFalse();
+        verify(told(friend), times(2)).send(eq("error-votekick-checking"), anyMap());
+
+        when(links.checking(eq(friend), any())).thenReturn(false);
+        kick.vote(friend, 1);
         assertThat(kick.votes()).isEqualTo(1);
     }
 

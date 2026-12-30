@@ -6,6 +6,7 @@ import mindustry.gen.Player;
 import org.xcore.plugin.model.BanData;
 import org.xcore.plugin.security.alts.AltLink.Kind;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -25,15 +26,36 @@ import java.util.Set;
 @Singleton
 @RequiredArgsConstructor
 public class OnlineLinks {
+    /** How long a vote waits for the join check: a stalled database must not take votes away. */
+    static final Duration CHECK_LIMIT = Duration.ofSeconds(5);
+
     private final AltsSettings settings;
     private final Map<String, Links> byUuid = new HashMap<>();
+    /** When the join check that is still running began, by uuid. */
+    private final Map<String, Instant> running = new HashMap<>();
+
+    void checkStarted(String uuid, Instant at) {
+        running.put(uuid, at);
+    }
+
+    void checkFailed(String uuid) {
+        running.remove(uuid);
+    }
 
     void remember(String uuid, Links links) {
+        running.remove(uuid);
         byUuid.put(uuid, links);
     }
 
     void forget(String uuid) {
+        running.remove(uuid);
         byUuid.remove(uuid);
+    }
+
+    /** Whether the player has just joined and the ledger has not answered yet. */
+    public boolean checking(Player player, Instant now) {
+        Instant started = running.get(player.uuid());
+        return started != null && settings.enabled() && now.isBefore(started.plus(CHECK_LIMIT));
     }
 
     /** Whether the two look like one person: linked by more than a subnet, or on one address now. */

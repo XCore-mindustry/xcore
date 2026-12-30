@@ -75,8 +75,10 @@ public class ConnectionRecorder {
         if (!settings.enabled() || player.con == null) return;
         Sighting sighting = snapshot(player, settings.server(), Instant.now());
         NetConnection con = player.con;
+        onlineLinks.checkStarted(sighting.uuid(), sighting.at());
         async.supply(() -> evaluator.onJoin(sighting)).thenMain((outcome, error) -> {
             if (error != null) {
+                onlineLinks.checkFailed(sighting.uuid());
                 Log.warn("Alts: the join of @ was not checked: @", sighting.uuid(), error.toString());
                 return;
             }

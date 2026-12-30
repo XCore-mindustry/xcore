@@ -321,7 +321,7 @@ alts-line = [lightgray]•[] { $strength ->
 alts-truncated = [orange]Збіжних записів забагато: список може бути неповним.
 alts-shared-skipped = [lightgray]Пропущено спільних адрес: { $count } — ними користується забагато акаунтів.
 alts-new-device = [orange]⚠ Мульти:[] [white]{ $name }[] #{ $pid } зайшов з незнайомих для цього акаунта пристрою та адреси. Можливо, це не власник.
-alts-votekick = [orange]⚠ Мульти:[] [white]{ $name }[] #{ $pid } намагався голосувати за кік [white]{ $target }[] після пов'язаного акаунта [white]{ $earlierName }[] #{ $earlierPid }. Голос не зараховано. Перевірте: [accent]/alts #{ $lookup }[].
+alts-votekick = [orange]⚠ Мульти:[] [white]{ $name }[] #{ $pid } намагався проголосувати в голосуванні за кік [white]{ $target }[] після пов'язаного акаунта [white]{ $earlierName }[] #{ $earlierPid }. Голос не зараховано. Перевірте: [accent]/alts #{ $lookup }[].
 alts-flag = [orange]⚠ Мульти:[] [white]{ $name }[] #{ $pid } схожий на [white]{ $bannedName }[] #{ $bannedPid } з бану [accent]B-{ $banId }[] ({ $signals }).{ $action ->
         [deny] {" "}[scarlet]Доступ заборонено.[]
        *[other] {" "}Перевірте: [accent]/alts #{ $lookup }[].
@@ -1103,6 +1103,7 @@ error-player-admin = [scarlet]⚠ Не намагайтеся вигнати а�
 error-already-voted = [scarlet]⚠ Ви вже проголосували. Заспокойтесь.
 error-vote-linked = [scarlet]⚠ Пов'язаний з вами акаунт уже проголосував. Пов'язані акаунти мають один голос на всіх.
 error-votekick-not-allowed = [scarlet]⚠ Цей акаунт не може голосувати за кік гравців. Якщо це помилка, напишіть адміністрації.
+error-votekick-checking = [scarlet]⚠ Ваш акаунт ще перевіряється. Спробуйте за кілька секунд.
 error-playtime-requirement =
     [scarlet]⚠ Вам потрібно відіграти мінімум { $time } { $time ->
     [one] хвилину

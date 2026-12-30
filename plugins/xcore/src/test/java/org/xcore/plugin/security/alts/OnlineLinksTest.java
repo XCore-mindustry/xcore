@@ -110,4 +110,20 @@ class OnlineLinksTest {
         links.remember("one", found(Map.of("two", ban(Instant.now().minusSeconds(60))), NOW, Kind.DEVICE));
         assertThat(links.linkedToBanned(one)).isFalse();
     }
+
+    @Test
+    void aJoinIsBeingCheckedUntilItIsAnsweredOrTakesTooLong() {
+        assertThat(links.checking(one, NOW)).isFalse();
+
+        links.checkStarted("one", NOW);
+        assertThat(links.checking(one, NOW)).isTrue();
+        assertThat(links.checking(one, NOW.plus(OnlineLinks.CHECK_LIMIT))).isFalse();
+
+        links.remember("one", OnlineLinks.Links.NONE);
+        assertThat(links.checking(one, NOW)).isFalse();
+
+        links.checkStarted("one", NOW);
+        links.checkFailed("one");
+        assertThat(links.checking(one, NOW)).isFalse();
+    }
 }

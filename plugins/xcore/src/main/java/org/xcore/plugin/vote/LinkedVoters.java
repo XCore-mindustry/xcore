@@ -13,6 +13,8 @@ import org.xcore.plugin.security.alts.OnlineLinks;
 import org.xcore.plugin.session.Session;
 import org.xcore.plugin.session.SessionService;
 
+import java.time.Instant;
+
 import static com.ospx.flubundle.Bundle.args;
 
 /** Gives the linked accounts of one person a single vote in a votekick. Game thread only. */
@@ -23,8 +25,12 @@ public class LinkedVoters {
     private final SessionService sessions;
     private final PermissionService permissions;
 
-    /** Whether {@code player} may not vote to kick anyone, being linked to a banned account; tells them so. */
+    /**
+     * Whether {@code player} may not vote to kick anyone, being linked to a banned account or not
+     * checked yet; tells them so.
+     */
     public boolean refusesKicker(Player player) {
+        if (unchecked(player)) return true;
         if (!links.linkedToBanned(player)) return false;
         tell(player, "error-votekick-not-allowed");
         return true;
@@ -32,12 +38,19 @@ public class LinkedVoters {
 
     /** Whether the vote does not count; tells the voter why, and staff when a linked account has voted. */
     boolean refuses(VoteKick kick, Player voter, int sign) {
-        if (sign > 0 && refusesKicker(voter)) return true;
+        if (sign > 0 ? refusesKicker(voter) : unchecked(voter)) return true;
         Player earlier = Groups.player.find(other -> other != voter && kick.voted.containsKey(other.id)
                 && links.linked(voter, other));
         if (earlier == null) return false;
         tell(voter, "error-vote-linked");
         if (kick.reported.add(voter.uuid())) report(kick, voter, earlier);
+        return true;
+    }
+
+    /** A vote cast before the join check ended could slip past the links it is about to find. */
+    private boolean unchecked(Player player) {
+        if (!links.checking(player, Instant.now())) return false;
+        tell(player, "error-votekick-checking");
         return true;
     }
 
