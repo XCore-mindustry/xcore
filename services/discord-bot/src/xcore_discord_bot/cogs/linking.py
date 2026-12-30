@@ -4,6 +4,7 @@ from discord import Interaction, app_commands
 from discord.ext import commands
 
 from .. import handlers_linking
+from .autocomplete import autocomplete_own_account
 
 
 class LinkingCog(commands.Cog):
@@ -28,5 +29,6 @@ class LinkingCog(commands.Cog):
         name="unlink", description="Unlink one of your linked Mindustry accounts"
     )
     @app_commands.describe(player_id="Numeric player ID")
+    @app_commands.autocomplete(player_id=autocomplete_own_account)
     async def cmd_unlink(self, interaction: Interaction, player_id: int) -> None:
         await handlers_linking.cmd_unlink(self.bot, interaction, player_id)

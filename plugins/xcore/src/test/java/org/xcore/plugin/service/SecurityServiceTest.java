@@ -12,9 +12,12 @@ import org.xcore.plugin.database.repository.MuteDataRepository;
 import org.xcore.plugin.localization.Localization;
 import org.xcore.plugin.model.MuteData;
 import org.xcore.plugin.model.PlayerData;
+import org.xcore.plugin.permission.RolesWorld;
 import org.xcore.plugin.session.Session;
 import org.xcore.plugin.session.SessionService;
 
+import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
@@ -34,11 +37,14 @@ class SecurityServiceTest {
     private SecurityService securityService;
     private MuteDataRepository muteDataRepository;
     private SessionService sessionService;
+    private RolesWorld.MutableClock clock;
 
     @BeforeEach
     void setUp() {
+        clock = new RolesWorld.MutableClock();
         scope = BeanScope.builder()
                 .modules(new SecurityServiceModule())
+                .bean(Clock.class, clock)
                 .forTesting()
                 .mock(MuteDataRepository.class)
                 .mock(SessionService.class)
@@ -275,6 +281,74 @@ class SecurityServiceTest {
                 .thenReturn(CompletableFuture.completedFuture(null));
         assertThat(securityService.isMuted(player)).isTrue();
         assertThat(securityService.isMuted(player)).isFalse();
+    }
+
+    @Test
+    void aMuteLiftedInTheDatabaseEndsWithoutARejoin() {
+        var player = mockPlayer("lifted");
+        securityService.setMuted("lifted", mute(Duration.ofHours(1)));
+        var answer = new CompletableFuture<MuteData>();
+        when(muteDataRepository.findByUuidAsync("lifted")).thenReturn(answer);
+
+        clock.advance(Duration.ofSeconds(19));
+        securityService.preload("lifted");
+        verify(muteDataRepository, never()).findByUuidAsync("lifted");
+
+        clock.advance(Duration.ofSeconds(1));
+        securityService.preload("lifted");
+        // Until the database answers the mute holds, and it is asked once.
+        assertThat(securityService.checkMute(player).muteData()).isNotNull();
+        verify(muteDataRepository).findByUuidAsync("lifted");
+
+        answer.complete(null);
+        assertThat(securityService.isMuted(player)).isFalse();
+    }
+
+    @Test
+    void aMuteChangedInTheDatabaseGetsItsNewEnd() {
+        var player = mockPlayer("moved");
+        securityService.setMuted("moved", mute(Duration.ofHours(1)));
+        var shorter = mute(Duration.ofMinutes(5));
+        when(muteDataRepository.findByUuidAsync("moved")).thenReturn(CompletableFuture.completedFuture(shorter));
+
+        clock.advance(Duration.ofSeconds(20));
+
+        assertThat(securityService.checkMute(player).muteData()).isSameAs(shorter);
+    }
+
+    @Test
+    void aMuteHoldsWhileTheDatabaseIsDown() {
+        var player = mockPlayer("down");
+        var mute = mute(Duration.ofHours(1));
+        securityService.setMuted("down", mute);
+        when(muteDataRepository.findByUuidAsync("down"))
+                .thenReturn(CompletableFuture.failedFuture(new IllegalStateException("offline")))
+                .thenReturn(CompletableFuture.completedFuture(null));
+
+        clock.advance(Duration.ofMinutes(5));
+
+        assertThat(securityService.checkMute(player).muteData()).isSameAs(mute);
+        assertThat(securityService.isMuted(player)).isFalse();
+    }
+
+    @Test
+    void aRefreshStartedBeforeANewMuteDoesNotLiftIt() {
+        var player = mockPlayer("again");
+        securityService.setMuted("again", mute(Duration.ofHours(1)));
+        var answer = new CompletableFuture<MuteData>();
+        when(muteDataRepository.findByUuidAsync("again")).thenReturn(answer);
+        clock.advance(Duration.ofSeconds(20));
+        securityService.preload("again");
+
+        var newer = mute(Duration.ofHours(2));
+        securityService.setMuted("again", newer);
+        answer.complete(null);
+
+        assertThat(securityService.checkMute(player).muteData()).isSameAs(newer);
+    }
+
+    private static MuteData mute(Duration length) {
+        return MuteData.builder().expireDate(Instant.now().plus(length)).adminName("admin").reason("spam").build();
     }
 
     private static Player mockPlayer(String uuid) {

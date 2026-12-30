@@ -20,16 +20,11 @@ from bot_fakes import make_bot, make_settings
 from bson.datetime_ms import DatetimeMS
 from discord import app_commands
 from redis.exceptions import RedisError
-from test_ban_identity import NOW
-from test_staff_actions import PLAYER, _action_bot, _assert_audit
 
 from xcore_discord_bot.bot import XCoreDiscordBot
 from xcore_discord_bot.bus.transport import RedisTransport
 from xcore_discord_bot.command_helpers import claim_mutation
-from xcore_discord_bot.handlers_moderation import (
-    cmd_pardon,
-    perform_ban,
-)
+from xcore_discord_bot.handlers_bans import cmd_pardon
 from xcore_discord_bot.presentation import (
     build_servers_embed,
     format_ban_expire_date,
@@ -294,43 +289,6 @@ async def test_claim_mutation_duplicate() -> None:
     assert await claim_mutation(
         bot, _FakeInteraction(id=2), operation="ban", scope="1:1d:test"
     )
-
-
-@pytest.mark.asyncio
-async def test_perform_ban_reports_a_repeated_ban_instead_of_banning_twice() -> None:
-    bot, db, game, channel = await _action_bot()
-    ban: dict[str, Any] = {
-        "actor_name": "Moderator",
-        "actor_discord_id": "123",
-        "player_id": PLAYER.pid,
-        "period": "1d",
-        "reason": "griefing",
-        "duration": timedelta(days=1),
-        "player": PLAYER,
-    }
-
-    first = await perform_ban(bot, **ban)
-    second = await perform_ban(bot, **ban)
-
-    assert first.startswith("Banned `Target`")
-    assert second == "This ban was already processed recently."
-    (row,) = db["bans"].docs
-    assert (row["pid"], row["admin_name"], row["admin_discord_id"]) == (
-        42,
-        "Moderator",
-        "123",
-    )
-    (audit,) = db["moderation_audit"].docs
-    _assert_audit(
-        audit,
-        action="BAN",
-        extra={"ban_id": "1"},
-        expires_at=NOW + timedelta(days=1),
-        duration_ms=86_400_000,
-        request_id=audit["origin"]["request_id"],  # generated per action
-    )
-    assert await game.kicks() == [("uuid-42", "1.2.3.4")]
-    assert len(channel.embeds) == 1
 
 
 @dataclass
@@ -611,6 +569,12 @@ class _DiscordMessage:
     author: _MsgAuthor
     channel: _MsgChannel
     content: str
+    attachments: tuple[Any, ...] = ()
+    stickers: tuple[Any, ...] = ()
+
+    @property
+    def clean_content(self) -> str:
+        return self.content
 
 
 @pytest.mark.asyncio

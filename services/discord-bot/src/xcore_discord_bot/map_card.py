@@ -88,11 +88,13 @@ def map_card(
     review_thread_id: str | None = None,
     render_ms: int | None = None,
     fixed_by: str | None = None,
+    also_on: tuple[str, ...] = (),
 ) -> discord.Embed:
     """The card of one map.
 
     ``image_name`` is the attachment drawn under the fields; ``review_thread_id`` the map
-    forum post where this file was reviewed; ``render_ms`` how long the renderer drew it.
+    forum post where this file was reviewed; ``render_ms`` how long the renderer drew it;
+    ``also_on`` the other servers that have the map.
     """
     unknown = t(locale, "maps-list-unknown")
     name = map_text(strip_mindustry_colors(item.get("name", "")) or unknown, 200)
@@ -122,6 +124,9 @@ def map_card(
         )
 
     _review_fields(embed, locale, review_thread_id, fixed_by)
+    if also_on:
+        servers = ", ".join(map_text(name) for name in also_on)
+        embed.add_field(name=t(locale, "maps-card-also-on"), value=servers[:1024])
 
     file_line = f"`{map_text(item.get('file_name', ''), 100, inline_code=True)}`"
     size = map_int(item, "file_size_bytes", None)

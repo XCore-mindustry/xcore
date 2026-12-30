@@ -68,7 +68,6 @@ async def _cmd_badge_change(
     uuid_value = await require_player_uuid(
         interaction,
         player,
-        action="change badge",
     )
     if uuid_value is None:
         return

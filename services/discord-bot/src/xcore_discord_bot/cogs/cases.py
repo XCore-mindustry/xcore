@@ -14,6 +14,7 @@ from ..cases.model import CaseKind, Party
 from ..cases.positions import all_roles, positions, publish
 from ..cases.views import LanguageView
 from ..i18n import t
+from .checks import STAFF_PERMISSIONS
 
 logger = logging.getLogger(__name__)
 
@@ -37,12 +38,18 @@ def case_command_boundary(callback):
 
 
 class CasesCog(commands.Cog):
-    cases_group = app_commands.Group(name="cases", description="Find and manage cases")
+    cases_group = app_commands.Group(
+        name="cases",
+        description="Find and manage cases",
+        default_permissions=STAFF_PERMISSIONS,
+    )
     panel_group = app_commands.Group(
         name="panel", description="Public cases panel", parent=cases_group
     )
     applications_group = app_commands.Group(
-        name="applications", description="Staff applications from the website"
+        name="applications",
+        description="Staff applications from the website",
+        default_permissions=STAFF_PERMISSIONS,
     )
 
     def __init__(self, bot) -> None:

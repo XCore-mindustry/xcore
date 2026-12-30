@@ -5,8 +5,9 @@ from discord import Interaction
 
 
 def disable_view_buttons(view: discord.ui.View) -> None:
+    """Its menus too: nothing answers them any more."""
     for item in view.children:
-        if isinstance(item, discord.ui.Button):
+        if isinstance(item, (discord.ui.Button, discord.ui.Select)):
             item.disabled = True
 
 

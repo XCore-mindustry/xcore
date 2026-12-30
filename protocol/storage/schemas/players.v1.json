@@ -248,8 +248,11 @@
       "enum": ["server", "online", "hidden"],
       "description": "What the player's friends see: the server they play on, only that they are online, or nothing.",
       "x-written-by": {"plugin": ["plugins/xcore/src/main/java/org/xcore/plugin/model/PlayerData.java"]},
-      "x-read-by": {"plugin": ["plugins/xcore/src/main/java/org/xcore/plugin/model/PlayerData.java"]},
-      "x-fallback": {"plugin": "server"}
+      "x-read-by": {
+        "plugin": ["plugins/xcore/src/main/java/org/xcore/plugin/model/PlayerData.java"],
+        "bot": ["services/discord-bot/src/xcore_discord_bot/store_mappers.py"]
+      },
+      "x-fallback": {"plugin": "server", "bot": "server"}
     },
     "friend_requests": {
       "type": "boolean",

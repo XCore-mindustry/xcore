@@ -10,8 +10,11 @@ from typing import get_args
 import pytest
 
 from xcore_discord_bot.badges import BADGES
+from xcore_discord_bot.cogs.maps import ORDER_CHOICES
+from xcore_discord_bot.cogs.sanction_choices import PERIODS
 from xcore_discord_bot.dto import PlayerRecord
 from xcore_discord_bot.game_stats import GameStats, ModeStats
+from xcore_discord_bot.handlers_map_search import MODES
 from xcore_discord_bot.i18n import SUPPORTED
 from xcore_discord_bot.i18n.loader import get_bundle
 from xcore_discord_bot.leagues import LEAGUES
@@ -22,6 +25,7 @@ from xcore_discord_bot.presentation import (
 )
 from xcore_discord_bot.rating_store import Placing, RankedStanding, Season
 from xcore_discord_bot.registry import ServerInfo
+from xcore_discord_bot.sanction_reasons import OTHER, PRESETS
 from xcore_discord_bot.season_embeds import (
     build_ratings_field,
     build_season_info_embed,
@@ -30,6 +34,7 @@ from xcore_discord_bot.season_embeds import (
 )
 from xcore_discord_bot.server_views import MapSortMode, ServersView
 from xcore_discord_bot.stats_embed import StaffNotes, StatsView, build_stats_embed
+from xcore_discord_bot.utils.duration import PERMANENT
 
 NBSP = "\xa0"
 
@@ -52,6 +57,18 @@ def _fields(embed) -> dict[str, str]:
     return {field.name: field.value for field in embed.fields}
 
 
+AUDIT_PARTS = ("title", "none", "entry")
+AUDIT_MODES = ("target", "actor")
+SANCTION_KEYS = (
+    "moderation-{}-lifted-title",
+    "moderation-{}-given-by",
+    "moderation-duration-example-{}",
+    "sanction-button-lift-{}",
+    "sanction-confirm-lift-{}",
+    "sanction-lifted-{}",
+)
+
+
 @pytest.mark.parametrize("locale", SUPPORTED)
 def test_keys_built_from_ids_exist_in_every_locale(locale: str) -> None:
     """The catalog test only sees literal keys; these are put together from ids."""
@@ -61,6 +78,15 @@ def test_keys_built_from_ids_exist_in_every_locale(locale: str) -> None:
         + [f"badges-name-{badge.id}" for badge in BADGES]
         + [f"servers-sort-{mode}" for mode in ("players", "name")]
         + [f"maps-list-sort-{mode}" for mode in get_args(MapSortMode)]
+        + [f"moderation-period-{period}" for period in (*PERIODS, PERMANENT)]
+        + [f"reports-reason-{preset}" for preset in (*PRESETS, OTHER)]
+        + [f"audit-{part}-{mode}" for part in AUDIT_PARTS for mode in AUDIT_MODES]
+        + [f"moderation-{kind}-title" for kind in ("ban", "mute", "warn")]
+        + [key.format(kind) for key in SANCTION_KEYS for kind in ("ban", "mute")]
+        + ["sanction-button-history", "sanction-button-term"]
+        + [f"choice-{mode}" for mode in MODES]
+        + [f"maps-top-title-{order.value}" for order in ORDER_CHOICES]
+        + [f"maps-top-none-{order.value}" for order in ORDER_CHOICES]
     )
     bundle = get_bundle(locale)
 

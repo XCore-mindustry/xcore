@@ -8,3 +8,4 @@ servers-footer = Sort: { $sort } • Servers: { NUMBER($servers, useGrouping: 1)
 servers-sort-players = players
 servers-sort-name = name
 servers-refresh = Refresh
+servers-board-updated = Updated { $when }

@@ -54,16 +54,16 @@ class Permission(StrEnum):
 
 
 DESCRIPTIONS: Mapping[Permission, str] = {
-    Permission.PLAYERS_PRIVATE_INFO: "/search, other people's /stats and the private fields of a profile",
+    Permission.PLAYERS_PRIVATE_INFO: "/player, /search, other people's /stats, private profile fields",
     Permission.PLAYERS_MERGE: "/merge_player",
-    Permission.MODERATION_AUDIT: "/bans, /audit and the history buttons of /stats",
-    Permission.MODERATION_BAN: "/ban and the ban buttons",
-    Permission.MODERATION_UNBAN: "/unban, /unban-ip, /pardon",
-    Permission.MODERATION_MUTE: "/mute",
-    Permission.MODERATION_UNMUTE: "/unmute",
+    Permission.MODERATION_AUDIT: "/bans, /audit and the history buttons under profiles and logs",
+    Permission.MODERATION_BAN: "/ban, the ban buttons and changing how long a ban lasts",
+    Permission.MODERATION_UNBAN: "/unban, /unban-ip, /pardon and the lift button of bans",
+    Permission.MODERATION_MUTE: "/mute and changing how long a mute lasts",
+    Permission.MODERATION_UNMUTE: "/unmute and the lift button of mutes",
     Permission.MODERATION_WARN: "/warn and /warns",
     Permission.MODERATION_UNWARN: "/unwarn",
-    Permission.MODERATION_ALTS: "/alts and the linked accounts button of reports and appeals",
+    Permission.MODERATION_ALTS: "/alts and the linked accounts buttons",
     Permission.CASES_REVIEW: "take reports and appeals",
     Permission.CASES_SENIOR: "complaints, reopening cases, changing the subject, the cases panel",
     Permission.BADGES_MANAGE: "/badge and badge requests",

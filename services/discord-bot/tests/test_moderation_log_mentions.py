@@ -22,7 +22,7 @@ from xcore_discord_bot.moderation_logs import (
 class _Channel:
     sent: list[dict[str, Any]] = field(default_factory=list)
 
-    async def send(self, *, embed: Any) -> None:
+    async def send(self, *, embed: Any, view: Any = None) -> None:
         self.sent.append({"embed": embed})
 
 

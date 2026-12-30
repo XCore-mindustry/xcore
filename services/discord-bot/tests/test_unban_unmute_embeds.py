@@ -7,15 +7,16 @@ from typing import Any
 import pytest
 from backends import published, real_bot
 
-from xcore_discord_bot.handlers_moderation import (
-    MSG_INVALID_BAN_ID,
-    MSG_NO_ACTIVE_BAN,
-    MSG_NO_ACTIVE_MUTE,
+from xcore_discord_bot.handlers_bans import (
     cmd_unban,
     cmd_unban_ip,
-    cmd_unmute,
     parse_ban_id,
 )
+from xcore_discord_bot.handlers_moderation import cmd_unmute
+
+NO_ACTIVE_BAN = "No active ban found"
+NO_ACTIVE_MUTE = "No active mute found"
+BAD_BAN_NUMBER = "Give a ban number such as `B-123` or `123`."
 
 
 @dataclass
@@ -102,7 +103,7 @@ async def test_cmd_unban_sends_rich_embed() -> None:
     assert fields["Admin who banned"] == "mod-1 (<@111>)"
     assert fields["Reason"] == "griefing"
     assert "<t:" in fields["Was set to expire"]
-    assert fields["Unbanned by"] == "admin-x"
+    assert fields["Lifted by"] == "admin-x"
     (audit,) = await db["moderation_audit"].find({}).to_list()
     assert audit["action"] == "UNBAN"
     assert audit["reason"] == "griefing"
@@ -128,13 +129,29 @@ async def test_cmd_unmute_sends_rich_embed() -> None:
     assert fields["Admin who muted"] == "mod-2 (<@222>)"
     assert fields["Reason"] == "spam"
     assert "<t:" in fields["Was set to expire"]
-    assert fields["Unmuted by"] == "admin-y"
+    assert fields["Lifted by"] == "admin-y"
     assert await db["mutes"].count_documents({}) == 0
     (audit,) = await db["moderation_audit"].find({}).to_list()
     assert audit["action"] == "UNMUTE"
     assert audit["reason"] == "spam"
     assert audit["actor"]["discord_id"] == "7"
     assert audit["origin"]["request_id"] == "2"
+
+
+@pytest.mark.parametrize("kind", ["ban", "mute"])
+async def test_a_reason_of_colour_tags_does_not_leave_an_empty_field(kind) -> None:
+    bot, db = await _bot()
+    await db[f"{kind}s"].update_one({"uuid": "uuid-123"}, {"$set": {"reason": "[red]"}})
+    interaction = _Interaction(id=5, user=_User(id=7, display_name="admin"))
+
+    await (cmd_unban if kind == "ban" else cmd_unmute)(bot, interaction, 123)
+
+    embed = interaction.response.calls[0]["embed"]
+    assert embed is not None
+    # Discord refuses an embed with an empty field.
+    assert {field.name: field.value for field in embed.fields}[
+        "Reason"
+    ] == "Not Specified"
 
 
 @pytest.mark.asyncio
@@ -145,7 +162,7 @@ async def test_cmd_unban_no_active_ban_message() -> None:
     await cmd_unban(bot, interaction, 123)
 
     assert interaction.response.calls == [
-        {"content": MSG_NO_ACTIVE_BAN, "embed": None, "ephemeral": True}
+        {"content": NO_ACTIVE_BAN, "embed": None, "ephemeral": True}
     ]
     assert await published(bot.bus, PARDON) == []
     assert await db["moderation_audit"].count_documents({}) == 0
@@ -159,7 +176,7 @@ async def test_cmd_unmute_no_active_mute_message() -> None:
     await cmd_unmute(bot, interaction, 123)
 
     assert interaction.response.calls == [
-        {"content": MSG_NO_ACTIVE_MUTE, "embed": None, "ephemeral": True}
+        {"content": NO_ACTIVE_MUTE, "embed": None, "ephemeral": True}
     ]
     assert await db["moderation_audit"].count_documents({}) == 0
 
@@ -196,7 +213,7 @@ async def test_cmd_unban_ip_keeps_the_uuid_banned() -> None:
     assert embed.title == "IP released from ban B-7"
     assert "can join again" in embed.description
     fields = {item.name: item.value for item in embed.fields}
-    assert fields["PID"] == "123" and fields["Released by"] == "Admin"
+    assert fields["PID"] == "123" and fields["Lifted by"] == "Admin"
     assert "1.2.3.4" not in str(embed.to_dict())
     audit = db["moderation_audit"].docs[0]
     assert audit["action"] == "NOTE"
@@ -207,7 +224,7 @@ async def test_cmd_unban_ip_keeps_the_uuid_banned() -> None:
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
-    "value,message", [("nope", MSG_INVALID_BAN_ID), ("B-8", MSG_NO_ACTIVE_BAN)]
+    "value,message", [("nope", BAD_BAN_NUMBER), ("B-8", NO_ACTIVE_BAN)]
 )
 async def test_cmd_unban_ip_refusals_are_ephemeral(value: str, message: str) -> None:
     bot, db = await _bot(mute=False)

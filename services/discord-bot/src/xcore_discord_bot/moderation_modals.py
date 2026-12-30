@@ -1,99 +1,74 @@
+"""The form behind a Ban, Mute or Warn button on a player's card."""
+
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
+from typing import Literal
 
 import discord
 from discord import Interaction
 
 from .dto import PlayerRecord
+from .i18n import DEFAULT, t
+from .sanction_reasons import OTHER, PRESETS, reason_label, reason_text
 from .utils.game_text import plain
 
 DISCORD_MODAL_TITLE_MAX = 45
+REASON_MAX = 400
+
+# ``period`` is empty for a warn, which has no length of its own.
+SubmitSanction = Callable[[Interaction, str, str], Awaitable[None]]
 
 
-def _build_modal_title(action: str, player: PlayerRecord) -> str:
-    player_name = plain(player.nickname, "Unknown")
-    title = f"{action} {player_name}"
-    if len(title) <= DISCORD_MODAL_TITLE_MAX:
-        return title
-    return f"{title[: DISCORD_MODAL_TITLE_MAX - 3]}..."
-
-
-class StatsBanModal(discord.ui.Modal):
+class SanctionModal(discord.ui.Modal):
     def __init__(
         self,
-        *,
-        player_id: int,
+        kind: Literal["ban", "mute", "warn"],
         player: PlayerRecord,
-        on_submit_ban: Callable[[Interaction, int, str, str], Awaitable[None]],
+        *,
+        on_sanction: SubmitSanction,
+        locale: str = DEFAULT,
+        reason_limit: int = REASON_MAX,
     ) -> None:
-        super().__init__(title=_build_modal_title("Ban", player))
-        self._player_id = player_id
-        self._on_submit_ban = on_submit_ban
-        self.period = discord.ui.TextInput(
-            label="Duration",
-            style=discord.TextStyle.short,
-            placeholder="1d, 2w, 1y, perm",
-            required=True,
-            max_length=32,
+        title = t(
+            locale,
+            f"moderation-{kind}-title",
+            player=plain(player.nickname) or t(locale, "stats-unknown"),
         )
-        self.reason = discord.ui.TextInput(
-            label="Reason",
-            style=discord.TextStyle.long,
-            placeholder="Ban reason",
-            required=False,
-            default="Not Specified",
-            max_length=400,
+        if len(title) > DISCORD_MODAL_TITLE_MAX:
+            title = f"{title[: DISCORD_MODAL_TITLE_MAX - 3]}..."
+        super().__init__(title=title)
+        self._on_sanction = on_sanction
+        self._locale = locale
+        self._reason_limit = reason_limit
+        self.period: discord.ui.TextInput | None = None
+        if kind != "warn":
+            self.period = discord.ui.TextInput(
+                placeholder=t(locale, f"moderation-duration-example-{kind}"),
+                max_length=32,
+            )
+            self._add("moderation-duration", self.period)
+        self.reason: discord.ui.Select = discord.ui.Select(
+            options=[
+                discord.SelectOption(label=reason_label(preset, locale), value=preset)
+                for preset in (*PRESETS, OTHER)
+            ]
         )
-        self.add_item(self.period)
-        self.add_item(self.reason)
+        self._add("moderation-reason", self.reason)
+        self.details: discord.ui.TextInput = discord.ui.TextInput(
+            style=discord.TextStyle.long, required=False, max_length=reason_limit
+        )
+        self._add("moderation-reason-details", self.details)
+
+    def _add(self, key: str, item: discord.ui.Item) -> None:
+        self.add_item(discord.ui.Label(text=t(self._locale, key)[:45], component=item))
 
     async def on_submit(self, interaction: Interaction) -> None:
-        period_value = str(self.period.value).strip()
-        reason_value = str(self.reason.value).strip() or "Not Specified"
-        await self._on_submit_ban(
-            interaction,
-            self._player_id,
-            period_value,
-            reason_value,
+        period = "" if self.period is None else str(self.period.value).strip()
+        reason = reason_text(
+            self.reason.values[0],
+            str(self.details.value or ""),
+            self._locale,
+            limit=self._reason_limit,
         )
-
-
-class StatsMuteModal(discord.ui.Modal):
-    def __init__(
-        self,
-        *,
-        player_id: int,
-        player: PlayerRecord,
-        on_submit_mute: Callable[[Interaction, int, str, str], Awaitable[None]],
-    ) -> None:
-        super().__init__(title=_build_modal_title("Mute", player))
-        self._player_id = player_id
-        self._on_submit_mute = on_submit_mute
-        self.period = discord.ui.TextInput(
-            label="Duration",
-            style=discord.TextStyle.short,
-            placeholder="10m, 1h",
-            required=True,
-            max_length=32,
-        )
-        self.reason = discord.ui.TextInput(
-            label="Reason",
-            style=discord.TextStyle.long,
-            placeholder="Mute reason",
-            required=False,
-            default="Not Specified",
-            max_length=400,
-        )
-        self.add_item(self.period)
-        self.add_item(self.reason)
-
-    async def on_submit(self, interaction: Interaction) -> None:
-        period_value = str(self.period.value).strip()
-        reason_value = str(self.reason.value).strip() or "Not Specified"
-        await self._on_submit_mute(
-            interaction,
-            self._player_id,
-            period_value,
-            reason_value,
-        )
+        await self._on_sanction(interaction, period, reason)

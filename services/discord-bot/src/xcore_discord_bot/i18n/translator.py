@@ -70,7 +70,11 @@ def derive_key(context: Any) -> str | None:
     return None
 
 
-def _within_discord_limits(location: Where, text: str) -> bool:
+def _within_discord_limits(context: Any, text: str) -> bool:
+    location = context.location
+    if isinstance(context.data, app_commands.ContextMenu):
+        # An entry of a right-click menu: capitals and spaces are allowed.
+        return 1 <= len(text) <= 32
     if location in _NAME_LOCATIONS:
         return bool(_NAME.fullmatch(text)) and text == text.lower()
     if location in _DESCRIPTION_LOCATIONS:
@@ -98,7 +102,7 @@ class XCoreTranslator(app_commands.Translator):
         text = lookup(target, key)
         if text is None:
             return None
-        if not _within_discord_limits(context.location, text):
+        if not _within_discord_limits(context, text):
             logger.warning(
                 "Ignoring the %s translation of %r: %r is not valid for %s",
                 target,

@@ -472,11 +472,11 @@ async def test_translator_returns_none_for_every_other_locale(
 
 
 async def test_translator_returns_none_for_commands_without_a_translation() -> None:
-    command = _command("ban", "Ban a player")
+    command = _command("brew", "Brew some tea")
 
     for location, text in (
-        (TranslationContextLocation.command_name, "ban"),
-        (TranslationContextLocation.command_description, "Ban a player"),
+        (TranslationContextLocation.command_name, "brew"),
+        (TranslationContextLocation.command_description, "Brew some tea"),
     ):
         result = await _translate(
             app_commands.locale_str(text), discord.Locale.russian, location, command

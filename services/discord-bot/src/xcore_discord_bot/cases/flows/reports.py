@@ -487,9 +487,8 @@ async def _find_player(service, who: str) -> PlayerRecord | None:
     return matches[0] if len(matches) == 1 and matches[0].uuid else None
 
 
-async def _member_party(service, user) -> Party:
-    """The member, with their game account when exactly one is linked (for the in-game
-    notice of 9.2 step 8)."""
+async def _linked_player(service, user) -> PlayerRecord | None:
+    """The member's game account, when exactly one is linked."""
     linked = [
         player
         for player in await service.player_store.find_players_by_discord_id(
@@ -497,14 +496,26 @@ async def _member_party(service, user) -> Party:
         )
         if player.uuid
     ]
+    return linked[0] if len(linked) == 1 else None
+
+
+async def _member_party(service, user) -> Party:
+    """The member, with their game account when exactly one is linked (for the in-game
+    notice of 9.2 step 8)."""
+    player = await _linked_player(service, user)
     name = _plain(user.display_name, 64)
-    if len(linked) != 1:
+    if player is None:
         return Party(discord_id=str(user.id), discord_name=name)
-    party = _player_party(linked[0])
+    party = _player_party(player)
     return replace(party, discord_id=str(user.id), discord_name=name)
 
 
-async def submit(context: PanelContext, values: dict[str, str]) -> Case:
+async def submit(
+    context: PanelContext,
+    values: dict[str, str],
+    author: discord.abc.User | None = None,
+) -> Case:
+    """``author``: the report is about this Discord user, whatever players are named so."""
     service = context.service
     payload = {
         key: values[field]
@@ -512,11 +523,16 @@ async def submit(context: PanelContext, values: dict[str, str]) -> Case:
         if values.get(field)
     }
     opener = await _member_party(service, context.interaction.user)
-    player = await _find_player(service, values["who"])
+    raw_subject = values["who"]
+    if author is None:
+        player = await _find_player(service, raw_subject)
+    else:
+        player = await _linked_player(service, author)
+        raw_subject = f"{raw_subject} (Discord {author.id})"
     if player is None:
         return await context.open(
             opener=opener,
-            payload={**payload, "raw_subject": values["who"]},
+            payload={**payload, "raw_subject": raw_subject},
             flags=(UNRESOLVED,),
         )
     evidence = await _live(service, player) or {}
@@ -530,17 +546,33 @@ async def submit(context: PanelContext, values: dict[str, str]) -> Case:
     )
 
 
-def open_form(context: PanelContext) -> discord.ui.Modal:
+def open_form(
+    context: PanelContext,
+    *,
+    who: str = "",
+    what: str = "",
+    author: discord.abc.User | None = None,
+) -> discord.ui.Modal:
+    """``who`` and ``what`` are filled in for the reporter, who may change them.
+
+    ``author`` is the Discord user ``who`` names. Their game account is looked up only when
+    the form is sent, for staff: which one it is is not the reporter's to see.
+    """
+
+    async def submit_form(context: PanelContext, values: dict[str, str]) -> Case:
+        kept = values["who"].strip() == who.strip()
+        return await submit(context, values, author if kept else None)
+
     return OpenCaseModal(
         context,
         title_key="reports-panel",
         fields=(
-            FormField("who", "reports-field-who", max_length=64),
-            FormField("what", "reports-field-what", paragraph=True),
+            FormField("who", "reports-field-who", max_length=64, default=who),
+            FormField("what", "reports-field-what", paragraph=True, default=what),
             FormField("when", "reports-field-when", required=False, max_length=100),
             FormField("where", "reports-field-where", required=False, max_length=100),
         ),
-        submit=submit,
+        submit=submit_form,
         files=True,
     )
 

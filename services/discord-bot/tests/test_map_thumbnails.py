@@ -24,7 +24,8 @@ from xcore_protocol.generated.shared import MapBlobRefV1
 
 from xcore_discord_bot.bot import XCoreDiscordBot
 from xcore_discord_bot.bus.maps import RENDERER_PRESENCE_KEY, BlobUnavailable
-from xcore_discord_bot.handlers_maps import cmd_map_details, cmd_maps
+from xcore_discord_bot.handlers_map_search import cmd_map
+from xcore_discord_bot.handlers_maps import cmd_maps
 from xcore_discord_bot.services.map_images import (
     MapImageKind,
     MapImages,
@@ -180,7 +181,7 @@ async def test_map_card_shows_the_server_thumbnail() -> None:
     await bot.bus.redis.set(f"xcore:blob:{SHA}", PNG)
     interaction = _Interaction()
 
-    await cmd_map_details(bot, interaction, "mini-pvp", "arena.msav")
+    await cmd_map(bot, interaction, "arena.msav", "mini-pvp")
 
     [message] = interaction.followup.messages
     assert message["file"].fp.read() == PNG
@@ -316,7 +317,7 @@ async def test_render_button_waits_between_new_renders_but_not_for_cached_ones()
         {"status": "ok", "image": _image(), "scale": 8, "renderMs": 420}
     )
     first = _Interaction()
-    await cmd_map_details(bot, first, "mini-pvp", "arena.msav")
+    await cmd_map(bot, first, "arena.msav", "mini-pvp")
     view = first.followup.messages[0]["view"]
 
     drawn = await view._render(_user(7), RenderStyle())
@@ -344,7 +345,7 @@ async def test_reviewers_and_admins_render_without_the_wait(role: int) -> None:
         {"status": "ok", "image": _image(), "scale": 8, "renderMs": 420}
     )
     card = _Interaction()
-    await cmd_map_details(bot, card, "mini-pvp", "arena.msav")
+    await cmd_map(bot, card, "arena.msav", "mini-pvp")
     view = card.followup.messages[0]["view"]
 
     first = await view._render(_user(7, role), RenderStyle())
@@ -359,7 +360,7 @@ async def test_reviewers_and_admins_render_without_the_wait(role: int) -> None:
 async def test_render_that_draws_nothing_costs_no_wait(render: dict[str, Any]) -> None:
     bot, renderer = await _render_bot(render)
     card = _Interaction()
-    await cmd_map_details(bot, card, "mini-pvp", "arena.msav")
+    await cmd_map(bot, card, "arena.msav", "mini-pvp")
     view = card.followup.messages[0]["view"]
 
     first = await view._render(_user(7), RenderStyle())
@@ -376,7 +377,7 @@ async def test_timed_out_render_keeps_the_wait(
     monkeypatch.setattr(RendererImages, "RENDER_TIMEOUT_MS", 50)
     bot, _ = await _render_bot(None)
     card = _Interaction()
-    await cmd_map_details(bot, card, "mini-pvp", "arena.msav")
+    await cmd_map(bot, card, "arena.msav", "mini-pvp")
     view = card.followup.messages[0]["view"]
 
     await view._render(_user(7), RenderStyle())
@@ -417,7 +418,7 @@ async def test_without_the_renderer_nothing_is_asked_and_no_button_is_offered() 
     with pytest.raises(RendererUnavailable):
         await source.fetch(MapRef("mini-pvp", "arena.msav"), MapImageKind.DETAILED)
     card = _Interaction()
-    await cmd_map_details(bot, card, "mini-pvp", "arena.msav")
+    await cmd_map(bot, card, "arena.msav", "mini-pvp")
 
     assert "view" not in card.followup.messages[0]
     assert renderer.sent(RENDER_REQUEST) == []
@@ -449,7 +450,7 @@ async def test_a_render_already_running_for_someone_else_costs_no_wait() -> None
         {"status": "ok", "image": _image(), "scale": 8, "renderMs": 420}
     )
     card = _Interaction()
-    await cmd_map_details(bot, card, "mini-pvp", "arena.msav")
+    await cmd_map(bot, card, "arena.msav", "mini-pvp")
     view = card.followup.messages[0]["view"]
     bot.container.render_cooldown.start(8)  # 8 just rendered another map
 
@@ -487,7 +488,7 @@ async def test_the_button_renders_then_the_menu_switches_layers() -> None:
         {"status": "ok", "image": _image(), "scale": 8, "renderMs": 420}
     )
     card = _Interaction()
-    await cmd_map_details(bot, card, "mini-pvp", "arena.msav")
+    await cmd_map(bot, card, "arena.msav", "mini-pvp")
     view = card.followup.messages[0]["view"]
     [button] = view.children
     assert button.label == "Detailed render"

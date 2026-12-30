@@ -5,10 +5,13 @@ Warns share the mute channel, staff kicks the vote-kick channel.
 
 from __future__ import annotations
 
+import logging
+from collections.abc import Awaitable
 from datetime import datetime
 from typing import TYPE_CHECKING
 
 import discord
+from discord.abc import Messageable
 from xcore_protocol.generated.moderation import ModerationWarnCreatedV1
 from xcore_protocol.generated.shared import (
     VoteKickParticipantV1,
@@ -20,12 +23,15 @@ from .cases.cards import case_secrets, safe_text
 from .dto import record_identifiers
 from .player_pids import is_assigned, or_none
 from .presentation import format_ban_expire_date
+from .sanction_log_view import SanctionRef, sanction_view
 from .utils.game_text import clean
 from .utils.mindustry_colors import strip_mindustry_colors
+from .utils.time import utc
 
 if TYPE_CHECKING:
     from .bot import XCoreDiscordBot
 
+logger = logging.getLogger(__name__)
 _EMBED_FIELD_VALUE_LIMIT = 1024
 
 
@@ -148,6 +154,34 @@ def expiry_text(expire: object) -> str:
     return format_ban_expire_date(expire)
 
 
+async def announce(log: Awaitable[object]) -> None:
+    """Posts the log of an action that is saved and audited already: it only informs, so
+    its failure may not turn the action into a failed one."""
+    try:
+        await log
+    except Exception:
+        logger.exception("A moderation log was not sent")
+
+
+async def _send_log(
+    bot: XCoreDiscordBot,
+    channel: Messageable,
+    embed: discord.Embed,
+    sanction: SanctionRef | None,
+) -> None:
+    """With the buttons that act on ``sanction``; without a number or a player there is
+    nothing they could find."""
+    view = (
+        sanction_view(sanction, bot.settings.cases_staff_locale)
+        if sanction is not None
+        else None
+    )
+    if view is None:
+        await channel.send(embed=embed)
+    else:
+        await channel.send(embed=embed, view=view)
+
+
 async def post_ban_log(
     bot: XCoreDiscordBot,
     *,
@@ -210,7 +244,8 @@ async def post_ban_log(
     embed.add_field(name="Admin", value=admin_value, inline=False)
     embed.add_field(name="Reason", value=safe_reason, inline=False)
     embed.add_field(name="Expires", value=unban_value, inline=False)
-    await channel.send(embed=embed)
+    sanction = SanctionRef("ban", safe_pid, ban_id) if ban_id is not None else None
+    await _send_log(bot, channel, embed, sanction)
     return True
 
 
@@ -258,7 +293,12 @@ async def post_mute_log(
     embed.add_field(name="Admin", value=admin_value, inline=False)
     embed.add_field(name="Reason", value=safe_reason, inline=False)
     embed.add_field(name="Expires", value=unmute_value, inline=False)
-    await channel.send(embed=embed)
+    sanction = (
+        SanctionRef("mute", safe_pid, int(utc(expire).timestamp()))
+        if safe_pid is not None
+        else None
+    )
+    await _send_log(bot, channel, embed, sanction)
 
 
 def _escalation_text(escalation: WarnEscalationV1) -> str:

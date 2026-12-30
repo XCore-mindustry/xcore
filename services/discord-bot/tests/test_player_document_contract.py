@@ -42,6 +42,7 @@ def test_maps_every_field_the_plugin_writes() -> None:
         online=True,
         online_since=1700000000002,
         online_server="survival",
+        friend_visibility="online",
         created_at=1700000000003,
         updated_at=1700000000004,
     )

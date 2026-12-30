@@ -17,8 +17,20 @@ Standalone Discord bot for XCore transport migration.
 - Slash commands over streams:
   - `/maps list <server> [creator]` → `maps.list`; a menu under each page opens a map's card,
     visible only to the person who opened it
-  - `/map <server> <map>` → the card of one map: author, size, mode, rating, Discord attribution,
-    and its thumbnail (`maps.preview`: the server draws it and leaves the PNG in Redis as a blob).
+  - `/maps search [query] [mode] [size] [server]` looks on every live server at once, by map name,
+    author, Discord creator or file; without a query it lists every map that fits the filters. The
+    same map on several servers is one row. Exact names come first, then beginnings of words, then
+    the rest, equal ones by rating; a typo is forgiven when nothing else fits. The footer names the
+    servers that were searched and the ones that did not answer; a server that is off is not
+    searched. A list is reused for a minute
+  - `/maps top [order] [mode] [server]`: best rated, most popular or most disliked maps;
+    `/maps random [mode] [size] [server]`: any map the players do not dislike;
+    `/maps mine`: the caller's maps and their votes, only for them. A map is theirs when they were
+    named its creator at the upload, or else when its author is the nickname of an account linked
+    to them
+  - `/map <map> [server]` → the card of one map: author, size, mode, rating, Discord attribution,
+    the other servers that have it, and its thumbnail (`maps.preview`: the server draws it and
+    leaves the PNG in Redis as a blob).
     The **Detailed render** button asks the server for the map file (`maps.file`) and the
     map renderer for a render (`maps.render`, [services/map-renderer](../map-renderer)). Anyone
     can press it, once every 30 s per person for a new render; one already drawn is shown again
@@ -81,9 +93,32 @@ Standalone Discord bot for XCore transport migration.
     The Discord link, the lookup by `user` and the ban/mute notes are shown to the player and the admins only
   - account merges move rating standings through `rating.accounts.merge.request`; if no server
     answers, the merge is queued in `rating_merge_pending` and retried every minute
+- `/servers`, `/online [server]`: who plays where, with a menu that opens the card of the map a
+  server plays now. Both are public, so `/online` shows players only
+  as far as their in-game visibility setting lets others see them, and leaves out those who hide
+  their server when it could be told anyway. `DISCORD_SERVERS_BOARD_CHANNEL_ID`
+  adds one message with the live servers that the bot updates every minute
+- Command descriptions and the replies about players, servers, maps, links and moderation are in
+  English, Russian and Ukrainian, by the choice made with `/language`, else by the Discord client.
+  `/subnet`, `/admin`, `/reset-password`, `/badge`, `/staff` and the season management commands
+  still answer in English
 - Moderation/admin slash commands (Mongo-backed):
-  - `/stats`, `/search`, `/bans`
-  - `/ban`, `/unban`, `/mute`, `/unmute`
+  - `/player <player>`: everything staff ask about one player on one private card: profile, what
+    is in force, what came before (with `discord.moderation.audit`), other linked accounts and the
+    cases the caller may open, with buttons to ban, mute, warn, lift and look further
+  - `/stats`, `/search` (a menu under the list opens a profile), `/bans`
+  - `/ban`, `/unban`, `/mute`, `/unmute`. `/ban` first shows the moderator, and nobody else, who
+    gets banned, until when and what the player was punished for before; the channel sees the
+    result. **Undo** under a mute lifts that mute only, not one given since. Game servers read the
+    mutes of online players again every 20 seconds or so, so a mute lifted or shortened here ends
+    there that soon
+  - every message in the bans and mutes logs has **History**, **Lift** and **Change duration**;
+    they keep working after a restart and ask for the same permissions as the commands
+  - right click on a member → **XCore profile**, **Punishments**; on a message → **Report** (while
+    reports are switched on): it is about the author's linked account, which only staff see, or
+    about the player when the message is a line of the game's chat
+  - an empty player field suggests who is online, `/unban` and `/unmute` suggest who is banned or
+    muted, and `reason` offers ready-made reasons in the moderator's language
   - `/warn`, `/unwarn`, `/warns`: a game server gives and takes back the warn, so one has to be
     online. Design: [`warns-design-spec.md`](../../plugins/xcore/docs/architecture/warns-design-spec.md)
   - `/unban-ip <ban>`: lifts only the IP of one ban (`B-123`), the UUID stays banned; appeals have the same
@@ -108,6 +143,9 @@ Optional:
 - `DISCORD_SEASONS_CHANNEL_ID` (default: `0`; season announcements are disabled while it is `0`)
 - `DISCORD_BANS_CHANNEL_ID`, `DISCORD_MUTES_CHANNEL_ID`, `DISCORD_VOTEKICKS_CHANNEL_ID` (default: `0`;
   the matching log is disabled while it is `0`)
+- `DISCORD_SERVERS_BOARD_CHANNEL_ID` (default: `0`; no board while it is `0`). Channel of the live
+  server list; the bot needs View Channel, Send Messages, Embed Links and Read Message History there
+- `DISCORD_SERVERS_BOARD_LOCALE` (`en`, `ru`, `uk`; default: `en`; language of that message)
 - `DISCORD_ERROR_LOG_CHANNEL_ID` (unset by default; failed slash commands are reported there with their error id)
 - `STATS_MATERIALIZED` (default: `false`; read profiles from `player_totals`, see the plugin's
   [player statistics rollout](../../plugins/xcore/docs/player-statistics.md))
@@ -200,15 +238,16 @@ permissions = ["discord.maps.review"]   # Discord only: no game rights, no /logi
 
 | Permission | Gives |
 |---|---|
-| `discord.players.private-info` | `/search`, other people's `/stats` and the private fields of a profile |
+| `discord.players.private-info` | `/player`, `/search`, other people's `/stats`, the private fields of a profile, **XCore profile** and **Punishments** in the member menu |
 | `discord.players.merge` | `/merge_player` |
-| `discord.moderation.audit` | `/bans`, `/audit`, the history buttons under `/stats` |
-| `discord.moderation.ban` | `/ban` and the ban buttons |
-| `discord.moderation.unban` | `/unban`, `/unban-ip`, `/pardon` |
-| `discord.moderation.mute`, `discord.moderation.unmute` | `/mute`, `/unmute` |
+| `discord.moderation.audit` | `/bans`, `/audit`, the history buttons under profiles and logs, past punishments on the `/player` card and in the `/ban` question |
+| `discord.moderation.ban` | `/ban`, the ban buttons and **Change duration** of a ban |
+| `discord.moderation.unban` | `/unban`, `/unban-ip`, `/pardon`, **Lift ban** |
+| `discord.moderation.mute` | `/mute`, the mute buttons and **Change duration** of a mute |
+| `discord.moderation.unmute` | `/unmute`, **Lift mute** |
 | `discord.moderation.warn` | `/warn`, `/warns`. A warn can mute or ban by the warn ladder, whatever else the member may do |
 | `discord.moderation.unwarn` | `/unwarn` |
-| `discord.moderation.alts` | `/alts` and the **Linked accounts** button of reports and appeals; the game servers log every lookup |
+| `discord.moderation.alts` | `/alts` and the **Linked accounts** button of `/player`, reports and appeals; the game servers log every lookup |
 | `discord.cases.review` | taking reports and appeals |
 | `discord.cases.senior` | complaints, `/cases reopen`, `/cases subject`, `/cases panel publish`, releasing someone else's case |
 | `discord.badges.manage` | `/badge`, badge requests |
@@ -218,6 +257,12 @@ permissions = ["discord.maps.review"]   # Discord only: no game rights, no /logi
 | `discord.staff.manage` | `/admin add`, `remove`, `sync`, `/reset-password`, `/staff access` for someone else |
 | `discord.staff.activity` | `/staff activity` |
 | `discord.debug` | `/test-error` |
+
+Discord shows the staff-only commands only to members with its **Timeout Members** permission.
+That is about the command menu, not about access: the table above decides who may run them.
+Staff whose Discord roles lack that permission get the commands back in Server Settings →
+Integrations → the bot, by allowing their role there. `/maps`, `/season` and `/staff` have parts
+for everyone and stay visible.
 
 The rules work as in the game: the most specific rule wins (`discord.moderation.ban` over
 `discord.moderation.*` over `*`), and of two equally specific rules from the member's roles the

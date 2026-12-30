@@ -10,6 +10,7 @@ command-missing-any-permission = Нет права: нужно одно из { $
 command-missing-any-permission-nobody = Нет права: нужно одно из { $permission }. Их пока нет ни у одной роли: права ролям выдаются в permissions.toml
 command-page-previous = ◀ Назад
 command-page-next = Вперёд ▶
+command-page-footer = Страница { $page }/{ $pages } • всего: { $total }
 command-sort = Сортировка: { $sort }
 
 # Длительность в минутах, как показывается время в игре

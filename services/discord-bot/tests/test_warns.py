@@ -236,7 +236,7 @@ class _Channel:
     def __init__(self) -> None:
         self.embeds: list[discord.Embed] = []
 
-    async def send(self, *, embed: discord.Embed) -> None:
+    async def send(self, *, embed: discord.Embed, view: Any = None) -> None:
         self.embeds.append(embed)
 
 

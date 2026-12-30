@@ -9,16 +9,13 @@ import discord
 from discord import Interaction
 
 from .access import Permission
-from .command_helpers import get_player_or_reply, reply_locale, send_paginated
+from .command_helpers import get_player_or_reply, reply_locale
 from .dto import PlayerRecord
 from .game_stats import GameStats
 from .i18n import t
-from .modal_factories import create_stats_ban_modal, create_stats_mute_modal
-from .moderation_views import StatsActionsView
-from .presentation import format_epoch_millis, format_minutes
+from .player_actions import PlayerActionsView
 from .rating_store import Placing
-from .stats_embed import StaffNotes, StatsView, build_stats_embed, player_name
-from .utils.game_text import clean, code
+from .stats_embed import StaffNotes, StatsView, build_stats_embed
 
 if TYPE_CHECKING:
     from .bot import XCoreDiscordBot
@@ -68,7 +65,7 @@ def _avatar_url(
     return str(avatar.url) if avatar is not None else None
 
 
-async def _linked_accounts(
+async def linked_accounts(
     bot: XCoreDiscordBot, interaction: Interaction, member: object, locale: str
 ) -> list[PlayerRecord] | None:
     """The game accounts of a Discord user, most played first; replies when there are none."""
@@ -131,7 +128,7 @@ async def cmd_stats(
                 t(locale, "stats-lookup-by-user-admin-only"), ephemeral=True
             )
             return
-        accounts = await _linked_accounts(bot, interaction, member, locale)
+        accounts = await linked_accounts(bot, interaction, member, locale)
         if accounts is None:
             return
         player, other_accounts = accounts[0], accounts[1:]
@@ -161,20 +158,7 @@ async def cmd_stats(
         await interaction.response.send_message(embed=embed, ephemeral=show_discord)
         return
 
-    view = StatsActionsView(
-        settings=bot.settings,
-        player_id=player.pid,
-        player=player,
-        create_ban_modal=lambda **kwargs: create_stats_ban_modal(bot, **kwargs),
-        create_mute_modal=lambda **kwargs: create_stats_mute_modal(bot, **kwargs),
-        open_target_audit=lambda interaction, pid, player: cmd_stats_audit(
-            bot, interaction, pid, player
-        ),
-        open_actor_audit=lambda interaction, pid, player: cmd_stats_audit(
-            bot, interaction, pid, player, mode="actor"
-        ),
-        locale=locale,
-    )
+    view = PlayerActionsView(bot, player, locale)
     await interaction.response.send_message(embed=embed, view=view, ephemeral=True)
     view.message = await interaction.original_response()
 
@@ -186,140 +170,3 @@ async def _placings(bot: XCoreDiscordBot, uuid: str) -> list[Placing]:
 
 async def _game_stats(bot: XCoreDiscordBot, uuid: str) -> GameStats:
     return await bot.container.game_stats.overview(uuid)
-
-
-def _summarize_audit_reason(reason: str | None) -> str:
-    normalized = code(reason, "Not Specified")
-    return normalized if len(normalized) <= 80 else normalized[:77] + "..."
-
-
-def _format_audit_entry_name(action: str, occurred_at: object) -> str:
-    when = (
-        format_epoch_millis(occurred_at)
-        if isinstance(occurred_at, (int, float))
-        else str(occurred_at or "Unknown time")
-    )
-    return f"{action} • {when}"
-
-
-async def cmd_stats_audit(
-    bot: XCoreDiscordBot,
-    interaction: Interaction,
-    player_id: int,
-    player: PlayerRecord,
-    mode: str = "target",
-) -> None:
-    page_size = 6
-    nickname = player.nickname or "Unknown"
-    if mode == "actor":
-        actor_discord_id = str(player.discord_id or "").strip() or None
-        actor_id = nickname
-        total_entries = await bot.container.audit.count_audit_for_actor(
-            actor_id=actor_id,
-            actor_discord_id=actor_discord_id,
-        )
-    else:
-        uuid_value = str(player.uuid or "").strip()
-        if not uuid_value:
-            await interaction.response.send_message(
-                "Cannot open audit: UUID is missing in player data.",
-                ephemeral=True,
-            )
-            return
-        total_entries = await bot.container.audit.count_audit_for_player(
-            uuid=uuid_value
-        )
-    total_pages = max(1, (total_entries + page_size - 1) // page_size)
-
-    async def fetch_page(page: int) -> tuple[discord.Embed, bool]:
-        if mode == "actor":
-            rows = await bot.container.audit.list_audit_for_actor(
-                actor_id=actor_id,
-                actor_discord_id=actor_discord_id,
-                limit=page_size,
-                page=page,
-            )
-        else:
-            rows = await bot.container.audit.list_audit_for_player(
-                uuid=uuid_value, limit=page_size, page=page
-            )
-        embed = discord.Embed(
-            title=(
-                f"{'Actions' if mode == 'actor' else 'History'} • "
-                f"{clean(nickname, 'Unknown')}"
-            ),
-            color=discord.Color.orange() if rows else discord.Color.red(),
-        )
-        if rows:
-            for row in rows:
-                counterpart = code(
-                    row.target_name if mode == "actor" else row.actor_name, "Unknown"
-                )
-                embed.add_field(
-                    name=_format_audit_entry_name(row.action, row.occurred_at),
-                    value=(
-                        f"{'Target' if mode == 'actor' else 'Actor'}: `{counterpart}`\n"
-                        f"Reason: `{_summarize_audit_reason(row.reason)}`\n"
-                        f"Audit ID: `{row.audit_id}`"
-                    ),
-                    inline=False,
-                )
-        else:
-            embed.description = (
-                "No audit actions found."
-                if mode == "actor"
-                else "No audit entries found."
-            )
-
-        has_next = len(rows) == page_size
-        embed.set_footer(
-            text=(
-                f"Page {page + 1}/{total_pages} • total entries: {total_entries} "
-                f"• entries on page: {len(rows)}"
-            )
-        )
-        return embed, has_next
-
-    await send_paginated(interaction, fetch_page, ephemeral=True)
-
-
-async def cmd_search(
-    bot: XCoreDiscordBot,
-    interaction: Interaction,
-    name: str,
-) -> None:
-    page_size = 6
-    total_matches = await bot.store.count_players_by_name(name)
-    total_pages = max(1, (total_matches + page_size - 1) // page_size)
-
-    async def fetch_page(page: int) -> tuple[discord.Embed, bool]:
-        rows = await bot.store.search_players(name, limit=page_size, page=page)
-        embed = discord.Embed(
-            title=f"Search: '{name}'",
-            color=discord.Color.green() if rows else discord.Color.red(),
-        )
-        if rows:
-            for row in rows:
-                facts = [f"`#{row.pid}`"]
-                if row.username:
-                    facts.append(f"`@{row.username}`")
-                facts.append(f"played `{format_minutes(row.total_play_time)}`")
-                if row.online:
-                    facts.append("🟢 online")
-                embed.add_field(
-                    name=player_name(row),
-                    value=" · ".join(facts),
-                    inline=False,
-                )
-        else:
-            embed.description = "Players not found."
-        has_next = len(rows) == page_size
-        embed.set_footer(
-            text=(
-                f"Page {page + 1}/{total_pages} • total matches: {total_matches} "
-                f"• entries on page: {len(rows)}"
-            )
-        )
-        return embed, has_next
-
-    await send_paginated(interaction, fetch_page)

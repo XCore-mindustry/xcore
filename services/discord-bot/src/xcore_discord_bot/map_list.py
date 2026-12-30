@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Callable, Iterable
 from typing import TypeVar
 
 import discord
@@ -31,6 +32,7 @@ def _map_rating_part(item: dict[str, str], locale: str) -> str:
 
 
 _Default = TypeVar("_Default")
+_Item = TypeVar("_Item")
 _MISSING_SCORE = -(10**9)
 
 
@@ -125,21 +127,29 @@ def map_list_row(item: dict[str, str], locale: str = DEFAULT) -> str:
     return row
 
 
-def map_list_page_items(
-    maps: list[dict[str, str]], sort_mode: str, locale: str = DEFAULT
-) -> list[list[dict[str, str]]]:
-    """The maps on each page, sorted: at most 15 per page, and rows that fit one embed."""
-    pages: list[list[dict[str, str]]] = [[]]
+def pack_pages(
+    items: Iterable[_Item], row: Callable[[_Item], str]
+) -> list[list[_Item]]:
+    """At most 15 items per page, and only as many as have rows that fit one embed."""
+    pages: list[list[_Item]] = [[]]
     length = 0
-    for item in _sort_maps(maps, sort_mode):
-        row = map_list_row(item, locale)
-        row_length = len(row.encode("utf-16-le")) // 2
+    for item in items:
+        row_length = len(row(item).encode("utf-16-le")) // 2
         if pages[-1] and (len(pages[-1]) >= 15 or length + row_length + 1 > 3800):
             pages.append([])
             length = 0
         pages[-1].append(item)
         length += row_length + 1
     return pages
+
+
+def map_list_page_items(
+    maps: list[dict[str, str]], sort_mode: str, locale: str = DEFAULT
+) -> list[list[dict[str, str]]]:
+    """The maps on each page, sorted."""
+    return pack_pages(
+        _sort_maps(maps, sort_mode), lambda item: map_list_row(item, locale)
+    )
 
 
 def map_list_pages(

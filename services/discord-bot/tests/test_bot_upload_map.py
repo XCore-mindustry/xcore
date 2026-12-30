@@ -288,22 +288,36 @@ async def test_invalid_upload_is_rejected_before_rpc_or_uploading_message() -> N
     assert not interaction.replies
 
 
-async def test_attachment_only_discord_message_is_not_published_as_empty_chat() -> None:
+async def test_a_picture_without_text_reaches_the_game_chat() -> None:
     bot, _ = await real_bot()
     # Channel 1 is the bridge channel of mini-pvp.
     bot.container.servers.update_server("mini-pvp", 1, 0, 10, "v1")
     author = SimpleNamespace(bot=False, display_name="tester")
 
-    def message(id: int, content: str) -> Any:
+    def message(id: int, content: str, *types: str) -> Any:
         return SimpleNamespace(
-            id=id, author=author, channel=SimpleNamespace(id=1), content=content
+            id=id,
+            author=author,
+            channel=SimpleNamespace(id=1),
+            content=content,
+            clean_content=content,
+            attachments=[
+                SimpleNamespace(content_type=kind, filename="notes.txt")
+                for kind in types
+            ],
+            stickers=[],
         )
 
+    # An embed or a poll has nothing the game could show.
     await bot.on_message(message(1, ""))
     assert await published(bot.bus, CHAT) == []
 
-    await bot.on_message(message(2, "hello"))
-    assert [event["message"] for event in await published(bot.bus, CHAT)] == ["hello"]
+    await bot.on_message(message(2, "hello", "image/png"))
+    await bot.on_message(message(3, "", "image/png", "text/plain"))
+    assert [event["message"] for event in await published(bot.bus, CHAT)] == [
+        "hello [image]",
+        "[image] [notes.txt]",
+    ]
 
 
 async def test_repeated_upload_interaction_sends_the_maps_once() -> None:

@@ -12,7 +12,7 @@ from xcore_protocol.generated.maps import MapsListRequestV1, MapsListResponseV1
 
 from xcore_discord_bot.bot import XCoreDiscordBot
 from xcore_discord_bot.cogs.maps import MapsCog
-from xcore_discord_bot.handlers_maps import cmd_map_details
+from xcore_discord_bot.handlers_map_search import cmd_map
 from xcore_discord_bot.map_card import find_map, map_card
 from xcore_discord_bot.server_views import MapDetailsView
 from xcore_discord_bot.services.map_images import (
@@ -43,7 +43,7 @@ ARENA = {
 class _Response:
     deferred: bool = False
 
-    async def defer(self) -> None:
+    async def defer(self, *, ephemeral: bool = False) -> None:
         self.deferred = True
 
 
@@ -108,7 +108,7 @@ def test_commands_are_maps_group_and_map() -> None:
         "maps remove",
         "maps review",
     }
-    assert [p.display_name for p in MapsCog.cmd_map.parameters] == ["server", "map"]
+    assert [p.display_name for p in MapsCog.cmd_map.parameters] == ["map", "server"]
 
 
 def test_find_map_prefers_exact_file_name() -> None:
@@ -153,7 +153,7 @@ async def test_map_details_without_images_sends_card_only() -> None:
     bot.container.map_images = MapImages()  # no source draws anything
     interaction = _Interaction()
 
-    await cmd_map_details(bot, interaction, "mini-pvp", "Arena.msav")
+    await cmd_map(bot, interaction, "Arena.msav", "mini-pvp")
 
     assert interaction.response.deferred
     [message] = interaction.followup.messages
@@ -165,7 +165,7 @@ async def test_map_details_reports_unknown_map() -> None:
     bot = await _bot([ARENA])
     interaction = _Interaction()
 
-    await cmd_map_details(bot, interaction, "mini-pvp", "nope.msav")
+    await cmd_map(bot, interaction, "nope.msav", "mini-pvp")
 
     [message] = interaction.followup.messages
     assert message["content"] == "There is no map `nope.msav` on `mini-pvp`."
@@ -177,7 +177,7 @@ async def test_map_details_attaches_thumbnail_and_offers_render() -> None:
     bot.container.map_images = MapImages(source)
     interaction = _Interaction()
 
-    await cmd_map_details(bot, interaction, "mini-pvp", "arena.msav")
+    await cmd_map(bot, interaction, "arena.msav", "mini-pvp")
 
     [message] = interaction.followup.messages
     assert message["file"].filename == "Arena-thumbnail.png"
@@ -228,7 +228,7 @@ async def test_map_card_links_the_review_post_of_its_file(
     monkeypatch.setattr(bot.container.cases.store, "by_map_file", by_map_file)
     interaction = _Interaction()
 
-    await cmd_map_details(bot, interaction, "mini-pvp", "Arena.msav")
+    await cmd_map(bot, interaction, "Arena.msav", "mini-pvp")
 
     [message] = interaction.followup.messages
     fields = {f.name: f.value for f in message["embed"].fields}
@@ -251,7 +251,7 @@ async def test_map_card_names_who_fixed_someone_elses_map(
 
     monkeypatch.setattr(bot.container.cases.store, "by_map_file", by_map_file)
     interaction = _Interaction()
-    await cmd_map_details(bot, interaction, "mini-pvp", "Arena.msav")
+    await cmd_map(bot, interaction, "Arena.msav", "mini-pvp")
     [message] = interaction.followup.messages
     fields = {f.name: f.value for f in message["embed"].fields}
     assert fields["Fixed by"] == "<@777>"

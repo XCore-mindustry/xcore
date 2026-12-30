@@ -10,6 +10,7 @@ command-missing-any-permission = Missing permission: this needs one of { $permis
 command-missing-any-permission-nobody = Missing permission: this needs one of { $permission }. No role has any yet: they are given to roles in permissions.toml
 command-page-previous = ◀ Prev
 command-page-next = Next ▶
+command-page-footer = Page { $page }/{ $pages } • total: { $total }
 command-sort = Sort: { $sort }
 
 # A duration in minutes, the way playtime is shown

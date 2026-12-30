@@ -215,7 +215,6 @@ async def cmd_reset_password(
     uuid_value = await require_player_uuid(
         interaction,
         player,
-        action="reset password",
     )
     if uuid_value is None:
         return

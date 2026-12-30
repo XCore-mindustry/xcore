@@ -1,7 +1,7 @@
 cmd-map-description = Подробно показать одну карту
-cmd-map-param-server-description = Название сервера
+cmd-map-param-server-description = Только на этом сервере; без него — на всех
 cmd-map-param-file_name-name = карта
-cmd-map-param-file_name-description = Карта
+cmd-map-param-file_name-description = Название или файл карты
 cmd-maps-review-name = проверка
 cmd-maps-review-description = Начать проверку карты в этой публикации
 maps-file-needed = Прикрепите карту в формате .msav к этой публикации. Файл должен загрузить её автор.
@@ -335,3 +335,25 @@ maps-freeze-done = `{ $server }` заморожен: любое изменени
 maps-unfreeze-done = `{ $server }` больше не заморожен.
 maps-unfreeze-not-frozen = `{ $server }` не был заморожен.
 maps-log-unfreeze = ☀️ { $user } снял(а) заморозку `{ $server }`.
+
+# /maps search, top, random, mine и карты, которые серверы играют сейчас
+
+maps-card-also-on = Также на
+maps-card-not-found-anywhere = Ни на одном сервере нет карты `{ $file }`.
+maps-search-title = Карты на всех серверах
+maps-search-title-query = Карты: { $query }
+maps-search-none = Подходящих карт нет.
+maps-searched-on = искали на: { $servers }
+maps-searched-silent = не ответили: { $servers }
+maps-top-title-best = Лучшие карты по оценкам
+maps-top-title-popular = Самые популярные карты
+maps-top-title-worst = Карты, которые не нравятся игрокам
+maps-top-none-best = Пока ни у одной карты лайков не больше, чем дизлайков.
+maps-top-none-popular = О популярности этих карт пока ничего не известно.
+maps-top-none-worst = Нет карт, у которых дизлайков больше, чем лайков.
+maps-mine-title = Ваши карты
+maps-mine-votes = Всего оценок: 👍 { NUMBER($likes, useGrouping: 1) } 👎 { NUMBER($dislikes, useGrouping: 1) }
+maps-mine-none = Ваших карт на серверах нет. Бот узнаёт их по автору, указанному при загрузке, или по автору в файле, если это ник вашего привязанного игрового аккаунта.
+maps-current-open = Открыть текущую карту…
+maps-current-none = Этот сервер не сообщает, что на нём сейчас играют.
+maps-current-unlisted = На `{ $server }` играют `{ $map }`, но в списке карт сервера её нет: это встроенная карта игры или сервер не ответил.

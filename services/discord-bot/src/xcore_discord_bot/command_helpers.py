@@ -12,7 +12,7 @@ from discord import Interaction
 from .dto import PlayerRecord, record_identifiers
 from .i18n import DEFAULT, pick_interaction_locale, t
 from .server_views import PaginatorView
-from .utils.duration import parse_duration
+from .utils.duration import parse_mute_duration
 
 if TYPE_CHECKING:
     from .bot import XCoreDiscordBot
@@ -61,36 +61,37 @@ async def get_player_or_reply(
 
 
 async def require_player_uuid(
-    interaction: Interaction, player: PlayerRecord, *, action: str
+    interaction: Interaction, player: PlayerRecord, *, locale: str = DEFAULT
 ) -> str | None:
     uuid_value, _ip_value = record_identifiers(player)
     if uuid_value is None:
         await interaction.response.send_message(
-            f"Cannot {action}: UUID is missing in player data.", ephemeral=True
+            t(locale, "moderation-no-uuid"), ephemeral=True
         )
     return uuid_value
 
 
 async def require_player_uuid_or_ip(
-    interaction: Interaction, player: PlayerRecord, *, action: str
+    interaction: Interaction, player: PlayerRecord, *, locale: str = DEFAULT
 ) -> tuple[str | None, str | None] | None:
     uuid_value, ip_value = record_identifiers(player)
     if uuid_value is None and ip_value is None:
         await interaction.response.send_message(
-            f"Cannot {action}: both UUID and IP are missing in player data.",
-            ephemeral=True,
+            t(locale, "moderation-no-identifiers"), ephemeral=True
         )
         return None
     return uuid_value, ip_value
 
 
 async def parse_duration_or_reply(
-    interaction: Interaction, period: str
+    interaction: Interaction, period: str, *, locale: str = DEFAULT
 ) -> timedelta | None:
     try:
-        return parse_duration(period)
-    except ValueError as error:
-        await interaction.response.send_message(str(error), ephemeral=True)
+        return parse_mute_duration(period)
+    except ValueError:
+        await interaction.response.send_message(
+            t(locale, "moderation-bad-duration"), ephemeral=True
+        )
         return None
 
 
@@ -101,14 +102,23 @@ async def send_paginated(
     ephemeral: bool = False,
     allowed_mentions: discord.AllowedMentions | None = None,
     deferred: bool = False,
+    menu: discord.ui.Select | None = None,
+    locale: str = DEFAULT,
 ) -> None:
     """Send an embed with Prev/Next pagination buttons via an Interaction.
+
+    ``menu`` goes under the buttons; ``fetch_page`` fills it for the page it returns.
 
     ``deferred``: the caller already deferred the response, so this sends a followup.
     """
     embed, has_next = await fetch_page(0)
     view = PaginatorView(
-        page=0, has_prev=False, has_next=has_next, fetch_page=fetch_page
+        page=0,
+        has_prev=False,
+        has_next=has_next,
+        fetch_page=fetch_page,
+        menu=menu,
+        locale=locale,
     )
     extra = {} if allowed_mentions is None else {"allowed_mentions": allowed_mentions}
     if deferred:

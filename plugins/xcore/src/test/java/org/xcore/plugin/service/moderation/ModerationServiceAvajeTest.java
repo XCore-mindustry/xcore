@@ -910,7 +910,7 @@ class ModerationServiceAvajeTest {
     @Test
     void muteAndUnmuteUpdateTheCacheOnlyAfterTheirStorageWrite() {
         var storage = new DeferredStorageExecutor();
-        var security = new SecurityService(muteDataRepository, sessionService);
+        var security = new SecurityService(muteDataRepository, sessionService, java.time.Clock.systemUTC());
         var service = new ModerationService(playerDataRepository, banDataRepository, muteDataRepository, network,
                 time, new ModerationAudit(auditService, network, config), config, new Async(storage.executor(), Runnable::run), security);
         var target = PlayerData.builder().uuid("target").pid(7).nickname("Target").build();
@@ -956,7 +956,7 @@ class ModerationServiceAvajeTest {
         var unmuteStarted = new java.util.concurrent.CountDownLatch(1);
         var sequence = new java.util.concurrent.atomic.AtomicInteger();
         var storage = org.mockito.Mockito.mock(org.xcore.plugin.concurrent.StorageExecutor.class);
-        var security = new SecurityService(muteDataRepository, sessionService);
+        var security = new SecurityService(muteDataRepository, sessionService, java.time.Clock.systemUTC());
         var service = new ModerationService(playerDataRepository, banDataRepository, muteDataRepository, network,
                 time, new ModerationAudit(auditService, network, config), config, new Async(storage, Runnable::run), security);
         var target = PlayerData.builder().uuid("target").pid(7).nickname("Target").build();
