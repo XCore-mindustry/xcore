@@ -15,7 +15,7 @@ plugins {
 }
 
 group = "org.xcore.plugin"
-version = "5.20.0"
+version = "5.21.0"
 val mindustryVersion = libs.versions.mindustry.get().removePrefix("v")
 
 java {

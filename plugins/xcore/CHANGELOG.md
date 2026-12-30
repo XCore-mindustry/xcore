@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [5.21.0] - 2026-12-30
+
 ### Changed
 - Linked accounts have one vote between them in a votekick. Two players on one address always count as linked; with the linked-accounts ledger on (`[moderation.alts]`, any mode) so do accounts it links by address, device, household, Discord or a staff mark, even when they now play from different addresses. The first vote counts, the others are refused, and staff with `xcore.moderation.alts` are told. A pair marked `dismiss` votes separately.
 - With the ledger on, an account linked to a banned one by device, recent address, Discord or a staff mark cannot start a votekick or vote to kick. It can still vote against.
