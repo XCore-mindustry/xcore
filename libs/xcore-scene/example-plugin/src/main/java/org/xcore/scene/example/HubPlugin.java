@@ -64,10 +64,14 @@ public final class HubPlugin extends Plugin {
 
     @Override
     public void registerServerCommands(CommandHandler handler) {
-        handler.register("hub", "Close the current game and open the hub.", args -> open());
+        handler.register("hub", "Open the hub. Type 'stop' first if a game is on.", args -> open());
     }
 
     private void open() {
+        if (Vars.net.server()) {
+            Log.err("Already hosting. Type 'stop' first.");
+            return;
+        }
         if (hub == null) {
             hub = new HubScene(servers());
             for (Port port : hub.ports.values()) {
@@ -187,8 +191,11 @@ public final class HubPlugin extends Plugin {
     }
 
     private void send(Port port, Player player) {
-        stopDocking(player);
-        if (stage.get(port.online) == 0) {
+        boolean online = stage.get(port.online) != 0;
+        Docking started = docking.get(player);
+        // A tap on a planet that is offline does not stop the way to another one.
+        if (online || started != null && started.port == port) stopDocking(player);
+        if (!online) {
             player.sendMessage("[scarlet]" + port.server.name + " is offline.");
             return;
         }

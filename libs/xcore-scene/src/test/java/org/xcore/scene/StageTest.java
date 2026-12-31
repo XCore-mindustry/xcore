@@ -15,6 +15,7 @@ import mindustry.game.EventType.PlayerLeave;
 import mindustry.game.EventType.TapEvent;
 import mindustry.game.EventType.WorldLoadBeginEvent;
 import mindustry.game.Team;
+import mindustry.gen.RemoveMarkerCallPacket;
 import mindustry.gen.SyncVariableCallPacket;
 import mindustry.mod.DataAssetCache;
 import mindustry.mod.data.ContentAsset;
@@ -148,6 +149,33 @@ class StageTest {
 
         assertThat(seen).containsExactly("quits");
         assertThat(timer.pending()).isZero();
+        assertThat(stays.sentPackets(RemoveMarkerCallPacket.class)).as("the world they loaded still had it").hasSize(1);
+    }
+
+    @Test
+    void twoStagesInOneWorldReportALeaveOnce(HeadlessWorld world) {
+        MockPlayer player = world.join("p", Team.sharded);
+        Events.on(PlayerLeave.class, event -> seen.add("leave"));
+        player.player().remove();
+        Stage.install(scene, 40, 30).close();
+        nextWorld(player);
+
+        world.leave(player);
+        timer.advance(1);
+
+        assertThat(seen).containsExactly("leave");
+    }
+
+    @Test
+    void aNewStageKeepsItsMarkersFromTheOneBefore(HeadlessWorld world) {
+        MockPlayer player = world.join("p", Team.sharded);
+        player.player().remove();
+        Stage.install(scene, 40, 30).close();
+        nextWorld(player);
+
+        NetServer.connectConfirm(player.player());
+
+        assertThat(player.sentPackets(RemoveMarkerCallPacket.class)).isEmpty();
     }
 
     @Test
@@ -166,18 +194,15 @@ class StageTest {
     }
 
     @Test
-    void closingFromATapSparesTheOtherListeners(HeadlessWorld world) {
+    void endingTheStageSparesTheOtherListeners(HeadlessWorld world) {
         var mainLoop = world.mainLoop();
-        Stage[] stage = new Stage[1];
-        scene.root().group().hotspot(5).onTap(player -> stage[0].close());
-        stage[0] = Stage.install(scene, 40, 30);
-        Events.on(TapEvent.class, event -> seen.add("other"));
+        Stage.install(scene, 40, 30);
+        Events.on(WorldLoadBeginEvent.class, event -> seen.add("other"));
 
-        Events.fire(new TapEvent(world.join("p", Team.sharded).player(), world.tile(40, 30)));
-
-        assertThat(seen).containsExactly("other");
+        Events.fire(new WorldLoadBeginEvent());
         mainLoop.runUntilIdle();
-        Events.fire(new TapEvent(world.players().getFirst().player(), world.tile(40, 30)));
+        Events.fire(new WorldLoadBeginEvent());
+
         assertThat(seen).containsExactly("other", "other");
     }
 

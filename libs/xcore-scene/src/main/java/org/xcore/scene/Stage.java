@@ -89,13 +89,18 @@ public final class Stage implements AutoCloseable {
 
         Returning.expect();
         watch = Timer.schedule(this::watchHotspots, HOTSPOT_SECONDS, HOTSPOT_SECONDS);
-        listen(PlayerConnectionConfirmed.class, event -> sendAll(event.player));
+        listen(PlayerConnectionConfirmed.class, event -> {
+            if (isOn()) sendAll(event.player);
+            else removeMarkers(event.player); // closed while they were loading the world with it
+        });
         listen(PlayerLeave.class, event -> {
             own.remove(event.player);
             inside.remove(event.player);
         });
-        listen(TapEvent.class, event -> tap(event.player, event.tile));
-        listen(WorldLoadBeginEvent.class, event -> stopListening());
+        listen(TapEvent.class, event -> {
+            if (isOn()) tap(event.player, event.tile);
+        });
+        listen(WorldLoadBeginEvent.class, event -> end());
     }
 
     /**
@@ -258,7 +263,7 @@ public final class Stage implements AutoCloseable {
         for (Player player : Groups.player.copy(new Seq<>())) {
             Set<Hotspot> in = inside.computeIfAbsent(player, p -> new HashSet<>());
             for (Area area : areas) {
-                if (!watch.isScheduled()) return; // the handler of the one before closed the stage
+                if (!isOn()) return; // the handler of the one before closed the stage
                 boolean there = !player.dead() && contains(area, player.x / tilesize, player.y / tilesize);
                 if (there && in.add(area.hotspot)) area.hotspot.enter.accept(player);
                 else if (!there && in.remove(area.hotspot)) area.hotspot.leave.accept(player);
@@ -278,16 +283,17 @@ public final class Stage implements AutoCloseable {
     }
 
     private <T> void listen(Class<T> type, Cons<T> handler) {
-        Cons<T> whileOn = event -> {
-            if (watch.isScheduled()) handler.get(event);
-        };
-        Events.on(type, whileOn);
-        listeners.add(() -> Events.remove(type, whileOn));
+        Events.on(type, handler);
+        listeners.add(() -> Events.remove(type, handler));
     }
 
-    private void stopListening() {
+    private boolean isOn() {
+        return watch.isScheduled();
+    }
+
+    private void end() {
         watch.cancel();
-        // Later, as this can come from one of these very events, and the game's loop over the
+        // Later, as this comes from one of these very events, and the game's loop over the
         // listeners of an event breaks when one is removed under it.
         Core.app.post(() -> listeners.forEach(Runnable::run));
     }
@@ -295,18 +301,22 @@ public final class Stage implements AutoCloseable {
     /** Takes the scene out of the world, for those who are watching it too. The images stay cached. */
     @Override
     public void close() {
-        if (!watch.isScheduled()) return;
-        stopListening();
+        if (!isOn()) return;
+        watch.cancel();
         for (Place place : processors) {
             if (place.tile.build instanceof LogicBuild) place.tile.setNet(place.before);
         }
+        for (int id : markers) state.markers.remove(id);
+        for (Player player : Groups.player) removeMarkers(player);
+    }
+
+    private void removeMarkers(Player player) {
+        if (player.con == null) return;
         for (int id : markers) {
-            state.markers.remove(id);
+            if (state.markers.has(id)) continue; // another stage's by now
             var packet = new RemoveMarkerCallPacket();
             packet.id = id;
-            for (Player player : Groups.player) {
-                if (player.con != null) player.con.send(packet, true);
-            }
+            player.con.send(packet, true);
         }
     }
 }

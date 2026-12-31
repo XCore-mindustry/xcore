@@ -49,7 +49,9 @@ final class Returning {
         for (NetConnection connection : List.copyOf(loading)) {
             if (!connection.hasDisconnected) continue;
             loading.remove(connection);
-            if (!connection.hasConnected) Events.fire(new PlayerLeave(connection.player));
+            if (connection.hasConnected) continue;
+            connection.hasConnected = true; // a stage installed after this one looks after them too: one leave is enough
+            Events.fire(new PlayerLeave(connection.player));
         }
         if (loading.isEmpty()) {
             watch.cancel();
