@@ -2,6 +2,8 @@ package org.xcore.crucible;
 
 import arc.files.Fi;
 import arc.struct.Seq;
+import mindustry.ctype.ContentType;
+import mindustry.mod.data.ContentAsset;
 import mindustry.mod.data.DataAsset;
 import mindustry.mod.data.PatchAsset;
 
@@ -11,16 +13,27 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.stream.Stream;
 
 /**
- * A set of data patches, as text. The files go to the engine as they are on a server.
+ * What a server's {@code config} folder changes about the balance: data patches, content they add
+ * and {@code rules.hjson}. Everything is kept as text and goes to the engine as on a server.
  *
- * @param name how the report calls the set
+ * @param name  how the report calls the set
+ * @param rules text of {@code rules.hjson}, or null for none
  */
-public record Patches(String name, List<Source> sources) {
-    /** One patch file: its path is only used in messages. */
-    public record Source(String path, String text) {
+public record Patches(String name, List<Source> sources, String rules) {
+    private static final String RULES = "rules.hjson";
+    private static final String CONTENT = "content";
+
+    /**
+     * One file.
+     *
+     * @param path path within the folder; messages name it
+     * @param type type of the content the file adds, or null for a patch
+     */
+    public record Source(String path, ContentType type, String text) {
     }
 
     public Patches {
@@ -28,45 +41,87 @@ public record Patches(String name, List<Source> sources) {
     }
 
     public static Patches none(String name) {
-        return new Patches(name, List.of());
+        return new Patches(name, List.of(), null);
     }
 
     public static Patches of(String name, String... texts) {
         List<Source> sources = new ArrayList<>();
         for (String text : texts) {
-            sources.add(new Source(name + "-" + (sources.size() + 1) + ".hjson", text));
+            sources.add(new Source(name + "-" + (sources.size() + 1) + ".hjson", null, text));
         }
-        return new Patches(name, sources);
+        return new Patches(name, sources, null);
     }
 
-    /** Every {@code .json}, {@code .hjson} and {@code .json5} file of a folder, or one such file. */
+    public Patches withRules(String text) {
+        return new Patches(name, sources, text);
+    }
+
+    /**
+     * One patch file, or a folder laid out like a server's {@code config}: {@code rules.hjson},
+     * {@code assets/patches} and {@code assets/content/<type>}. A plain folder of patches works
+     * too. Sprites, sounds and texts do not take part in fights and are skipped.
+     */
     public static Patches read(String name, Path path) {
-        if (!Files.exists(path)) {
+        if (Files.isRegularFile(path)) {
+            return new Patches(name, List.of(source(path.toAbsolutePath().getParent(), path.toAbsolutePath())), null);
+        }
+        if (!Files.isDirectory(path)) {
             throw new IllegalArgumentException("No patches at " + path);
         }
         try (Stream<Path> files = Files.walk(path)) {
-            List<Source> sources = new ArrayList<>();
-            for (Path file : files.filter(Files::isRegularFile).filter(Patches::isPatch).sorted().toList()) {
-                sources.add(new Source(file.toString(), Files.readString(file)));
-            }
-            return new Patches(name, sources);
+            Path rules = path.resolve(RULES);
+            List<Source> sources = files.filter(Files::isRegularFile)
+                    .filter(file -> isData(file) && !file.equals(rules))
+                    .sorted()
+                    .map(file -> source(path, file))
+                    .toList();
+            return new Patches(name, sources, Files.exists(rules) ? Files.readString(rules) : null);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
     }
 
-    private static boolean isPatch(Path file) {
-        String extension = new Fi(file.toFile()).extension();
+    private static boolean isData(Path file) {
+        String extension = new Fi(file.toFile()).extension().toLowerCase(Locale.ROOT);
         return extension.equals("hjson") || extension.equals("json") || extension.equals("json5");
+    }
+
+    private static Source source(Path root, Path file) {
+        Path relative = root.relativize(file);
+        ContentType type = null;
+        for (int i = 0; i + 2 < relative.getNameCount(); i++) {
+            if (relative.getName(i).toString().equals(CONTENT)) {
+                type = contentType(relative.getName(i + 1).toString(), relative);
+                break;
+            }
+        }
+        try {
+            return new Source(relative.toString(), type, Files.readString(file));
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    private static ContentType contentType(String folder, Path file) {
+        for (ContentType type : ContentAsset.loadableContent) {
+            if (type.folderName.equals(folder)) {
+                return type;
+            }
+        }
+        throw new IllegalArgumentException(file + ": servers load no content from a folder called " + folder);
     }
 
     /** Fresh assets for the engine, which keeps its parse results in them. */
     Seq<DataAsset> assets() {
         Seq<DataAsset> assets = new Seq<>();
         for (Source source : sources) {
-            PatchAsset asset = new PatchAsset(source.text());
-            asset.setPath(source.path());
-            assets.add(asset);
+            if (source.type() == null) {
+                PatchAsset patch = new PatchAsset(source.text());
+                patch.setPath(source.path());
+                assets.add(patch);
+            } else {
+                assets.add(new ContentAsset(source.path(), source.type(), source.text()));
+            }
         }
         return assets;
     }

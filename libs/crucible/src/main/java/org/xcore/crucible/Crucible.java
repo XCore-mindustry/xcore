@@ -21,8 +21,9 @@ public final class Crucible {
 
               --plan FILE       what to fight and the figures to reach (required)
               --mode CLASS      the game mode, a class that implements Mode (default: vanilla)
-              --now PATH        patches in force now, a folder or a file (default: none)
-              --candidate PATH  patches to compare with them; the full set, not an addition
+              --now PATH        patches in force now (default: none): a copy of the server's config
+                                folder with rules.hjson and assets, a folder of patches, or one patch
+              --candidate PATH  the same for what to compare with it; the full set, not an addition
               --out FILE        where to write the Markdown report (default: only print it)
               --jobs N          processes to use (default: one per processor)
               --fights no       only check the patches, which takes seconds

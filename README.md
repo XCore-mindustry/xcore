@@ -38,6 +38,7 @@ Published to [maven.x-core.org](https://maven.x-core.org). Usable in any Mindust
 | [cloud-mindustry](libs/cloud-mindustry) | `org.xcore:cloud-mindustry` | ![](https://img.shields.io/maven-metadata/v?metadataUrl=https%3A%2F%2Fmaven.x-core.org%2Freleases%2Forg%2Fxcore%2Fcloud-mindustry%2Fmaven-metadata.xml&label=) | [Incendo Cloud](https://github.com/Incendo/cloud) commands for Mindustry |
 | [xcore-ui](libs/xcore-ui) | `org.xcore:xcore-ui` | ![](https://img.shields.io/maven-metadata/v?metadataUrl=https%3A%2F%2Fmaven.x-core.org%2Freleases%2Forg%2Fxcore%2Fxcore-ui%2Fmaven-metadata.xml&label=) | Type-safe, reactive server-driven menus |
 | [mindustry-testkit](libs/mindustry-testkit) | `org.xcore.testkit:core`, `:ui`, `:fixtures` | ![](https://img.shields.io/maven-metadata/v?metadataUrl=https%3A%2F%2Fmaven.x-core.org%2Freleases%2Forg%2Fxcore%2Ftestkit%2Fui%2Fmaven-metadata.xml&label=) | Test helpers, plus a renderer that opens menus in the real game client |
+| [Crucible](libs/crucible) | `org.xcore:crucible` | ![](https://img.shields.io/maven-metadata/v?metadataUrl=https%3A%2F%2Fmaven.x-core.org%2Freleases%2Forg%2Fxcore%2Fcrucible%2Fmaven-metadata.xml&label=) | Tests balance patches by fighting them out in the real engine |
 | [protocol](protocol) | `org.xcore:xcore-protocol-java`, PyPI `xcore-protocol` | ![](https://img.shields.io/maven-metadata/v?metadataUrl=https%3A%2F%2Fmaven.x-core.org%2Freleases%2Forg%2Fxcore%2Fxcore-protocol-java%2Fmaven-metadata.xml&label=) | The message spec the servers, bot, gateway and website share, with generated Java, Python and TypeScript |
 
 ```kotlin
@@ -111,6 +112,7 @@ libs/
   msav/               map file reader, without the engine (plugin and map renderer)
   xcore-ui/           menus
   mindustry-testkit/  test helpers and menu renderer
+  crucible/           balance patch fights in the real engine
 protocol/             message spec and generated bindings
   storage/            the MongoDB collections the plugin, bot and website share: schemas, fixtures, merges
 services/
@@ -138,6 +140,7 @@ Every component has its own version. To release one, bump the version on `main`.
 | cloud-mindustry | `libs/cloud-mindustry/build.gradle.kts` | `cloud-mindustry/vX.Y.Z` |
 | xcore-ui | `libs/xcore-ui/build.gradle.kts` | `xcore-ui/vX.Y.Z` |
 | mindustry-testkit | `libs/mindustry-testkit/build.gradle.kts` | `testkit/vX.Y.Z` |
+| Crucible | `libs/crucible/build.gradle.kts` | `crucible/vX.Y.Z` |
 | protocol | `protocol/pyproject.toml` (Java and Python share it) | `protocol/vX.Y.Z` |
 
 The release workflow checks that the tag matches the version, publishes to Maven (and PyPI for the protocol), and creates the GitHub release with the jars and the list of changes: the version's section of `CHANGELOG.md`, or the component's commits where there is none. `ops/releases.py pending` shows what would be released. The bot, the gateway, the map renderer and the website are not released; they are deployed from `main` with [`ops/deploy`](ops/README.md). The whole path from a merged change to the game servers (release, deploy, rollout with `gcmd gg-restart`) is written down in [`.claude/skills/ship/SKILL.md`](.claude/skills/ship/SKILL.md).

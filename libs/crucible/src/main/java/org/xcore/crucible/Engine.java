@@ -12,6 +12,9 @@ import arc.util.Log;
 import arc.util.Time;
 import arc.util.pooling.Pools;
 import arc.struct.ObjectMap;
+import arc.struct.Seq;
+import arc.util.serialization.JsonValue;
+import arc.util.serialization.Jval;
 import mindustry.Vars;
 import mindustry.ai.BlockIndexer;
 import mindustry.ai.ControlPathfinder;
@@ -34,9 +37,11 @@ import mindustry.game.Universe;
 import mindustry.game.Waves;
 import mindustry.gen.Groups;
 import mindustry.graphics.CacheLayer;
+import mindustry.io.JsonIO;
 import mindustry.logic.GlobalVars;
 import mindustry.mod.DataAssetCache;
 import mindustry.mod.Mods;
+import mindustry.mod.data.ContentAsset;
 import mindustry.mod.data.PatchAsset;
 import mindustry.net.Net;
 import mindustry.world.Block;
@@ -149,7 +154,7 @@ public final class Engine {
      * Starts a new game on an empty map of one floor, with the patches and the mode in the order a
      * server applies them.
      *
-     * @return what the engine did not like about the patches; it plays on without those lines
+     * @return what the engine did not like about the patches and rules; it plays on without those lines
      */
     public List<String> open(Mode next, Patches patches, Block floor, int width, int height, long seed) {
         close();
@@ -159,24 +164,15 @@ public final class Engine {
 
         Rules rules = new Rules();
         next.rules(rules);
-        // Whatever the mode wants, nothing but the two sides may act on the field.
-        rules.pvp = true;
-        rules.waves = false;
-        rules.waveTimer = false;
-        rules.attackMode = false;
-        rules.canGameOver = false;
-        rules.fog = false;
-        rules.unitCap = Integer.MAX_VALUE / 2;
         Vars.state.rules = rules;
-
         List<String> problems = new ArrayList<>();
         if (!patches.sources().isEmpty()) {
             Vars.state.data.load(patches.assets());
             for (PatchAsset patch : Vars.state.data.getPatches()) {
-                patch.warnings.each(warning -> problems.add(patch.path + ": " + warning));
-                if (patch.error && patch.warnings.isEmpty()) {
-                    problems.add(patch.path + ": not a valid patch");
-                }
+                report(problems, patch.path, patch.warnings, patch.error);
+            }
+            for (ContentAsset content : Vars.state.data.getContent()) {
+                report(problems, content.path, content.warnings, content.errored);
             }
         }
         next.enter();
@@ -189,10 +185,49 @@ public final class Engine {
             }
         });
         Vars.logic.play();
-        Vars.state.set(GameState.State.playing);
+        // A server reads its rules file at this point, over the rules of the mode.
+        if (patches.rules() != null) {
+            applyRules(patches.rules(), problems);
+        }
+        keepToTheFight(Vars.state.rules);
         // Loading a world draws random numbers too.
         Mathf.rand.setSeed(seed);
         return List.copyOf(problems);
+    }
+
+    private static void report(List<String> problems, String path, Seq<String> warnings, boolean failed) {
+        warnings.each(warning -> problems.add(path + ": " + warning));
+        if (failed && warnings.isEmpty()) {
+            problems.add(path + ": the engine could not load it");
+        }
+    }
+
+    private static void applyRules(String text, List<String> problems) {
+        JsonValue json;
+        try {
+            json = JsonIO.json.fromJson(null, Jval.read(text).toString(Jval.Jformat.plain));
+            JsonIO.json.readFields(Vars.state.rules, json);
+        } catch (RuntimeException e) {
+            // The server goes on without the file.
+            problems.add("rules.hjson: " + e.getMessage());
+            return;
+        }
+        for (JsonValue rule : json) {
+            if (!JsonIO.json.getFields(Rules.class).containsKey(rule.name)) {
+                problems.add("rules.hjson: there is no rule " + rule.name);
+            }
+        }
+    }
+
+    /** Whatever the mode wants, nothing but the two sides may act on the field. */
+    private static void keepToTheFight(Rules rules) {
+        rules.pvp = true;
+        rules.waves = false;
+        rules.waveTimer = false;
+        rules.attackMode = false;
+        rules.canGameOver = false;
+        rules.fog = false;
+        rules.unitCap = Integer.MAX_VALUE / 2;
     }
 
     /** Ends the game and takes the mode and the patches back, in the reverse order. */
