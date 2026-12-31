@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [5.23.0] - 2026-12-31
+
 ### Changed
 - **The first staff password is typed into a window, without a code.** `perm user <player> enroll` opens it on the player's screen, which is easier on a phone than copying a 10-character code into chat. The invitation still works only on the player's current connection, for 10 minutes and once. `/staff-setup` no longer takes a code and a password: it opens the window again if it was closed. A password with a space is refused, because `/login` could not take it.
 
