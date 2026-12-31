@@ -60,13 +60,13 @@ needed.
 
 ## 3. How staff work
 
-- staff rights work only after `/login` or a successful `/staff-setup`, except for the
+- staff rights work only after `/login` or right after choosing the first password, except for the
   `trust_native_admins` case below;
-- the first password needs a one-time code: the console of the server the player is
-  connected to runs `perm user <player> enroll` (it refuses a player who is not online there), and the player sets the password with
-  `/staff-setup <code> <password>`. The code works only on their current connection, for
-  10 minutes and once. `perm user <player> reset-password` (or the bot's `/reset-password`)
-  forgets the password, and the player needs a new code;
+- the first password needs an invitation: the console of the server the player is
+  connected to runs `perm user <player> enroll` (it refuses a player who is not online there), and a
+  window for the password opens on the player's screen. `/staff-setup` opens it again if it was
+  closed. The invitation works only on their current connection, for 10 minutes and once. `perm user <player> reset-password` (or the bot's `/reset-password`)
+  forgets the password, and the player needs a new invitation;
 - `Player.admin` is computed from the roles, `PlayerData.admin` is no longer written or read
   for rights;
 - `[permissions] trust_native_admins = true` lets an entry of the native admin list stand in for
@@ -103,7 +103,7 @@ expiry, whether or not the store answers.
 ## Password reset
 
 `perm user <player> reset-password` (or the bot) forgets the password and the remembered devices;
-the player then needs a new code from `perm user <player> enroll`, run on the server they are
-connected to, and sets the password with `/staff-setup`. The reset is stored with the player's grants, so a
+the player then needs a new invitation from `perm user <player> enroll`, run on the server they are
+connected to, and types the password into the window it opens. The reset is stored with the player's grants, so a
 connection that was logged in with the old password is logged out on the server that made the
 reset at once and on every other server by the next reread at the latest, even if Redis is down.

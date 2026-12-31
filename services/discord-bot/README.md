@@ -197,9 +197,9 @@ Enable the **Server Members Intent** for the bot in the Discord Developer Portal
 and departure events arrive.
 
 `/reset-password` uses `security.staff.reset-password.request`. The plugin clears staff credentials
-and remembered devices, and the reply tells staff how the member gets a setup code: a game console
-runs `perm user <player> enroll` while the member is online, and they set a new password with
-`/staff-setup`. The bot does not write `is_admin`, `admin_source`, `password_hash`, or
+and remembered devices, and the reply tells staff how the member gets a new password: a game console
+runs `perm user <player> enroll` while the member is online, and they type it into the window
+that opens in the game. The bot does not write `is_admin`, `admin_source`, `password_hash`, or
 `permission_grants`, including during account merges. `/admin add|remove <player> <role>` gives
 or takes a Discord role bound in `discord.bindings` and then syncs the member's game roles.
 `/admin sync` fetches all linked accounts.

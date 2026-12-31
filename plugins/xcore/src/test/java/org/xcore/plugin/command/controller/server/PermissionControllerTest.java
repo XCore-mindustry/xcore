@@ -22,14 +22,13 @@ import org.xcore.plugin.model.PlayerData;
 import org.xcore.plugin.permission.RemoteConsoleScope;
 import org.xcore.plugin.permission.RolesWorld;
 import org.xcore.plugin.permission.StaffCredentials;
-import org.xcore.plugin.permission.StaffEnrollments;
 import org.xcore.plugin.permission.Actor;
 import org.xcore.plugin.session.Session;
-import org.xcore.plugin.localization.Localization;
 import mindustry.net.NetConnection;
 import org.xcore.plugin.permission.grant.Grant;
 import org.xcore.plugin.permission.grant.PermissionMigration;
 import org.xcore.plugin.service.FindService;
+import org.xcore.plugin.service.StaffPasswordSetup;
 import org.xcore.plugin.service.TimeService;
 
 import java.time.Duration;
@@ -43,7 +42,6 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.RETURNS_DEEP_STUBS;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -54,7 +52,7 @@ class PermissionControllerTest {
     private final RolesWorld world = new RolesWorld();
     private final PlayerDataRepository players = mock(PlayerDataRepository.class);
     private final StaffCredentials credentials = mock(StaffCredentials.class);
-    private final StaffEnrollments enrollments = new StaffEnrollments(java.time.Clock.systemUTC());
+    private final StaffPasswordSetup staffPasswordSetup = mock(StaffPasswordSetup.class);
     private final RemoteConsoleScope remote = new RemoteConsoleScope();
     private final List<String> errors = new ArrayList<>();
     private final FindService find = mock(FindService.class);
@@ -92,7 +90,7 @@ class PermissionControllerTest {
         }).when(async).main(any());
         parser.parse(new PermissionController(world.roles, world.grants, world.sessions,
                 new PermissionMigration(players, world.grants, world.roles), credentials, players,
-                world.sessionService, find, new TimeService(), async, enrollments, world.staff));
+                world.sessionService, find, new TimeService(), async, staffPasswordSetup, world.staff));
     }
 
     private void console(String line) {
@@ -179,7 +177,7 @@ class PermissionControllerTest {
     }
 
     @Test
-    @DisplayName("enroll sends a code to the online player's own connection, and refuses one already holding a password")
+    @DisplayName("enroll opens the password window for an online player, and refuses one already holding a password")
     void enroll() {
         PlayerData target = find.resolvePlayerDataAsync("uuid-1").toCompletableFuture().join();
         world.grants.addRole(target, "moderator", null, null, "r", Actor.LOCAL_CONSOLE);
@@ -190,17 +188,14 @@ class PermissionControllerTest {
         Session session = world.join("uuid-1");
         session.player.con = mock(NetConnection.class);
         when(session.player.con.isConnected()).thenReturn(true);
-        Localization local = mock(Localization.class);
-        when(session.locale()).thenReturn(local);
         when(world.sessionService.get("uuid-1")).thenReturn(session);
 
         console("perm user uuid-1 enroll");
-        verify(local).send(eq("commands-staff-setup-invite"), any());
-        assertThat(enrollments.pending(session.player)).isTrue();
 
         session.data.password = "bcrypt-hash";
         console("perm user uuid-1 enroll");
         assertThat(errors).anySatisfy(error -> assertThat(error).contains("already has a password"));
+        verify(staffPasswordSetup).invite(session);
     }
 
     @Test

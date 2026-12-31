@@ -305,7 +305,7 @@ public class PlayerDataRepository extends DataRepository<PlayerData> {
                 .into(new ArrayList<>());
     }
 
-    /** Forgets the password and every remembered device; a new password then needs a staff setup code. */
+    /** Forgets the password and every remembered device; a new password then needs an invitation from the console. */
     public CompletionStage<Boolean> revokeDeviceTokenAsync(String uuid, String hash) {
         return updateByUuidAsync(uuid, Updates.combine(
                 Updates.pull("device_token_hashes", hash),

@@ -106,7 +106,7 @@ An account can have many warns, each its own document, and all of them follow th
 
 The grants are keyed by the source's old uuid, which no account holds after the merge. Left in
 place, they would go to whoever connects with that uuid next. Before XCore 5.12, an account with
-grants but no password took the first password typed into `/login`; it now needs a one-time code
+grants but no password took the first password typed into `/login`; it now needs an invitation
 from `perm user <player> enroll`. Migration V13 emptied the grants that merges before 5.11.0 left
 behind.
 
