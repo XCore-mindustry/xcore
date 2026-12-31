@@ -26,7 +26,8 @@ import java.util.Set;
 /**
  * What can be told about patches and a mode without a fight.
  *
- * @param problems mistakes in the patches; the engine only logs them and plays without those lines
+ * @param problems mistakes in the patches: lines the engine skips with no more than a warning, and turrets
+ *                 that aim at what their ammo cannot hit or get no shots from it
  * @param moves    units the mode took off the ground, and units it put on it
  */
 public record Audit(List<String> problems, List<Move> moves) {
