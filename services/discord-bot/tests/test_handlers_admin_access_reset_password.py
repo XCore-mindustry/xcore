@@ -70,7 +70,7 @@ async def test_cmd_reset_password_asks_the_game_server() -> None:
     assert interaction.followup.sent == [
         (
             "Password reset for `Target`"
-            ". To set a new one they need a setup code: run `perm user #7 enroll` in the console of the server they are online on."
+            ". To let them choose a new one, run `perm user #7 enroll` in the console of the server they are online on."
         )
     ]
 

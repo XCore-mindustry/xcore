@@ -247,12 +247,15 @@ commands-login-admin-password-created =
 commands-login-request-approval-discord = [accent]Nenhum dos seus cargos neste servidor permite o login como staff. Peça um cargo à equipe e tente novamente.
 commands-login-setup-required =
     [accent]Your account has a staff role but no password yet.
-    [lightgray]Ask an administrator to send you a setup code while you are online here, then run [accent]/staff-setup <code> <password>[].
-commands-staff-setup-description = Set your first staff password with the code an administrator sent you.
+    [lightgray]Ask an administrator to invite you while you are online here. A window for the password will open.
+commands-staff-setup-description = Open the window for your first staff password after an administrator invited you.
 commands-staff-setup-invite =
-    [green]Staff setup code: [accent]{ $code }[]
-    [lightgray]Within [accent]{ $minutes }[] min, without reconnecting, run [accent]/staff-setup { $code } <password>[]. Do not share the code.
-commands-staff-setup-invalid-code = [scarlet]⚠ This setup code is wrong, expired, or was sent to another connection. Ask for a new one.
+    [green]An administrator asks you to choose a staff password.
+    [lightgray]Type it into the window. If you closed it, run [accent]/staff-setup[] within [accent]{ $minutes }[] min, without reconnecting.
+commands-staff-setup-title = Staff password
+commands-staff-setup-content = Choose a password: at least { $min } characters, no spaces. You will need it for /login.
+commands-staff-setup-password-spaces = [scarlet]⚠ The password cannot contain spaces.
+commands-staff-setup-no-invite = [scarlet]⚠ You have no invitation to set a password, or it expired. Ask an administrator for one while you are online here.
 commands-staff-setup-has-password = [lightgray]Your account already has a staff password. Use [accent]/login[].
 commands-login-verifying = [lightgray]Verificando senha de administrador...
 commands-login-already-processing = [scarlet]⚠ Uma solicitação de login já está sendo processada. Aguarde.

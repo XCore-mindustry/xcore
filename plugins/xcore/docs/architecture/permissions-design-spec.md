@@ -389,10 +389,11 @@ revoke/re-grant events не позволяют вернуть старый proof
 2. Для аккаунта без credentials оператор запускает `perm user #pid enroll`
    при online игроке, которого он идентифицировал. Command сообщает UUID/PID/name
    и выбранную connection. Это existing trusted-console операция.
-3. Создать 256-bit secret на 10 минут. Subject хранит лишь hash, UUID, server,
-   hash текущего player.usid(), connection ID и expiry. Secret после commit
-   доставляется приватно этой connection; console/audit не логируют secret.
-4. `/staff-setup <code> <password>` — PUBLIC player-only endpoint. Проверяет
+3. Создать invite на 10 минут, привязанный к UUID, player.usid() и текущей
+   connection. Он хранится в памяти сервера. Secret не нужен: он ушёл бы той же
+   connection, которая должна его вернуть, и ничего не добавил бы к binding.
+4. На экране игрока открывается окно ввода пароля; `/staff-setup` (PUBLIC,
+   player-only, без аргументов) открывает его снова. Ответ проверяет
    binding/deadline/актуальное staff eligibility. BCrypt выполняется worker.
 5. Transaction consumes enrollment, пишет hash/epoch/audit. CAS предотвращает
    повторное потребление и late verification после revoke/reset. После commit
@@ -401,7 +402,7 @@ revoke/re-grant events не позволяют вернуть старый proof
 UUID/PID сами по себе не доказывают личность: оператор выбирает известного
 человека/connection. Invite не создаётся автоматически при grant. Disconnect
 делает binding непригодным для новой connection; invite перевыдаётся оператором.
-Rotation отзывает прежний код. Enroll уже enrolled account возвращает ошибку;
+Новый invite заменяет прежний. Enroll уже enrolled account возвращает ошибку;
 explicit `--reset` сначала отзывает credentials/proofs, затем выдаёт новый invite.
 Не давать пользователю самостоятельно создать staff password по одному UUID.
 

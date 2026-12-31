@@ -67,7 +67,7 @@ Multifunctional plugin for XCore Mindustry servers. Provides player profiles, cr
 
 ### Staff & Permissions
 - Staff rights come from roles in `permissions.toml` and the grants of each player; see [Permissions](#permissions-permissionstoml). Console `perm …` commands inspect and change grants.
-- Staff login with a password (`/login`). The first password is set with a one-time code from the console (`perm user <player> enroll`, then `/staff-setup`).
+- Staff login with a password (`/login`). The first password is typed into a window that the console opens on the player's screen (`perm user <player> enroll`).
 - Staff with a linked Discord account get their active minutes on the servers counted per UTC day in `staff_activity`, which the bot's `/staff activity` reads.
 
 ### Administration
@@ -164,8 +164,8 @@ For local development, `./dev up xcore` at the repository root builds the plugin
 | `/join <player>` `/follow` | Move to the server a friend is playing on, if they show it. |
 | `/invite <player>` | Ask a friend on another server to come to yours (once a minute per friend). |
 | `/perm me` | Show the roles you hold on this server. |
-| `/login <password>` | Log in as staff. Without a password set, it answers with how to get a setup code. |
-| `/staff-setup <code> <password>` | Set your first staff password with the code the console sent you. |
+| `/login <password>` | Log in as staff. Without a password set, it says how to get one. |
+| `/staff-setup` | Open the window for your first staff password again, after the console invited you. |
 | `/logout` | Log out from admin. |
 
 ### Admin Commands (in-game)
@@ -264,7 +264,7 @@ Each command needs the permission node shown; staff get nodes from their roles a
 | `perm user <player> deny <node>` | Take a node (or a wildcard such as `xcore.moderation.*`) away on every server, whatever the roles say. |
 | `perm user <player> undeny <grant>` | Lift a denial by its grant id. |
 | `perm user <player> reset-password` | Forget a staff password and every remembered device; enroll the player again to set a new one. |
-| `perm user <player> enroll` | Send a staff member without a password, connected to this server, a one-time code for `/staff-setup`. |
+| `perm user <player> enroll` | Ask a staff member without a password, connected to this server, to choose one: a window opens on their screen. |
 | `perm check <player> <node>` | Say whether a logged-in player would be allowed a node, and which rule decides. |
 | `perm nodes [filter]` | List the permission nodes. |
 | `perm roles` | List the roles of `permissions.toml` with their weight and game rules. |

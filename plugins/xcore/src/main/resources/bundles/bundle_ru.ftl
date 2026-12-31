@@ -256,12 +256,15 @@ commands-login-admin-password-created =
 commands-login-request-approval-discord = [accent]Ни одна из ваших ролей на этом сервере не даёт вход как стафф. Попросите роль у администрации и попробуйте снова.
 commands-login-setup-required =
     [accent]У вашего аккаунта есть роль стаффа, но ещё нет пароля.
-    [lightgray]Попросите администратора прислать код настройки, пока вы на этом сервере, затем введите [accent]/staff-setup <код> <пароль>[].
-commands-staff-setup-description = Задать первый пароль стаффа по коду, который прислал администратор.
+    [lightgray]Попросите администратора пригласить вас, пока вы на этом сервере. Откроется окно для пароля.
+commands-staff-setup-description = Открыть окно для первого пароля стаффа после приглашения администратора.
 commands-staff-setup-invite =
-    [green]Код настройки стаффа: [accent]{ $code }[]
-    [lightgray]В течение [accent]{ $minutes }[] мин., не переподключаясь, введите [accent]/staff-setup { $code } <пароль>[]. Никому не сообщайте код.
-commands-staff-setup-invalid-code = [scarlet]⚠ Код неверный, истёк или был выдан другому подключению. Попросите новый.
+    [green]Администратор предлагает вам задать пароль стаффа.
+    [lightgray]Введите его в окне. Если вы его закрыли, введите [accent]/staff-setup[] в течение [accent]{ $minutes }[] мин., не переподключаясь.
+commands-staff-setup-title = Пароль стаффа
+commands-staff-setup-content = Придумайте пароль: не короче { $min } символов, без пробелов. Он понадобится для /login.
+commands-staff-setup-password-spaces = [scarlet]⚠ В пароле не должно быть пробелов.
+commands-staff-setup-no-invite = [scarlet]⚠ Приглашения задать пароль нет, или оно истекло. Попросите администратора прислать его, пока вы на этом сервере.
 commands-staff-setup-has-password = [lightgray]У вашего аккаунта уже есть пароль стаффа. Используйте [accent]/login[].
 commands-login-verifying = [lightgray]Проверка пароля администратора...
 commands-login-already-processing = [scarlet]⚠ Запрос на вход уже обрабатывается. Подождите.
