@@ -258,11 +258,10 @@ permissions = ["discord.maps.review"]   # Discord only: no game rights, no /logi
 | `discord.staff.activity` | `/staff activity` |
 | `discord.debug` | `/test-error` |
 
-Discord shows the staff-only commands only to members with its **Timeout Members** permission.
-That is about the command menu, not about access: the table above decides who may run them.
-Staff whose Discord roles lack that permission get the commands back in Server Settings →
-Integrations → the bot, by allowing their role there. `/maps`, `/season` and `/staff` have parts
-for everyone and stay visible.
+Discord shows every command to every member, and the table above decides who may run it. The bot
+does not hide staff commands behind a Discord permission: staff get their rights from
+`permissions.toml` and often have none in Discord. To shorten the menu for players, limit commands
+to roles in Server Settings → Integrations → the bot.
 
 The rules work as in the game: the most specific rule wins (`discord.moderation.ban` over
 `discord.moderation.*` over `*`), and of two equally specific rules from the member's roles the

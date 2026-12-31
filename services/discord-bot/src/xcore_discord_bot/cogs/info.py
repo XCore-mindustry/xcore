@@ -16,7 +16,7 @@ from .autocomplete import (
     autocomplete_server,
     autocomplete_stats_player,
 )
-from .checks import STAFF_PERMISSIONS, require
+from .checks import require
 
 if TYPE_CHECKING:
     from ..bot import XCoreDiscordBot
@@ -26,7 +26,6 @@ class InfoCog(commands.Cog):
     audit_group = app_commands.Group(
         name="audit",
         description="Inspect player audit history",
-        default_permissions=STAFF_PERMISSIONS,
     )
 
     def __init__(self, bot: XCoreDiscordBot) -> None:

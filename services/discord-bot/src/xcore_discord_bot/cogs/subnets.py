@@ -8,7 +8,7 @@ from discord.ext import commands
 from .. import handlers_subnets
 from ..access import Permission
 from .autocomplete import autocomplete_server
-from .checks import STAFF_PERMISSIONS, require
+from .checks import require
 
 if TYPE_CHECKING:
     from ..bot import XCoreDiscordBot
@@ -18,7 +18,6 @@ class SubnetCog(commands.Cog):
     subnet_group = app_commands.Group(
         name="subnet",
         description="Manage subnet rules",
-        default_permissions=STAFF_PERMISSIONS,
     )
 
     def __init__(self, bot: XCoreDiscordBot) -> None:

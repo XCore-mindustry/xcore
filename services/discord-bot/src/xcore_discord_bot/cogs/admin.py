@@ -23,7 +23,7 @@ from ..moderation_modals import REASON_MAX
 from ..utils.duration import MAX_BAN_DAYS, PERMANENT
 from ..warns import REASON_LIMIT
 from .autocomplete import autocomplete_badge_id, autocomplete_player_id
-from .checks import STAFF_PERMISSIONS, require, staff_command
+from .checks import require
 from .sanction_choices import (
     autocomplete_ban_period,
     autocomplete_banned,
@@ -40,19 +40,16 @@ class AdminCog(commands.Cog):
     admin_group = app_commands.Group(
         name="admin",
         description="Give and take staff roles",
-        default_permissions=STAFF_PERMISSIONS,
     )
     badge_group = app_commands.Group(
         name="badge",
         description="Manage player badges",
-        default_permissions=STAFF_PERMISSIONS,
     )
 
     def __init__(self, bot: XCoreDiscordBot) -> None:
         self.bot = bot
 
     @app_commands.command(name="search", description="Search players by name (staff)")
-    @staff_command
     @app_commands.describe(name="Player name to search for")
     @require(Permission.PLAYERS_PRIVATE_INFO)
     async def cmd_search(self, interaction: Interaction, name: str) -> None:
@@ -62,7 +59,6 @@ class AdminCog(commands.Cog):
         name="player",
         description="A player's punishments, warns, cases and actions (staff)",
     )
-    @staff_command
     @app_commands.describe(player_id="Numeric player ID")
     @app_commands.autocomplete(player_id=autocomplete_player_id)
     @require(Permission.PLAYERS_PRIVATE_INFO)
@@ -72,14 +68,12 @@ class AdminCog(commands.Cog):
     @app_commands.command(
         name="bans", description="List bans, optionally filtered by name (staff)"
     )
-    @staff_command
     @app_commands.describe(name="Optional name filter")
     @require(Permission.MODERATION_AUDIT)
     async def cmd_bans(self, interaction: Interaction, name: str | None = None) -> None:
         await handlers_bans.cmd_bans(self.bot, interaction, name)
 
     @app_commands.command(name="ban", description="Ban a player (staff)")
-    @staff_command
     @app_commands.describe(
         player_id="Numeric player ID",
         period=f"Duration up to {MAX_BAN_DAYS} days e.g. 1d, 2w, 1y, or {PERMANENT}",
@@ -102,7 +96,6 @@ class AdminCog(commands.Cog):
         )
 
     @app_commands.command(name="unban", description="Unban a player (staff)")
-    @staff_command
     @app_commands.describe(player_id="Numeric player ID")
     @app_commands.autocomplete(player_id=autocomplete_banned)
     @require(Permission.MODERATION_UNBAN)
@@ -113,14 +106,12 @@ class AdminCog(commands.Cog):
         name="unban-ip",
         description="Lift only the IP of a ban, the UUID stays banned (staff)",
     )
-    @staff_command
     @app_commands.describe(ban="Ban number, e.g. B-123")
     @require(Permission.MODERATION_UNBAN)
     async def cmd_unban_ip(self, interaction: Interaction, ban: str) -> None:
         await handlers_bans.cmd_unban_ip(self.bot, interaction, ban)
 
     @app_commands.command(name="pardon", description="Pardon a player (staff)")
-    @staff_command
     @app_commands.describe(player_id="Numeric player ID")
     @app_commands.autocomplete(player_id=autocomplete_player_id)
     @require(Permission.MODERATION_UNBAN)
@@ -128,7 +119,6 @@ class AdminCog(commands.Cog):
         await handlers_bans.cmd_pardon(self.bot, interaction, player_id)
 
     @app_commands.command(name="mute", description="Mute a player (staff)")
-    @staff_command
     @app_commands.describe(
         player_id="Numeric player ID",
         period="Duration e.g. 10m, 1h",
@@ -149,7 +139,6 @@ class AdminCog(commands.Cog):
         )
 
     @app_commands.command(name="unmute", description="Unmute a player (staff)")
-    @staff_command
     @app_commands.describe(player_id="Numeric player ID")
     @app_commands.autocomplete(player_id=autocomplete_muted)
     @require(Permission.MODERATION_UNMUTE)
@@ -157,7 +146,6 @@ class AdminCog(commands.Cog):
         await handlers_moderation.cmd_unmute(self.bot, interaction, player_id)
 
     @app_commands.command(name="warn", description="Warn a player (staff)")
-    @staff_command
     @app_commands.describe(player_id="Numeric player ID", reason="Warn reason")
     @app_commands.autocomplete(player_id=autocomplete_player_id)
     @app_commands.autocomplete(reason=autocomplete_reason)
@@ -171,7 +159,6 @@ class AdminCog(commands.Cog):
         await handlers_warns.cmd_warn(self.bot, interaction, player_id, reason)
 
     @app_commands.command(name="unwarn", description="Take back a warn (staff)")
-    @staff_command
     @app_commands.describe(warn="Warn number, e.g. W-12")
     @require(Permission.MODERATION_UNWARN)
     async def cmd_unwarn(self, interaction: Interaction, warn: str) -> None:
@@ -180,7 +167,6 @@ class AdminCog(commands.Cog):
     @app_commands.command(
         name="warns", description="A player's active warns; only you see them (staff)"
     )
-    @staff_command
     @app_commands.describe(player_id="Numeric player ID")
     @app_commands.autocomplete(player_id=autocomplete_player_id)
     @require(Permission.MODERATION_WARN)
@@ -191,7 +177,6 @@ class AdminCog(commands.Cog):
         name="alts",
         description="Accounts linked to a player; every lookup is logged (staff)",
     )
-    @staff_command
     @app_commands.describe(
         player_id="Numeric player ID",
         include_weak="Also show same-subnet links, which are often strangers",
@@ -207,7 +192,6 @@ class AdminCog(commands.Cog):
         name="merge_player",
         description="Merge a player account into another account (staff)",
     )
-    @staff_command
     @app_commands.describe(
         source_pid="Source player ID (account to close and merge FROM)",
         target_pid="Target player ID (account to keep active and merge INTO)",
@@ -286,7 +270,6 @@ class AdminCog(commands.Cog):
         name="reset-password",
         description="Reset a staff member's game password (staff.manage)",
     )
-    @staff_command
     @app_commands.describe(player_id="Numeric player ID")
     @app_commands.autocomplete(player_id=autocomplete_player_id)
     @require(Permission.STAFF_MANAGE)
@@ -341,7 +324,6 @@ class AdminCog(commands.Cog):
         name="test-error",
         description="Trigger an internal error for logging test (staff)",
     )
-    @staff_command
     @require(Permission.DEBUG)
     async def cmd_test_error(self, interaction: Interaction) -> None:
         raise RuntimeError(

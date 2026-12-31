@@ -20,20 +20,6 @@ from xcore_discord_bot.i18n.loader import lookup
 
 COGS = [getattr(cogs, name) for name in cogs.__all__] + [CasesCog]
 TOP_LEVEL = [command for cog in COGS for command in cog.__cog_app_commands__]
-# Commands with a part for everyone. Discord hides only whole commands, so these stay.
-PUBLIC = {
-    "stats",
-    "servers",
-    "online",
-    "link",
-    "link-status",
-    "unlink",
-    "map",
-    "maps",
-    "season",
-    "staff",
-    "language",
-}
 
 
 def _walk(command) -> Iterator[app_commands.Command | app_commands.Group]:
@@ -43,12 +29,15 @@ def _walk(command) -> Iterator[app_commands.Command | app_commands.Group]:
             yield from _walk(child)
 
 
-def test_only_commands_for_everyone_are_shown_to_everyone() -> None:
-    shown = {command.name for command in TOP_LEVEL if not command.default_permissions}
-    assert shown == PUBLIC
-    for menu in (show_profile, show_punishments):
-        assert menu.default_permissions and menu.default_permissions.moderate_members
-    assert report_message.default_permissions is None
+def test_no_command_needs_a_discord_permission_to_be_seen() -> None:
+    """Staff get their rights from permissions.toml and may have none in Discord."""
+    menus = (show_profile, show_punishments, report_message)
+    hidden = [
+        command.name
+        for command in (*TOP_LEVEL, *menus)
+        if command.default_permissions is not None
+    ]
+    assert hidden == []
 
 
 @pytest.mark.parametrize("locale", ["ru", "uk"])

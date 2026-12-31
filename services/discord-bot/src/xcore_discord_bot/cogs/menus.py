@@ -14,7 +14,7 @@ from ..access import Permission
 from ..cases.flows.reports import open_form
 from ..cases.model import CaseKind
 from ..cases.views import open_panel
-from .checks import require, staff_command
+from .checks import require
 
 if TYPE_CHECKING:
     from ..bot import XCoreDiscordBot
@@ -51,7 +51,6 @@ def reported(
 @app_commands.context_menu(
     name=app_commands.locale_str("XCore profile", key="menu-profile")
 )
-@staff_command
 @require(Permission.PLAYERS_PRIVATE_INFO)
 async def show_profile(interaction: Interaction, user: discord.User) -> None:
     bot = cast("XCoreDiscordBot", interaction.client)
@@ -61,7 +60,6 @@ async def show_profile(interaction: Interaction, user: discord.User) -> None:
 @app_commands.context_menu(
     name=app_commands.locale_str("Punishments", key="menu-punishments")
 )
-@staff_command
 @require(Permission.PLAYERS_PRIVATE_INFO)
 async def show_punishments(interaction: Interaction, user: discord.User) -> None:
     bot = cast("XCoreDiscordBot", interaction.client)
