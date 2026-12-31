@@ -11,6 +11,7 @@ rootProject.name = "xcore"
 include(
     ":libs:flubundle",
     ":libs:msav",
+    ":libs:crucible",
     ":libs:cloud-mindustry:lib",
     ":libs:cloud-mindustry:example-plugin",
     ":libs:xcore-ui",

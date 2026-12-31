@@ -1,0 +1,180 @@
+package org.xcore.crucible;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.DoubleSummaryStatistics;
+import java.util.List;
+import java.util.Locale;
+import java.util.function.ToDoubleFunction;
+
+/** The figures as Markdown. Where there is a candidate, a cell reads "now → candidate". */
+final class Report {
+    private final Setup setup;
+    private final Plan plan;
+    private final List<Cell> cells;
+    private final double[][] results;
+    private int figures;
+    private int inTargetNow;
+    private int inTargetCandidate;
+
+    Report(Setup setup, Plan plan, List<Cell> cells, double[][] results) {
+        this.setup = setup;
+        this.plan = plan;
+        this.cells = cells;
+        this.results = results;
+    }
+
+    static String number(double value) {
+        return String.format(Locale.ROOT, "%.2f", value);
+    }
+
+    /** The audit alone, the first part of every report. */
+    static String audit(String mode, Audit audit) {
+        StringBuilder text = new StringBuilder("# Crucible: ").append(mode).append("\n\n## Patches\n\n");
+        if (audit.problems().isEmpty()) {
+            text.append("No problems.\n");
+        } else {
+            audit.problems().forEach(problem -> text.append("- ").append(problem.replace("\n", " ")).append('\n'));
+        }
+        if (!audit.shifts().isEmpty()) {
+            text.append("\n## What the mode does to weapons\n\n")
+                    .append("The mode moves ").append(String.join(", ", audit.moved()))
+                    .append(" between water or ground and air. Estimated damage per second against them:\n\n")
+                    .append("| Attacker | Vanilla | Now |\n|---|---:|---:|\n");
+            for (Audit.Shift shift : audit.shifts()) {
+                text.append(String.format(Locale.ROOT, "| %s | %.0f | %.0f |%n",
+                        shift.attacker(), shift.vanilla(), shift.now()));
+            }
+        }
+        return text.toString();
+    }
+
+    String fights() {
+        StringBuilder text = new StringBuilder();
+        if (!plan.siege().turrets().isEmpty()) {
+            siege(text);
+        }
+        if (!plan.duels().pairs().isEmpty()) {
+            duels(text);
+        }
+        text.append("\n## In target\n\n").append("Now ").append(inTargetNow).append(" of ").append(figures);
+        if (setup.candidate() != null) {
+            text.append(", with the candidate ").append(inTargetCandidate).append(" of ").append(figures);
+        }
+        return text.append(".\n").toString();
+    }
+
+    private void siege(StringBuilder text) {
+        Plan.Range target = plan.siege().parity();
+        text.append("\n## Siege\n\n")
+                .append("Price of the smallest fleet that takes the turrets down over the price of the turrets. ")
+                .append("Target ").append(target).append("; above 1 defence pays off. ")
+                .append("The range covers the tactics ").append(Arrays.toString(Tactic.values())).append(".\n\n");
+        siegeTable(text, Parity::costRatio, target);
+        text.append("\nPrice of the same fleet per map tile of turret, for when space is short:\n\n");
+        siegeTable(text, Parity::perTile, null);
+    }
+
+    private void siegeTable(StringBuilder text, ToDoubleFunction<Parity> figure, Plan.Range target) {
+        text.append("| Turrets |");
+        plan.siege().units().forEach(unit -> text.append(' ').append(unit).append(" |"));
+        text.append("\n|---|").append("---|".repeat(plan.siege().units().size())).append('\n');
+        for (Turrets turrets : plan.siege().turrets()) {
+            text.append("| ").append(turrets).append(" |");
+            for (String unit : plan.siege().units()) {
+                Spread now = siege(false, unit, turrets, figure);
+                Spread candidate = setup.candidate() == null ? null : siege(true, unit, turrets, figure);
+                text.append(' ').append(compare(now, candidate, target)).append(" |");
+            }
+            text.append('\n');
+        }
+    }
+
+    private Spread siege(boolean candidate, String unit, Turrets turrets, ToDoubleFunction<Parity> figure) {
+        DoubleSummaryStatistics values = new DoubleSummaryStatistics();
+        boolean held = false;
+        for (int i = 0; i < cells.size(); i++) {
+            if (cells.get(i) instanceof Cell.Siege cell && cell.candidate() == candidate
+                    && cell.unit().equals(unit) && cell.turrets().equals(turrets)) {
+                Parity parity = Cell.Siege.parity(results[i]);
+                values.accept(figure.applyAsDouble(parity));
+                held |= parity.held();
+            }
+        }
+        return new Spread(values.getMin(), values.getMax(), held);
+    }
+
+    private void duels(StringBuilder text) {
+        Plan.Range target = plan.duels().left();
+        text.append("\n## Duels at equal price\n\n")
+                .append("Share of its health the unit meant to win has left; below zero it loses, and that is ")
+                .append("what its enemy has left. Target ").append(target).append(".\n\n")
+                .append("| Meant to win | Against | Left |\n|---|---|---|\n");
+        for (Plan.Pair pair : plan.duels().pairs()) {
+            List<String> strong = new ArrayList<>();
+            List<String> weak = new ArrayList<>();
+            Spread now = duel(false, pair, strong, weak);
+            Spread candidate = setup.candidate() == null ? null : duel(true, pair, strong, weak);
+            text.append("| ").append(pair.strong()).append(" x").append(String.join(" → ", strong))
+                    .append(" | ").append(pair.weak()).append(" x").append(String.join(" → ", weak))
+                    .append(" | ").append(compare(now, candidate, target)).append(" |\n");
+        }
+    }
+
+    private Spread duel(boolean candidate, Plan.Pair pair, List<String> strong, List<String> weak) {
+        DoubleSummaryStatistics values = new DoubleSummaryStatistics();
+        for (int i = 0; i < cells.size(); i++) {
+            if (cells.get(i) instanceof Cell.Duel cell && cell.candidate() == candidate && cell.pair().equals(pair)) {
+                values.accept(results[i][2]);
+                if (cell.tactic() == Tactic.values()[0]) {
+                    // Prices may change with the candidate, and the numbers of units with them.
+                    addChange(strong, results[i][0]);
+                    addChange(weak, results[i][1]);
+                }
+            }
+        }
+        return new Spread(values.getMin(), values.getMax(), false);
+    }
+
+    private static void addChange(List<String> counts, double count) {
+        String text = Integer.toString((int) count);
+        if (counts.isEmpty() || !counts.getLast().equals(text)) {
+            counts.add(text);
+        }
+    }
+
+    private String compare(Spread now, Spread candidate, Plan.Range target) {
+        Spread last = candidate == null ? now : candidate;
+        String text = candidate == null ? now.toString() : now + " → " + candidate;
+        if (target == null) {
+            return text;
+        }
+        figures++;
+        inTargetNow += now.verdict(target).equals(Spread.OK) ? 1 : 0;
+        inTargetCandidate += last.verdict(target).equals(Spread.OK) ? 1 : 0;
+        return text + " " + last.verdict(target);
+    }
+
+    /** One figure over all tactics. */
+    private record Spread(double min, double max, boolean open) {
+        static final String OK = "ok";
+
+        String verdict(Plan.Range target) {
+            if (min >= target.from() && max <= target.to() && !open) {
+                return OK;
+            }
+            if (max < target.from()) {
+                return "**low**";
+            }
+            // The tactic decides whether the target is met.
+            return min > target.to() ? "**high**" : "*mixed*";
+        }
+
+        @Override
+        public String toString() {
+            String from = number(min);
+            String to = number(max);
+            return from.equals(to) ? (open ? ">" : "") + to : from + "–" + (open ? ">" : "") + to;
+        }
+    }
+}
