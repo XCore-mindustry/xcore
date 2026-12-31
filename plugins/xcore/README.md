@@ -216,7 +216,7 @@ Each command needs the permission node shown; staff get nodes from their roles a
 | `alts-mark <first> <second> confirm\|dismiss\|clear [reason]` | Mark two accounts as one person, as unrelated (also drops the join flags between them), or remove the mark. |
 | `alts-report [days]` | What the ledger links and what `enforce` would do, over the last days (default 30). Read-only; use it to pick a mode. |
 | `alts-status` | Whether the ledger runs here, its mode, key id and size. |
-| `disable-feature <feature>` | Disable a feature (`rtv`, `vnw`, `alts`, `alts-enforce`). |
+| `disable-feature <feature>` | Disable a feature (`rtv`, `vnw`, `alts`, `alts-enforce`, `new-year`). |
 | `enable-feature <feature>` | Re-enable a disabled feature. |
 | `disabled-features` | List disabled features. |
 | `xconfig` | Show current server-local XCore configuration. |
