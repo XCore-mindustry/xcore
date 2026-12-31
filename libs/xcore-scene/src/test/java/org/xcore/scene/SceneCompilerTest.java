@@ -1,13 +1,16 @@
 package org.xcore.scene;
 
 import arc.graphics.Color;
+import arc.util.Reflect;
 import mindustry.content.UnitTypes;
 import mindustry.game.MapObjectives.LineMarker;
+import mindustry.game.MapObjectives.ObjectiveMarker;
 import mindustry.game.MapObjectives.ShapeMarker;
 import mindustry.game.MapObjectives.TextMarker;
 import mindustry.game.MapObjectives.TextureMarker;
 import mindustry.game.Team;
 import mindustry.gen.Unit;
+import mindustry.graphics.Layer;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -234,5 +237,20 @@ class SceneCompilerTest {
                 throw new AssertionError(signal);
             }
         };
+    }
+
+    private static float layer(ObjectiveMarker marker) {
+        return Reflect.get(ObjectiveMarker.class, marker, "drawLayer");
+    }
+
+    @Test
+    void aGlowingGroupIsDrawnOverTheLighting() {
+        Group lamp = scene.root().group().glowing();
+        lamp.group().ring(1);
+        scene.root().ring(1);
+        SceneFixture client = new SceneFixture(scene);
+
+        assertThat(layer(client.marker(0))).isGreaterThan(Layer.light);
+        assertThat(layer(client.marker(1))).isLessThan(Layer.flyingUnitLow);
     }
 }

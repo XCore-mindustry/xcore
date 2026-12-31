@@ -3,6 +3,7 @@ package org.xcore.scene;
 import arc.files.Fi;
 import arc.graphics.Pixmap;
 import arc.graphics.PixmapIO;
+import arc.struct.Seq;
 import mindustry.Vars;
 import mindustry.content.Blocks;
 import mindustry.content.UnitTypes;
@@ -123,6 +124,17 @@ class StageTest {
     }
 
     @Test
+    void aWallGivesWayToTheProcessorsAndComesBack(HeadlessWorld world) {
+        world.tile(0, 0).setBlock(Blocks.snowWall);
+        Stage stage = Stage.install(scene, 40, 30);
+        assertThat(world.tile(0, 0).block()).isEqualTo(Blocks.worldProcessor);
+
+        stage.close();
+
+        assertThat(world.tile(0, 0).block()).isEqualTo(Blocks.snowWall);
+    }
+
+    @Test
     void anotherWorldEndsTheStage(HeadlessWorld world) {
         Stage.install(scene, 40, 30);
         arc.Events.fire(new WorldLoadBeginEvent());
@@ -153,12 +165,16 @@ class StageTest {
         scene.root().sprite(image);
         scene.root().sprite(image);
 
-        Stage.install(scene, 40, 30);
+        Stage stage = Stage.install(scene, 40, 30);
 
         assertThat(Vars.state.data.getImages().size).isEqualTo(1);
         assertThat(Vars.state.data.getImages().first().isCached()).isTrue();
         assertThat("dp-" + Vars.state.data.getImages().first().name).isEqualTo(image.region());
         assertThat(Vars.state.data.getAllExternalAssets().size).isEqualTo(1);
+
+        Vars.state.data.load(new Seq<>()); // someone else's assets
+        stage.restoreImages();
+        assertThat(Vars.state.data.getImages().size).isEqualTo(1);
     }
 
     @Test

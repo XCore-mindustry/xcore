@@ -19,6 +19,14 @@ processor code that moves the markers, so each client plays the scene at its own
 sends nothing for motion. The server works out the same formula when it needs to know where a moving
 hotspot is.
 
+## Install
+
+```kotlin
+repositories { maven("https://maven.x-core.org/releases") }
+
+dependencies { implementation("org.xcore:xcore-scene:0.1.0") }   // shade it into the plugin
+```
+
 ## Use
 
 ```java
@@ -44,7 +52,8 @@ stage.set(player, online, 13);      // for one player
 stage.close();
 ```
 
-- **`Group`** moves, turns, scales and fades what is in it. Groups nest.
+- **`Group`** moves, turns, scales and fades what is in it. Groups nest. On a map with lighting, what is in a
+  `glowing()` group stays bright.
 - **`Sprite`, `Label`, `Ring`, `Beam`**: a picture, text, a polygon or arc, a line. What is added later is
   drawn on top. `Image.game("flare")` uses a sprite the game already has.
 - **`Expr`** is a number that changes: `spin`, `wave`, `cycle`, `entrance`, a signal's `value()`, and
@@ -59,7 +68,9 @@ stage.close();
 - A picture is at most 2000 px on a side. Keep all of them together under about 2 megapixels, so that they
   fit one 2048x2048 atlas page.
 - The client cannot fade text. A label below half opacity shrinks instead.
-- The processors stand on the first empty tiles from the bottom left corner. Cover them with a backdrop.
+- The processors stand on the first tiles from the bottom left corner that hold no building, in place of a wall
+  if there is one. On a map without a border, cover them with a backdrop.
+- Code that replaces the world's data assets while a scene is on has to call `stage.restoreImages()` after it.
 - At most 3000 nodes. The hub has 374 markers and 9 processors.
 - Hotspots cannot be in a group that follows the viewer: the server has one position for everyone.
 

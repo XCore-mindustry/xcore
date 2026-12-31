@@ -76,6 +76,7 @@ jobs:
             xcore-ui)        projects=":libs:xcore-ui" ;;
             testkit)         projects=":libs:mindustry-testkit:core :libs:mindustry-testkit:ui :libs:mindustry-testkit:fixtures" ;;
             crucible)        projects=":libs:crucible" ;;
+            xcore-scene)     projects=":libs:xcore-scene" ;;
             protocol)        projects=":protocol"; files="protocol/build/libs/*.jar" ;;
             xcore)           projects=":plugins:xcore"; files="plugins/xcore/build/libs/release/*.jar" ;;
             *) echo "Unknown component: $component" >&2; exit 1 ;;

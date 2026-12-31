@@ -12,6 +12,7 @@ public final class Group extends Node<Group> {
     final List<Hotspot> hotspots = new ArrayList<>();
     Expr scale = Expr.ONE;
     Expr rotation = Expr.ZERO;
+    boolean glowing;
 
     Group() {}
 
@@ -27,6 +28,15 @@ public final class Group extends Node<Group> {
     /** Turns the group about its own position. Text is carried along but stays level. */
     public Group rotate(Expr degrees) {
         this.rotation = degrees;
+        return this;
+    }
+
+    /**
+     * Draws what is in the group over the darkness of a map with lighting, so it seems to give light
+     * itself. That is also over units and bullets: keep it to lamps, sparks and the like.
+     */
+    public Group glowing() {
+        this.glowing = true;
         return this;
     }
 

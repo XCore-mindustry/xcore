@@ -33,6 +33,8 @@ final class SceneCompiler {
     private static final int MAX_INSTRUCTIONS = 1000;
     /** Above blocks and the darkness over them, below building plans and flying units. */
     static final float LAYER = 81f, LAYER_STEP = 0.001f;
+    /** Above the lighting of the map, below what the client draws as part of its interface. */
+    static final float GLOWING_LAYER = 141f;
     private static final int MAX_NODES = 3000;
     /** A texture marker of size 0 is drawn at the picture's own size, so an animated one never gets there. */
     private static final double NOT_ZERO = 0.0005;
@@ -48,6 +50,7 @@ final class SceneCompiler {
     private final Set<Image.Png> images = new LinkedHashSet<>();
     private final List<Program> programs = new ArrayList<>();
     private ProgramWriter out;
+    private boolean glowing;
 
     private SceneCompiler(Scene scene, int originX, int originY, int firstId) {
         this.originX = originX;
@@ -59,16 +62,18 @@ final class SceneCompiler {
 
     static Compiled compile(Scene scene, int originX, int originY, int firstId) {
         SceneCompiler compiler = new SceneCompiler(scene, originX, originY, firstId);
-        compiler.group(scene.root, Transform.IDENTITY);
+        compiler.group(scene.root, Transform.IDENTITY, false);
         compiler.finishProgram();
         return new Compiled(compiler.markers, compiler.programs, compiler.images);
     }
 
-    private void group(Group group, Transform around) {
+    private void group(Group group, Transform around, boolean glowingAround) {
         Transform at = around.enter(group);
+        boolean glows = glowingAround || group.glowing;
         for (Node<?> child : group.children) {
+            glowing = glows;
             switch (child) {
-                case Group inner -> group(inner, at);
+                case Group inner -> group(inner, at, glows);
                 case Sprite sprite -> node(() -> sprite(sprite, at));
                 case Ring ring -> node(() -> ring(ring, at));
                 case Beam beam -> node(() -> beam(beam, at));
@@ -146,7 +151,7 @@ final class SceneCompiler {
 
     private int add(PosMarker marker, Node<?> node, Transform at) {
         int id = firstId + markers.size();
-        marker.control(LMarkerControl.drawLayer, LAYER + markers.size() * LAYER_STEP, 0, 0);
+        marker.control(LMarkerControl.drawLayer, (glowing ? GLOWING_LAYER : LAYER) + markers.size() * LAYER_STEP, 0, 0);
         markers.put(id, marker);
         set(id, marker, LMarkerControl.pos,
                 at.pointX(node.x, node.y).plus(originX), at.pointY(node.x, node.y).plus(originY));

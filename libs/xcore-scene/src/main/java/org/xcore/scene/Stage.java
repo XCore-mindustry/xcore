@@ -17,6 +17,7 @@ import mindustry.logic.LVar;
 import mindustry.mod.data.DataAsset;
 import mindustry.mod.data.ImageAsset;
 import mindustry.net.NetConnection;
+import mindustry.world.Block;
 import mindustry.world.Tile;
 import mindustry.world.blocks.logic.LogicBlock.LogicBuild;
 
@@ -50,9 +51,13 @@ public final class Stage implements AutoCloseable {
 
     private record Area(Hotspot hotspot, Transform at) {}
 
+    /** A tile a processor took, and the wall that stood there. */
+    private record Place(Tile tile, Block before) {}
+
     private final Scene scene;
     private final int originX, originY;
-    private final List<Tile> processors = new ArrayList<>();
+    private final List<Place> processors = new ArrayList<>();
+    private final Set<Image.Png> images;
     private final Map<Signal, List<Slot>> slots = new HashMap<>();
     private final Map<Signal, Object> values = new HashMap<>();
     /** What {@link #set(Player, Signal.Num, double)} gave to one player only. */
@@ -81,7 +86,8 @@ public final class Stage implements AutoCloseable {
 
         // Taken first: a world without room for the processors is left as it was.
         List<Tile> room = room(compiled.programs().size());
-        addImages(compiled.images());
+        images = compiled.images();
+        restoreImages();
         markers = compiled.markers().keySet();
         compiled.markers().forEach(state.markers::add);
         scene.signals.values().forEach(signal -> values.put(signal, signal.initial()));
@@ -96,8 +102,9 @@ public final class Stage implements AutoCloseable {
     }
 
     /**
-     * Puts the scene into the world with its origin at a tile. Its processors take the first empty
-     * tiles from the bottom left corner; the scene's own backdrop usually covers them.
+     * Puts the scene into the world with its origin at a tile. Its processors take the first tiles
+     * from the bottom left corner that hold no building. A wall there gives way to them, so on a map
+     * with a border they stay out of the playing field.
      *
      * <p>A world holds one scene. One that came with a save of this world is replaced; a stage that
      * is still on has to be closed first.
@@ -182,15 +189,15 @@ public final class Stage implements AutoCloseable {
         List<Tile> found = new ArrayList<>();
         for (Tile tile : world.tiles) {
             if (found.size() == count) break;
-            if (tile.block() == Blocks.air) found.add(tile);
+            if (tile.build == null) found.add(tile);
         }
         if (found.size() < count) throw new IllegalStateException("No room for " + count + " world processors");
         return found;
     }
 
     private void place(Tile tile, SceneCompiler.Program program) {
+        processors.add(new Place(tile, tile.block()));
         tile.setBlock(Blocks.worldProcessor, state.rules.defaultTeam);
-        processors.add(tile);
         LogicBuild build = (LogicBuild) tile.build;
         build.tag = TAG;
         build.updateCode(program.code());
@@ -206,7 +213,11 @@ public final class Stage implements AutoCloseable {
         else variable.setobj(value);
     }
 
-    private static void addImages(Set<Image.Png> images) {
+    /**
+     * Puts the scene's pictures back among the data assets of the world. Needed after something else
+     * has loaded a whole new set of assets: players who join later would see blanks.
+     */
+    public void restoreImages() {
         if (images.isEmpty()) return;
         Seq<DataAsset> assets = state.data.getAllAssets().copy();
         for (Image.Png image : images) {
@@ -273,8 +284,8 @@ public final class Stage implements AutoCloseable {
     public void close() {
         if (!watch.isScheduled()) return;
         stopListening();
-        for (Tile tile : processors) {
-            if (tile.build instanceof LogicBuild) tile.setNet(Blocks.air);
+        for (Place place : processors) {
+            if (place.tile.build instanceof LogicBuild) place.tile.setNet(place.before);
         }
         for (int id : markers) {
             state.markers.remove(id);

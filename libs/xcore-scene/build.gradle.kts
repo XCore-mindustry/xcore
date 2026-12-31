@@ -2,14 +2,17 @@
 // world processor code that each client runs by itself. See README.md.
 plugins {
     `java-library`
+    id("xcore.publish")
 }
 
 group = "org.xcore"
+version = "0.1.0"
 
 java {
     toolchain {
         languageVersion.set(JavaLanguageVersion.of(25))
     }
+    withSourcesJar()
 }
 
 repositories {
@@ -34,3 +37,23 @@ dependencies {
 }
 
 tasks.test { useJUnitPlatform() }
+
+publishing {
+    publications {
+        create<MavenPublication>("maven") {
+            artifactId = "xcore-scene"
+            from(components["java"])
+
+            pom {
+                name.set("xcore-scene")
+                description.set("Animated world scenes for vanilla Mindustry clients.")
+                url.set("https://github.com/XCore-mindustry/xcore/tree/main/libs/xcore-scene")
+                scm {
+                    connection.set("scm:git:git://github.com/XCore-mindustry/xcore.git")
+                    developerConnection.set("scm:git:ssh://git@github.com/XCore-mindustry/xcore.git")
+                    url.set("https://github.com/XCore-mindustry/xcore")
+                }
+            }
+        }
+    }
+}
