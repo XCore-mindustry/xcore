@@ -46,9 +46,11 @@ final class SceneCompiler {
 
     private final int originX, originY, firstId;
     private final Map<Signal, String> signalNames = new LinkedHashMap<>();
-    private final Map<Integer, ObjectiveMarker> markers = new LinkedHashMap<>();
+    private final LinkedHashMap<Integer, ObjectiveMarker> markers = new LinkedHashMap<>();
     private final Set<Image.Png> images = new LinkedHashSet<>();
     private final List<Program> programs = new ArrayList<>();
+    /** What {@link #out} holds so far. */
+    private final List<Runnable> nodes = new ArrayList<>();
     private ProgramWriter out;
 
     private SceneCompiler(Scene scene, int originX, int originY, int firstId) {
@@ -82,10 +84,23 @@ final class SceneCompiler {
     private void node(Runnable compile) {
         if (markers.size() >= MAX_NODES) throw new IllegalStateException("A scene has " + MAX_NODES + " nodes at most");
         if (out.length() > PROGRAM_LENGTH) finishProgram();
+        nodes.add(compile);
         compile.run();
+        if (out.length() > MAX_INSTRUCTIONS && nodes.size() > 1) moveLastNode();
+    }
+
+    /** The last node did not fit any more: writes the program again without it, and it into a new one. */
+    private void moveLastNode() {
+        for (int i = 0; i < nodes.size(); i++) markers.pollLastEntry();
+        Runnable last = nodes.removeLast();
+        out = new ProgramWriter(signalNames, originX, originY);
+        nodes.forEach(Runnable::run);
+        finishProgram();
+        node(last);
     }
 
     private void finishProgram() {
+        nodes.clear();
         if (!out.isEmpty()) {
             if (out.length() > MAX_INSTRUCTIONS) {
                 throw new IllegalStateException("One node takes " + out.length() + " instructions; its formulas are too long");

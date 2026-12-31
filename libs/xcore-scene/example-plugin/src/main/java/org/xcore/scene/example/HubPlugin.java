@@ -25,7 +25,9 @@ import mindustry.net.Host;
 import org.xcore.scene.Stage;
 import org.xcore.scene.example.HubScene.Port;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 
 /**
  * A prototype hub. {@code hub} in the server console opens it; {@code config/hub.json} lists the
@@ -34,7 +36,12 @@ import java.util.HashMap;
 public final class HubPlugin extends Plugin {
     private static final float STATUS_SECONDS = 5;
 
-    private final java.util.Map<Player, Timer.Task> docking = new HashMap<>();
+    /** A player on the way to a server. */
+    private record Docking(Port port, Timer.Task task) {}
+
+    private final java.util.Map<Player, Docking> docking = new HashMap<>();
+    /** The planets each player is at: two can overlap, and one can be offline for now. */
+    private final java.util.Map<Player, List<Port>> visits = new HashMap<>();
     private HubScene hub;
     private Stage stage;
     private boolean opening;
@@ -42,11 +49,16 @@ public final class HubPlugin extends Plugin {
     @Override
     public void init() {
         Events.on(WorldLoadEvent.class, event -> {
-            docking.values().forEach(Timer.Task::cancel);
+            docking.values().forEach(started -> started.task.cancel());
             docking.clear();
+            visits.clear();
             stage = opening ? Stage.install(hub.scene, HubScene.WIDTH / 2, HubScene.HEIGHT / 2) : null;
         });
-        Events.on(PlayerLeave.class, event -> cancelDocking(event.player));
+        Events.on(PlayerLeave.class, event -> {
+            visits.remove(event.player);
+            Docking started = docking.remove(event.player);
+            if (started != null) started.task.cancel();
+        });
         Timer.schedule(this::refresh, 1, STATUS_SECONDS);
     }
 
@@ -59,8 +71,8 @@ public final class HubPlugin extends Plugin {
         if (hub == null) {
             hub = new HubScene(servers());
             for (Port port : hub.ports.values()) {
-                port.arrived = this::startDocking;
-                port.left = this::stopDocking;
+                port.arrived = this::arrive;
+                port.left = this::leave;
                 port.tapped = this::send;
             }
         }
@@ -117,7 +129,11 @@ public final class HubPlugin extends Plugin {
 
     private void show(Port port, Host host) {
         if (stage == null) return;
+        boolean back = stage.get(port.online) == 0;
         stage.set(port.online, 1);
+        if (back) visits.forEach((player, ports) -> {
+            if (ports.contains(port)) startDocking(port, player);
+        });
         stage.set(port.map, "[white]" + shorten(Strings.stripColors(host.mapname)));
         stage.set(port.stats, "[#98d982]" + Iconc.players + " " + host.players
                 + (host.wave > 0 ? "   [accent]" + Iconc.waves + " " + host.wave : ""));
@@ -142,25 +158,36 @@ public final class HubPlugin extends Plugin {
         return text.length() <= 22 ? text : text.substring(0, 21) + "…";
     }
 
+    private void arrive(Port port, Player player) {
+        visits.computeIfAbsent(player, p -> new ArrayList<>()).add(port);
+        startDocking(port, player);
+    }
+
+    private void leave(Port port, Player player) {
+        List<Port> ports = visits.get(player);
+        ports.remove(port);
+        Docking started = docking.get(player);
+        if (started == null || started.port != port) return;
+        stopDocking(player);
+        if (!ports.isEmpty()) startDocking(ports.getLast(), player);
+    }
+
     private void startDocking(Port port, Player player) {
         if (stage.get(port.online) == 0) return;
-        cancelDocking(player);
+        stopDocking(player);
         stage.set(player, port.docking, 1);
-        docking.put(player, Timer.schedule(() -> send(port, player), HubScene.DOCKING_SECONDS));
+        docking.put(player, new Docking(port, Timer.schedule(() -> send(port, player), HubScene.DOCKING_SECONDS)));
     }
 
-    private void stopDocking(Port port, Player player) {
-        cancelDocking(player);
-        stage.set(player, port.docking, 0);
-    }
-
-    private void cancelDocking(Player player) {
-        Timer.Task task = docking.remove(player);
-        if (task != null) task.cancel();
+    private void stopDocking(Player player) {
+        Docking started = docking.remove(player);
+        if (started == null) return;
+        started.task.cancel();
+        stage.set(player, started.port.docking, 0);
     }
 
     private void send(Port port, Player player) {
-        cancelDocking(player);
+        stopDocking(player);
         if (stage.get(port.online) == 0) {
             player.sendMessage("[scarlet]" + port.server.name + " is offline.");
             return;

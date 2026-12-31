@@ -17,6 +17,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.xcore.testkit.fixtures.HeadlessWorld;
 import org.xcore.testkit.fixtures.junit.WithHeadlessWorld;
 
+import java.util.Arrays;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -191,6 +192,25 @@ class SceneCompilerTest {
         TextureMarker last = client.marker(299);
         double angle = Math.toRadians(360 / 309.0 * 2.5);
         assertThat((double) last.pos.x / 8).isCloseTo(40 + 304 * Math.cos(angle), within(0.01));
+    }
+
+    @Test
+    void aNodeThatDoesNotFitAnyMoreGetsAProgramOfItsOwn() {
+        Signal.Num signal = scene.number("signal", 7);
+        for (int length : new int[]{350, 700}) {
+            Object[] parts = new Object[length + 1];
+            Arrays.fill(parts, "");
+            parts[length] = signal;
+            scene.root().label(parts);
+        }
+
+        SceneFixture client = new SceneFixture(scene);
+        client.frame(1);
+
+        assertThat(client.compiled.programs()).hasSize(2);
+        assertThat(client.compiled.markers()).hasSize(2);
+        assertThat(client.<TextMarker>marker(0).text).isEqualTo("7");
+        assertThat(client.<TextMarker>marker(1).text).isEqualTo("7");
     }
 
     @Test

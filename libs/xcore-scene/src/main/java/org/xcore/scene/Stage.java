@@ -16,7 +16,6 @@ import mindustry.gen.RemoveMarkerCallPacket;
 import mindustry.gen.SyncVariableCallPacket;
 import mindustry.logic.LVar;
 import mindustry.mod.data.ImageAsset;
-import mindustry.net.NetConnection;
 import mindustry.world.Block;
 import mindustry.world.Tile;
 import mindustry.world.blocks.logic.LogicBlock.LogicBuild;
@@ -28,7 +27,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-import static mindustry.Vars.net;
+import static mindustry.Vars.content;
 import static mindustry.Vars.state;
 import static mindustry.Vars.tilesize;
 import static mindustry.Vars.world;
@@ -43,9 +42,9 @@ import static mindustry.Vars.world;
 public final class Stage implements AutoCloseable {
     /** High enough not to meet the ids a map's own processors give their markers. */
     private static final int FIRST_ID = 0x5ce7e000;
-    /** Marks the scene's processors, so they are told from the map's own. */
-    private static final String TAG = "xcore-scene";
-    private static final float WATCH_SECONDS = 0.1f;
+    /** Marks the scene's processors, so they are told from the map's own. The block they replaced follows. */
+    private static final String TAG = "xcore-scene/";
+    private static final float HOTSPOT_SECONDS = 0.1f;
 
     /** Where a signal lives: a variable of a processor. */
     private record Slot(LogicBuild build, LVar variable) {}
@@ -68,8 +67,6 @@ public final class Stage implements AutoCloseable {
     private final Set<Integer> markers;
     private final Timer.Task watch;
     private final List<Runnable> listeners = new ArrayList<>();
-    /** Who was on the server before this world, and has not opened it yet. */
-    private final Set<NetConnection> returning = new HashSet<>();
 
     private Stage(Scene scene, int originX, int originY) {
         this.scene = scene;
@@ -79,10 +76,9 @@ public final class Stage implements AutoCloseable {
         if (state.rules.disableWorldProcessors) {
             throw new IllegalStateException("The map's rules turn world processors off, and a scene is played by them");
         }
-        removeSaved();
-
         // Taken first: a world without room for the processors is left as it was.
         List<Tile> room = room(compiled.programs().size());
+        removeSaved();
         images = compiled.images();
         restoreImages();
         markers = compiled.markers().keySet();
@@ -91,11 +87,9 @@ public final class Stage implements AutoCloseable {
         for (int i = 0; i < room.size(); i++) place(room.get(i), compiled.programs().get(i));
         for (Hotspot hotspot : scene.hotspots()) areas.add(new Area(hotspot, Transform.of(scene, hotspot.group)));
 
-        for (NetConnection connection : net.getConnections()) {
-            if (connection.hasConnected) returning.add(connection);
-        }
-        watch = Timer.schedule(this::watchPlayers, WATCH_SECONDS, WATCH_SECONDS);
-        listen(PlayerConnectionConfirmed.class, event -> opened(event.player));
+        Returning.expect();
+        watch = Timer.schedule(this::watchHotspots, HOTSPOT_SECONDS, HOTSPOT_SECONDS);
+        listen(PlayerConnectionConfirmed.class, event -> sendAll(event.player));
         listen(PlayerLeave.class, event -> {
             own.remove(event.player);
             inside.remove(event.player);
@@ -161,20 +155,15 @@ public final class Stage implements AutoCloseable {
         if (!values.containsKey(signal)) throw new IllegalArgumentException(signal + " belongs to another scene");
     }
 
-    /**
-     * In a world with pictures the game makes everyone connect anew, also those who only came along
-     * from the world before. They did not join, so there must be no {@code PlayerJoin} for them.
-     */
-    private void opened(Player player) {
-        if (returning.remove(player.con)) player.con.hasConnected = true;
-        // What changed while they were still downloading the world went past them, so all is sent.
+    /** What changed while the player was still downloading the world went past them, so all is sent. */
+    private void sendAll(Player player) {
         Map<Signal, Object> theirs = own.getOrDefault(player, Map.of());
         values.forEach((signal, value) -> send(player, signal, theirs.getOrDefault(signal, value)));
     }
 
     /** {@code Call.syncVariable} only broadcasts, and over UDP, where a change could be lost for good. */
     private void send(Player player, Signal signal, Object value) {
-        if (player.con == null || !player.isAdded()) return; // still loading, see opened()
+        if (player.con == null || !player.isAdded()) return; // still loading, see sendAll()
         for (Slot slot : slots.getOrDefault(signal, List.of())) {
             var packet = new SyncVariableCallPacket();
             packet.building = slot.build;
@@ -188,25 +177,32 @@ public final class Stage implements AutoCloseable {
     private static void removeSaved() {
         for (int id = FIRST_ID; state.markers.has(id); id++) state.markers.remove(id);
         for (Tile tile : world.tiles) {
-            if (tile.build instanceof LogicBuild build && TAG.equals(build.tag)) tile.setBlock(Blocks.air);
+            if (!isSaved(tile)) continue;
+            Block before = content.block(((LogicBuild) tile.build).tag.substring(TAG.length()));
+            tile.setBlock(before == null ? Blocks.air : before);
         }
+    }
+
+    private static boolean isSaved(Tile tile) {
+        return tile.build instanceof LogicBuild build && build.tag != null && build.tag.startsWith(TAG);
     }
 
     private static List<Tile> room(int count) {
         List<Tile> found = new ArrayList<>();
         for (Tile tile : world.tiles) {
             if (found.size() == count) break;
-            if (tile.build == null) found.add(tile);
+            if (tile.build == null || isSaved(tile)) found.add(tile);
         }
         if (found.size() < count) throw new IllegalStateException("No room for " + count + " world processors");
         return found;
     }
 
     private void place(Tile tile, SceneCompiler.Program program) {
-        processors.add(new Place(tile, tile.block()));
+        Block before = tile.block();
+        processors.add(new Place(tile, before));
         tile.setBlock(Blocks.worldProcessor, state.rules.defaultTeam);
         LogicBuild build = (LogicBuild) tile.build;
-        build.tag = TAG;
+        build.tag = TAG + before.name;
         build.updateCode(program.code());
         program.signals().forEach((signal, name) -> {
             Slot slot = new Slot(build, build.executor.optionalVar(name));
@@ -258,24 +254,11 @@ public final class Stage implements AutoCloseable {
         return dx * dx + dy * dy <= radius * radius;
     }
 
-    private void watchPlayers() {
-        watchReturning();
-        watchHotspots();
-    }
-
-    /** The game reports no leave of a player who quits while connecting, but these had joined before. */
-    private void watchReturning() {
-        for (NetConnection connection : List.copyOf(returning)) {
-            if (!connection.hasDisconnected) continue;
-            returning.remove(connection);
-            if (!connection.hasConnected) Events.fire(new PlayerLeave(connection.player));
-        }
-    }
-
     private void watchHotspots() {
         for (Player player : Groups.player.copy(new Seq<>())) {
             Set<Hotspot> in = inside.computeIfAbsent(player, p -> new HashSet<>());
             for (Area area : areas) {
+                if (!watch.isScheduled()) return; // the handler of the one before closed the stage
                 boolean there = !player.dead() && contains(area, player.x / tilesize, player.y / tilesize);
                 if (there && in.add(area.hotspot)) area.hotspot.enter.accept(player);
                 else if (!there && in.remove(area.hotspot)) area.hotspot.leave.accept(player);

@@ -93,20 +93,20 @@ class StageTest {
         assertThat(synced(bob)).containsExactly(9.0);
     }
 
-    /** What the game does to a connected player when the next world has pictures. */
-    private static MockPlayer loading(MockPlayer player) {
+    /** What the game does when a scene with pictures is in the next world: the player loads it as a new one. */
+    private Stage nextWorld(MockPlayer player) {
         player.player().remove();
+        Stage stage = Stage.install(scene, 40, 30);
         player.con().hasConnected = false;
         player.con().clearTranscript();
-        return player;
+        return stage;
     }
 
     @Test
     void whoCameFromTheWorldBeforeDoesNotJoinAgain(HeadlessWorld world) {
         MockPlayer player = world.join("p", Team.sharded);
         Events.on(PlayerJoin.class, event -> seen.add("join"));
-        Stage stage = Stage.install(scene, 40, 30);
-        loading(player);
+        Stage stage = nextWorld(player);
 
         stage.set(online, 7);
         assertThat(synced(player)).isEmpty();
@@ -123,13 +123,46 @@ class StageTest {
     void whoQuitsWhileLoadingTheNextWorldLeaves(HeadlessWorld world) {
         MockPlayer loading = world.join("loading", Team.sharded), playing = world.join("playing", Team.sharded);
         Events.on(PlayerLeave.class, event -> seen.add(event.player.name));
-        Stage.install(scene, 40, 30);
+        nextWorld(loading);
 
-        world.leave(loading(loading));
+        world.leave(loading);
         world.leave(playing);
         timer.advance(1);
 
         assertThat(seen).containsExactlyInAnyOrder("loading", "playing");
+    }
+
+    @Test
+    void closingTheStageDoesNotForgetWhoIsLoading(HeadlessWorld world) {
+        MockPlayer stays = world.join("stays", Team.sharded), quits = world.join("quits", Team.sharded);
+        Events.on(PlayerJoin.class, event -> seen.add("join"));
+        Events.on(PlayerLeave.class, event -> seen.add(event.player.name));
+        quits.player().remove();
+        Stage stage = nextWorld(stays);
+        quits.con().hasConnected = false;
+
+        stage.close();
+        NetServer.connectConfirm(stays.player());
+        world.leave(quits);
+        timer.advance(1);
+
+        assertThat(seen).containsExactly("quits");
+        assertThat(timer.pending()).isZero();
+    }
+
+    @Test
+    void aHandlerThatClosesTheStageIsTheLastOne(HeadlessWorld world) {
+        Stage[] stage = new Stage[1];
+        scene.root().group().hotspot(5).onEnter(player -> stage[0].close());
+        scene.root().group().hotspot(5).onEnter(player -> seen.add("in"));
+        MockPlayer player = world.join("p", Team.sharded);
+        player.spawnUnit(UnitTypes.alpha);
+        player.setTile(40, 30);
+        stage[0] = Stage.install(scene, 40, 30);
+
+        timer.advance(0.3f);
+
+        assertThat(seen).isEmpty();
     }
 
     @Test
@@ -217,6 +250,34 @@ class StageTest {
         assertThat(world.tile(0, 0).block()).isEqualTo(Blocks.worldProcessor);
         assertThat(world.tile(1, 0).block()).isEqualTo(Blocks.worldProcessor);
         assertThat(world.tile(2, 0).block()).isEqualTo(Blocks.air);
+    }
+
+    @Test
+    void aSavedSceneRemembersTheWallUnderIt(HeadlessWorld world) {
+        world.tile(0, 0).setBlock(Blocks.snowWall);
+        Stage.install(scene, 40, 30);
+        Events.fire(new WorldLoadBeginEvent());
+
+        Stage.install(scene, 40, 30).close();
+
+        assertThat(world.tile(0, 0).block()).isEqualTo(Blocks.snowWall);
+    }
+
+    @Test
+    void aWorldWithoutRoomKeepsTheSceneItHas(HeadlessWorld world) {
+        Stage.install(scene, 40, 30);
+        Events.fire(new WorldLoadBeginEvent());
+        for (int i = 1; i < world.width() * world.height(); i++) {
+            world.setBlock(i % world.width(), i / world.width(), Blocks.copperWall, Team.sharded);
+        }
+        Scene larger = new Scene();
+        Signal.Num signal = larger.number("signal", 0);
+        for (int i = 0; i < 200; i++) larger.root().label(signal, " ", i + "");
+
+        assertThatThrownBy(() -> Stage.install(larger, 40, 30)).hasMessageContaining("No room");
+
+        assertThat(world.tile(0, 0).block()).isEqualTo(Blocks.worldProcessor);
+        assertThat(Vars.state.markers.size()).isEqualTo(1);
     }
 
     @Test
