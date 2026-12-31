@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
@@ -46,6 +46,7 @@ class _Interaction:
     response: _Response = field(default_factory=_Response)
 
 
+STILL_ACTIVE = datetime.now(UTC).replace(microsecond=0) + timedelta(days=1)
 PLAYER = {"pid": 123, "uuid": "uuid-123", "last_ip": "1.2.3.4", "nickname": "Vortex"}
 # Written before bans had ids, so the unban assigns one first.
 BAN = {
@@ -55,7 +56,7 @@ BAN = {
     "admin_name": "mod-1",
     "admin_discord_id": "111",
     "reason": "griefing",
-    "expire_date": datetime(2026, 12, 31, 15, 0, tzinfo=UTC),
+    "expire_date": STILL_ACTIVE,
 }
 MUTE = {
     "uuid": "uuid-123",
@@ -64,7 +65,7 @@ MUTE = {
     "admin_name": "mod-2",
     "admin_discord_id": "222",
     "reason": "spam",
-    "expire_date": datetime(2026, 12, 31, 16, 0, tzinfo=UTC),
+    "expire_date": STILL_ACTIVE,
 }
 PARDON = "xcore:cmd:pardon-player:mini-pvp"
 
