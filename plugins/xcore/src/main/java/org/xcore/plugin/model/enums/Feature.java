@@ -8,7 +8,9 @@ public enum Feature {
     /** The connection ledger: recording, join checks and lookups. */
     ALTS("alts"),
     /** Only keeping evaders out: with it disabled the ledger still records and notifies. */
-    ALTS_ENFORCE("alts-enforce");
+    ALTS_ENFORCE("alts-enforce"),
+    /** Snow, greeting and fireworks of New Year 2027. Temporary, see {@code NewYearService}. */
+    NEW_YEAR("new-year");
 
     private final String key;
 

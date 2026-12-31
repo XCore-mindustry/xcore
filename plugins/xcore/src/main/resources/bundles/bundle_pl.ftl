@@ -908,6 +908,8 @@ notification-global-chat-playtime =
     [lightgray]Wpisz [accent]/g [gray]<wiadomość…>[lightgray], aby wysłać wiadomość.
 notification-admin-kick = { $admin }[accent] wyrzucił { $target }[].
 notification-admin-wave-skip = { $admin }[accent] pominął falę.
+new-year-greeting = [gold]★[] [white]Szczęśliwego Nowego Roku 2027![]
+new-year-midnight = [gold]★[] [white]W [accent]{ $zone }[] właśnie zaczął się rok 2027. Szczęśliwego Nowego Roku![]
 server-restart-countdown =
     Restart za { $seconds ->
         [one] { $seconds } sekundę
