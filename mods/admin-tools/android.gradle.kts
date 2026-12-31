@@ -1,9 +1,9 @@
-// Android 5.0 ships neither java.util.function nor the Java collection defaults. Toxopid's
-// stock dexJar does language desugaring only. D8 records the backports this jar actually
-// uses and L8 emits just those in classes2.dex (separate from the application by design).
+// D8 alone: language features and small backports are compiled into the application classes. Never add the desugared
+// JDK library (L8). For a lower API it brings its own java.util.function, and Mindustry's mod class loader looks in the
+// mod before the system, so those copies clash with the system's: linking fails and the game crashes at startup.
+// Android 7 (API 24) is the first with java.util.function and the collection defaults. Older versions reject this dex
+// format, and Mindustry then skips the mod.
 val r8 = configurations.create("r8")
-val backports = configurations.create("backports") { isTransitive = false }
-val rules = configurations.create("backportRules") { isTransitive = false }
 
 repositories {
     google { content { includeGroup("com.android.tools") } }
@@ -11,8 +11,6 @@ repositories {
 
 dependencies {
     add(r8.name, "com.android.tools:r8:8.13.19")
-    add(backports.name, "com.android.tools:desugar_jdk_libs:2.1.5")
-    add(rules.name, "com.android.tools:desugar_jdk_libs_configuration:2.1.5")
 }
 
 val platform = providers.provider {
@@ -24,58 +22,28 @@ val platform = providers.provider {
         ?.resolve("android.jar") ?: error("Install an Android SDK platform under $sdk/platforms")
 }
 
-val dir = layout.buildDirectory.dir("android")
-val config = dir.map { it.file("desugar.json") }
-val keep = dir.map { it.file("keep.pro") }
-val program = dir.map { it.file("program.zip") }
-val library = dir.map { it.file("library.zip") }
-
-fun JavaExec.androidTool(tool: String) {
-    classpath = r8
-    mainClass.set("com.android.tools.r8.$tool")
-    inputs.file(platform)
-    inputs.files(rules)
-    maxHeapSize = "768m"
-    doFirst {
-        args("--release", "--min-api", "21", "--lib", platform.get(),
-            "--desugared-lib", config.get().asFile)
-    }
-}
+val program = layout.buildDirectory.file("android/program.zip")
 
 val compileDex = tasks.register<JavaExec>("compileModDex") {
-    androidTool("D8")
+    classpath = r8
+    mainClass.set("com.android.tools.r8.D8")
+    maxHeapSize = "768m"
     val jar = tasks.named<Jar>("jar").flatMap { it.archiveFile }
     val game = configurations.getByName("compileClasspath") - configurations.getByName("runtimeClasspath")
+    inputs.file(platform)
     inputs.file(jar)
     inputs.files(game)
-    outputs.files(config, keep, program)
-    doLast { check(keep.get().asFile.isFile) }
+    outputs.file(program)
     doFirst {
-        zipTree(rules.singleFile).matching { include("META-INF/desugar/d8/desugar.json") }
-            .singleFile.copyTo(config.get().asFile, overwrite = true)
+        args("--release", "--min-api", "24", "--lib", platform.get())
         game.forEach { args("--classpath", it) }
-        args("--desugared-lib-pg-conf-output", keep.get().asFile, "--output", program.get().asFile, jar.get().asFile)
-    }
-}
-
-val compileBackports = tasks.register<JavaExec>("compileModBackports") {
-    androidTool("L8")
-    dependsOn(compileDex)
-    inputs.files(backports, config, keep)
-    outputs.file(library)
-    doFirst {
-        args("--pg-conf", keep.get().asFile, "--output", library.get().asFile,
-            backports.singleFile, rules.singleFile)
+        args("--output", program.get().asFile, jar.get().asFile)
     }
 }
 
 tasks.register<Jar>("clientJar") {
-    dependsOn(compileBackports)
+    dependsOn(compileDex)
     archiveClassifier.set("client")
     from(zipTree(tasks.named<Jar>("jar").flatMap { it.archiveFile })) { exclude("META-INF/MANIFEST.MF") }
     from(zipTree(program)) { include("classes.dex") }
-    from(zipTree(library)) {
-        include("classes.dex")
-        rename("classes.dex", "classes2.dex")
-    }
 }

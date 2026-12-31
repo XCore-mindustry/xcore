@@ -66,7 +66,7 @@ tasks.named<JavaExec>("runMindustryDesktop") {
     }
 }
 
-// Use the multidex workflow for both development and release clients.
+// Use our own D8 step for both development and release clients.
 apply(from = "android.gradle.kts")
 tasks.dexJar { enabled = false }
 tasks.mergeJar {
@@ -97,7 +97,7 @@ tasks.register("releaseJar") {
                     check(header[6].toInt() == 0 && (header[7].toInt() and 255) <= 61) { entry.name }
                 }
             }
-            for (name in listOf("classes.dex", "classes2.dex", "mod.json", "bundles/bundle.properties", "admintools/AdminTools.class",
+            for (name in listOf("classes.dex", "mod.json", "bundles/bundle.properties", "admintools/AdminTools.class",
                 "org/xcore/protocol/packet/auth/AuthStatusPacket.class", "org/xcore/ui/kit/Kit.class")) {
                 check(name in names) { "Missing $name" }
             }
@@ -105,7 +105,7 @@ tasks.register("releaseJar") {
                 val dex = zip.getInputStream(zip.getEntry(name)).use { it.readBytes().toString(Charsets.ISO_8859_1) }
                 check("Ladmintools/dev/" !in dex && "Lorg/xcore/plugin/" !in dex) { name }
                 if (name == "classes.dex") check("Ladmintools/AdminTools;" in dex)
-                if (name == "classes2.dex") check("Lj$/" in dex)
+                check("Lj$/" !in dex) { "$name bundles JDK backports, which crash the game; see android.gradle.kts" }
             }
         }
         jar.copyTo(output.get().asFile, overwrite = true)
