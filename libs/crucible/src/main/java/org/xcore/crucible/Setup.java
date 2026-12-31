@@ -13,7 +13,9 @@ import java.util.List;
 record Setup(String mode, Path plan, Path base, Path candidate) {
     private static final String NONE = "-";
 
+    /** The game comes first: like a plugin, a mode may take hold of units as soon as it is made. */
     Mode newMode() {
+        Engine.get();
         try {
             return (Mode) Class.forName(mode).getDeclaredConstructor().newInstance();
         } catch (ReflectiveOperationException | ClassCastException e) {

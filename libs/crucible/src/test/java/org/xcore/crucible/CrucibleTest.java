@@ -1,11 +1,14 @@
 package org.xcore.crucible;
 
+import mindustry.content.UnitTypes;
+import mindustry.type.UnitType;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -59,6 +62,30 @@ class CrucibleTest {
         assertThat(report(3, candidate)).isEqualTo(one);
         assertThat(one).contains("# Crucible: FlyingShips", "| minke | 100 | 200 |", "| ripple/graphite x2 |",
                 "| salvo/graphite+water x1 |", "| bryde x4 | minke x11 |", "with the candidate");
+    }
+
+    @Test
+    void theGameIsThereBeforeTheMode() throws IOException {
+        // Another process, as the engine of this one may have started long ago.
+        Setup setup = new Setup(TakesUnitsAtOnce.class.getName(), Path.of(write("plan.hjson", PLAN)), null, null);
+
+        double[][] results = Workers.play(setup, 1, 1);
+        assertThat(results[0][0]).isPositive();
+    }
+
+    /** Fails like plugin code that lists units in a static field would, only aloud. */
+    public static final class TakesUnitsAtOnce implements Mode {
+        private static final List<UnitType> UNITS = List.of(UnitTypes.minke);
+
+        @Override
+        public void enter() {
+            UNITS.forEach(unit -> unit.flying = true);
+        }
+
+        @Override
+        public void exit() {
+            UNITS.forEach(unit -> unit.flying = false);
+        }
     }
 
     @Test
