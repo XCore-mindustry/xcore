@@ -52,8 +52,8 @@ final class Report {
             problems(text, audit.problems());
         }
         if (!inForce.isEmpty()) {
-            text.append("\nThe patches in force now have mistakes too. The server plays without those lines, ")
-                    .append("and so do the figures for \"now\":\n\n");
+            text.append("\nThe patches in force now have mistakes too. The figures for \"now\" are fought with ")
+                    .append("these files as they are, like on the server:\n\n");
             problems(text, inForce);
         }
         for (Audit.Move move : audit.moves()) {
