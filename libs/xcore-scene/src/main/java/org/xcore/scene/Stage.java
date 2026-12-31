@@ -1,0 +1,288 @@
+package org.xcore.scene;
+
+import arc.Events;
+import arc.func.Cons;
+import arc.struct.Seq;
+import arc.util.Timer;
+import mindustry.content.Blocks;
+import mindustry.game.EventType.PlayerJoin;
+import mindustry.game.EventType.PlayerLeave;
+import mindustry.game.EventType.TapEvent;
+import mindustry.game.EventType.WorldLoadBeginEvent;
+import mindustry.gen.Groups;
+import mindustry.gen.Player;
+import mindustry.gen.RemoveMarkerCallPacket;
+import mindustry.gen.SyncVariableCallPacket;
+import mindustry.logic.LVar;
+import mindustry.mod.data.DataAsset;
+import mindustry.mod.data.ImageAsset;
+import mindustry.net.NetConnection;
+import mindustry.world.Tile;
+import mindustry.world.blocks.logic.LogicBlock.LogicBuild;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import static mindustry.Vars.state;
+import static mindustry.Vars.tilesize;
+import static mindustry.Vars.world;
+
+/**
+ * A {@link Scene} in the running world: the handle for changing its signals and taking it down.
+ *
+ * <p>The scene is part of the world, so it must be installed after the world has loaded and before
+ * players receive it: in a {@code WorldLoadEvent} handler. Clients then get everything with the
+ * world itself. A stage ends by itself when another world loads. Main thread only.
+ */
+public final class Stage implements AutoCloseable {
+    /** High enough not to meet the ids a map's own processors give their markers. */
+    private static final int FIRST_ID = 0x5ce7e000;
+    /** Marks the scene's processors, so they are told from the map's own. */
+    private static final String TAG = "xcore-scene";
+    private static final float HOTSPOT_SECONDS = 0.1f;
+
+    /** Where a signal lives: a variable of a processor. */
+    private record Slot(LogicBuild build, LVar variable) {}
+
+    private record Area(Hotspot hotspot, Transform at) {}
+
+    private final Scene scene;
+    private final int originX, originY;
+    private final List<Tile> processors = new ArrayList<>();
+    private final Map<Signal, List<Slot>> slots = new HashMap<>();
+    private final Map<Signal, Object> values = new HashMap<>();
+    /** What {@link #set(Player, Signal.Num, double)} gave to one player only. */
+    private final Map<Player, Map<Signal, Object>> own = new HashMap<>();
+    private final Map<Player, Set<Hotspot>> inside = new HashMap<>();
+    private final List<Area> areas = new ArrayList<>();
+    private final Set<Integer> markers;
+    private final Timer.Task watch;
+    private final Cons<PlayerJoin> joined = event -> sendAll(event.player);
+    private final Cons<PlayerLeave> left = event -> {
+        own.remove(event.player);
+        inside.remove(event.player);
+    };
+    private final Cons<TapEvent> tapped = event -> tap(event.player, event.tile);
+    private final Cons<WorldLoadBeginEvent> replaced = event -> stopListening();
+
+    private Stage(Scene scene, int originX, int originY) {
+        this.scene = scene;
+        this.originX = originX;
+        this.originY = originY;
+        var compiled = SceneCompiler.compile(scene, originX, originY, FIRST_ID);
+        if (state.rules.disableWorldProcessors) {
+            throw new IllegalStateException("The map's rules turn world processors off, and a scene is played by them");
+        }
+        removeSaved();
+
+        // Taken first: a world without room for the processors is left as it was.
+        List<Tile> room = room(compiled.programs().size());
+        addImages(compiled.images());
+        markers = compiled.markers().keySet();
+        compiled.markers().forEach(state.markers::add);
+        scene.signals.values().forEach(signal -> values.put(signal, signal.initial()));
+        for (int i = 0; i < room.size(); i++) place(room.get(i), compiled.programs().get(i));
+        for (Hotspot hotspot : scene.hotspots()) areas.add(new Area(hotspot, Transform.of(scene, hotspot.group)));
+
+        Events.on(PlayerJoin.class, joined);
+        Events.on(PlayerLeave.class, left);
+        Events.on(TapEvent.class, tapped);
+        Events.on(WorldLoadBeginEvent.class, replaced);
+        watch = Timer.schedule(this::watchHotspots, HOTSPOT_SECONDS, HOTSPOT_SECONDS);
+    }
+
+    /**
+     * Puts the scene into the world with its origin at a tile. Its processors take the first empty
+     * tiles from the bottom left corner; the scene's own backdrop usually covers them.
+     *
+     * <p>A world holds one scene. One that came with a save of this world is replaced; a stage that
+     * is still on has to be closed first.
+     */
+    public static Stage install(Scene scene, int originX, int originY) {
+        return new Stage(scene, originX, originY);
+    }
+
+    /** Changes a number for everyone, also for those who join later. */
+    public void set(Signal.Num signal, double value) {
+        change(signal, value);
+    }
+
+    /** Changes a text for everyone, also for those who join later. */
+    public void set(Signal.Text signal, String value) {
+        change(signal, value);
+    }
+
+    /** Changes a number for one player, who then keeps it, whatever the others get, until they leave. */
+    public void set(Player player, Signal.Num signal, double value) {
+        change(player, signal, value);
+    }
+
+    /** Changes a text for one player: a greeting, or their own language. */
+    public void set(Player player, Signal.Text signal, String value) {
+        change(player, signal, value);
+    }
+
+    /** The value everyone gets, aside from what single players were given. */
+    public double get(Signal.Num signal) {
+        requireOwn(signal);
+        return (Double) values.get(signal);
+    }
+
+    private void change(Signal signal, Object value) {
+        requireOwn(signal);
+        if (value.equals(values.put(signal, value))) return;
+        for (Slot slot : slots.getOrDefault(signal, List.of())) assign(slot.variable, value);
+        for (Player player : Groups.player) {
+            if (!own.getOrDefault(player, Map.of()).containsKey(signal)) send(player, signal, value);
+        }
+    }
+
+    private void change(Player player, Signal signal, Object value) {
+        requireOwn(signal);
+        Object before = own.computeIfAbsent(player, p -> new HashMap<>()).put(signal, value);
+        if (!value.equals(before)) send(player, signal, value);
+    }
+
+    private void requireOwn(Signal signal) {
+        if (!values.containsKey(signal)) throw new IllegalArgumentException(signal + " belongs to another scene");
+    }
+
+    /** What changed while the player was still downloading the world went past them, so all is sent. */
+    private void sendAll(Player player) {
+        Map<Signal, Object> theirs = own.getOrDefault(player, Map.of());
+        values.forEach((signal, value) -> send(player, signal, theirs.getOrDefault(signal, value)));
+    }
+
+    /** {@code Call.syncVariable} only broadcasts, and over UDP, where a change could be lost for good. */
+    private void send(Player player, Signal signal, Object value) {
+        NetConnection connection = player.con;
+        if (connection == null || !connection.hasConnected) return;
+        for (Slot slot : slots.getOrDefault(signal, List.of())) {
+            var packet = new SyncVariableCallPacket();
+            packet.building = slot.build;
+            packet.variable = slot.variable.id;
+            packet.value = value;
+            connection.send(packet, true);
+        }
+    }
+
+    /** The markers and processors of a scene are saved with the world, but the stage behind them is not. */
+    private static void removeSaved() {
+        for (int id = FIRST_ID; state.markers.has(id); id++) state.markers.remove(id);
+        for (Tile tile : world.tiles) {
+            if (tile.build instanceof LogicBuild build && TAG.equals(build.tag)) tile.setBlock(Blocks.air);
+        }
+    }
+
+    private static List<Tile> room(int count) {
+        List<Tile> found = new ArrayList<>();
+        for (Tile tile : world.tiles) {
+            if (found.size() == count) break;
+            if (tile.block() == Blocks.air) found.add(tile);
+        }
+        if (found.size() < count) throw new IllegalStateException("No room for " + count + " world processors");
+        return found;
+    }
+
+    private void place(Tile tile, SceneCompiler.Program program) {
+        tile.setBlock(Blocks.worldProcessor, state.rules.defaultTeam);
+        processors.add(tile);
+        LogicBuild build = (LogicBuild) tile.build;
+        build.tag = TAG;
+        build.updateCode(program.code());
+        program.signals().forEach((signal, name) -> {
+            Slot slot = new Slot(build, build.executor.optionalVar(name));
+            assign(slot.variable, values.get(signal));
+            slots.computeIfAbsent(signal, s -> new ArrayList<>()).add(slot);
+        });
+    }
+
+    private static void assign(LVar variable, Object value) {
+        if (value instanceof Double number) variable.setnum(number);
+        else variable.setobj(value);
+    }
+
+    private static void addImages(Set<Image.Png> images) {
+        if (images.isEmpty()) return;
+        Seq<DataAsset> assets = state.data.getAllAssets().copy();
+        for (Image.Png image : images) {
+            var asset = new ImageAsset();
+            asset.setPath("xcore-scene/" + image.name() + ".png");
+            asset.updateData(image.bytes());
+            assets.removeAll(other -> other instanceof ImageAsset && other.name.equals(asset.name));
+            assets.add(asset);
+        }
+        state.data.load(assets);
+    }
+
+    private final Expr.Inputs now = new Expr.Inputs() {
+        @Override
+        public double read(Expr.Input input) {
+            if (input == Expr.Input.TIME) return state.tick / 60;
+            throw new IllegalStateException("A hotspot is in the same place for everyone, so its group cannot follow the viewer");
+        }
+
+        @Override
+        public double live(Signal.Num signal) {
+            return (Double) values.get(signal);
+        }
+    };
+
+    private boolean contains(Area area, double tileX, double tileY) {
+        double dx = tileX - originX - area.at.x().eval(now), dy = tileY - originY - area.at.y().eval(now);
+        double radius = area.hotspot.radius * area.at.scale().eval(now);
+        return dx * dx + dy * dy <= radius * radius;
+    }
+
+    void watchHotspots() {
+        for (Player player : Groups.player.copy(new Seq<>())) {
+            Set<Hotspot> in = inside.computeIfAbsent(player, p -> new HashSet<>());
+            for (Area area : areas) {
+                boolean there = !player.dead() && contains(area, player.x / tilesize, player.y / tilesize);
+                if (there && in.add(area.hotspot)) area.hotspot.enter.accept(player);
+                else if (!there && in.remove(area.hotspot)) area.hotspot.leave.accept(player);
+            }
+        }
+    }
+
+    private void tap(Player player, Tile tile) {
+        if (player == null || tile == null) return;
+        // The topmost one: what is added later is drawn over what came before.
+        for (int i = areas.size() - 1; i >= 0; i--) {
+            if (contains(areas.get(i), tile.x, tile.y)) {
+                areas.get(i).hotspot.tap.accept(player);
+                return;
+            }
+        }
+    }
+
+    private void stopListening() {
+        watch.cancel();
+        Events.remove(PlayerJoin.class, joined);
+        Events.remove(PlayerLeave.class, left);
+        Events.remove(TapEvent.class, tapped);
+        Events.remove(WorldLoadBeginEvent.class, replaced);
+    }
+
+    /** Takes the scene out of the world, for those who are watching it too. The images stay cached. */
+    @Override
+    public void close() {
+        if (!watch.isScheduled()) return;
+        stopListening();
+        for (Tile tile : processors) {
+            if (tile.build instanceof LogicBuild) tile.setNet(Blocks.air);
+        }
+        for (int id : markers) {
+            state.markers.remove(id);
+            var packet = new RemoveMarkerCallPacket();
+            packet.id = id;
+            for (Player player : Groups.player) {
+                if (player.con != null) player.con.send(packet, true);
+            }
+        }
+    }
+}

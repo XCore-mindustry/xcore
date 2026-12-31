@@ -14,6 +14,8 @@ include(
     ":libs:crucible",
     ":libs:cloud-mindustry:lib",
     ":libs:cloud-mindustry:example-plugin",
+    ":libs:xcore-scene",
+    ":libs:xcore-scene:example-plugin",
     ":libs:xcore-ui",
     ":libs:xcore-ui-kit",
     ":libs:mindustry-testkit:core",

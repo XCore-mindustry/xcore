@@ -113,6 +113,7 @@ libs/
   xcore-ui/           menus
   mindustry-testkit/  test helpers and menu renderer
   crucible/           balance patch fights in the real engine
+  xcore-scene/        animated world scenes for vanilla clients, with an example hub
 protocol/             message spec and generated bindings
   storage/            the MongoDB collections the plugin, bot and website share: schemas, fixtures, merges
 services/
