@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [5.22.0] - 2026-12-31
+
 ### Added
 - New Year 2027, until January 8 (UTC): light snow on maps without weather of their own, a greeting on join, and fireworks after each round and each time midnight reaches another time zone. The snow does not dim solar panels, and each player sees fireworks only around their own camera. `disable-feature new-year` turns it off on one server.
 
