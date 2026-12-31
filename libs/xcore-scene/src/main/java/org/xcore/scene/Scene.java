@@ -56,11 +56,10 @@ public final class Scene {
      */
     public Expr viewerDistance(Group group) {
         Transform at = Transform.of(this, group);
-        Expr alive = new Expr.Read(Expr.Input.VIEWER_ALIVE);
         return new Expr.Apply(Expr.Op.LEN,
-                new Expr.Read(Expr.Input.VIEWER_X).minus(at.x()),
-                new Expr.Read(Expr.Input.VIEWER_Y).minus(at.y()))
-                .plus(alive.mix(1e6, 0));
+                Expr.viewerX().minus(at.x()),
+                Expr.viewerY().minus(at.y()))
+                .plus(Expr.viewerAlive().mix(1e6, 0));
     }
 
     List<Hotspot> hotspots() {

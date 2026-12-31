@@ -1,5 +1,6 @@
 package org.xcore.scene;
 
+import arc.Events;
 import arc.files.Fi;
 import arc.graphics.Pixmap;
 import arc.graphics.PixmapIO;
@@ -7,11 +8,17 @@ import arc.struct.Seq;
 import mindustry.Vars;
 import mindustry.content.Blocks;
 import mindustry.content.UnitTypes;
+import mindustry.core.NetServer;
+import mindustry.ctype.ContentType;
+import mindustry.game.EventType.PlayerJoin;
+import mindustry.game.EventType.PlayerLeave;
 import mindustry.game.EventType.TapEvent;
 import mindustry.game.EventType.WorldLoadBeginEvent;
 import mindustry.game.Team;
 import mindustry.gen.SyncVariableCallPacket;
 import mindustry.mod.DataAssetCache;
+import mindustry.mod.data.ContentAsset;
+import mindustry.type.Item;
 import mindustry.world.blocks.logic.LogicBlock.LogicBuild;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -86,6 +93,61 @@ class StageTest {
         assertThat(synced(bob)).containsExactly(9.0);
     }
 
+    /** What the game does to a connected player when the next world has pictures. */
+    private static MockPlayer loading(MockPlayer player) {
+        player.player().remove();
+        player.con().hasConnected = false;
+        player.con().clearTranscript();
+        return player;
+    }
+
+    @Test
+    void whoCameFromTheWorldBeforeDoesNotJoinAgain(HeadlessWorld world) {
+        MockPlayer player = world.join("p", Team.sharded);
+        Events.on(PlayerJoin.class, event -> seen.add("join"));
+        Stage stage = Stage.install(scene, 40, 30);
+        loading(player);
+
+        stage.set(online, 7);
+        assertThat(synced(player)).isEmpty();
+        NetServer.connectConfirm(player.player());
+
+        assertThat(synced(player)).containsExactlyInAnyOrder(7.0, "none");
+        assertThat(player.con().hasConnected).isTrue();
+        assertThat(seen).isEmpty();
+        world.join("new", Team.sharded);
+        assertThat(seen).containsExactly("join");
+    }
+
+    @Test
+    void whoQuitsWhileLoadingTheNextWorldLeaves(HeadlessWorld world) {
+        MockPlayer loading = world.join("loading", Team.sharded), playing = world.join("playing", Team.sharded);
+        Events.on(PlayerLeave.class, event -> seen.add(event.player.name));
+        Stage.install(scene, 40, 30);
+
+        world.leave(loading(loading));
+        world.leave(playing);
+        timer.advance(1);
+
+        assertThat(seen).containsExactlyInAnyOrder("loading", "playing");
+    }
+
+    @Test
+    void closingFromATapSparesTheOtherListeners(HeadlessWorld world) {
+        var mainLoop = world.mainLoop();
+        Stage[] stage = new Stage[1];
+        scene.root().group().hotspot(5).onTap(player -> stage[0].close());
+        stage[0] = Stage.install(scene, 40, 30);
+        Events.on(TapEvent.class, event -> seen.add("other"));
+
+        Events.fire(new TapEvent(world.join("p", Team.sharded).player(), world.tile(40, 30)));
+
+        assertThat(seen).containsExactly("other");
+        mainLoop.runUntilIdle();
+        Events.fire(new TapEvent(world.players().getFirst().player(), world.tile(40, 30)));
+        assertThat(seen).containsExactly("other", "other");
+    }
+
     @Test
     void aHotspotFollowsItsGroup(HeadlessWorld world) {
         Vars.state.tick = 0;
@@ -102,9 +164,9 @@ class StageTest {
         timer.advance(0.1f);
         assertThat(seen).containsExactly("in", "out");
 
-        arc.Events.fire(new TapEvent(player.player(), world.tile(50, 30)));
+        Events.fire(new TapEvent(player.player(), world.tile(50, 30)));
         assertThat(seen).hasSize(2);
-        arc.Events.fire(new TapEvent(player.player(), world.tile(41, 40)));
+        Events.fire(new TapEvent(player.player(), world.tile(41, 40)));
         assertThat(seen).last().isEqualTo("tap");
     }
 
@@ -119,7 +181,7 @@ class StageTest {
 
         assertThat(Vars.state.markers.size()).isZero();
         assertThat(world.tile(0, 0).block()).isEqualTo(Blocks.air);
-        arc.Events.fire(new TapEvent(world.join("p", Team.sharded).player(), world.tile(40, 30)));
+        Events.fire(new TapEvent(world.join("p", Team.sharded).player(), world.tile(40, 30)));
         assertThat(seen).isEmpty();
     }
 
@@ -137,7 +199,7 @@ class StageTest {
     @Test
     void anotherWorldEndsTheStage(HeadlessWorld world) {
         Stage.install(scene, 40, 30);
-        arc.Events.fire(new WorldLoadBeginEvent());
+        Events.fire(new WorldLoadBeginEvent());
 
         assertThat(synced(world.join("p", Team.sharded))).isEmpty();
         assertThat(timer.pending()).isZero();
@@ -147,7 +209,7 @@ class StageTest {
     void replacesTheSceneThatCameWithASave(HeadlessWorld world) {
         world.setBlock(1, 0, Blocks.worldProcessor, Team.sharded); // the map's own
         Stage.install(scene, 40, 30);
-        arc.Events.fire(new WorldLoadBeginEvent()); // as if the world was saved and loaded again
+        Events.fire(new WorldLoadBeginEvent()); // as if the world was saved and loaded again
 
         Stage.install(scene, 40, 30);
 
@@ -159,6 +221,10 @@ class StageTest {
 
     @Test
     void picturesBecomeAssetsOfTheWorld(@TempDir Path cache) throws Exception {
+        ContentAsset ore = new ContentAsset("ore.json", ContentType.item, "{}");
+        Vars.state.data.load(Seq.with(ore));
+        Item placed = Vars.content.items().peek();
+        assertThat(placed.name).endsWith("ore");
         Vars.assetCacheDirectory = new Fi(cache.toFile());
         Vars.assetCache = new DataAssetCache();
         Image image = Image.png("dot", PixmapIO.writePngBytes(new Pixmap(4, 2)));
@@ -167,6 +233,7 @@ class StageTest {
 
         Stage stage = Stage.install(scene, 40, 30);
 
+        assertThat(Vars.content.items().peek()).as("the map's own content stays").isSameAs(placed);
         assertThat(Vars.state.data.getImages().size).isEqualTo(1);
         assertThat(Vars.state.data.getImages().first().isCached()).isTrue();
         assertThat("dp-" + Vars.state.data.getImages().first().name).isEqualTo(image.region());

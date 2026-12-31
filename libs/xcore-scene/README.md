@@ -70,6 +70,8 @@ stage.close();
 - The client cannot fade text. A label below half opacity shrinks instead.
 - The processors stand on the first tiles from the bottom left corner that hold no building, in place of a wall
   if there is one. On a map without a border, cover them with a backdrop.
+- In a world with pictures the game connects everyone anew on a map change. The stage keeps that quiet: players who
+  came from the world before cause no `PlayerJoin`, and a `PlayerLeave` if they quit while it loads.
 - Code that replaces the world's data assets while a scene is on has to call `stage.restoreImages()` after it.
 - At most 3000 nodes. The hub has 374 markers and 9 processors.
 - Hotspots cannot be in a group that follows the viewer: the server has one position for everyone.

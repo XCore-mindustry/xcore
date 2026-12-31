@@ -1,11 +1,12 @@
 package org.xcore.scene;
 
+import arc.Core;
 import arc.Events;
 import arc.func.Cons;
 import arc.struct.Seq;
 import arc.util.Timer;
 import mindustry.content.Blocks;
-import mindustry.game.EventType.PlayerJoin;
+import mindustry.game.EventType.PlayerConnectionConfirmed;
 import mindustry.game.EventType.PlayerLeave;
 import mindustry.game.EventType.TapEvent;
 import mindustry.game.EventType.WorldLoadBeginEvent;
@@ -14,7 +15,6 @@ import mindustry.gen.Player;
 import mindustry.gen.RemoveMarkerCallPacket;
 import mindustry.gen.SyncVariableCallPacket;
 import mindustry.logic.LVar;
-import mindustry.mod.data.DataAsset;
 import mindustry.mod.data.ImageAsset;
 import mindustry.net.NetConnection;
 import mindustry.world.Block;
@@ -28,6 +28,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import static mindustry.Vars.net;
 import static mindustry.Vars.state;
 import static mindustry.Vars.tilesize;
 import static mindustry.Vars.world;
@@ -44,7 +45,7 @@ public final class Stage implements AutoCloseable {
     private static final int FIRST_ID = 0x5ce7e000;
     /** Marks the scene's processors, so they are told from the map's own. */
     private static final String TAG = "xcore-scene";
-    private static final float HOTSPOT_SECONDS = 0.1f;
+    private static final float WATCH_SECONDS = 0.1f;
 
     /** Where a signal lives: a variable of a processor. */
     private record Slot(LogicBuild build, LVar variable) {}
@@ -66,13 +67,9 @@ public final class Stage implements AutoCloseable {
     private final List<Area> areas = new ArrayList<>();
     private final Set<Integer> markers;
     private final Timer.Task watch;
-    private final Cons<PlayerJoin> joined = event -> sendAll(event.player);
-    private final Cons<PlayerLeave> left = event -> {
-        own.remove(event.player);
-        inside.remove(event.player);
-    };
-    private final Cons<TapEvent> tapped = event -> tap(event.player, event.tile);
-    private final Cons<WorldLoadBeginEvent> replaced = event -> stopListening();
+    private final List<Runnable> listeners = new ArrayList<>();
+    /** Who was on the server before this world, and has not opened it yet. */
+    private final Set<NetConnection> returning = new HashSet<>();
 
     private Stage(Scene scene, int originX, int originY) {
         this.scene = scene;
@@ -94,11 +91,17 @@ public final class Stage implements AutoCloseable {
         for (int i = 0; i < room.size(); i++) place(room.get(i), compiled.programs().get(i));
         for (Hotspot hotspot : scene.hotspots()) areas.add(new Area(hotspot, Transform.of(scene, hotspot.group)));
 
-        Events.on(PlayerJoin.class, joined);
-        Events.on(PlayerLeave.class, left);
-        Events.on(TapEvent.class, tapped);
-        Events.on(WorldLoadBeginEvent.class, replaced);
-        watch = Timer.schedule(this::watchHotspots, HOTSPOT_SECONDS, HOTSPOT_SECONDS);
+        for (NetConnection connection : net.getConnections()) {
+            if (connection.hasConnected) returning.add(connection);
+        }
+        watch = Timer.schedule(this::watchPlayers, WATCH_SECONDS, WATCH_SECONDS);
+        listen(PlayerConnectionConfirmed.class, event -> opened(event.player));
+        listen(PlayerLeave.class, event -> {
+            own.remove(event.player);
+            inside.remove(event.player);
+        });
+        listen(TapEvent.class, event -> tap(event.player, event.tile));
+        listen(WorldLoadBeginEvent.class, event -> stopListening());
     }
 
     /**
@@ -158,22 +161,26 @@ public final class Stage implements AutoCloseable {
         if (!values.containsKey(signal)) throw new IllegalArgumentException(signal + " belongs to another scene");
     }
 
-    /** What changed while the player was still downloading the world went past them, so all is sent. */
-    private void sendAll(Player player) {
+    /**
+     * In a world with pictures the game makes everyone connect anew, also those who only came along
+     * from the world before. They did not join, so there must be no {@code PlayerJoin} for them.
+     */
+    private void opened(Player player) {
+        if (returning.remove(player.con)) player.con.hasConnected = true;
+        // What changed while they were still downloading the world went past them, so all is sent.
         Map<Signal, Object> theirs = own.getOrDefault(player, Map.of());
         values.forEach((signal, value) -> send(player, signal, theirs.getOrDefault(signal, value)));
     }
 
     /** {@code Call.syncVariable} only broadcasts, and over UDP, where a change could be lost for good. */
     private void send(Player player, Signal signal, Object value) {
-        NetConnection connection = player.con;
-        if (connection == null || !connection.hasConnected) return;
+        if (player.con == null || !player.isAdded()) return; // still loading, see opened()
         for (Slot slot : slots.getOrDefault(signal, List.of())) {
             var packet = new SyncVariableCallPacket();
             packet.building = slot.build;
             packet.variable = slot.variable.id;
             packet.value = value;
-            connection.send(packet, true);
+            player.con.send(packet, true);
         }
     }
 
@@ -219,15 +226,17 @@ public final class Stage implements AutoCloseable {
      */
     public void restoreImages() {
         if (images.isEmpty()) return;
-        Seq<DataAsset> assets = state.data.getAllAssets().copy();
+        Seq<ImageAsset> all = state.data.getImages();
         for (Image.Png image : images) {
             var asset = new ImageAsset();
             asset.setPath("xcore-scene/" + image.name() + ".png");
             asset.updateData(image.bytes());
-            assets.removeAll(other -> other instanceof ImageAsset && other.name.equals(asset.name));
-            assets.add(asset);
+            all.removeAll(other -> other.name.equals(asset.name));
+            all.add(asset);
         }
-        state.data.load(assets);
+        // Lists the new pictures for the players. Loading all assets would do it too, but that makes the
+        // map's custom content anew, while the tiles still hold the old.
+        state.data.reloadAudio();
     }
 
     private final Expr.Inputs now = new Expr.Inputs() {
@@ -249,7 +258,21 @@ public final class Stage implements AutoCloseable {
         return dx * dx + dy * dy <= radius * radius;
     }
 
-    void watchHotspots() {
+    private void watchPlayers() {
+        watchReturning();
+        watchHotspots();
+    }
+
+    /** The game reports no leave of a player who quits while connecting, but these had joined before. */
+    private void watchReturning() {
+        for (NetConnection connection : List.copyOf(returning)) {
+            if (!connection.hasDisconnected) continue;
+            returning.remove(connection);
+            if (!connection.hasConnected) Events.fire(new PlayerLeave(connection.player));
+        }
+    }
+
+    private void watchHotspots() {
         for (Player player : Groups.player.copy(new Seq<>())) {
             Set<Hotspot> in = inside.computeIfAbsent(player, p -> new HashSet<>());
             for (Area area : areas) {
@@ -271,12 +294,19 @@ public final class Stage implements AutoCloseable {
         }
     }
 
+    private <T> void listen(Class<T> type, Cons<T> handler) {
+        Cons<T> whileOn = event -> {
+            if (watch.isScheduled()) handler.get(event);
+        };
+        Events.on(type, whileOn);
+        listeners.add(() -> Events.remove(type, whileOn));
+    }
+
     private void stopListening() {
         watch.cancel();
-        Events.remove(PlayerJoin.class, joined);
-        Events.remove(PlayerLeave.class, left);
-        Events.remove(TapEvent.class, tapped);
-        Events.remove(WorldLoadBeginEvent.class, replaced);
+        // Later, as this can come from one of these very events, and the game's loop over the
+        // listeners of an event breaks when one is removed under it.
+        Core.app.post(() -> listeners.forEach(Runnable::run));
     }
 
     /** Takes the scene out of the world, for those who are watching it too. The images stay cached. */

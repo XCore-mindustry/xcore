@@ -1,13 +1,14 @@
 package org.xcore.scene;
 
-/** Where a group stands in the scene, as formulas: the groups around it are already worked in. */
-record Transform(Expr x, Expr y, Expr scale, Expr rotation, Expr alpha) {
-    static final Transform IDENTITY = new Transform(Expr.ZERO, Expr.ZERO, Expr.ONE, Expr.ZERO, Expr.ONE);
+/** How a group stands in the scene, as formulas: the groups around it are already worked in. */
+record Transform(Expr x, Expr y, Expr scale, Expr rotation, Expr alpha, boolean glowing) {
+    static final Transform IDENTITY = new Transform(Expr.ZERO, Expr.ZERO, Expr.ONE, Expr.ZERO, Expr.ONE, false);
 
     Transform enter(Group group) {
         return new Transform(
                 pointX(group.x, group.y), pointY(group.x, group.y),
-                scale.times(group.scale), rotation.plus(group.rotation), alpha.times(group.alpha));
+                scale.times(group.scale), rotation.plus(group.rotation), alpha.times(group.alpha),
+                glowing || group.glowing);
     }
 
     Expr pointX(Expr px, Expr py) {

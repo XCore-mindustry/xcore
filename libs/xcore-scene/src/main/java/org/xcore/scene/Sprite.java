@@ -11,7 +11,11 @@ public final class Sprite extends Node<Sprite> {
     }
 
     public Sprite size(double side) {
-        return size(Expr.of(side), Expr.of(side));
+        return size(Expr.of(side));
+    }
+
+    public Sprite size(Expr side) {
+        return size(side, side);
     }
 
     public Sprite size(double width, double height) {

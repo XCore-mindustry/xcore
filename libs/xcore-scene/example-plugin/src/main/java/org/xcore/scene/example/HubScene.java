@@ -127,8 +127,8 @@ final class HubScene {
     private void star(Group sky) {
         Group star = sky.group().scale(entrance(1).smooth());
         Expr breath = wave(0.94, 1.06, 6);
-        star.sprite(art.glow).size(breath.times(52), breath.times(52)).color("ff9d42").alpha(0.5);
-        star.sprite(art.glow).size(breath.times(30), breath.times(30)).color("ffe0a0").alpha(0.9);
+        star.sprite(art.glow).size(breath.times(52)).color("ff9d42").alpha(0.5);
+        star.sprite(art.glow).size(breath.times(30)).color("ffe0a0").alpha(0.9);
         star.sprite(art.rays).size(34).color("ffcf7a").alpha(wave(0.45, 0.85, 7)).rotate(spin(90));
         star.sprite(art.rays).size(26).color("fff0cc").alpha(wave(0.85, 0.4, 5)).rotate(spin(-60));
         // Rings that turn against each other, each broken so the turning shows.
@@ -139,7 +139,7 @@ final class HubScene {
                         .rotate(turn.plus(part * 120)).arc(Expr.ZERO, Expr.of(88 - i * 22));
             }
         }
-        star.sprite(art.emblem).size(wave(9.6, 10, 3), wave(9.6, 10, 3));
+        star.sprite(art.emblem).size(wave(9.6, 10, 3));
         // A spark that runs around the core.
         Expr run = spin(3.2);
         star.sprite(art.star).orbit(8, run).size(3.4).color("fff4d6");

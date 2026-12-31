@@ -36,10 +36,7 @@ public sealed interface Expr {
     enum Input {
         /** Seconds of world time. The client counts it by itself between frames. */
         TIME,
-        /** Where the watching player's unit is, in tiles from the scene's origin. */
-        VIEWER_X, VIEWER_Y,
-        /** 1 while the watching player has a unit, 0 while they are dead. */
-        VIEWER_ALIVE
+        VIEWER_X, VIEWER_Y, VIEWER_ALIVE
     }
 
     enum Op {
@@ -96,6 +93,20 @@ public sealed interface Expr {
     /** Seconds of world time. */
     static Expr time() {
         return new Read(Input.TIME);
+    }
+
+    /** Where the watching player's unit is, in tiles from the scene's origin; means nothing while they are dead. */
+    static Expr viewerX() {
+        return new Read(Input.VIEWER_X);
+    }
+
+    static Expr viewerY() {
+        return new Read(Input.VIEWER_Y);
+    }
+
+    /** 1 while the watching player has a unit, 0 while they are dead. */
+    static Expr viewerAlive() {
+        return new Read(Input.VIEWER_ALIVE);
     }
 
     /** A value that runs from 0 to 1 every {@code period} seconds and starts over. */
