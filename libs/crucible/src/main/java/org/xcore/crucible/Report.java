@@ -39,25 +39,38 @@ final class Report {
         return String.format(Locale.ROOT, "%.2f", value);
     }
 
-    /** The audit alone, the first part of every report. */
-    static String audit(String mode, Audit audit) {
+    /**
+     * The first part of every report.
+     *
+     * @param inForce mistakes in the patches that the tested ones are compared with
+     */
+    static String audit(String mode, Audit audit, List<String> inForce) {
         StringBuilder text = new StringBuilder("# Crucible: ").append(mode).append("\n\n## Patches\n\n");
         if (audit.problems().isEmpty()) {
             text.append("No problems.\n");
         } else {
-            audit.problems().forEach(problem -> text.append("- ").append(problem.replace("\n", " ")).append('\n'));
+            problems(text, audit.problems());
         }
-        if (!audit.shifts().isEmpty()) {
-            text.append("\n## What the mode does to weapons\n\n")
-                    .append("The mode moves ").append(String.join(", ", audit.moved()))
-                    .append(" between water or ground and air. Estimated damage per second against them:\n\n")
-                    .append("| Attacker | Vanilla | Now |\n|---|---:|---:|\n");
-            for (Audit.Shift shift : audit.shifts()) {
+        if (!inForce.isEmpty()) {
+            text.append("\nThe patches in force now have mistakes too. The server plays without those lines, ")
+                    .append("and so do the figures for \"now\":\n\n");
+            problems(text, inForce);
+        }
+        for (Audit.Move move : audit.moves()) {
+            text.append("\n## What the mode does to weapons against units it ")
+                    .append(move.flying() ? "takes into the air" : "takes out of the air").append("\n\n")
+                    .append("Estimated damage per second against ").append(String.join(", ", move.units()))
+                    .append(".\n\n| Attacker | Vanilla | Now |\n|---|---:|---:|\n");
+            for (Audit.Shift shift : move.shifts()) {
                 text.append(String.format(Locale.ROOT, "| %s | %.0f | %.0f |%n",
                         shift.attacker(), shift.vanilla(), shift.now()));
             }
         }
         return text.toString();
+    }
+
+    private static void problems(StringBuilder text, List<String> problems) {
+        problems.forEach(problem -> text.append("- ").append(problem.replace("\n", " ")).append('\n'));
     }
 
     String fights() {
@@ -170,8 +183,8 @@ final class Report {
         String verdict(Plan.Range target) {
             return switch (bound) {
                 case EXACT -> value < target.from() ? LOW : value > target.to() ? HIGH : OK;
-                case ABOVE -> value > target.to() ? HIGH : UNKNOWN;
-                case BELOW -> value < target.from() ? LOW : UNKNOWN;
+                case ABOVE -> value >= target.to() ? HIGH : UNKNOWN;
+                case BELOW -> value <= target.from() ? LOW : UNKNOWN;
             };
         }
 

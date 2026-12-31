@@ -3,6 +3,7 @@ package org.xcore.crucible;
 import mindustry.content.UnitTypes;
 import mindustry.type.UnitType;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
@@ -130,12 +131,12 @@ class CrucibleTest {
         double exact = Parity.Bound.EXACT.ordinal();
         double above = Parity.Bound.ABOVE.ordinal();
         double below = Parity.Bound.BELOW.ordinal();
-        double[][] figures = {{1, below, 7.3, 1}, {1, below, 0.1, 1}, {9, above, 0.7, 1}, {9, exact, 1.3, 1}};
+        double[][] figures = {{1, below, 7.3, 1}, {1, below, 1.1, 1}, {9, above, 0.7, 1}, {9, exact, 1.3, 1}};
         double[][] results = cells.stream().map(cell -> figures["abcd".indexOf(((Cell.Siege) cell).unit())])
                 .toArray(double[][]::new);
 
         assertThat(new Report(setup, plan, cells, results).fights()).contains(
-                "| <7.30 *unknown* | <0.10 **low** | >0.70 *unknown* | 1.30 ok |", "Now 1 of 4.");
+                "| <7.30 *unknown* | <1.10 **low** | >0.70 *unknown* | 1.30 ok |", "Now 1 of 4.");
     }
 
     @Test
@@ -143,5 +144,44 @@ class CrucibleTest {
         Arena arena = new Arena(Engine.get(), new FlyingShips(), Patches.none("now"));
         double[] duel = new Cell.Duel(false, new Plan.Pair("minke", "sei"), 1500, Tactic.ATTACK).play(arena, 1);
         assertThat(duel[1] * arena.unitPrice("sei") / (duel[0] * arena.unitPrice("minke"))).isBetween(0.95, 1.05);
+    }
+
+    @Test
+    void bothSidesOfADuelReachTheBudget() {
+        Arena arena = new Arena(Engine.get(), new FlyingShips(), Patches.none("now"));
+        double price = arena.unitPrice("minke");
+        double[] duel = new Cell.Duel(false, new Plan.Pair("minke", "minke"), 1.4 * price, Tactic.ATTACK)
+                .play(arena, 1);
+        assertThat(duel).startsWith(2, 2);
+    }
+
+    @Test
+    void mistakesInThePatchesInForceAreReportedWithTheFights() throws IOException {
+        Path out = folder.resolve("report.md");
+        int code = Crucible.run(new String[] {
+            "--plan", write("plan.hjson", "{duels: {budget: 100, pairs: [[dagger, flare]], left: [0, 1]}, seeds: 1}"),
+            "--now", write("now.hjson", "block.ripple.ammo: 1"), "--candidate", write("candidate.hjson", ""),
+            "--out", out.toString(), "--jobs", "1"});
+
+        assertThat(code).isEqualTo(Crucible.OK);
+        assertThat(Files.readString(out)).contains("No problems.", "in force now have mistakes", "'ammo'", "## Duels");
+    }
+
+    @Test
+    void aPathThatLooksLikeNoneReachesTheWorkers() {
+        Setup setup = new Setup("m", Path.of("plan"), Path.of("-"), null);
+        Setup copy = Setup.fromArguments(setup.toArguments().toArray(String[]::new));
+        assertThat(copy.base()).isEqualTo(Path.of("-").toAbsolutePath());
+        assertThat(copy.candidate()).isNull();
+    }
+
+    @Test
+    @Timeout(60)
+    void aFailureDoesNotWaitForTheLimitOfOtherCells() throws IOException {
+        String plan = write("plan.hjson", """
+                {seeds: 10, duels: {budget: 3000, pairs: [[dagger, dagger], [dagger, daggerr]], left: [0, 1]}}""");
+
+        assertThatThrownBy(() -> Crucible.run(new String[] {"--plan", plan, "--jobs", "2"}))
+                .isInstanceOf(IllegalStateException.class);
     }
 }

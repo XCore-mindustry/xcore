@@ -84,6 +84,9 @@ public final class Arena {
         float right = blockSize(defender, defence.count());
         float height = Math.max(left, right);
         openField(MARGIN * 2 + left + GAP + reach + right, height + MARGIN * 2, seed, attacker, defender);
+        // The second opening made content that patches add anew.
+        attacker = unit(attack.unit());
+        defender = unit(defence.unit());
 
         float middle = MARGIN + height / 2f;
         float start = MARGIN + left / 2f;
@@ -107,6 +110,9 @@ public final class Arena {
         int spacing = turret.size + 1;
         float height = Math.max(left, spacing * defence.count() * tilesize);
         openField(MARGIN * 2 + left + GAP + reach, height + MARGIN * 2, seed, attacker);
+        // The second opening made content that patches add anew.
+        attacker = unit(attack.unit());
+        turret = turret(defence.block());
 
         float middle = MARGIN + height / 2f;
         int column = (int) ((MARGIN + left + GAP + reach) / tilesize);

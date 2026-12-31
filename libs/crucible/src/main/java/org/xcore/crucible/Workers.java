@@ -28,8 +28,9 @@ final class Workers {
     static double[][] play(Setup setup, int cells, int jobs) {
         double[][] results = new double[cells][];
         AtomicInteger next = new AtomicInteger();
-        try (ExecutorService threads = Executors.newFixedThreadPool(Math.max(1, Math.min(jobs, cells)));
-             ScheduledExecutorService watchdog = Executors.newSingleThreadScheduledExecutor()) {
+        // Closed in the reverse order: a watchdog that closed first would sit out the limits still running.
+        try (ScheduledExecutorService watchdog = Executors.newSingleThreadScheduledExecutor();
+             ExecutorService threads = Executors.newFixedThreadPool(Math.max(1, Math.min(jobs, cells)))) {
             List<Future<?>> running = new ArrayList<>();
             for (int i = 0; i < Math.min(jobs, cells); i++) {
                 running.add(threads.submit(() -> {

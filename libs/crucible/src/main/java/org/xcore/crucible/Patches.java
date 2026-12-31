@@ -25,6 +25,8 @@ import java.util.stream.Stream;
  */
 public record Patches(String name, List<Source> sources, String rules) {
     private static final String RULES = "rules.hjson";
+    private static final String ASSETS = "assets";
+    private static final String PATCHES = "patches";
     private static final String CONTENT = "content";
 
     /**
@@ -58,8 +60,8 @@ public record Patches(String name, List<Source> sources, String rules) {
 
     /**
      * One patch file, or a folder laid out like a server's {@code config}: {@code rules.hjson},
-     * {@code assets/patches} and {@code assets/content/<type>}. A plain folder of patches works
-     * too. Sprites, sounds and texts do not take part in fights and are skipped.
+     * {@code assets/patches} and {@code assets/content/<type>}. Whatever else lies there, such as
+     * the settings of plugins, is left alone, as the server does. A plain folder of patches works too.
      */
     public static Patches read(String name, Path path) {
         if (Files.isRegularFile(path)) {
@@ -68,17 +70,28 @@ public record Patches(String name, List<Source> sources, String rules) {
         if (!Files.isDirectory(path)) {
             throw new IllegalArgumentException("No patches at " + path);
         }
-        try (Stream<Path> files = Files.walk(path)) {
+        try {
             Path rules = path.resolve(RULES);
-            List<Source> sources = files.filter(Files::isRegularFile)
-                    .filter(file -> isData(file) && !file.equals(rules))
-                    .sorted()
-                    .map(file -> source(path, file))
-                    .toList();
+            List<Source> sources = new ArrayList<>();
+            for (Path folder : dataFolders(path)) {
+                try (Stream<Path> files = Files.walk(folder)) {
+                    files.filter(Files::isRegularFile)
+                            .filter(file -> isData(file) && !file.equals(rules))
+                            .sorted()
+                            .forEach(file -> sources.add(source(path, file)));
+                }
+            }
             return new Patches(name, sources, Files.exists(rules) ? Files.readString(rules) : null);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
+    }
+
+    /** The folders a server reads, or the folder itself if it is not laid out like a server's. */
+    private static List<Path> dataFolders(Path path) {
+        Path assets = Files.isDirectory(path.resolve(ASSETS)) ? path.resolve(ASSETS) : path;
+        List<Path> folders = Stream.of(CONTENT, PATCHES).map(assets::resolve).filter(Files::isDirectory).toList();
+        return folders.isEmpty() ? List.of(assets) : folders;
     }
 
     private static boolean isData(Path file) {
@@ -89,7 +102,7 @@ public record Patches(String name, List<Source> sources, String rules) {
     private static Source source(Path root, Path file) {
         Path relative = root.relativize(file);
         ContentType type = null;
-        for (int i = 0; i + 2 < relative.getNameCount(); i++) {
+        for (int i = 0; i + 1 < relative.getNameCount(); i++) {
             if (relative.getName(i).toString().equals(CONTENT)) {
                 type = contentType(relative.getName(i + 1).toString(), relative);
                 break;

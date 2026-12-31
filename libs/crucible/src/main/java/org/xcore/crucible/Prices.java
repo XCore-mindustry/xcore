@@ -14,7 +14,7 @@ final class Prices {
     }
 
     static double of(Block block) {
-        return of(block.requirements, block.name) * Vars.state.rules.buildCostMultiplier;
+        return price(of(block.requirements), Vars.state.rules.buildCostMultiplier, block.name);
     }
 
     /** The unit with every upgrade it went through. The engine caches its own total across patches. */
@@ -26,22 +26,29 @@ final class Prices {
                 throw new IllegalArgumentException(unit.name + " is upgraded from itself");
             }
             UnitType[] previous = {null};
-            total += of(step.getRequirements(previous, null), step.name);
+            total += price(of(step.getRequirements(previous, null)), Vars.state.rules.unitCostMultiplier, step.name);
             step = previous[0];
         }
-        return total * Vars.state.rules.unitCostMultiplier;
+        return total;
     }
 
-    private static double of(ItemStack[] stacks, String name) {
+    private static double of(ItemStack[] stacks) {
         double total = 0;
         if (stacks != null) {
             for (ItemStack stack : stacks) {
                 total += stack.amount * stack.item.cost;
             }
         }
-        if (total <= 0) {
+        return total;
+    }
+
+    private static double price(double items, float multiplier, String name) {
+        if (items <= 0) {
             throw new IllegalArgumentException(name + " has no price: nothing builds it");
         }
-        return total;
+        if (!(multiplier > 0)) {
+            throw new IllegalArgumentException(name + " has no price: the rules make it free");
+        }
+        return items * multiplier;
     }
 }

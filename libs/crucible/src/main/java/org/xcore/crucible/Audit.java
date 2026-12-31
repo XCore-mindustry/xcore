@@ -16,18 +16,29 @@ import mindustry.world.blocks.defense.turrets.Turret;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * What can be told about patches and a mode without a fight.
  *
  * @param problems mistakes in the patches; the engine only logs them and plays without those lines
- * @param moved    units the mode took off the ground or put on it
- * @param shifts   how much damage reaches those units now, for weapons where that changed
+ * @param moves    units the mode took off the ground, and units it put on it
  */
-public record Audit(List<String> problems, List<String> moved, List<Shift> shifts) {
+public record Audit(List<String> problems, List<Move> moves) {
+    /**
+     * Units moved the same way.
+     *
+     * @param flying whether they fly now
+     * @param shifts how much damage reaches them now, for weapons where that changed
+     */
+    public record Move(boolean flying, List<String> units, List<Shift> shifts) {
+    }
+
     /** Estimated damage per second against the moved units, in vanilla and under the mode and patches. */
     public record Shift(String attacker, double vanilla, double now) {
     }
@@ -42,7 +53,7 @@ public record Audit(List<String> problems, List<String> moved, List<Shift> shift
                             List<String> misses) {
     }
 
-    /** @param attackers names of the units and turrets to report shifts for */
+    /** @param attackers names of the units and turrets to report shifts for, besides those moved */
     static Audit of(Engine engine, Mode mode, Patches patches, Collection<String> attackers) {
         Snapshot vanilla = snapshot(engine, new Mode.Vanilla(), Patches.none("vanilla"));
         Snapshot now = snapshot(engine, mode, patches);
@@ -55,29 +66,39 @@ public record Audit(List<String> problems, List<String> moved, List<Shift> shift
             }
         }
 
-        List<String> moved = new ArrayList<>();
+        Set<String> moved = new LinkedHashSet<>();
         now.flying().forEach((unit, flying) -> {
             Boolean before = vanilla.flying().get(unit);
             if (before != null && !before.equals(flying)) {
                 moved.add(unit);
             }
         });
+        Set<String> examined = new HashSet<>(attackers);
+        examined.addAll(moved);
 
+        List<Move> moves = new ArrayList<>();
+        for (boolean flying : new boolean[] {true, false}) {
+            List<String> units = moved.stream().filter(unit -> now.flying().get(unit) == flying).toList();
+            if (!units.isEmpty()) {
+                moves.add(new Move(flying, units, shifts(vanilla, now, examined, flying)));
+            }
+        }
+        return new Audit(List.copyOf(problems), List.copyOf(moves));
+    }
+
+    private static List<Shift> shifts(Snapshot vanilla, Snapshot now, Set<String> attackers, boolean flying) {
         List<Shift> shifts = new ArrayList<>();
-        if (!moved.isEmpty()) {
-            boolean flying = now.flying().get(moved.getFirst());
-            now.reach().forEach((attacker, reach) -> {
-                Reach before = vanilla.reach().get(attacker);
-                if (before == null || !(attackers.contains(attacker) || moved.contains(attacker))) {
-                    return;
-                }
+        now.reach().forEach((attacker, reach) -> {
+            if (attackers.contains(attacker)) {
+                // What a patch adds did no damage before.
+                Reach before = vanilla.reach().getOrDefault(attacker, new Reach(0, 0));
                 Shift shift = new Shift(attacker, before.at(!flying), reach.at(flying));
                 if (Math.abs(shift.vanilla() - shift.now()) >= 1) {
                     shifts.add(shift);
                 }
-            });
-        }
-        return new Audit(List.copyOf(problems), List.copyOf(moved), List.copyOf(shifts));
+            }
+        });
+        return List.copyOf(shifts);
     }
 
     private static Snapshot snapshot(Engine engine, Mode mode, Patches patches) {
@@ -96,9 +117,7 @@ public record Audit(List<String> problems, List<String> moved, List<Shift> shift
                 air += weapon.bullet.collidesAir ? weapon.dps() : 0;
                 ground += weapon.bullet.collidesGround ? weapon.dps() : 0;
             }
-            if (!unit.weapons.isEmpty()) {
-                reach.put(unit.name, new Reach(air, ground));
-            }
+            reach.put(unit.name, new Reach(air, ground));
         }
         for (Block block : Vars.content.blocks()) {
             if (block instanceof Turret turret) {

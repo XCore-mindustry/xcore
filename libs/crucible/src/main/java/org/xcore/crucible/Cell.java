@@ -35,7 +35,7 @@ sealed interface Cell {
         public double[] play(Arena arena, int seeds) {
             double strongPrice = arena.unitPrice(pair.strong());
             double weakPrice = arena.unitPrice(pair.weak());
-            int strong = (int) Math.max(1, Math.round(budget / strongPrice));
+            int strong = (int) Math.max(1, Math.ceil(budget / strongPrice));
             // Whole units rarely cost the same on both sides, so the sides grow until they nearly do.
             int most = 4 * strong + (int) Math.ceil(4 * weakPrice / strongPrice);
             int best = strong;
@@ -54,12 +54,13 @@ sealed interface Cell {
             return new double[] {strong, weak, margin / seeds};
         }
 
-        private static int matching(int strong, double strongPrice, double weakPrice) {
-            return (int) Math.max(1, Math.round(strong * strongPrice / weakPrice));
+        /** The number of weak units closest in price, but not below the budget. */
+        private int matching(int strong, double strongPrice, double weakPrice) {
+            return (int) Math.max(Math.ceil(budget / weakPrice), Math.round(strong * strongPrice / weakPrice));
         }
 
         /** Difference between the prices of the two sides, as a share of the strong one's. */
-        private static double gap(int strong, double strongPrice, double weakPrice) {
+        private double gap(int strong, double strongPrice, double weakPrice) {
             return Math.abs(matching(strong, strongPrice, weakPrice) * weakPrice / (strong * strongPrice) - 1);
         }
     }

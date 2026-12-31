@@ -48,7 +48,7 @@ record Setup(String mode, Path plan, Path base, Path candidate) {
     }
 
     private static String argument(Path path) {
-        return path == null ? NONE : path.toString();
+        return path == null ? NONE : path.toAbsolutePath().toString();
     }
 
     private static Path path(String argument) {

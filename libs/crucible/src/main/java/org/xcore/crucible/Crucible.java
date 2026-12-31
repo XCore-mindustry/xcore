@@ -65,7 +65,9 @@ public final class Crucible {
         Patches tested = setup.candidate() == null ? setup.basePatches() : setup.candidatePatches();
 
         Audit audit = Audit.of(Engine.get(), mode, tested, plan.participants());
-        StringBuilder report = new StringBuilder(Report.audit(mode.name(), audit));
+        List<String> inForce = setup.candidate() == null ? List.of()
+                : Audit.of(Engine.get(), mode, setup.basePatches(), plan.participants()).problems();
+        StringBuilder report = new StringBuilder(Report.audit(mode.name(), audit, inForce));
         // Figures of a patch that is only half in force would mislead.
         boolean sound = audit.problems().isEmpty();
         if (sound && !options.getOrDefault("--fights", "yes").equals("no")) {

@@ -169,6 +169,9 @@ class ArenaTest {
         Arena dearer = new Arena(engine, new Mode.Vanilla(), dear);
         assertThat(dearer.unitPrice("minke")).isEqualTo(2 * vanilla.unitPrice("minke"));
         assertThat(dearer.blockPrice("ripple")).isEqualTo(3 * vanilla.blockPrice("ripple"));
+
+        Arena free = new Arena(engine, new Mode.Vanilla(), none.withRules("unitCostMultiplier: 0"));
+        assertThatThrownBy(() -> free.unitPrice("dagger")).hasMessage("dagger has no price: the rules make it free");
     }
 
     @Test
