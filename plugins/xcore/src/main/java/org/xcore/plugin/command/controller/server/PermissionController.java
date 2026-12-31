@@ -37,6 +37,7 @@ import org.xcore.plugin.permission.role.PermissionSet;
 import org.xcore.plugin.permission.role.RoleDefinition;
 import org.xcore.plugin.service.AdminAuthService;
 import org.xcore.plugin.service.FindService;
+import org.xcore.plugin.service.StaffPasswordSetup;
 import org.xcore.plugin.service.TimeService;
 import org.xcore.plugin.session.Session;
 import org.xcore.plugin.session.SessionService;
@@ -74,7 +75,7 @@ public class PermissionController implements CloudServerController {
     private final FindService find;
     private final TimeService time;
     private final Async async;
-    private final StaffEnrollments enrollments;
+    private final StaffPasswordSetup staffPasswordSetup;
     private final StaffAccess staffAccess;
 
     @Inject
@@ -88,7 +89,7 @@ public class PermissionController implements CloudServerController {
                                 FindService find,
                                 TimeService time,
                                 Async async,
-                                StaffEnrollments enrollments,
+                                StaffPasswordSetup staffPasswordSetup,
                                 StaffAccess staffAccess) {
         this.roles = roles;
         this.grants = grants;
@@ -100,7 +101,7 @@ public class PermissionController implements CloudServerController {
         this.find = find;
         this.time = time;
         this.async = async;
-        this.enrollments = enrollments;
+        this.staffPasswordSetup = staffPasswordSetup;
         this.staffAccess = staffAccess;
     }
 
@@ -204,7 +205,7 @@ public class PermissionController implements CloudServerController {
     @DenySelectors
     @Permission(PermissionNodes.PERMISSIONS_MANAGE)
     @Command("perm user <player> enroll")
-    @CommandDescription("Sends an online staff member without a password a one-time code for /staff-setup, valid on their current connection only.")
+    @CommandDescription("Opens a window for the first password on the screen of an online staff member; valid on their current connection only.")
     public void enroll(XCoreSender sender,
                        @Argument(value = "player", description = "Player #ID, UUID, @username or nickname") String player) {
         withTarget(player, target -> {
@@ -222,11 +223,8 @@ public class PermissionController implements CloudServerController {
                     PLog.err("None of the roles of @ allows a staff login on this server; grant one first.", describe(target));
                     return;
                 }
-                String code = enrollments.issue(session.player);
-                session.locale().send("commands-staff-setup-invite", args(
-                        "code", code, "minutes", StaffEnrollments.TTL.toMinutes()));
-                // The code goes to the player only; the log says who got one and on which connection.
-                PLog.info("Sent a staff setup code to @ (@), valid for @ min on this connection.",
+                staffPasswordSetup.invite(session);
+                PLog.info("Asked @ (@) to choose a staff password, valid for @ min on this connection.",
                         describe(target), session.player.con.address, StaffEnrollments.TTL.toMinutes());
             });
         });

@@ -261,12 +261,15 @@ commands-login-admin-password-created =
 commands-login-request-approval-discord = [accent]Жодна з ваших ролей на цьому сервері не дає входу як стафф. Попросіть роль в адміністрації і спробуйте знову.
 commands-login-setup-required =
     [accent]Ваш акаунт має роль стаффа, але ще не має пароля.
-    [lightgray]Попросіть адміністратора надіслати код налаштування, поки ви на цьому сервері, потім введіть [accent]/staff-setup <код> <пароль>[].
-commands-staff-setup-description = Встановити перший пароль стаффа за кодом, який надіслав адміністратор.
+    [lightgray]Попросіть адміністратора запросити вас, поки ви на цьому сервері. Відкриється вікно для пароля.
+commands-staff-setup-description = Відкрити вікно для першого пароля стаффа після запрошення адміністратора.
 commands-staff-setup-invite =
-    [green]Код налаштування стаффа: [accent]{ $code }[]
-    [lightgray]Протягом [accent]{ $minutes }[] хв., не перепідключаючись, введіть [accent]/staff-setup { $code } <пароль>[]. Нікому не повідомляйте код.
-commands-staff-setup-invalid-code = [scarlet]⚠ Код неправильний, прострочений або виданий іншому підключенню. Попросіть новий.
+    [green]Адміністратор пропонує вам встановити пароль стаффа.
+    [lightgray]Введіть його у вікні. Якщо ви його закрили, введіть [accent]/staff-setup[] протягом [accent]{ $minutes }[] хв., не перепідключаючись.
+commands-staff-setup-title = Пароль стаффа
+commands-staff-setup-content = Придумайте пароль: щонайменше { $min } символів, без пробілів. Він знадобиться для /login.
+commands-staff-setup-password-spaces = [scarlet]⚠ У паролі не має бути пробілів.
+commands-staff-setup-no-invite = [scarlet]⚠ Запрошення встановити пароль немає, або воно прострочене. Попросіть адміністратора надіслати його, поки ви на цьому сервері.
 commands-staff-setup-has-password = [lightgray]Ваш акаунт уже має пароль стаффа. Використовуйте [accent]/login[].
 commands-login-verifying = [lightgray]Перевірка пароля адміністратора...
 commands-login-already-processing = [scarlet]⚠ Запит на вхід уже обробляється. Зачекайте.

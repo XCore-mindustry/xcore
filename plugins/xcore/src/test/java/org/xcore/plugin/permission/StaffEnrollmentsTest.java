@@ -18,34 +18,34 @@ class StaffEnrollmentsTest {
     private final StaffEnrollments enrollments = new StaffEnrollments(clock);
 
     @Test
-    void theCodeWorksOnceOnTheConnectionItWasSentTo() {
+    void anInvitationIsSpentOnceOnTheConnectionItWasMadeFor() {
         Player player = player("uuid-1", "usid-1");
-        String code = enrollments.issue(player);
+        assertThat(enrollments.consume(player)).isFalse();
 
-        assertThat(code).hasSize(10);
-        assertThat(enrollments.matches(player, code.toLowerCase())).isTrue();
-        assertThat(enrollments.consume(player, code)).isTrue();
-        assertThat(enrollments.consume(player, code)).isFalse();
+        enrollments.invite(player);
+
+        assertThat(enrollments.pending(player)).isTrue();
+        assertThat(enrollments.consume(player)).isTrue();
+        assertThat(enrollments.consume(player)).isFalse();
         assertThat(enrollments.pending(player)).isFalse();
     }
 
     @Test
     void anotherConnectionWithTheSameUuidCannotUseIt() {
-        Player player = player("uuid-1", "usid-1");
-        String code = enrollments.issue(player);
+        enrollments.invite(player("uuid-1", "usid-1"));
 
         Player forged = player("uuid-1", "usid-1");
-        assertThat(enrollments.matches(forged, code)).isFalse();
-        assertThat(enrollments.consume(forged, code)).isFalse();
+        assertThat(enrollments.pending(forged)).isFalse();
+        assertThat(enrollments.consume(forged)).isFalse();
     }
 
     @Test
     void aReconnectOrAnotherUsidEndsIt() {
         Player player = player("uuid-1", "usid-1");
-        String code = enrollments.issue(player);
+        enrollments.invite(player);
 
         player.con.usid = "usid-2";
-        assertThat(enrollments.matches(player, code)).isFalse();
+        assertThat(enrollments.consume(player)).isFalse();
 
         player.con.usid = "usid-1";
         assertThat(enrollments.pending(player)).as("withdrawn, not just hidden").isFalse();
@@ -54,31 +54,10 @@ class StaffEnrollmentsTest {
     @Test
     void itExpires() {
         Player player = player("uuid-1", "usid-1");
-        String code = enrollments.issue(player);
+        enrollments.invite(player);
 
         clock.now = clock.now.plus(StaffEnrollments.TTL);
-        assertThat(enrollments.matches(player, code)).isFalse();
-    }
-
-    @Test
-    void wrongCodesWithdrawIt() {
-        Player player = player("uuid-1", "usid-1");
-        String code = enrollments.issue(player);
-
-        for (int i = 0; i < StaffEnrollments.MAX_WRONG_CODES; i++) {
-            assertThat(enrollments.matches(player, "WRONGCODE" + i)).isFalse();
-        }
-        assertThat(enrollments.matches(player, code)).isFalse();
-    }
-
-    @Test
-    void aNewCodeReplacesTheOld() {
-        Player player = player("uuid-1", "usid-1");
-        String first = enrollments.issue(player);
-        String second = enrollments.issue(player);
-
-        assertThat(enrollments.matches(player, first)).isEqualTo(first.equals(second));
-        assertThat(enrollments.matches(player, second)).isTrue();
+        assertThat(enrollments.consume(player)).isFalse();
     }
 
     private static Player player(String uuid, String usid) {

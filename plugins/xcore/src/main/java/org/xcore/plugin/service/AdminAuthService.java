@@ -141,7 +141,7 @@ public class AdminAuthService {
     /**
      * The BCrypt half of a login on its own: verifies {@code password} against
      * {@code credentials.password}. An account without a password fails here: its first
-     * password is set only through {@link #createPassword}, after a staff setup code.
+     * password is set only through {@link #createPassword}, by {@link StaffPasswordSetup}.
      * <p>
      * It touches neither the repository nor game state, so it can run on a storage thread
      * against a detached copy that carries nothing but the uuid and the password.
@@ -158,14 +158,14 @@ public class AdminAuthService {
 
     /**
      * Hashes the first password into {@code credentials}, a detached copy as for
-     * {@link #checkPassword}. Only {@code /staff-setup} calls this, once its code checked out.
+     * {@link #checkPassword}. Only {@link StaffPasswordSetup} calls this, for a connection the console invited.
      */
     public PasswordVerificationResult createPassword(PlayerData credentials, String password) {
         credentials.hashPassword(password);
         return new PasswordVerificationResult(true, true, "commands-login-admin-password-created");
     }
 
-    /** Whether the account has a staff password; without one it needs a setup code. */
+    /** Whether the account has a staff password; without one it needs an invitation from the console. */
     public static boolean hasPassword(PlayerData data) {
         return data != null && data.password != null && !data.password.isEmpty();
     }
@@ -226,7 +226,7 @@ public class AdminAuthService {
             return new AuthResult(AuthResultStatus.DISCORD_APPROVAL_REQUIRED, "commands-login-request-approval-discord");
         }
 
-        // A uuid proves nothing, so the first password needs a setup code (StaffEnrollments).
+        // A uuid proves nothing, so the first password needs an invitation (StaffEnrollments).
         if (!hasPassword(session.data)) {
             return new AuthResult(AuthResultStatus.SETUP_REQUIRED, "commands-login-setup-required");
         }

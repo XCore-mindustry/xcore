@@ -12,14 +12,13 @@ import org.xcore.plugin.concurrent.RealStorageExecutor;
 import org.xcore.plugin.concurrent.StorageExecutor;
 import org.xcore.plugin.localization.Localization;
 import org.xcore.plugin.model.PlayerData;
-import org.xcore.plugin.permission.StaffEnrollments;
 import org.xcore.plugin.service.AdminAuthService;
 import org.xcore.plugin.service.AdminAuthService.PasswordVerificationResult;
 import org.xcore.plugin.service.PlayerDisplayService;
+import org.xcore.plugin.service.StaffPasswordSetup;
 import org.xcore.plugin.session.Session;
 import org.xcore.plugin.session.SessionService;
 
-import java.time.Clock;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -40,7 +39,7 @@ class AuthControllerTest {
     private PlayerDisplayService playerDisplayService;
     private StorageExecutor storageExecutor;
     private AuthController controller;
-    private StaffEnrollments enrollments;
+    private StaffPasswordSetup staffPasswordSetup;
 
     @BeforeEach
     void setUp() {
@@ -53,14 +52,14 @@ class AuthControllerTest {
         // Synchronous main-thread dispatcher for immediate continuation in tests
         MainThreadDispatcher synchronousMainThread = Runnable::run;
 
-        enrollments = new StaffEnrollments(Clock.systemUTC());
+        staffPasswordSetup = mock(StaffPasswordSetup.class);
         controller = new AuthController(
                 adminAuthService,
                 sessionService,
                 playerDisplayService,
                 storageExecutor,
                 synchronousMainThread,
-                enrollments
+                staffPasswordSetup
         );
     }
 
@@ -154,30 +153,7 @@ class AuthControllerTest {
     }
 
     @Test
-    @DisplayName("losing the last staff role while the first password is hashed refuses the setup and keeps no password")
-    void staffSetup_staffRoleRemovedMeanwhile() {
-        var ctx = createContext("uuid-demoted", true);
-        when(adminAuthService.mayLogInAsStaff(ctx.data())).thenReturn(true, false);
-        when(adminAuthService.createPassword(argThat(sameIdentityAs(ctx.data())), eq("newPassword123")))
-                .thenReturn(new PasswordVerificationResult(true, true, "commands-login-admin-password-created"));
-        String code = enrollments.issue(ctx.player());
-
-        controller.staffSetup(ctx.sender(), code, "newPassword123");
-
-        org.testcontainers.shaded.org.awaitility.Awaitility.await()
-                .atMost(2, TimeUnit.SECONDS)
-                .untilAsserted(() -> {
-                    verify(ctx.local()).send(eq("commands-login-request-approval-discord"), any());
-                    assertThat(controller.isInFlight("uuid-demoted")).isFalse();
-                });
-        verify(adminAuthService, never()).grantAdmin(any(), any());
-        verify(sessionService, never()).persistData(any());
-        assertThat(ctx.data().password).isNullOrEmpty();
-        assertThat(enrollments.pending(ctx.player())).as("the code is not spent").isTrue();
-    }
-
-    @Test
-    @DisplayName("/login on a staff account without a password sends the player to /staff-setup and hashes nothing")
+    @DisplayName("/login on a staff account without a password says how to get one and hashes nothing")
     void login_withoutPasswordNeedsSetup() {
         var ctx = createContext("uuid-create", true);
         when(adminAuthService.mayLogInAsStaff(ctx.data())).thenReturn(true);
@@ -192,59 +168,13 @@ class AuthControllerTest {
     }
 
     @Test
-    @DisplayName("/staff-setup with the code sent to this connection sets the password once and logs in")
-    void staffSetup_setsThePasswordOnce() throws InterruptedException {
+    @DisplayName("/staff-setup opens the password window again")
+    void staffSetup_opensTheWindow() {
         var ctx = createContext("uuid-setup", true);
-        when(adminAuthService.mayLogInAsStaff(ctx.data())).thenReturn(true);
-        CountDownLatch persisted = new CountDownLatch(1);
-        when(sessionService.persistData(any())).thenAnswer(invocation -> {
-            persisted.countDown();
-            return true;
-        });
-        when(adminAuthService.createPassword(any(), eq("newPassword123"))).thenAnswer(invocation -> {
-            // The storage stage writes only the copy it was handed.
-            ((PlayerData) invocation.getArgument(0)).password = "new-bcrypt-hash";
-            return new PasswordVerificationResult(true, true, "commands-login-admin-password-created");
-        });
-        String code = enrollments.issue(ctx.player());
 
-        controller.staffSetup(ctx.sender(), code.toLowerCase(), "newPassword123");
+        controller.staffSetup(ctx.sender());
 
-        assertThat(persisted.await(2, TimeUnit.SECONDS)).isTrue();
-        org.testcontainers.shaded.org.awaitility.Awaitility.await()
-                .atMost(2, TimeUnit.SECONDS)
-                .untilAsserted(() -> {
-                    verify(adminAuthService).grantAdmin(ctx.player(), ctx.session());
-                    verify(ctx.local()).send(eq("commands-login-admin-password-created"), any());
-                    assertThat(controller.isInFlight("uuid-setup")).isFalse();
-                });
-        assertThat(ctx.data().password).isEqualTo("new-bcrypt-hash");
-        assertThat(enrollments.pending(ctx.player())).as("the code is spent").isFalse();
-
-        controller.staffSetup(ctx.sender(), code, "otherPassword123");
-        verify(ctx.local()).send(eq("commands-staff-setup-has-password"), any());
-    }
-
-    @Test
-    @DisplayName("/staff-setup with a wrong code, or a code sent to another connection, sets nothing")
-    void staffSetup_wrongCodeOrConnection() {
-        var ctx = createContext("uuid-forged", true);
-        when(adminAuthService.mayLogInAsStaff(ctx.data())).thenReturn(true);
-        String code = enrollments.issue(ctx.player());
-
-        controller.staffSetup(ctx.sender(), "WRONGCODE2", "newPassword123");
-        verify(ctx.local()).send(eq("commands-staff-setup-invalid-code"), any());
-        assertThat(controller.getFailedAttempts("uuid-forged")).isEqualTo(1);
-
-        // A forged client with the same uuid is another connection.
-        NetConnection forged = mock(NetConnection.class);
-        when(forged.isConnected()).thenReturn(true);
-        ctx.player().con = forged;
-        controller.staffSetup(ctx.sender(), code, "newPassword123");
-
-        verify(ctx.local(), times(2)).send(eq("commands-staff-setup-invalid-code"), any());
-        verify(adminAuthService, never()).createPassword(any(), anyString());
-        assertThat(ctx.data().password).isNullOrEmpty();
+        verify(staffPasswordSetup).open(ctx.session());
     }
 
     @Test
