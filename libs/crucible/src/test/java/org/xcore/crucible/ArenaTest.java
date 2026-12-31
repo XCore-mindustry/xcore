@@ -25,12 +25,12 @@ class ArenaTest {
         Squad minke = new Squad("minke", 8);
         Squad bryde = new Squad("bryde", 6);
 
-        Battle first = arena.duel(minke, bryde, Tactic.NEAR, 7);
+        Battle first = arena.duel(minke, bryde, Tactic.ATTACK, 7);
         arena.siege(new Squad("zenith", 5), new Turrets("cyclone", "metaglass", 2), Tactic.CLOSE, 3);
         arena(new Mode.Vanilla()).duel(new Squad("dagger", 5), new Squad("nova", 5), Tactic.FAR, 1);
 
-        assertThat(arena.duel(minke, bryde, Tactic.NEAR, 7)).isEqualTo(first);
-        assertThat(arena.duel(minke, bryde, Tactic.NEAR, 8)).isNotEqualTo(first);
+        assertThat(arena.duel(minke, bryde, Tactic.ATTACK, 7)).isEqualTo(first);
+        assertThat(arena.duel(minke, bryde, Tactic.ATTACK, 8)).isNotEqualTo(first);
     }
 
     @ParameterizedTest
@@ -49,18 +49,18 @@ class ArenaTest {
         String aims = "block.ripple.targetAir: true";
         String hits = aims + "\nblock.ripple.ammoTypes.graphite.collidesAir: true";
 
-        assertThat(arena(new Mode.Vanilla()).siege(zenith, RIPPLES, Tactic.NEAR, 1).attackerLeft()).isEqualTo(1f);
-        assertThat(arena(new Mode.Vanilla(), aims).siege(zenith, RIPPLES, Tactic.NEAR, 1).attackerLeft()).isEqualTo(1f);
-        assertThat(arena(new Mode.Vanilla(), hits).siege(zenith, RIPPLES, Tactic.NEAR, 1).attackersWon()).isFalse();
+        assertThat(arena(new Mode.Vanilla()).siege(zenith, RIPPLES, Tactic.ATTACK, 1).attackerLeft()).isEqualTo(1f);
+        assertThat(arena(new Mode.Vanilla(), aims).siege(zenith, RIPPLES, Tactic.ATTACK, 1).attackerLeft()).isEqualTo(1f);
+        assertThat(arena(new Mode.Vanilla(), hits).siege(zenith, RIPPLES, Tactic.ATTACK, 1).attackersWon()).isFalse();
     }
 
     @Test
     void groundUnitsWalkUpToTurretsAndFightRepeatably() {
         Arena arena = arena(new Mode.Vanilla());
-        Battle battle = arena.siege(new Squad("fortress", 6), new Turrets("duo", "copper", 2), Tactic.NEAR, 1);
+        Battle battle = arena.siege(new Squad("fortress", 6), new Turrets("duo", "copper", 2), Tactic.ATTACK, 1);
 
         assertThat(battle.attackersWon()).isTrue();
-        assertThat(arena.siege(new Squad("fortress", 6), new Turrets("duo", "copper", 2), Tactic.NEAR, 1))
+        assertThat(arena.siege(new Squad("fortress", 6), new Turrets("duo", "copper", 2), Tactic.ATTACK, 1))
                 .isEqualTo(battle);
     }
 
@@ -81,8 +81,8 @@ class ArenaTest {
     void coolantMakesTurretsStronger() {
         Arena arena = arena(new Mode.Vanilla());
         Squad zeniths = new Squad("zenith", 6);
-        Battle dry = arena.siege(zeniths, new Turrets("salvo", "graphite", 3), Tactic.NEAR, 1);
-        Battle cooled = arena.siege(zeniths, new Turrets("salvo", "graphite", "cryofluid", 3), Tactic.NEAR, 1);
+        Battle dry = arena.siege(zeniths, new Turrets("salvo", "graphite", 3), Tactic.ATTACK, 1);
+        Battle cooled = arena.siege(zeniths, new Turrets("salvo", "graphite", "cryofluid", 3), Tactic.ATTACK, 1);
 
         assertThat(cooled.margin()).isLessThan(dry.margin());
     }
@@ -113,9 +113,9 @@ class ArenaTest {
     void namesThatDoNotExistAreReported() {
         Arena arena = arena(new Mode.Vanilla());
         assertThatThrownBy(() -> arena.unitPrice("minkey")).hasMessageContaining("No unit called minkey");
-        assertThatThrownBy(() -> arena.siege(new Squad("flare", 1), new Turrets("ripple", "sand", 1), Tactic.NEAR, 1))
+        assertThatThrownBy(() -> arena.siege(new Squad("flare", 1), new Turrets("ripple", "sand", 1), Tactic.ATTACK, 1))
                 .hasMessage("ripple does not shoot sand");
-        assertThatThrownBy(() -> arena.siege(new Squad("flare", 1), new Turrets("router", null, 1), Tactic.NEAR, 1))
+        assertThatThrownBy(() -> arena.siege(new Squad("flare", 1), new Turrets("router", null, 1), Tactic.ATTACK, 1))
                 .hasMessage("router is not a turret");
     }
 
@@ -123,12 +123,61 @@ class ArenaTest {
     void parityIsTheSmallestFleetThatWins() {
         Arena arena = arena(new FlyingShips());
         Turrets salvos = new Turrets("salvo", "graphite", 2);
-        Parity parity = Parity.find(arena, "minke", salvos, Tactic.NEAR, 1);
+        Parity parity = Parity.find(arena, "minke", salvos, Tactic.ATTACK, 1);
 
-        assertThat(parity.held()).isFalse();
-        assertThat(arena.siege(new Squad("minke", parity.units()), salvos, Tactic.NEAR, 1).attackersWon()).isTrue();
-        assertThat(arena.siege(new Squad("minke", parity.units() - 1), salvos, Tactic.NEAR, 1).attackersWon()).isFalse();
-        assertThat(parity.costRatio()).isEqualTo(
-                parity.units() * arena.unitPrice("minke") / (2 * arena.blockPrice("salvo")));
+        assertThat(parity.bound()).isEqualTo(Parity.Bound.EXACT);
+        assertThat(arena.siege(new Squad("minke", parity.units()), salvos, Tactic.ATTACK, 1).attackersWon()).isTrue();
+        assertThat(arena.siege(new Squad("minke", parity.units() - 1), salvos, Tactic.ATTACK, 1).attackersWon()).isFalse();
+        double unitsPerRow = 2 * arena.blockPrice("salvo") / arena.unitPrice("minke");
+        assertThat(parity.costRatio() * unitsPerRow).isBetween(parity.units() - 1.0, (double) parity.units());
+    }
+
+    @Test
+    void aSingleWinnerOrARowThatHoldsOnlyGivesABound() {
+        Arena arena = arena(new FlyingShips());
+        Turrets salvos = new Turrets("salvo", "graphite", 2);
+        assertThat(Parity.find(arena, "omura", salvos, Tactic.ATTACK, 1).bound()).isEqualTo(Parity.Bound.BELOW);
+        assertThat(Parity.find(arena, "dagger", new Turrets("cyclone", "metaglass", 8), Tactic.ATTACK, 1).bound())
+                .isEqualTo(Parity.Bound.ABOVE);
+    }
+
+    @Test
+    void lightningDoesNotDependOnEarlierFights() {
+        Arena arena = arena(new Mode.Vanilla());
+        Squad pulsars = new Squad("pulsar", 6);
+        Turrets arcs = new Turrets("arc", null, 4);
+        Battle first = arena.siege(pulsars, arcs, Tactic.CLOSE, 1);
+        arena.siege(pulsars, arcs, Tactic.CLOSE, 2);
+
+        assertThat(arena.siege(pulsars, arcs, Tactic.CLOSE, 1)).isEqualTo(first);
+    }
+
+    @Test
+    void crawlersReachTheirTargetWithAnyTactic() {
+        Arena arena = arena(new Mode.Vanilla());
+        for (Tactic tactic : Tactic.values()) {
+            assertThat(arena.siege(new Squad("crawler", 8), new Turrets("duo", "copper", 1), tactic, 1).attackersWon())
+                    .as("%s", tactic).isTrue();
+        }
+    }
+
+    @Test
+    void rulesChangePrices() {
+        Patches none = Patches.none("test");
+        Patches dear = none.withRules("{unitCostMultiplier: 2, buildCostMultiplier: 3}");
+        Arena vanilla = new Arena(engine, new Mode.Vanilla(), none);
+        Arena dearer = new Arena(engine, new Mode.Vanilla(), dear);
+        assertThat(dearer.unitPrice("minke")).isEqualTo(2 * vanilla.unitPrice("minke"));
+        assertThat(dearer.blockPrice("ripple")).isEqualTo(3 * vanilla.blockPrice("ripple"));
+    }
+
+    @Test
+    void turretsWithoutUsableAmmoAreRefused() {
+        assertThatThrownBy(() -> arena(new Mode.Vanilla())
+                .siege(new Squad("flare", 1), new Turrets("ripple", null, 1), Tactic.ATTACK, 1))
+                .hasMessage("ripple needs ammo");
+        assertThatThrownBy(() -> arena(new Mode.Vanilla(), "block.salvo.ammoTypes.graphite.ammoMultiplier: 0.5")
+                .siege(new Squad("flare", 1), new Turrets("salvo", "graphite", 1), Tactic.ATTACK, 1))
+                .hasMessage("salvo gets no shots from graphite");
     }
 }

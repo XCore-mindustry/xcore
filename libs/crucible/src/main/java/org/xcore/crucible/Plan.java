@@ -38,7 +38,7 @@ public record Plan(int seeds, Siege siege, Duels duels) {
     /**
      * Pairs of units that fight at equal price.
      *
-     * @param budget price of each side, rounded to whole units
+     * @param budget price of each side at least; it grows until whole units cost nearly the same on both
      * @param left   share of its health the unit meant to win should have left
      */
     public record Duels(double budget, List<Pair> pairs, Range left) {

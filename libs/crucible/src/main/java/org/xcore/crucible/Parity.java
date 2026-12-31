@@ -4,11 +4,22 @@ package org.xcore.crucible;
  * The smallest fleet that takes a row of turrets down.
  *
  * @param units     size of that fleet, or of the largest one tried
- * @param held      the turrets held against even the largest fleet, so the true figures are higher
- * @param costRatio price of the fleet over the price of the turrets; above 1 defence pays off
- * @param perTile   price of the fleet per map tile the turrets take up
+ * @param bound     whether the figures are exact
+ * @param costRatio price of the fleet over the price of the turrets; above 1 defence pays off. The
+ *                  fleet is not rounded to whole units here: how narrow the last defeat and the
+ *                  first victory were tells where between them the balance lies
+ * @param perTile   the same price per map tile the turrets take up
  */
-public record Parity(int units, boolean held, double costRatio, double perTile) {
+public record Parity(int units, Bound bound, double costRatio, double perTile) {
+    /** What a figure says about the true one. */
+    public enum Bound {
+        EXACT,
+        /** The turrets held against the largest fleet tried: the true figure is higher. */
+        ABOVE,
+        /** One unit is enough, and there is no smaller fleet: the row is too small for this unit. */
+        BELOW
+    }
+
     /** Fleets dearer than this many times the turrets are not tried. */
     static final double MAX_COST_RATIO = 4;
     static final int MAX_UNITS = 120;
@@ -22,35 +33,47 @@ public record Parity(int units, boolean held, double costRatio, double perTile) 
         int limit = (int) Math.clamp(MAX_COST_RATIO * turretPrice / unitPrice, 2, MAX_UNITS);
 
         int loses = 0;
+        double defeat = 0;
         int wins = 1;
-        boolean held = false;
-        while (!breaks(arena, unit, wins, turrets, tactic, seeds)) {
+        double victory = margin(arena, unit, wins, turrets, tactic, seeds);
+        while (victory <= 0 && wins < limit) {
             loses = wins;
-            if (wins == limit) {
-                held = true;
-                break;
-            }
+            defeat = victory;
             wins = Math.min(limit, wins * 2);
+            victory = margin(arena, unit, wins, turrets, tactic, seeds);
         }
-        while (!held && wins - loses > Math.max(1, wins / PRECISION)) {
+        if (victory <= 0) {
+            return of(wins, Bound.ABOVE, wins * unitPrice, turretPrice, tiles);
+        }
+        while (wins - loses > Math.max(1, wins / PRECISION)) {
             int middle = (loses + wins) / 2;
-            if (breaks(arena, unit, middle, turrets, tactic, seeds)) {
+            double margin = margin(arena, unit, middle, turrets, tactic, seeds);
+            if (margin > 0) {
                 wins = middle;
+                victory = margin;
             } else {
                 loses = middle;
+                defeat = margin;
             }
         }
-        double fleetPrice = wins * unitPrice;
-        return new Parity(wins, held, fleetPrice / turretPrice, fleetPrice / tiles);
+        if (wins == 1) {
+            return of(1, Bound.BELOW, unitPrice, turretPrice, tiles);
+        }
+        double balance = loses + (wins - loses) * defeat / (defeat - victory);
+        return of(wins, Bound.EXACT, balance * unitPrice, turretPrice, tiles);
     }
 
-    private static boolean breaks(Arena arena, String unit, int count, Turrets turrets, Tactic tactic, int seeds) {
-        int won = 0;
+    private static Parity of(int units, Bound bound, double fleetPrice, double turretPrice, int tiles) {
+        return new Parity(units, bound, fleetPrice / turretPrice, fleetPrice / tiles);
+    }
+
+    /** What the winner has left on average, below zero for the turrets. Turrets that stand have won. */
+    private static double margin(Arena arena, String unit, int count, Turrets turrets, Tactic tactic, int seeds) {
+        double sum = 0;
         for (int seed = 1; seed <= seeds; seed++) {
-            if (arena.siege(new Squad(unit, count), turrets, tactic, seed).attackersWon()) {
-                won++;
-            }
+            Battle battle = arena.siege(new Squad(unit, count), turrets, tactic, seed);
+            sum += battle.attackersWon() ? battle.attackerLeft() : -battle.defenderLeft();
         }
-        return won * 2 > seeds;
+        return sum / seeds;
     }
 }

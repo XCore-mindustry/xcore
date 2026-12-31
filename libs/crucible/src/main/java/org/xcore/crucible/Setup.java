@@ -27,6 +27,10 @@ record Setup(String mode, Path plan, Path base, Path candidate) {
         return Plan.read(plan);
     }
 
+    List<Cell> cells() {
+        return Cell.of(readPlan(), candidate != null);
+    }
+
     Patches basePatches() {
         return base == null ? Patches.none("now") : Patches.read("now", base);
     }

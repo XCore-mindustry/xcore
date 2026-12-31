@@ -12,10 +12,15 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /** Spreads the cells over several processes, since one process can hold only one engine. */
 final class Workers {
+    private static final int MINUTES_PER_CELL = 10;
+
     private Workers() {
     }
 
@@ -23,12 +28,13 @@ final class Workers {
     static double[][] play(Setup setup, int cells, int jobs) {
         double[][] results = new double[cells][];
         AtomicInteger next = new AtomicInteger();
-        try (ExecutorService threads = Executors.newFixedThreadPool(Math.max(1, Math.min(jobs, cells)))) {
+        try (ExecutorService threads = Executors.newFixedThreadPool(Math.max(1, Math.min(jobs, cells)));
+             ScheduledExecutorService watchdog = Executors.newSingleThreadScheduledExecutor()) {
             List<Future<?>> running = new ArrayList<>();
             for (int i = 0; i < Math.min(jobs, cells); i++) {
                 running.add(threads.submit(() -> {
                     try {
-                        work(setup, next, results);
+                        work(setup, next, results, watchdog);
                     } catch (IOException | RuntimeException e) {
                         // The other processes stop after the cell they are at.
                         next.set(cells);
@@ -49,15 +55,25 @@ final class Workers {
         return results;
     }
 
-    private static void work(Setup setup, AtomicInteger next, double[][] results) throws IOException {
+    private static void work(Setup setup, AtomicInteger next, double[][] results, ScheduledExecutorService watchdog)
+            throws IOException {
         Process process = start(setup);
         try (PrintWriter numbers = new PrintWriter(process.getOutputStream(), true, StandardCharsets.UTF_8);
              BufferedReader answers = process.inputReader(StandardCharsets.UTF_8)) {
             for (int cell = next.getAndIncrement(); cell < results.length; cell = next.getAndIncrement()) {
                 numbers.println(cell);
+                // A patch can send the engine into an endless loop.
+                AtomicBoolean late = new AtomicBoolean();
+                Future<?> limit = watchdog.schedule(() -> {
+                    late.set(true);
+                    process.destroyForcibly();
+                }, MINUTES_PER_CELL, TimeUnit.MINUTES);
                 String answer = answers.readLine();
+                limit.cancel(false);
                 if (answer == null) {
-                    throw new IOException("A worker process stopped; its error is printed above");
+                    throw new IOException(late.get()
+                            ? "No result after " + MINUTES_PER_CELL + " minutes for " + setup.cells().get(cell)
+                            : "A worker process stopped; its error is printed above");
                 }
                 results[cell] = Arrays.stream(answer.split(" ")).mapToDouble(Double::parseDouble).toArray();
             }

@@ -120,4 +120,28 @@ class CrucibleTest {
         assertThatThrownBy(() -> Crucible.run(new String[] {"--patch", "x"})).hasMessage("Unknown option --patch");
         assertThatThrownBy(() -> Crucible.run(new String[] {"--jobs", "2"})).hasMessage("--plan is required");
     }
+
+    @Test
+    void boundsOnlyCountWhenTheySettleTheVerdict() {
+        Plan plan = Plan.parse("""
+                {siege: {units: [a, b, c, d], turrets: [{block: t, ammo: x}], parity: [1.1, 1.6]}}""");
+        Setup setup = new Setup("m", Path.of("p"), null, null);
+        List<Cell> cells = Cell.of(plan, false);
+        double exact = Parity.Bound.EXACT.ordinal();
+        double above = Parity.Bound.ABOVE.ordinal();
+        double below = Parity.Bound.BELOW.ordinal();
+        double[][] figures = {{1, below, 7.3, 1}, {1, below, 0.1, 1}, {9, above, 0.7, 1}, {9, exact, 1.3, 1}};
+        double[][] results = cells.stream().map(cell -> figures["abcd".indexOf(((Cell.Siege) cell).unit())])
+                .toArray(double[][]::new);
+
+        assertThat(new Report(setup, plan, cells, results).fights()).contains(
+                "| <7.30 *unknown* | <0.10 **low** | >0.70 *unknown* | 1.30 ok |", "Now 1 of 4.");
+    }
+
+    @Test
+    void sidesOfADuelCostNearlyTheSame() {
+        Arena arena = new Arena(Engine.get(), new FlyingShips(), Patches.none("now"));
+        double[] duel = new Cell.Duel(false, new Plan.Pair("minke", "sei"), 1500, Tactic.ATTACK).play(arena, 1);
+        assertThat(duel[1] * arena.unitPrice("sei") / (duel[0] * arena.unitPrice("minke"))).isBetween(0.95, 1.05);
+    }
 }

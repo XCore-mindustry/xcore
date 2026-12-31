@@ -1,10 +1,11 @@
 package org.xcore.crucible;
 
+import mindustry.Vars;
 import mindustry.type.ItemStack;
 import mindustry.type.UnitType;
 import mindustry.world.Block;
 
-/** What things cost under the patches in force: amounts weighted by the game's own item cost. */
+/** What things cost under the patches in force: amounts weighted by the game's own item cost, times the rules. */
 final class Prices {
     /** More upgrades than any unit has; stops a patch whose upgrades go round in a circle. */
     private static final int MAX_UPGRADES = 16;
@@ -13,7 +14,7 @@ final class Prices {
     }
 
     static double of(Block block) {
-        return of(block.requirements, block.name);
+        return of(block.requirements, block.name) * Vars.state.rules.buildCostMultiplier;
     }
 
     /** The unit with every upgrade it went through. The engine caches its own total across patches. */
@@ -28,7 +29,7 @@ final class Prices {
             total += of(step.getRequirements(previous, null), step.name);
             step = previous[0];
         }
-        return total;
+        return total * Vars.state.rules.unitCostMultiplier;
     }
 
     private static double of(ItemStack[] stacks, String name) {

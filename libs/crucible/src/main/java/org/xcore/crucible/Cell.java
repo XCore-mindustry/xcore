@@ -19,28 +19,48 @@ sealed interface Cell {
         @Override
         public double[] play(Arena arena, int seeds) {
             Parity parity = Parity.find(arena, unit, turrets, tactic, seeds);
-            return new double[] {parity.units(), parity.held() ? 1 : 0, parity.costRatio(), parity.perTile()};
+            return new double[] {parity.units(), parity.bound().ordinal(), parity.costRatio(), parity.perTile()};
         }
 
         static Parity parity(double[] result) {
-            return new Parity((int) result[0], result[1] != 0, result[2], result[3]);
+            return new Parity((int) result[0], Parity.Bound.values()[(int) result[1]], result[2], result[3]);
         }
     }
 
     /** Result: how many units fought on each side, and the mean margin of the strong one. */
     record Duel(boolean candidate, Plan.Pair pair, double budget, Tactic tactic) implements Cell {
+        private static final double EQUAL = 0.05;
+
         @Override
         public double[] play(Arena arena, int seeds) {
             double strongPrice = arena.unitPrice(pair.strong());
+            double weakPrice = arena.unitPrice(pair.weak());
             int strong = (int) Math.max(1, Math.round(budget / strongPrice));
-            // From what the strong side really costs: a few dear units miss the budget by a lot.
-            int weak = (int) Math.max(1, Math.round(strong * strongPrice / arena.unitPrice(pair.weak())));
+            // Whole units rarely cost the same on both sides, so the sides grow until they nearly do.
+            int most = 4 * strong + (int) Math.ceil(4 * weakPrice / strongPrice);
+            int best = strong;
+            for (int count = strong; count <= most && gap(best, strongPrice, weakPrice) > EQUAL; count++) {
+                if (gap(count, strongPrice, weakPrice) < gap(best, strongPrice, weakPrice)) {
+                    best = count;
+                }
+            }
+            strong = best;
+            int weak = matching(strong, strongPrice, weakPrice);
             double margin = 0;
             for (int seed = 1; seed <= seeds; seed++) {
                 margin += arena.duel(new Squad(pair.strong(), strong), new Squad(pair.weak(), weak), tactic, seed)
                         .margin();
             }
             return new double[] {strong, weak, margin / seeds};
+        }
+
+        private static int matching(int strong, double strongPrice, double weakPrice) {
+            return (int) Math.max(1, Math.round(strong * strongPrice / weakPrice));
+        }
+
+        /** Difference between the prices of the two sides, as a share of the strong one's. */
+        private static double gap(int strong, double strongPrice, double weakPrice) {
+            return Math.abs(matching(strong, strongPrice, weakPrice) * weakPrice / (strong * strongPrice) - 1);
         }
     }
 

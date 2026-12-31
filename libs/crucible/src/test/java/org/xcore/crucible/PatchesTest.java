@@ -53,9 +53,9 @@ class PatchesTest {
         Squad zeniths = new Squad("zenith", 4);
         Patches none = Patches.none("now");
 
-        Battle plain = new Arena(Engine.get(), new Mode.Vanilla(), none).siege(zeniths, salvo, Tactic.NEAR, 1);
+        Battle plain = new Arena(Engine.get(), new Mode.Vanilla(), none).siege(zeniths, salvo, Tactic.ATTACK, 1);
         Battle weak = new Arena(Engine.get(), new Mode.Vanilla(), none.withRules("blockDamageMultiplier: 0.2"))
-                .siege(zeniths, salvo, Tactic.NEAR, 1);
+                .siege(zeniths, salvo, Tactic.ATTACK, 1);
         assertThat(weak.margin()).isGreaterThan(plain.margin());
     }
 

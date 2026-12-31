@@ -47,4 +47,22 @@ class AuditTest {
     private static Audit.Shift shift(Audit audit, String attacker) {
         return audit.shifts().stream().filter(s -> s.attacker().equals(attacker)).findFirst().orElseThrow();
     }
+
+    @Test
+    void damageFollowsPatchesToBullets() {
+        String weaker = "unit.minke.weapons.0.bullet.splashDamage: 1\nunit.minke.weapons.1.bullet.splashDamage: 1";
+        assertThat(minke(Patches.none("now")).now()).isGreaterThan(5 * minke(Patches.of("weaker", weaker)).now());
+    }
+
+    private static Audit.Shift minke(Patches patches) {
+        return Audit.of(Engine.get(), new FlyingShips(), patches, List.of("minke")).shifts().stream()
+                .filter(shift -> shift.attacker().equals("minke")).findFirst().orElseThrow();
+    }
+
+    @Test
+    void ammoThatGivesNoShotsIsAProblem() {
+        Patches patches = Patches.of("test", "block.salvo.ammoTypes.graphite.ammoMultiplier: 0.5");
+        assertThat(Audit.of(Engine.get(), new Mode.Vanilla(), patches, List.of()).problems())
+                .containsExactly("salvo gets no shots from graphite: ammoMultiplier is below 1");
+    }
 }

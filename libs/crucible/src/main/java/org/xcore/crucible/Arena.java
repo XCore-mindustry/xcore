@@ -15,6 +15,9 @@ import mindustry.type.Liquid;
 import mindustry.type.UnitType;
 import mindustry.world.Block;
 import mindustry.world.Tile;
+import mindustry.world.blocks.defense.turrets.ContinuousLiquidTurret;
+import mindustry.world.blocks.defense.turrets.ItemTurret;
+import mindustry.world.blocks.defense.turrets.LiquidTurret;
 import mindustry.world.blocks.defense.turrets.Turret;
 
 import java.util.ArrayList;
@@ -27,7 +30,8 @@ import static mindustry.Vars.tilesize;
 /** Fights under one mode and one set of patches. */
 public final class Arena {
     private static final int ORDER_INTERVAL = 30;
-    private static final int TIME_LIMIT = 120 * 60;
+    /** Far more than a fight takes in which anything still happens. */
+    private static final int TIME_LIMIT = 15 * 60 * 60;
     /** A fight without a scratch for this long is over: the sides cannot reach each other. */
     private static final int QUIET_LIMIT = 40 * 60;
     /** Room between the sides on top of the longest range, so nobody starts under fire. */
@@ -257,6 +261,11 @@ public final class Arena {
             }
             item = ammo;
             Building first = turrets.getFirst();
+            boolean needsAmmo = turret instanceof ItemTurret || turret instanceof LiquidTurret
+                    || turret instanceof ContinuousLiquidTurret;
+            if (needsAmmo && row.ammo() == null) {
+                throw new IllegalArgumentException(row.block() + " needs ammo");
+            }
             if (item != null && !first.acceptItem(null, item)) {
                 throw new IllegalArgumentException(row.block() + " does not shoot " + row.ammo());
             }
@@ -289,7 +298,11 @@ public final class Arena {
                     continue;
                 }
                 while (item != null && turret.acceptItem(null, item)) {
+                    int before = ((ItemTurret.ItemTurretBuild) turret).totalAmmo;
                     turret.handleItem(null, item);
+                    if (((ItemTurret.ItemTurretBuild) turret).totalAmmo == before) {
+                        throw new IllegalArgumentException(turret.block.name + " gets no shots from " + item.name);
+                    }
                 }
                 for (Liquid liquid : liquids) {
                     float room = turret.block.liquidCapacity - turret.liquids.get(liquid);

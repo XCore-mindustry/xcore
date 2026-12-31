@@ -30,6 +30,8 @@ import mindustry.core.Platform;
 import mindustry.core.World;
 import mindustry.entities.EntityCollisions;
 import mindustry.entities.EntityGroup;
+import mindustry.entities.Lightning;
+import mindustry.entities.bullet.BulletType;
 import mindustry.game.FogControl;
 import mindustry.game.Rules;
 import mindustry.game.Team;
@@ -44,6 +46,7 @@ import mindustry.mod.Mods;
 import mindustry.mod.data.ContentAsset;
 import mindustry.mod.data.PatchAsset;
 import mindustry.net.Net;
+import mindustry.type.UnitType;
 import mindustry.world.Block;
 import mindustry.world.Tile;
 
@@ -176,6 +179,7 @@ public final class Engine {
             }
         }
         next.enter();
+        forgetEstimates();
 
         Vars.world.loadGenerator(width, height, tiles -> {
             for (int x = 0; x < width; x++) {
@@ -260,12 +264,29 @@ public final class Engine {
             field(Time.class, "timeRaw").setDouble(null, 0);
             field(Time.class, "globalTimeRaw").setDouble(null, 0);
             field(EntityGroup.class, "lastId").setInt(null, 0);
+            field(Lightning.class, "lastSeed").setInt(null, 0);
             ((ObjectMap<?, ?>) field(Pools.class, "typePools").get(null)).clear();
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException("This Mindustry version keeps its clock, ids or pools elsewhere", e);
         }
         Time.time = 0f;
         Time.globalTime = 0f;
+    }
+
+    /** The engine estimates damage once and keeps it, whatever patches do to the weapon later. */
+    private static void forgetEstimates() {
+        try {
+            Field bullet = field(BulletType.class, "cachedDps");
+            for (BulletType type : Vars.content.bullets()) {
+                bullet.setFloat(type, -1f);
+            }
+            Field unit = field(UnitType.class, "dpsEstimate");
+            for (UnitType type : Vars.content.units()) {
+                unit.setFloat(type, -1f);
+            }
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("This Mindustry version keeps its damage estimates elsewhere", e);
+        }
     }
 
     private static Field field(Class<?> type, String name) throws NoSuchFieldException {

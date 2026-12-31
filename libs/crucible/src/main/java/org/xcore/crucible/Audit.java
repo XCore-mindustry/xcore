@@ -7,6 +7,7 @@ import mindustry.type.UnitType;
 import mindustry.type.Weapon;
 import mindustry.type.weapons.PointDefenseWeapon;
 import mindustry.world.Block;
+import mindustry.world.blocks.defense.turrets.ContinuousLiquidTurret;
 import mindustry.world.blocks.defense.turrets.ContinuousTurret;
 import mindustry.world.blocks.defense.turrets.ItemTurret;
 import mindustry.world.blocks.defense.turrets.LiquidTurret;
@@ -119,6 +120,9 @@ public record Audit(List<String> problems, List<String> moved, List<Shift> shift
             if (turret.targetGround && bullet.collidesGround) {
                 ground = Math.max(ground, dps);
             }
+            if (turret instanceof ItemTurret && bullet.ammoMultiplier < 1f) {
+                misses.add(turret.name + " gets no shots from " + ammo.getKey() + ": ammoMultiplier is below 1");
+            }
             String shot = ammo.getKey().isEmpty() ? "its shots pass" : ammo.getKey() + " passes";
             if (turret.targetAir && !bullet.collidesAir) {
                 misses.add(turret.name + " aims at air units, but " + shot + " through them (collidesAir)");
@@ -136,6 +140,8 @@ public record Audit(List<String> problems, List<String> moved, List<Shift> shift
             case ItemTurret items -> items.ammoTypes.each((item, bullet) -> ammo.put(item.name, bullet));
             case LiquidTurret liquids -> liquids.ammoTypes.each((liquid, bullet) -> ammo.put(liquid.name, bullet));
             case PowerTurret power -> ammo.put("", power.shootType);
+            case ContinuousLiquidTurret liquids ->
+                    liquids.ammoTypes.each((liquid, bullet) -> ammo.put(liquid.name, bullet));
             case ContinuousTurret continuous -> ammo.put("", continuous.shootType);
             default -> {
             }

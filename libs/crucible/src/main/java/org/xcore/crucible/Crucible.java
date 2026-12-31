@@ -41,6 +41,10 @@ public final class Crucible {
         } catch (IllegalArgumentException | IllegalStateException | IOException e) {
             System.err.println("Crucible: " + e.getMessage());
             code = FAILED;
+        } catch (RuntimeException e) {
+            // Without this Java would exit with 1, which blames the patches.
+            e.printStackTrace();
+            code = FAILED;
         }
         System.exit(code);
     }

@@ -12,11 +12,11 @@ import mindustry.gen.Teamc;
 final class FieldAI extends CommandAI {
     private static final float SMOOTH = 40f;
 
-    private final float standOff;
+    private final Tactic tactic;
     private Teamc goal;
 
     FieldAI(Tactic tactic) {
-        standOff = tactic.standOff;
+        this.tactic = tactic;
         // Units that repair or build by default come to fight here.
         command = UnitCommand.moveCommand;
     }
@@ -38,7 +38,9 @@ final class FieldAI extends CommandAI {
             circleAttack(unit.type.circleTargetRadius);
             return;
         }
-        moveTo(goal, unit.range() * standOff, SMOOTH);
+        boolean diesByItsShot = unit.type.weapons.contains(weapon -> weapon.bullet.killShooter);
+        // Like units under orders, and unlike the game's own air units, nobody backs away.
+        moveTo(goal, diesByItsShot ? 0f : tactic.standOff(unit.type), SMOOTH, false, null);
         if (Units.invalidateTarget(target, unit, unit.range()) && unit.type.omniMovement) {
             unit.lookAt(goal);
         } else {

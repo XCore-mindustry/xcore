@@ -2,13 +2,24 @@ package org.xcore.crucible;
 
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.DoubleSummaryStatistics;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.function.ToDoubleFunction;
 
 /** The figures as Markdown. Where there is a candidate, a cell reads "now → candidate". */
 final class Report {
+    private static final String OK = "ok";
+    private static final String LOW = "**low**";
+    private static final String HIGH = "**high**";
+    /** The tactic decides whether the target is met. */
+    private static final String MIXED = "*mixed*";
+    /** The fights only gave a bound, on the wrong side of the target. */
+    private static final String UNKNOWN = "*unknown*";
+
     private final Setup setup;
     private final Plan plan;
     private final List<Cell> cells;
@@ -69,7 +80,9 @@ final class Report {
         text.append("\n## Siege\n\n")
                 .append("Price of the smallest fleet that takes the turrets down over the price of the turrets. ")
                 .append("Target ").append(target).append("; above 1 defence pays off. ")
-                .append("The range covers the tactics ").append(Arrays.toString(Tactic.values())).append(".\n\n");
+                .append("The range covers the tactics ").append(Arrays.toString(Tactic.values())).append(". ")
+                .append("\"<\" means one unit is enough and the row is too small to tell more, ")
+                .append("\">\" that no fleet tried was.\n\n");
         siegeTable(text, Parity::costRatio, target);
         text.append("\nPrice of the same fleet per map tile of turret, for when space is short:\n\n");
         siegeTable(text, Parity::perTile, null);
@@ -91,17 +104,15 @@ final class Report {
     }
 
     private Spread siege(boolean candidate, String unit, Turrets turrets, ToDoubleFunction<Parity> figure) {
-        DoubleSummaryStatistics values = new DoubleSummaryStatistics();
-        boolean held = false;
+        List<Figure> figures = new ArrayList<>();
         for (int i = 0; i < cells.size(); i++) {
             if (cells.get(i) instanceof Cell.Siege cell && cell.candidate() == candidate
                     && cell.unit().equals(unit) && cell.turrets().equals(turrets)) {
                 Parity parity = Cell.Siege.parity(results[i]);
-                values.accept(figure.applyAsDouble(parity));
-                held |= parity.held();
+                figures.add(new Figure(figure.applyAsDouble(parity), parity.bound()));
             }
         }
-        return new Spread(values.getMin(), values.getMax(), held);
+        return new Spread(figures);
     }
 
     private void duels(StringBuilder text) {
@@ -122,10 +133,10 @@ final class Report {
     }
 
     private Spread duel(boolean candidate, Plan.Pair pair, List<String> strong, List<String> weak) {
-        DoubleSummaryStatistics values = new DoubleSummaryStatistics();
+        List<Figure> figures = new ArrayList<>();
         for (int i = 0; i < cells.size(); i++) {
             if (cells.get(i) instanceof Cell.Duel cell && cell.candidate() == candidate && cell.pair().equals(pair)) {
-                values.accept(results[i][2]);
+                figures.add(new Figure(results[i][2], Parity.Bound.EXACT));
                 if (cell.tactic() == Tactic.values()[0]) {
                     // Prices may change with the candidate, and the numbers of units with them.
                     addChange(strong, results[i][0]);
@@ -133,7 +144,7 @@ final class Report {
                 }
             }
         }
-        return new Spread(values.getMin(), values.getMax(), false);
+        return new Spread(figures);
     }
 
     private static void addChange(List<String> counts, double count) {
@@ -150,31 +161,48 @@ final class Report {
             return text;
         }
         figures++;
-        inTargetNow += now.verdict(target).equals(Spread.OK) ? 1 : 0;
-        inTargetCandidate += last.verdict(target).equals(Spread.OK) ? 1 : 0;
+        inTargetNow += now.verdict(target).equals(OK) ? 1 : 0;
+        inTargetCandidate += last.verdict(target).equals(OK) ? 1 : 0;
         return text + " " + last.verdict(target);
     }
 
-    /** One figure over all tactics. */
-    private record Spread(double min, double max, boolean open) {
-        static final String OK = "ok";
-
+    private record Figure(double value, Parity.Bound bound) {
         String verdict(Plan.Range target) {
-            if (min >= target.from() && max <= target.to() && !open) {
-                return OK;
-            }
-            if (max < target.from()) {
-                return "**low**";
-            }
-            // The tactic decides whether the target is met.
-            return min > target.to() ? "**high**" : "*mixed*";
+            return switch (bound) {
+                case EXACT -> value < target.from() ? LOW : value > target.to() ? HIGH : OK;
+                case ABOVE -> value > target.to() ? HIGH : UNKNOWN;
+                case BELOW -> value < target.from() ? LOW : UNKNOWN;
+            };
         }
 
         @Override
         public String toString() {
-            String from = number(min);
-            String to = number(max);
-            return from.equals(to) ? (open ? ">" : "") + to : from + "–" + (open ? ">" : "") + to;
+            return switch (bound) {
+                case EXACT -> "";
+                case ABOVE -> ">";
+                case BELOW -> "<";
+            } + number(value);
+        }
+    }
+
+    /** One figure over all tactics. */
+    private record Spread(List<Figure> figures) {
+        String verdict(Plan.Range target) {
+            Set<String> verdicts = new HashSet<>();
+            figures.forEach(figure -> verdicts.add(figure.verdict(target)));
+            if (verdicts.size() == 1) {
+                return verdicts.iterator().next();
+            }
+            // Two different answers stay different whatever the unknown one is.
+            return verdicts.size() == 2 && verdicts.contains(UNKNOWN) ? UNKNOWN : MIXED;
+        }
+
+        @Override
+        public String toString() {
+            Comparator<Figure> byValue = Comparator.comparingDouble(Figure::value);
+            String from = Collections.min(figures, byValue).toString();
+            String to = Collections.max(figures, byValue).toString();
+            return from.equals(to) ? to : from + "–" + to;
         }
     }
 }
