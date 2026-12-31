@@ -73,15 +73,20 @@ public class NewYearService {
         subscriptions.on(EventType.GameOverEvent.class, event -> {
             if (active()) fireworks(ROUND_VOLLEYS);
         });
+        lastHour = currentHour();
         tasks.every(1f, 1f, this::tick);
     }
 
     void tick() {
         updateSnow();
-        Instant hour = clock.instant().truncatedTo(ChronoUnit.HOURS);
-        boolean turned = lastHour != null && !hour.equals(lastHour);
+        Instant hour = currentHour();
+        boolean turned = !hour.equals(lastHour);
         lastHour = hour;
         if (turned && active()) midnightZone(hour).ifPresent(this::celebrateMidnight);
+    }
+
+    private Instant currentHour() {
+        return clock.instant().truncatedTo(ChronoUnit.HOURS);
     }
 
     /** The time zone where 2027 begins at {@code hour}, such as {@code UTC+2}. */
@@ -106,6 +111,13 @@ public class NewYearService {
 
     private void updateSnow() {
         if (snow != null && !snow.isAdded()) forgetSnow(); // the world was changed
+        if (snow == null) {
+            // A save made during the holidays brings our snow back with up to a minute to live. Snow
+            // from a map's processor is not ours: the processor renews it for fadeTime at a time.
+            WeatherState saved = Weathers.snow.instance();
+            if (saved != null && state.rules.weather.isEmpty()
+                    && saved.life() > WeatherState.fadeTime && saved.life() <= SNOW_LIFE_TICKS) own(saved);
+        }
         if (!active()) {
             if (snow != null) snow.life(Math.min(snow.life(), WeatherState.fadeTime));
             return;
@@ -113,12 +125,18 @@ public class NewYearService {
         if (snow != null) {
             snow.life(SNOW_LIFE_TICKS);
         } else if (state.isGame() && state.rules.weather.isEmpty() && Groups.weather.isEmpty()) {
-            // Snow dims solar panels by 15%. Only the server's value counts, and a map with weather
-            // of its own never gets this snow, so no map loses an effect its author wanted.
-            snowLight = Weathers.snow.attrs.get(Attribute.light);
-            Weathers.snow.attrs.set(Attribute.light, 0f);
-            snow = Weathers.snow.create(SNOW_INTENSITY, SNOW_LIFE_TICKS);
+            own(Weathers.snow.create(SNOW_INTENSITY, SNOW_LIFE_TICKS));
         }
+    }
+
+    /**
+     * Snow dims solar panels by 15%. Only the server's value counts, and a map with weather of its
+     * own never gets this snow, so no map loses an effect its author wanted.
+     */
+    private void own(WeatherState weather) {
+        snowLight = Weathers.snow.attrs.get(Attribute.light);
+        Weathers.snow.attrs.set(Attribute.light, 0f);
+        snow = weather;
     }
 
     private void forgetSnow() {
@@ -128,7 +146,9 @@ public class NewYearService {
 
     private void fireworks(int volleys) {
         for (int i = 0; i < volleys; i++) {
-            tasks.after(i * VOLLEY_SECONDS, () -> Groups.player.each(NewYearService::burst));
+            tasks.after(i * VOLLEY_SECONDS, () -> {
+                if (active()) Groups.player.each(NewYearService::burst);
+            });
         }
     }
 

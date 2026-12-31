@@ -108,6 +108,56 @@ class NewYearServiceTest {
     }
 
     @Test
+    @DisplayName("snow that a save brought back does not dim solar panels either, even with the feature off")
+    void savedSnow() {
+        config.runtime.disabledFeatures.add("new-year");
+        WeatherState saved = Weathers.snow.create(0.6f, 3000f);
+
+        timer.advance(1f);
+
+        assertThat(Weathers.snow.attrs.get(Attribute.light)).isZero();
+        assertThat(saved.life()).isEqualTo(WeatherState.fadeTime);
+    }
+
+    @Test
+    @DisplayName("snow that a map's processor started is left alone")
+    void processorSnow() {
+        WeatherState snow = Weathers.snow.create(1f, WeatherState.fadeTime);
+
+        timer.advance(1f);
+
+        assertThat(Weathers.snow.attrs.get(Attribute.light)).isEqualTo(light);
+        assertThat(snow.life()).isEqualTo(WeatherState.fadeTime);
+        assertThat(Groups.weather.size()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("a server that starts a second before midnight does not miss it")
+    void startsJustBeforeMidnight() {
+        MockPlayer player = viewer("Early");
+        when(clock.instant()).thenReturn(EVENING.plusSeconds(1));
+
+        timer.advance(1f);
+
+        assertThat(player.con().messages()).anyMatch(text -> text.contains("UTC+3"));
+    }
+
+    @Test
+    @DisplayName("turning the feature off stops a show that is already running")
+    void disabledDuringShow() {
+        MockPlayer player = viewer("Tired");
+        Events.fire(new EventType.GameOverEvent(Team.sharded));
+        timer.advance(1f);
+        int seen = bursts(player).size();
+        assertThat(seen).isPositive();
+
+        config.runtime.disabledFeatures.add("new-year");
+        timer.advance(10f);
+
+        assertThat(bursts(player)).hasSize(seen);
+    }
+
+    @Test
     @DisplayName("when midnight reaches a time zone everybody is told and gets fireworks inside their own view")
     void midnight() {
         MockPlayer player = viewer("Snowman");
