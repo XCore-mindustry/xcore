@@ -1,10 +1,13 @@
 package org.xcore.plugin.service;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.xcore.plugin.config.TomlXcoreConfig;
 import org.xcore.plugin.database.repository.AccountOperationRepository;
 import org.xcore.plugin.database.repository.PlayerDataRepository;
 import org.xcore.plugin.model.PlayerData;
+import org.xcore.plugin.model.PlayerPids;
 import org.xcore.plugin.service.network.RedisNetworkBackend;
 import org.xcore.protocol.generated.messages.discord.DiscordMessages.*;
 import org.xcore.protocol.generated.shared.*;
@@ -30,9 +33,10 @@ class DiscordAccountOperationServiceTest {
         when(receipts.claim(anyString(), anyString())).thenReturn(new AccountOperationRepository.Claim(true, false, null));
         when(receipts.complete(anyString(), anyString(), anyString())).thenReturn(true);
     }
-    DiscordAccountOperationRequestV1 request(long issuedAt, long expiresAt) {
+    DiscordAccountOperationRequestV1 request(long issuedAt, long expiresAt) { return request(7, issuedAt, expiresAt); }
+    DiscordAccountOperationRequestV1 request(Integer pid, long issuedAt, long expiresAt) {
         return new DiscordAccountOperationRequestV1("issuer", UUID.randomUUID().toString(), LINK,
-                new PlayerRefV1("one", 7, "Player", null), new DiscordIdentityRefV1("123", "Discord"),
+                new PlayerRefV1("one", pid, "Player", null), new DiscordIdentityRefV1("123", "Discord"),
                 issuedAt, expiresAt, "ABC123", null);
     }
     DiscordAccountOperationRequestV1 request() { long now = System.currentTimeMillis(); return request(now, now + 60_000L); }
@@ -70,6 +74,18 @@ class DiscordAccountOperationServiceTest {
         assertThat(result.status()).isEqualTo(SUCCESS);
         assertThat(result.linkedAt()).isEqualTo(50L);
         verify(receipts).complete(anyString(), anyString(), contains("success"));
+    }
+    @ParameterizedTest @ValueSource(ints = {0, -1, -2014}) void zeroAndNegativePidsCanBeLinked(int pid) {
+        when(links.confirmLink(anyString(), anyString(), eq(pid), anyString(), anyString(), anyLong()))
+                .thenReturn(DiscordLinkService.ConfirmResult.success(PlayerData.builder().pid(pid).discordLinkedAt(50L).build()));
+        long now = System.currentTimeMillis();
+        assertThat(service.execute(request(pid, now, now + 60_000L), "discord-bot").status()).isEqualTo(SUCCESS);
+    }
+    @Test void missingPidCannotBeLinked() {
+        long now = System.currentTimeMillis();
+        assertThat(service.execute(request(null, now, now + 60_000L), "web").reason()).isEqualTo("invalid-request");
+        assertThat(service.execute(request(PlayerPids.NONE, now, now + 60_000L), "web").reason()).isEqualTo("invalid-request");
+        verifyNoInteractions(receipts, links);
     }
     @Test void lostReceiptCompletionMakesOutcomeUnknown() {
         when(links.confirmLink(anyString(), anyString(), anyInt(), anyString(), anyString(), anyLong()))

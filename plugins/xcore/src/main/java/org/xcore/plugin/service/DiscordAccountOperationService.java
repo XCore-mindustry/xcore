@@ -6,6 +6,7 @@ import jakarta.inject.Singleton;
 import org.xcore.plugin.config.TomlXcoreConfig;
 import org.xcore.plugin.database.repository.AccountOperationRepository;
 import org.xcore.plugin.database.repository.PlayerDataRepository;
+import org.xcore.plugin.model.PlayerPids;
 import org.xcore.protocol.generated.messages.discord.DiscordMessages.DiscordAccountOperationRequestV1;
 import org.xcore.protocol.generated.messages.discord.DiscordMessages.DiscordAccountOperationResponseV1;
 
@@ -89,7 +90,7 @@ public class DiscordAccountOperationService {
                     || request.discord() == null || request.discord().discordId() == null || request.discord().discordId().isBlank()
                     || request.issuedAt() < 0 || request.expiresAt() < 0) return false;
             return request.action() == LINK ? request.code() != null && !request.code().isBlank()
-                    && request.player().playerPid() != null && request.player().playerPid() > 0
+                    && PlayerPids.isAssigned(request.player().playerPid())
                     : request.action() == UNLINK && request.expectedLinkedAt() != null && request.expectedLinkedAt() >= 0;
         } catch (RuntimeException exception) {
             return false;
