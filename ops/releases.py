@@ -36,6 +36,7 @@ COMPONENTS = {
     "xcore-ui": Component("xcore-ui", "libs/xcore-ui/build.gradle.kts", GRADLE, "libs/xcore-ui"),
     "testkit": Component("mindustry-testkit", "libs/mindustry-testkit/build.gradle.kts", GRADLE, "libs/mindustry-testkit"),
     "crucible": Component("Crucible", "libs/crucible/build.gradle.kts", GRADLE, "libs/crucible"),
+    "xcore-scene": Component("xcore-scene", "libs/xcore-scene/build.gradle.kts", GRADLE, "libs/xcore-scene"),
     "xcore": Component("XCore", "plugins/xcore/build.gradle.kts", GRADLE, "plugins/xcore", "plugins/xcore/CHANGELOG.md"),
     "tilelogger": Component("TileLogger", "plugins/tilelogger/plugin.json", JSON, "plugins/tilelogger"),
     "admin-tools": Component("AdminTools", "mods/admin-tools/mod.json", JSON, "mods/admin-tools"),

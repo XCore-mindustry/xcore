@@ -1,0 +1,10 @@
+{
+  "name": "scene-hub",
+  "displayName": "XCore Scene Hub",
+  "author": "xcore",
+  "main": "org.xcore.scene.example.HubPlugin",
+  "description": "A living server hub built with xcore-scene",
+  "version": "0.1.0",
+  "minGameVersion": "160",
+  "java": true
+}
