@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [5.23.1] - 2027-01-01
+
 ### Fixed
 - Players with a zero or negative PID can link Discord, with `/link` and on the website. The server used to refuse them with `invalid-request`.
 
